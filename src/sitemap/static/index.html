@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ideal Site Map</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <div class="title">Ideal Site Map</div>
+        <div class="sub" id="subtitle">loading…</div>
+      </div>
+    </div>
+    <div class="controls">
+      <label>Project <select id="project"></select></label>
+      <label>Version <select id="version"></select></label>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="mapwrap">
+      <svg id="map" role="img" aria-label="2D site plan"></svg>
+      <div class="legend">
+        <span><i class="sw crit"></i>Critical</span>
+        <span><i class="sw warn"></i>Warning</span>
+        <span><i class="sw ok"></i>No issues</span>
+        <span class="hint">Scroll to zoom · drag to pan · click a pin or zone</span>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div id="detail" class="card">
+        <h2>Select a pin or zone</h2>
+        <p class="muted">Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from.</p>
+      </div>
+      <div class="card">
+        <h3>Flags <span class="count" id="flagcount"></span></h3>
+        <ul id="flags" class="flaglist"></ul>
+      </div>
+      <div class="card">
+        <h3>Unplaced <span class="count" id="unplacedcount"></span></h3>
+        <p class="muted small">Records we could not put on the plan. Flagged, not guessed.</p>
+        <ul id="unplaced" class="flaglist"></ul>
+      </div>
+    </aside>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

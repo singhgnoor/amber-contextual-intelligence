@@ -1,0 +1,22 @@
+[
+  {
+    "id": "BOQ E-4.2",
+    "title": "Distribution boards",
+    "text": "Main distribution board shall be 8-way with a 63 A main switch.",
+    "applies_to": { "tags": ["DB-1"], "categories": [] },
+    "requirements": [
+      { "attribute": "ways", "op": "gte", "value": 8, "unit": "ways", "scope": "product" },
+      { "attribute": "main_A", "op": "eq", "value": 63, "unit": "A", "scope": "product" }
+    ]
+  },
+  {
+    "id": "BOQ P-2.1",
+    "title": "Water heaters",
+    "text": "Bathroom storage water heaters shall be of 25 litre capacity or more, mounted at least 1.8 m above floor level.",
+    "applies_to": { "tags": [], "categories": ["water_heater"] },
+    "requirements": [
+      { "attribute": "capacity_L", "op": "gte", "value": 25, "unit": "L", "scope": "product" },
+      { "attribute": "mount_height_m", "op": "gte", "value": 1.8, "unit": "m", "scope": "installation" }
+    ]
+  }
+]

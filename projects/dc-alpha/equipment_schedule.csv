@@ -1,0 +1,14 @@
+tag,description,category,zone_id,x_m,y_m,drawing_ref
+SB-1,Main switchboard 480 V,switchboard,Z-ELEC-L3,4.0,30.0,E-301 rev B
+SB-2,Distribution switchboard 480 V,switchboard,Z-ELEC-L3,11.0,30.0,E-301 rev B
+UPS-1,UPS module,ups,Z-UPS-L3,19.5,33.0,E-302 rev A
+UPS-2,UPS module,ups,Z-UPS-L3,24.5,33.0,E-302 rev A
+BAT-1,Battery string for UPS-1 and UPS-2,battery,Z-BATT-L3,38.0,33.0,E-302 rev A
+CH-1,Air-cooled chiller,chiller,Z-MECH-L3,49.0,33.0,M-301 rev B
+CH-2,Air-cooled chiller,chiller,Z-MECH-L3,55.0,33.0,M-301 rev B
+CRAH-A1,Computer room air handler,crah,Z-DH-A,3.0,4.0,M-302 rev A
+CRAH-A2,Computer room air handler,crah,Z-DH-A,3.0,18.0,M-302 rev A
+CRAH-B1,Computer room air handler,crah,Z-DH-B,61.0,4.0,M-302 rev A
+PDU-A1,Power distribution unit,pdu,Z-DH-A,14.0,11.0,E-303 rev A
+PDU-B1,Power distribution unit,pdu,Z-DH-B,46.0,11.0,E-303 rev A
+GEN-1,Standby generator 2 MW,generator,Z-GEN-YARD,0,0,E-001 rev A

@@ -1,0 +1,16 @@
+[
+  { "id": "R-LIVING", "name": "Living + Dining", "kind": "room", "marker_id": "QR-GF-1", "drawing_ref": "GF-PLAN-01 rev 2",
+    "polygon": [[0, 0], [7, 0], [7, 5], [4.5, 5], [4.5, 9], [0, 9]] },
+  { "id": "R-KITCHEN", "name": "Kitchen", "kind": "room", "marker_id": "QR-GF-2", "drawing_ref": "GF-PLAN-01 rev 2",
+    "polygon": [[7, 0], [12, 0], [12, 5], [7, 5]] },
+  { "id": "R-BED1", "name": "Bedroom 1", "kind": "room", "marker_id": "QR-GF-3", "drawing_ref": "GF-PLAN-01 rev 2",
+    "polygon": [[0, 9], [6, 9], [6, 15], [0, 15]] },
+  { "id": "R-BATH1", "name": "Bath 1", "kind": "room", "marker_id": "QR-GF-4", "drawing_ref": "GF-PLAN-01 rev 2",
+    "polygon": [[6, 12], [9, 12], [9, 15], [6, 15]] },
+  { "id": "R-STAIR", "name": "Staircase", "kind": "other", "marker_id": null, "drawing_ref": "GF-PLAN-01 rev 2",
+    "polygon": [[4.5, 5], [7, 5], [7, 9], [4.5, 9]] },
+  { "id": "R-UTILITY", "name": "Utility / Wash", "kind": "room", "marker_id": "QR-GF-5", "drawing_ref": "GF-PLAN-01 rev 2",
+    "polygon": [[7, 5], [12, 5], [12, 12], [9, 12], [9, 9], [7, 9]] },
+  { "id": "R-PORCH", "name": "Porch / material drop", "kind": "laydown", "marker_id": "QR-GF-6", "drawing_ref": "GF-PLAN-01 rev 2",
+    "polygon": [[9, 12], [12, 12], [12, 15], [9, 15]] }
+]
