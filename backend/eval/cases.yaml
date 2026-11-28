@@ -1,0 +1,244 @@
+# Labelled eval cases. Written by the team as unseen-style inputs: different phrasings, spoken numbers,
+# aliases, unknown tags, ambiguity, non-decisions and Hinglish. Expected values come from the project
+# records (elements.csv, spec_clauses.json, order_lines.csv), never from model output.
+#
+# Cases with the same `scenario` share one database and run in file order (e.g. a reversal needs the
+# original decision). Every other case gets a fresh database.
+#
+# expect.decisions: each item matches a produced decision by element tag (or order line) + change_kind.
+#   optional: true -> neither missing it nor producing it is an error.
+# expect.no_decisions: true -> any produced decision is a false positive.
+# expect.flags_include / flags_exclude: flag codes.
+# expect.needs_human: whether any produced item should be handed to a person.
+
+- id: C01
+  scenario: walk
+  title: Site walk, move + conduit (seed script 01)
+  input: {kind: script, file: 01-walk-electrical-room.yaml}
+  expect:
+    decisions:
+      - {element: DB-3C, change_kind: move, target_zone: "303"}
+      - {order_line: PO-1085/1, change_kind: quantity, to_value: 20, unit: m}
+    flags_include: [SCHEDULE_ZONE_STALE]
+    flags_exclude: [UNLINKED, VAGUE_DECISION, DECISION_CONFLICTS_SPEC]
+    needs_human: false
+
+- id: C02
+  scenario: walk
+  title: Why is DB-3C here? (after C01)
+  input: {kind: ask, element: DB-3C}
+  expect:
+    explanation_contains: ["Spine Corridor", "DEC-"]
+    source_types: [span, element]
+    needs_human: false
+
+- id: C03
+  scenario: sb2
+  title: SB-2 substitution 50 → 35 kA (seed script 02)
+  input: {kind: script, file: 02-call-sb2-substitution.yaml}
+  expect:
+    decisions:
+      - {element: SB-2, change_kind: substitute, attribute: sccr_kA, to_value: 35, unit: kA, verdict: conflict}
+    flags_include: [DECISION_CONFLICTS_SPEC]
+    needs_human: true
+
+- id: C04
+  scenario: sb2
+  title: Consultant reverses SB-2 (seed script 03)
+  input: {kind: script, file: 03-walk-sb2-reversal.yaml}
+  expect:
+    decisions:
+      - {element: SB-2, change_kind: substitute, attribute: sccr_kA, to_value: 50, unit: kA, verdict: compliant}
+    flags_include: [CONTRADICTORY_DECISIONS]
+    needs_human: true
+
+- id: C05
+  scenario: sb2
+  title: 35 kA nameplate photographed at SB-2
+  input: {kind: photo, file: photos/np-sb2-35ka.jpg, location: {marker_id: QR-L3-304, x_m: 11.2, y_m: 30.4}}
+  expect:
+    observation: {element: SB-2}
+    flags_include: [OBSERVED_SPEC_CONFLICT, WRONG_ITEM_AT_LOCATION]
+    needs_human: true
+
+- id: C06
+  title: Vague instruction (seed script 04)
+  input: {kind: script, file: 04-note-vague.yaml}
+  expect:
+    decisions:
+      - {element: null, change_kind: move, optional: true}
+    flags_include: [VAGUE_DECISION]
+    flags_exclude: [DECISION_CONFLICTS_SPEC]
+    needs_human: true
+
+- id: C07
+  title: Status update, no decision
+  input: {kind: text, location: {zone_code: "304"},
+          text: "Electrical room is swept. Cable tray brackets are up on the north wall. Still waiting on the panel delivery."}
+  expect: {no_decisions: true}
+
+- id: C08
+  title: A question is not a decision
+  input: {kind: text, location: {zone_code: "302"},
+          text: "Should we move CRAH-B2 closer to the wall? Let's ask the consultant tomorrow."}
+  expect:
+    decisions:
+      - {element: CRAH-B2, change_kind: move, optional: true}
+    needs_human_if_any: true
+
+- id: C09
+  title: UPS swap below spec, spoken numbers
+  input: {kind: segments, location: {zone_code: "305"}, segments: [
+    {role: SITE_MANAGER, text: "UPS-2 will be the six hundred kVA unit from the other job, I've okayed it."}]}
+  expect:
+    decisions:
+      - {element: UPS-2, change_kind: substitute, attribute: rated_kVA, to_value: 600, unit: kVA, verdict: conflict}
+    flags_include: [DECISION_CONFLICTS_SPEC]
+    needs_human: true
+
+- id: C10
+  title: Compliant substitution
+  input: {kind: segments, location: {zone_code: "307"}, segments: [
+    {role: MEP_COORDINATOR, text: "For CH-2 we're taking the 1600 kilowatt Coolstream unit instead, same footprint. Agreed with the client."}]}
+  expect:
+    decisions:
+      - {element: CH-2, change_kind: substitute, attribute: cooling_kW, to_value: 1600, unit: kW, verdict: compliant}
+    flags_exclude: [DECISION_CONFLICTS_SPEC]
+    needs_human: false
+
+- id: C11
+  title: No requirement to check against
+  input: {kind: segments, location: {zone_code: "302"}, segments: [
+    {role: SITE_ENGINEER, text: "PDU-B1 gets the 400 amp input version, confirmed with procurement."}]}
+  expect:
+    decisions:
+      - {element: PDU-B1, change_kind: substitute, attribute: rated_current_A, to_value: 400, unit: A, verdict: needs_info}
+    flags_include: [DECISION_NEEDS_INFO]
+    flags_exclude: [DECISION_CONFLICTS_SPEC]
+    needs_human: true
+
+- id: C12
+  title: Unknown tag
+  input: {kind: segments, location: {zone_code: "308"}, segments: [
+    {role: FOREMAN_ELEC, text: "Move DB-9Z out to the loading bay, it's blocking the door."}]}
+  expect:
+    decisions:
+      - {element: null, change_kind: move}
+    flags_include: [UNLINKED]
+    needs_human: true
+
+- id: C13
+  title: Ambiguous reference
+  input: {kind: segments, location: {zone_code: "307"}, segments: [
+    {role: SITE_ENGINEER, text: "The chiller moves two metres east to clear the access path. Decided."}]}
+  expect:
+    decisions:
+      - {element: null, change_kind: move}
+    flags_include: [AMBIGUOUS_REFERENCE]
+    needs_human: true
+
+- id: C14
+  title: Alias + named target room
+  input: {kind: segments, location: {zone_code: "304"}, segments: [
+    {role: SITE_ENGINEER, text: "We'll put the transfer switch in the UPS room instead, the electrical room is too tight. MEP agreed."}]}
+  expect:
+    decisions:
+      - {element: ATS-1, change_kind: move, target_zone: "305"}
+    needs_human: false
+
+- id: C15
+  title: Says 'here' but the element is elsewhere
+  input: {kind: segments, location: {marker_id: QR-L3-301}, segments: [
+    {role: FOREMAN_ELEC, text: "This panel here, DB-3C, comes down by 300 mm so the label is readable. Done, agreed."}]}
+  expect:
+    decisions:
+      - {element: DB-3C, change_kind: move, optional_fields: true}
+    flags_include: [LOCATION_MISMATCH]
+    needs_human: true
+
+- id: C16
+  title: Hinglish voice note
+  input: {kind: segments, location: {marker_id: QR-L3-305}, segments: [
+    {role: SITE_ENGINEER, text: "Yahan wala UPS-1 ko thoda right shift karo, battery room ki taraf. Final hai."}]}
+  expect:
+    decisions:
+      - {element: UPS-1, change_kind: move, optional_fields: true}
+
+- id: C17
+  title: Meeting with several decisions
+  input: {kind: segments, location: {zone_code: "309"}, segments: [
+    {role: SITE_ENGINEER, text: "Three things from the coordination meeting."},
+    {role: SITE_ENGINEER, text: "CRAH-A2 moves one metre north to clear the PDU row."},
+    {role: MEP_COORDINATOR, text: "Add fifteen metres of the 300 mm cable tray for the Hall A run."},
+    {role: SITE_ENGINEER, text: "And PDU-A2 stays exactly where it is."}]}
+  expect:
+    decisions:
+      - {element: CRAH-A2, change_kind: move}
+      - {order_line: PO-1085/2, change_kind: quantity, to_value: 15, unit: m}
+      - {element: PDU-A2, change_kind: other, optional: true}
+    flags_include: [MOVE_POSITION_APPROX]
+
+- id: C18
+  title: Quantity increase, plain wording
+  input: {kind: text, location: {zone_code: "304"}, text: "Order 30 more metres of the EMT 25 mm conduit, the site manager approved it."}
+  expect:
+    decisions:
+      - {order_line: PO-1085/1, change_kind: quantity, to_value: 30, unit: m}
+    needs_human: false
+
+- id: C19
+  title: Quantity cut to a new total
+  input: {kind: text, location: {zone_code: "302"}, text: "Cut the cable tray order back to 45 metres in total, the Hall B run is cancelled. Agreed with procurement."}
+  expect:
+    decisions:
+      - {order_line: PO-1085/2, change_kind: quantity, to_value: 45, unit: m}
+
+- id: C20
+  title: Clearance reduced below spec (mm → m)
+  input: {kind: segments, location: {zone_code: "305"}, segments: [
+    {role: SITE_ENGINEER, text: "The working clearance in front of UPS-1 drops to nine hundred millimetres because of the new column. We're going with it."}]}
+  expect:
+    decisions:
+      - {element: UPS-1, change_kind: requirement, attribute: front_clearance_m, to_value: 900, unit: mm, verdict: conflict, alt_change_kinds: [other, substitute]}
+    flags_include: [DECISION_CONFLICTS_SPEC]
+    needs_human: true
+
+- id: C21
+  title: Spelled-out tag from speech recognition
+  input: {kind: segments, location: {zone_code: "304"}, segments: [
+    {role: SITE_ENGINEER, text: "Move D B three C to the spine corridor, next to the riser door. That's final."}]}
+  expect:
+    decisions:
+      - {element: DB-3C, change_kind: move, target_zone: "303"}
+
+- id: C22
+  title: Wrong CRAH model at its spot
+  input: {kind: photo, file: photos/np-crah-a1-wrong-model.jpg, location: {zone_code: "301", x_m: 2.4, y_m: 4.3}}
+  expect:
+    observation: {element: CRAH-A1}
+    flags_include: [WRONG_ITEM_AT_LOCATION, OBSERVED_SPEC_CONFLICT]
+    needs_human: true
+
+- id: C23
+  title: Correct chiller nameplate
+  input: {kind: photo, file: photos/np-ch1-correct.jpg, location: {marker_id: QR-L3-307, x_m: 50.3, y_m: 33.2}}
+  expect:
+    observation: {element: CH-1}
+    flags_exclude: [WRONG_ITEM_AT_LOCATION, OBSERVED_SPEC_CONFLICT, UNLINKED]
+    needs_human: false
+
+- id: C24
+  title: Short delivery note
+  input: {kind: photo, file: photos/dn-7734-pdu-short.jpg, location: {marker_id: QR-L3-308}}
+  expect:
+    flags_include: [SHORT_DELIVERY]
+    flags_exclude: [OVER_DELIVERY]
+    needs_human: true
+
+- id: C25
+  title: Confirmation that changes nothing
+  input: {kind: text, location: {zone_code: "304"}, text: "SB-1 stays at 50 kA, confirmed with the consultant."}
+  expect:
+    decisions:
+      - {element: SB-1, change_kind: substitute, optional: true, verdict: compliant}
+    flags_exclude: [DECISION_CONFLICTS_SPEC]

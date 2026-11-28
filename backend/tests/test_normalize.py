@@ -55,3 +55,14 @@ def test_units():
 
 def test_simplify_text():
     assert simplify_text("We'll take the 35 kA switchboard!") == "we ll take the 35ka switchboard"
+
+
+def test_ground_value_converts_units():
+    from amber_site.grounding import ground_value
+    spans = {"S1": {"text": "The working clearance drops to nine hundred millimetres because of the column."}}
+    g, pv = ground_value("900 mm", {"span_id": "S1", "quote": "drops to nine hundred millimetres"}, spans, "m")
+    assert g.ok and pv.value == 900 and pv.unit == "mm"
+    g, pv = ground_value("0.9 m", {"span_id": "S1", "quote": "drops to nine hundred millimetres"}, spans, "m")
+    assert g.ok and pv.unit == "mm"
+    g, _ = ground_value("800 mm", {"span_id": "S1", "quote": "drops to nine hundred millimetres"}, spans, "m")
+    assert not g.ok and "not in the recording" in g.reason

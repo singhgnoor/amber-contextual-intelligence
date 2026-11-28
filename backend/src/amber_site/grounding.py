@@ -13,7 +13,9 @@ from typing import Any
 
 from rapidfuzz import fuzz
 
-from .normalize import compare_codes, norm_code, parse_value, parse_values, simplify_text, values_equal, words_to_numbers
+from .normalize import (ParsedValue, compare_codes, norm_code, parse_value, parse_values, simplify_text, values_equal,
+                        words_to_numbers)
+from .vocab import convert
 
 QUOTE_MIN = 90.0
 
@@ -64,22 +66,25 @@ def ground_value(value_text: str | None, evidence: dict[str, Any] | None, spans:
         return Grounded(False, g.span_id, g.quote, g.score, "no value"), None
     if not g.ok:
         return g, None
-    claimed = parse_value(value_text, unit, allow_unitless=True)
+    claimed = parse_value(value_text, None)  # the value with its own unit ('900 mm', '35 kA')
     if claimed is None:
         return Grounded(False, g.span_id, g.quote, g.score, "value could not be parsed"), None
+    if claimed.unit is None and unit:
+        claimed = ParsedValue(claimed.value, unit, claimed.raw)
     # The number must be in the real transcript text, not just in the model's quote: a fuzzy quote match
-    # would accept '35 kA' against a recording that says '25 kA'.
-    want_unit = unit or claimed.unit
-    said = [v for v in parse_values(spans[g.span_id]["text"]) if want_unit is None or v.unit in (want_unit, None)]
-    hit = next((v for v in said if values_equal(v.value, claimed.value) and (v.unit == want_unit or want_unit is None)), None)
+    # would accept '35 kA' against a recording that says '25 kA'. Units may differ but must convert.
+    said = parse_values(spans[g.span_id]["text"])
+    hit = None
+    for v in sorted(said, key=lambda v: v.unit != claimed.unit):
+        vu = v.unit or claimed.unit
+        conv = convert(v.value, vu, claimed.unit)
+        if conv is not None and values_equal(conv, claimed.value):
+            hit = ParsedValue(v.value, vu, v.raw)
+            break
     if hit is None:
-        hit = next((v for v in said if values_equal(v.value, claimed.value) and v.unit is None), None)
-        if hit is not None:
-            hit = type(hit)(hit.value, want_unit, hit.raw)
-    if hit is None:
-        heard = ", ".join(v.raw for v in said) or "no matching number"
+        heard = ", ".join(v.raw for v in said) or "no number"
         return Grounded(False, g.span_id, g.quote, g.score,
-                        f"value {claimed.value:g} {want_unit or ''} is not in the recording (it says: {heard})"), None
+                        f"value {claimed.value:g} {claimed.unit or ''} is not in the recording (it says: {heard})"), None
     return g, hit
 
 
