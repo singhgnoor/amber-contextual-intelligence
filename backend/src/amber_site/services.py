@@ -28,6 +28,7 @@ from .seed import seed_all, seed_captures
 MISMATCH_CODES = {"WRONG_ITEM_AT_LOCATION", "DECISION_CONFLICTS_SPEC", "OBSERVED_SPEC_CONFLICT", "CONTRADICTORY_DECISIONS",
                   "LOCATION_MISMATCH", "SHORT_DELIVERY", "OVER_DELIVERY", "UNMATCHED_DELIVERY_LINE"}
 SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
+OP_SYMBOL = {"gte": "≥", "lte": "≤", "eq": "=", "in": "in"}
 
 
 class ServiceError(ValueError):
@@ -419,10 +420,10 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
               "resolved_by": how, "position": {"current": {"x": pos["x"], "y": pos["y"], "zone": here_zone},
                                               "drawn": {"x": el["x"], "y": el["y"], "zone": drawn_zone},
                                               "moved_by": pos["moved_by"]},
-              "explanation": explanation, "answer": answer,
+              "explanation": explanation, "explanation_lines": lines, "answer": answer,
               "timeline": [{"id": d["id"], "at": d["observed_at"], "status": d["status"], "summary": d["summary"],
                             "confidence": d["confidence"]} for d in decisions],
-              "requirements": [{"clause": r["locator"], "rule": f"{r['attribute']} {r['op']} {r['value']} {r['unit'] or ''}".strip(),
+              "requirements": [{"clause": r["locator"], "rule": f"{r['attribute']} {OP_SYMBOL.get(r['op'], r['op'])} {r['value']} {r['unit'] or ''}".strip(),
                                 "scope": r["scope"]} for r in reqs],
               "orders": [{"po": o["po_number"], "line": o["line_no"], "model_no": o["model_no"], "promised": o["promised_date"]}
                          for o in orders],

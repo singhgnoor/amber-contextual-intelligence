@@ -1,0 +1,114 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { api } from "./api.js";
+import PlanMap from "./components/PlanMap.jsx";
+import WhyPanel from "./components/WhyPanel.jsx";
+import FlagsPanel from "./components/FlagsPanel.jsx";
+import ApprovalsPanel from "./components/ApprovalsPanel.jsx";
+import CapturePanel from "./components/CapturePanel.jsx";
+import CostPanel from "./components/CostPanel.jsx";
+
+function inside([x, y], poly) {
+  let ok = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ok = !ok;
+  }
+  return ok;
+}
+
+const PROJECT = new URLSearchParams(location.search).get("project") || "alpha-l3";
+
+export default function App() {
+  const [health, setHealth] = useState(null);
+  const [map, setMap] = useState(null);
+  const [flags, setFlags] = useState([]);
+  const [actions, setActions] = useState([]);
+  const [tab, setTab] = useState("why");
+  const [target, setTarget] = useState(null);
+  const [pickMode, setPickMode] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const [version, setVersion] = useState(0);
+  const [err, setErr] = useState(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [m, f, a] = await Promise.all([api.map(PROJECT), api.flags(PROJECT), api.actions(PROJECT)]);
+      setMap(m.result); setFlags(f.result.flags); setActions(a.result.actions); setVersion((v) => v + 1); setErr(null);
+    } catch (e) { setErr(e.message); }
+  }, []);
+
+  useEffect(() => { api.health().then(setHealth).catch(() => {}); refresh(); }, [refresh]);
+
+  const elementsById = useMemo(() => Object.fromEntries((map?.elements || []).map((e) => [e.id, e])), [map]);
+  const [selectedZone, setSelectedZone] = useState(null);
+
+  const onElement = (e) => { if (pickMode) return; setSelectedZone(null); setTarget({ element: e.tag }); setTab("why"); };
+  const onPoint = (pt) => {
+    if (pickMode) { setPicked(pt); setPickMode(false); return; }
+    setTarget({ x: +pt[0].toFixed(2), y: +pt[1].toFixed(2) }); setTab("why");
+    const z = map.zones.find((zz) => inside(pt, zz.polygon));
+    setSelectedZone(z ? z.id : null);
+  };
+  const onFlag = (f) => {
+    if (f.element_id && elementsById[f.element_id]) setTarget({ element: elementsById[f.element_id].tag });
+    else if (f.subject_x != null) setTarget({ x: f.subject_x, y: f.subject_y });
+    setTab("why");
+  };
+
+  if (err && !map) return <div className="empty"><p className="err">Can't reach the API: {err}</p><p>Start it with <code>uv run amber-site serve</code>.</p></div>;
+  if (!map) return <div className="empty"><p>Loading the site…</p></div>;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden>
+            <svg width="16" height="16" viewBox="0 0 32 32"><path d="M16 4c-5 0-9 3.9-9 8.7C7 19.5 16 28 16 28s9-8.5 9-15.3C25 7.9 21 4 16 4zm0 12a3.3 3.3 0 110-6.6 3.3 3.3 0 010 6.6z" fill="#fff" /></svg>
+          </span>
+          <span>Site Memory<small>{map.project.name}{map.project.synthetic ? " · synthetic data" : ""}</small></span>
+        </div>
+        <span className="spacer" />
+        <span className={`stat ${map.counts.critical ? "crit" : ""}`}><b>{map.counts.critical}</b> critical</span>
+        <span className="stat warn hide-sm"><b>{map.counts.open_flags}</b> open flags</span>
+        <span className="stat"><b>{map.counts.pending_actions}</b> awaiting approval</span>
+        {health && <span className="mode" title={JSON.stringify(health.models)}>models: {health.llm_mode}{health.llm_available ? "" : " (offline)"}</span>}
+      </header>
+      <div className="main">
+        <div className="mapwrap">
+          <PlanMap data={map} selectedTag={target?.element} selectedZone={selectedZone} picked={picked} pickMode={pickMode}
+                   onElement={onElement} onPoint={onPoint} />
+          {pickMode && <div className="hint">Tap where the capture was taken</div>}
+          <div className="legend">
+            <span><i className="dot" style={{ background: "var(--drawn)" }} /> as drawn</span>
+            <span><i className="dot" style={{ background: "var(--info)" }} /> decision recorded</span>
+            <span><i className="dot" style={{ background: "var(--warn)" }} /> needs review</span>
+            <span><i className="dot" style={{ background: "var(--crit)" }} /> conflict</span>
+            <span><i className="dot hollow" /> drawn position (moved)</span>
+          </div>
+          {map.unplaced.length > 0 && (
+            <div className="tray"><b>Unplaced ({map.unplaced.length})</b>
+              {map.unplaced.slice(0, 4).map((p) => <div key={p.id} className="sub">{p.id}: {p.summary}</div>)}
+            </div>
+          )}
+        </div>
+        <aside className="panel">
+          <nav className="tabs" role="tablist">
+            {[["why", "Why?"], ["flags", "Flags", flags.length], ["approvals", "Approvals", actions.length], ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
+              <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+                {label}{n ? <span className="count">{n}</span> : null}
+              </button>
+            ))}
+          </nav>
+          <div className="panel-body">
+            {tab === "why" && <WhyPanel project={PROJECT} target={target} version={version} />}
+            {tab === "flags" && <FlagsPanel flags={flags} elementsById={elementsById} onFocus={onFlag} />}
+            {tab === "approvals" && <ApprovalsPanel actions={actions} onChanged={refresh} />}
+            {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={picked} pickMode={pickMode}
+                                                setPickMode={setPickMode} onDone={refresh} />}
+            {tab === "cost" && <CostPanel project={PROJECT} version={version} />}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
