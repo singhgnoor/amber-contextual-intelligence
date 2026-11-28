@@ -9,6 +9,21 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
+def _load_dotenv(path: Path) -> None:
+    """Read KEY=VALUE lines from backend/.env without overriding variables already set."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
+
+
+_load_dotenv(BACKEND_DIR / ".env")
+
+
 def _path(env: str, default: Path) -> Path:
     return Path(os.environ.get(env, default)).expanduser().resolve()
 
