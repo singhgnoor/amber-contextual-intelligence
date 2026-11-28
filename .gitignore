@@ -1,5 +1,6 @@
 venv/
 .venv/
+.idea/
 data/
 **/results/*.jsonl
 **/results/*.csv
@@ -9,3 +10,5 @@ __pycache__/
 .pytest_cache/
 .coverage
 .cache/
+
+*.env

@@ -2,3 +2,29 @@ Contextual Intelligence for Amber, AI in the field of Construction
 
 
 Deadline for Submission - 11:00 PM 6th Dec 2026
+
+
+The product in one line
+
+```Every site decision is pinned to the spot where it was made, and linked to the drawing and the order it changes. So the next person who stands there knows why. ```
+
+The story to tell, from your house: someone decides something verbally on site. "Move the board 2 ft left, the window shifted, owner's okay with it." Nobody updates the drawing. Three weeks later the next trade arrives, follows the drawing, and there's a clash. Or someone drills into a pipe that was run differently and then plastered over. The knowledge existed. It just wasn't tied to the place. someone standing there is to know why this decision was made, and more importantly what decision was made! [This is our USP]
+
+What makes us different, said honestly: apps that pin photos to a floor plan already exist (OpenSpace, Procore photos and similar). Don't pitch "photos on a plan." Our edge has three parts:
+
+
+The contextual intelligence any site engineering AI should have - inspired from real pain points!
+We capture the decision and the reason, not just the image.
+We link it to Amber's world: order lines, drawing elements, the schedule. [plugs right into amber's heart]
+We expose it as an MCP tool, so Amber can ask "what changed at this spot?" itself.
+
+
+CORE LOOP (keep it this tight)
+CAPTURE  →  UNDERSTAND  →  LINK  →  PIN  →  ASK / ACT
+Capture (phone browser). Stand somewhere, tap your spot on the plan, record a voice note and/or take a photo. Also: upload a meeting or call recording that has several decisions in it.
+Understand. Transcribe the audio and pull out a structured decision: what changed, from → to, reason, who decided (a role, not a name), and which element it affects. For photos, read nameplates, labels and delivery notes.
+Link. Match the decision to drawing elements (e.g. "DB-2"), order lines and schedule tasks. If nothing matches, it's marked unlinked. Never guess.
+Pin. The decision or flag shows up on the 2D plan, colour-coded: confirmed, conflicts with drawing, needs review, unlinked.
+Ask and act. Tap a spot or ask "why is this DB box here?" and get an answer with sources (the recording timestamp, order line, drawing sheet) and a confidence score. Where needed, draft a next action for a person to approve: "Drawing E-101 needs a revision", "Conduit order line 14 needs +2 m".
+
+A clever touch: location from language. When a meeting recording says "the panel in room 104", we already know where room 104 is on the plan, so the decision pins itself. Anything we can't place goes into an "unplaced" tray for a person to drag onto the map.

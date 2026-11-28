@@ -1,0 +1,158 @@
+First, what the rules mean for us
+
+Timeline: The hackathon runs Nov 30 to Dec 6, 2026, and Round 1 submissions are due Sunday, December 6. That gives us 7 build days, plus today and tomorrow to plan. Check two things on the rules page: what time zone the deadline uses, and whether you can start coding before Nov 30. Planning and making sample data before then should be fine either way.
+
+Track 2 has no fixed problem. Teams have to study how a job site runs, find moments where people decide without the context they need, and choose a problem. The page notes the best entries may be ideas Kaya hasn't considered. Your idea of a map that answers "why is this here?" fits this exactly.
+devpost
+
+Track 2's own rules. These have to be built into the design from day one:
+
+No tracking or recording real people. Use synthetic voices, device IDs and driver IDs. Show the source of every answer (order line, drawing, record, or moment in a recording). When something can't be matched, flag it rather than guess.
+devpost
+
+Rules for every entry. These are the ones teams forget:
+
+Structured output like JSON, callable by another agent as an MCP server, sources for every answer, a confidence score with handoff to a human when unsure, no made-up content, easy setup with a README, and named AI models with rough cost and speed per run.
+devpost
+
+Judging: accuracy on realistic examples, customer value (would a procurement manager or superintendent use it tomorrow?), trustworthiness (cited sources, sensible confidence, nothing invented), and build quality (easy to run, cost and speed per run, code quality). No weights are given.
+devpost
+
+What to submit: a repo with a README, a demo video of up to 5 minutes solving a realistic example start to finish, an 8–10 slide pitch deck, and names and colleges for everyone.
+devpost
+
+No data is provided. There are no Kaya datasets, so teams use public sources or sample data they make, and must cite and explain it. Making a believable sample project is a real piece of work. It needs an owner.
+devpost
+
+Phone camera is enough. A phone camera is enough, and you can use a sample project you put together (orders, delivery records, schedule, drawings or site plan, photos, recordings).
+devpost
+
+1. The product in one line
+
+Every site decision is pinned to the spot where it was made, and linked to the drawing and the order it changes. So the next person who stands there knows why.
+
+The story to tell, from your house: someone decides something verbally on site. "Move the board 2 ft left, the window shifted, owner's okay with it." Nobody updates the drawing. Three weeks later the next trade arrives, follows the drawing, and there's a clash. Or someone drills into a pipe that was run differently and then plastered over. The knowledge existed. It just wasn't tied to the place.
+
+What makes us different, said honestly: apps that pin photos to a floor plan already exist (OpenSpace, Procore photos and similar). Don't pitch "photos on a plan." Our edge has three parts:
+
+We capture the decision and the reason, not just the image.
+We link it to Amber's world: order lines, drawing elements, the schedule.
+We expose it as an MCP tool, so Amber can ask "what changed at this spot?" itself.
+
+
+2. The core loop (keep it this tight)
+CAPTURE  →  UNDERSTAND  →  LINK  →  PIN  →  ASK / ACT
+Capture (phone browser). Stand somewhere, tap your spot on the plan, record a voice note and/or take a photo. Also: upload a meeting or call recording that has several decisions in it.
+Understand. Transcribe the audio and pull out a structured decision: what changed, from → to, reason, who decided (a role, not a name), and which element it affects. For photos, read nameplates, labels and delivery notes.
+Link. Match the decision to drawing elements (e.g. "DB-2"), order lines and schedule tasks. If nothing matches, it's marked unlinked. Never guess.
+Pin. The decision or flag shows up on the 2D plan, colour-coded: confirmed, conflicts with drawing, needs review, unlinked.
+Ask and act. Tap a spot or ask "why is this DB box here?" and get an answer with sources (the recording timestamp, order line, drawing sheet) and a confidence score. Where needed, draft a next action for a person to approve: "Drawing E-101 needs a revision", "Conduit order line 14 needs +2 m".
+
+A clever touch: location from language. When a meeting recording says "the panel in room 104", we already know where room 104 is on the plan, so the decision pins itself. Anything we can't place goes into an "unplaced" tray for a person to drag onto the map.
+
+3. Five or six scenarios. These are the product spec.
+
+Write these before any code. They become the demo, the test set and the video script all at once.
+
+Verbal move. A board is moved on a site walk. Weeks later someone asks "why is this here?" and gets the answer with the voice-note timestamp.
+Right thing, right place. A photo of a unit's nameplate doesn't match the model the drawing schedule calls for at that spot. It gets flagged, with the photo and the schedule row cited.
+Short delivery. A photo of the delivery note is checked against the order lines. Two items are short.
+Too vague. "Shift that thing a bit." We ask for clarification instead of guessing. This shows off the "flag, don't guess" rule.
+Conflict. A meeting said X, a later site walk said Y, at the same spot. Both are shown, and a person decides.
+Next action. A decision changes a quantity, so we draft an order change for approval.
+4. Architecture
+
+Frontend. React (Vite or Next.js) as a phone-friendly web app (PWA). No native app: no time for it. The plan viewer is Leaflet in CRS.Simple mode with the plan image as the base layer. That gives you zoom, pan, pins and room outlines almost for free. The capture screen uses the browser's camera and mic.
+
+Backend. Python + FastAPI. SQLite for data (Postgres is overkill for this), files on disk, and a small vector index (sqlite-vec or Chroma) for search over transcripts and records.
+
+AI pipeline (LangGraph, which you already know). One step per node: transcribe → extract decision → resolve location → link records → validate → score confidence → pin.
+
+Speech-to-text: Whisper (API, or faster-whisper running locally).
+Extraction and Q&A: an LLM with forced structured (JSON schema) output.
+Photos: a vision-capable model for nameplates and delivery notes.
+Pick the providers based on whichever credits the team actually has. The rules make us name each model and its cost, so log tokens on every call from day 1.
+
+MCP server (required). Use the Python MCP SDK (FastMCP) to expose:
+
+log_site_observation(audio?, photo?, location)
+ask_why(location | element_id)
+check_spot(location), which returns mismatches
+list_open_flags(zone?)
+
+Every tool returns JSON with sources[], confidence and needs_human. In the video, show Claude Desktop or a small "Amber" client calling these tools. That's direct proof for "callable by another agent."
+
+Data model. This is the backbone, so it's worth agreeing on together:
+
+Plan (sheet, floor, image, scale) and Zone (room outline on the plan)
+Element (from the drawing: DB-2, its position, spec reference)
+OrderLine, Delivery, ScheduleTask
+Evidence (audio with timestamped segments, photo, transcript)
+Decision (what / from / to / reason / role / time / location / linked IDs / status)
+Flag (type, severity, suggested action)
+Pin (a location linked to a decision, flag or piece of evidence)
+Every derived row carries sources and confidence. That one rule covers half the trust criterion.
+
+Confidence that's actually sensible. Don't just trust the LLM's own number. Combine:
+
+how well IDs and model numbers match (exact vs fuzzy, after cleaning up OCR mix-ups like 0/O and 8/B)
+how similar the retrieved records are
+whether all required fields were filled in
+whether two extraction passes agree
+
+Below a threshold, set needs_human = true. Unreadable nameplate? Say "retake photo." Never fill in a model number.
+
+Location without tracking people. For the main version, the user taps the plan. Stretch goal: printed QR stickers per room ("scan the door tag → you're in room 104"), which is cheap and covers the hardware-plus-software angle. Your visual localization from the campus digital twin is tempting, but it's a trap for a 7-day build. Save it for Round 2.
+
+5. The sample project (the hidden half of the work)
+Building: I'd suggest one floor of something like Kaya's customers build (a small clinic, or a data hall / electrical room) rather than a house. Judges will think "superintendent." Your house is where the insights and the story come from. This is the first decision we should make together.
+Plan: draw your own simple floor plan (draw.io or Figma) or use a properly licensed public one, plus an equipment schedule for it.
+Records: 40–60 order lines, delivery records and a schedule, as CSV. The scenarios need deliberate mismatches built in.
+Audio: script the site walks and meetings, then generate them with text-to-speech. Synthetic voices are required anyway.
+Photos: real nameplates, panels, AC units and pipe runs around campus or from your house build, with no people in frame. A few handwritten-style delivery notes.
+Test set: 25–30 labelled captures with the expected decision, links and flags. Run them and put the numbers in the README and deck, e.g. "link accuracy 27/30, 0 invented model numbers, 100% of unmatched cases flagged." Accuracy is criterion #1, and almost nobody shows real numbers.
+6. Who does what (for 3–4 people)
+A, Map & capture UI: React, Leaflet, phone capture, approval screens.
+B, AI pipeline (probably you): extraction, linking, Q&A, confidence, LangGraph.
+C, Backend & MCP: schema, FastAPI, MCP server, one-command setup (docker compose up or uv run), cost and speed logging.
+D, Data & story: sample project, scenario scripts, TTS, photos, test set, then the video and deck.
+
+With 3 people, split C between A and B. Don't drop D. Teams that skip it end up with a good engine and nothing convincing to run it on.
+
+7. Day-by-day
+When	Goal
+Today–Sun (Nov 28–29)	Lock the problem, the 6 scenarios, the data model and the roles. Start the sample data (no code needed). Sort out API keys. Check the deadline time zone and any rules on prior work.
+Day 1 (Nov 30)	Repo, FastAPI, SQLite schema, the plan on screen with pins loaded from sample data. Plan, schedule and orders finished.
+Day 2 (Dec 1)	Capture pipeline working end to end: audio + location → transcript → structured decision → pin. TTS audio generated.
+Day 3 (Dec 2)	Linking engine, flags, photo checks (nameplate vs schedule, delivery note vs order lines).
+Day 4 (Dec 3)	"Why is this here?" Q&A with sources, confidence scoring, MCP server working.
+Day 5 (Dec 4)	Next-action drafts and approval, test-set numbers, UI polish. Stop adding features at end of day.
+Day 6 (Dec 5)	Bug fixes, README, cost and speed figures, record the video, build the deck.
+Day 7 (Dec 6)	Buffer. Submit hours early, not at 11:58.
+8. Video and deck
+
+Video (≤5 min), one continuous story:
+
+Hook: the clash, told from your house build (30 s).
+A site walk: capture a decision (60 s).
+Weeks later, at the same spot: "why is this here?", answered with sources (60 s).
+A nameplate mismatch and a short delivery, both flagged (60 s).
+Amber calling our MCP tool (30 s).
+Trust and numbers: test results, cost per capture, speed (30 s).
+
+Deck (9 slides): Problem → Insight (decisions are tied to places) → Product → How it works → Trust (sources, flags, confidence) → Accuracy numbers → Amber integration → Cost and speed → Round 2 roadmap.
+
+9. Risks to manage
+Scope creep. 3D is already ruled out. Next most tempting: live voice, visual localization, too many record types. Say no until Day 5 is done.
+Sample data taking longer than expected. Start it this weekend.
+Bad OCR or audio. Clean up the text, show the raw reading, and flag it. That's a trust feature, not a failure.
+Live demo failing. The video is the real submission. Also host a demo link if possible.
+Round 2 asks finalists to refine closer to how Amber works. Building it as MCP-first already sets us up for that.
+
+Things to decide together before anyone writes code:
+
+Demo building: clinic or data hall (my pick), or your house?
+How many people are on the team, and who's strongest at frontend?
+Which model providers do we have credits for?
+Location: tap-on-plan only, or tap plus QR stickers?
+A name. Some starters: WhyMap, SiteLore, Pinpoint.
