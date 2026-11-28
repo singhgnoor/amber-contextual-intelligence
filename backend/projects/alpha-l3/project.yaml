@@ -1,0 +1,13 @@
+id: alpha-l3
+name: Project Alpha, Data Hall Level 3
+synthetic: true
+note: >
+  Every vendor, manufacturer, model number, tag, date and spoken line in this folder is invented
+  for this sample. See PROVENANCE.md.
+plan:
+  id: A-301
+  sheet: A-301
+  revision: C
+  level: L3
+  width_m: 72
+  height_m: 40

@@ -1,0 +1,10 @@
+client_capture_id: seed-02-call-sb2
+title: Phone call, SB-2 delivery slip
+captured_at: "2026-12-09T16:40:00+05:30"
+device_id: DEV-PHN-03
+location: {zone_code: "309"}
+segments:
+  - {role: PROCUREMENT_LEAD, text: "Voltline just told us SB-2 is slipping by about three weeks."}
+  - {role: SITE_MANAGER, text: "We can't lose the energisation date."}
+  - {role: SITE_MANAGER, text: "We'll take the 35 kA switchboard they have in stock for SB-2 instead of the 50 kA one."}
+  - {role: PROCUREMENT_LEAD, text: "Okay, I'll ask them to ship the 35 kA unit next week."}

@@ -1,0 +1,30 @@
+[
+  {"locator": "26 24 13 §2.3.C", "title": "Switchboards: ratings",
+   "text": "Switchboards shall have a short-circuit current rating of not less than 50 kA symmetrical at 480 V.",
+   "requirements": [
+     {"applies_types": ["switchboard"], "attribute": "sccr_kA", "op": "gte", "value": 50, "unit": "kA", "scope": "product"},
+     {"applies_types": ["switchboard"], "attribute": "voltage_V", "op": "eq", "value": 480, "unit": "V", "scope": "product"}]},
+  {"locator": "26 24 16 §2.2.B", "title": "Panelboards: ratings",
+   "text": "Panelboards shall be fully rated with a short-circuit current rating of not less than 22 kA symmetrical.",
+   "requirements": [
+     {"applies_types": ["panelboard"], "attribute": "sccr_kA", "op": "gte", "value": 22, "unit": "kA", "scope": "product"}]},
+  {"locator": "26 05 00 §3.4.D", "title": "Working space",
+   "text": "Provide a clear working space of not less than 1.2 m in front of all switchboards, panelboards and UPS modules.",
+   "requirements": [
+     {"applies_types": ["switchboard", "panelboard", "ups"], "attribute": "front_clearance_m", "op": "gte", "value": 1.2, "unit": "m", "scope": "installation"}]},
+  {"locator": "26 33 53 §2.1.A", "title": "Static UPS: capacity",
+   "text": "Each UPS module shall have a rated output of not less than 750 kVA.",
+   "requirements": [
+     {"applies_types": ["ups"], "attribute": "rated_kVA", "op": "gte", "value": 750, "unit": "kVA", "scope": "product"}]},
+  {"locator": "23 64 26 §2.2.B", "title": "Air-cooled chillers: capacity",
+   "text": "Each chiller shall provide not less than 1400 kW of cooling at design conditions.",
+   "requirements": [
+     {"applies_types": ["chiller"], "attribute": "cooling_kW", "op": "gte", "value": 1400, "unit": "kW", "scope": "product"}]},
+  {"locator": "23 81 23 §2.4.A", "title": "Computer room air handlers",
+   "text": "CRAH units shall deliver not less than 150 kW of sensible cooling.",
+   "requirements": [
+     {"applies_types": ["crah"], "attribute": "cooling_kW", "op": "gte", "value": 150, "unit": "kW", "scope": "product"}]},
+  {"locator": "26 05 19 §2.1.A", "title": "Low-voltage conductors",
+   "text": "Conductors shall be copper with type XHHW-2 insulation. Aluminium conductors are not permitted.",
+   "requirements": []}
+]

@@ -1,0 +1,7 @@
+client_capture_id: seed-04-note-vague
+title: Voice note, Data Hall A
+captured_at: "2026-12-15T11:20:00+05:30"
+device_id: DEV-PHN-05
+location: {zone_code: "301", x_m: 14.0, y_m: 9.0}
+segments:
+  - {role: FOREMAN_ELEC, text: "Shift that thing a bit to the left, it's in the way of the aisle."}

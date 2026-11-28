@@ -1,0 +1,50 @@
+"""Settings from environment variables. Nothing here needs editing for the demo."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+def _path(env: str, default: Path) -> Path:
+    return Path(os.environ.get(env, default)).expanduser().resolve()
+
+
+@dataclass(frozen=True)
+class Settings:
+    var_dir: Path = field(default_factory=lambda: _path("AMBER_VAR_DIR", BACKEND_DIR / "var"))
+    projects_dir: Path = field(default_factory=lambda: _path("AMBER_PROJECTS_DIR", BACKEND_DIR / "projects"))
+    db_path: Path | None = field(default_factory=lambda: _path("DB_PATH", BACKEND_DIR / "var" / "app.db") if os.environ.get("DB_PATH") else None)
+    # LLM provider: "openai" (live), "replay" (recorded responses only, no key needed), "off" (no model calls).
+    llm_mode: str = field(default_factory=lambda: os.environ.get("AMBER_LLM_MODE", "openai" if os.environ.get("OPENAI_API_KEY") else "replay"))
+    model_extract: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_EXTRACT", "gpt-4.1-mini"))
+    model_vision: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_VISION", "gpt-4.1-mini"))
+    model_answer: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_ANSWER", "gpt-4.1-mini"))
+    model_transcribe: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_TRANSCRIBE", "whisper-1"))
+    model_embed: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_EMBED", "text-embedding-3-small"))
+    default_project: str = field(default_factory=lambda: os.environ.get("AMBER_PROJECT", "alpha-l3"))
+    confirm_threshold: float = 0.85
+    review_threshold: float = 0.60
+
+    @property
+    def app_db(self) -> Path:
+        return self.db_path or self.var_dir / "app.db"
+
+    @property
+    def checkpoint_db(self) -> Path:
+        return self.var_dir / "checkpoints.db"
+
+    @property
+    def media_dir(self) -> Path:
+        return self.var_dir / "media"
+
+    @property
+    def replay_dir(self) -> Path:
+        return _path("AMBER_REPLAY_DIR", BACKEND_DIR / "replay")
+
+
+def get_settings() -> Settings:
+    return Settings()

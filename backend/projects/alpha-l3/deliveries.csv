@@ -1,0 +1,5 @@
+note_no,po_number,line_no,model_no,description,qty_received,unit,received_at
+DN-7701,PO-1070,1,BL-CR160,CRAH 160 kW,1,ea,2027-01-05
+DN-7701,PO-1070,2,BL-CR160,CRAH 160 kW,1,ea,2027-01-05
+DN-7690,PO-1085,1,EMT-25,EMT conduit 25 mm,120,m,2026-12-18
+DN-7690,PO-1085,2,CT-300,Cable tray 300 mm,60,m,2026-12-18
