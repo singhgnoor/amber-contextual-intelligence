@@ -13,7 +13,7 @@ from typing import Any
 
 from rapidfuzz import fuzz
 
-from .normalize import compare_codes, norm_code, parse_value, simplify_text, values_equal
+from .normalize import compare_codes, norm_code, parse_value, parse_values, simplify_text, values_equal, words_to_numbers
 
 QUOTE_MIN = 90.0
 
@@ -65,13 +65,22 @@ def ground_value(value_text: str | None, evidence: dict[str, Any] | None, spans:
     if not g.ok:
         return g, None
     claimed = parse_value(value_text, unit, allow_unitless=True)
-    in_quote = parse_value(g.quote or "", unit or (claimed.unit if claimed else None), allow_unitless=unit is None)
-    if claimed is None or in_quote is None:
-        return Grounded(False, g.span_id, g.quote, g.score, "value could not be parsed from the quote"), None
-    if not values_equal(claimed.value, in_quote.value):
+    if claimed is None:
+        return Grounded(False, g.span_id, g.quote, g.score, "value could not be parsed"), None
+    # The number must be in the real transcript text, not just in the model's quote: a fuzzy quote match
+    # would accept '35 kA' against a recording that says '25 kA'.
+    want_unit = unit or claimed.unit
+    said = [v for v in parse_values(spans[g.span_id]["text"]) if want_unit is None or v.unit in (want_unit, None)]
+    hit = next((v for v in said if values_equal(v.value, claimed.value) and (v.unit == want_unit or want_unit is None)), None)
+    if hit is None:
+        hit = next((v for v in said if values_equal(v.value, claimed.value) and v.unit is None), None)
+        if hit is not None:
+            hit = type(hit)(hit.value, want_unit, hit.raw)
+    if hit is None:
+        heard = ", ".join(v.raw for v in said) or "no matching number"
         return Grounded(False, g.span_id, g.quote, g.score,
-                        f"value {claimed.value:g} does not match the quote ({in_quote.value:g})"), None
-    return g, in_quote
+                        f"value {claimed.value:g} {want_unit or ''} is not in the recording (it says: {heard})"), None
+    return g, hit
 
 
 def appears_in_reading(value: str, reading: list[dict[str, Any]]) -> tuple[bool, str]:
@@ -91,3 +100,9 @@ def appears_in_reading(value: str, reading: list[dict[str, Any]]) -> tuple[bool,
             if m.method == "ocr":
                 best = "ocr"
     return (best == "ocr"), best
+
+
+def code_in_text(code: str, text: str) -> bool:
+    """A code-like reference ('DB-3C', 'S B two') must literally occur in the source text after cleanup."""
+    c = norm_code(words_to_numbers(code))
+    return bool(c) and c in norm_code(words_to_numbers(text))

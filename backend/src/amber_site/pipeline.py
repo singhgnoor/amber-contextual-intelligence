@@ -27,7 +27,7 @@ from langgraph.graph import END, START, StateGraph
 from . import checks as C
 from .confidence import ScoreInput, method_score, score
 from .db import dumps, next_id, now_iso, one, rows, tx
-from .grounding import appears_in_reading, ground_evidence, ground_value
+from .grounding import appears_in_reading, code_in_text, ground_evidence, ground_value
 from .llm import LLM, LLMUnavailable, current_node, current_run
 from .normalize import norm_code, parse_value, simplify_text
 from .resolve import (element_position, get_element, nearest_elements, resolve_element, resolve_material,
@@ -278,6 +278,10 @@ def ground_decisions(state: State, ctx: Ctx):
                 return False
             filled += 1
             g = ground_evidence(d.get(ev_field), spans)
+            if g.ok and field in {"element_ref", "material_ref"} and re.search(r"\d", d[field]) \
+                    and not code_in_text(d[field], spans[g.span_id]["text"]):
+                cleared.append({"field": field, "value": d.get(field), "why": "code not in the recording"})
+                return False
             if g.ok:
                 grounded += 1
                 cites.append(span_citation(spans[g.span_id], cap, g.quote))
@@ -459,7 +463,8 @@ def ground_photo(state: State, ctx: Ctx):
             return None
         filled += 1
         r = ground_evidence(ev, lines)
-        if r.ok and _value_in_quote(value, r.quote or ""):
+        # the value must be printed in the reading line itself, character for character after cleanup
+        if r.ok and _value_in_quote(value, lines[r.span_id]["text"]):
             grounded += 1
             c = span_citation(lines[r.span_id], cap, r.quote)
             cites.append(c)
@@ -660,7 +665,7 @@ def persist(state: State, ctx: Ctx):
                 for ln in c["lines"]:
                     claims.append({"attribute": "delivery_line", "value": ln.get("model_no") or ln.get("description"),
                                    "qty": ln.get("qty_parsed"), "agreed": ln.get("qty_agreed"),
-                                   "order_line": ln.get("order_line", {}).get("id") if ln.get("order_line") else None,
+                                   "order_lines": [al["order_line"]["id"] for al in ln.get("allocations", [])],
                                    "citation": ln["citations"][0]})
                 summary = {"nameplate": f"Nameplate {c['fields'].get('model_no', {}).get('value', '(model unreadable)')}",
                            "delivery_note": f"Delivery note {c.get('delivery_note_no') or ''} for {c.get('po_number') or 'unknown PO'}"
@@ -676,13 +681,13 @@ def persist(state: State, ctx: Ctx):
                 made["observations"].append(oid)
                 subject_type, subject_id = "observation", oid
                 for ln in c["lines"]:
-                    ol = ln.get("order_line")
-                    if ol and ln.get("qty_received") is not None:
+                    for al in ln.get("allocations", []):
+                        ol = al["order_line"]
                         conn.execute("INSERT OR IGNORE INTO delivery_lines(id, project_id, note_no, po_number, line_no, model_no, "
                                      "description, qty_received, unit, received_at, capture_id, citation) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                                     (f"{pid}:{cap['id']}/{ol['line_no']}", pid, c.get("delivery_note_no") or cap["id"],
+                                     (f"{pid}:{cap['id']}/{ol['po_number']}/{ol['line_no']}", pid, c.get("delivery_note_no") or cap["id"],
                                       ol["po_number"], ol["line_no"], ln.get("model_no"), ln.get("description"),
-                                      ln["qty_received"], ol["unit"], cap["captured_at"], cap["id"], dumps(ln["citations"][0])))
+                                      al["qty"], ol["unit"], cap["captured_at"], cap["id"], dumps(ln["citations"][0])))
             flag_ids = []
             for f in o["flags"]:
                 fid = _insert_flag(conn, pid, f, c, subject_type, subject_id, run_id, sc)

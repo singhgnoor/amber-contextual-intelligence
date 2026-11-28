@@ -345,15 +345,18 @@ def check_nameplate(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
             elsewhere = [h for h in find_codes(conn, cand["project_id"], model["value"], ("model",)) if "/" not in h["ref_id"]]
             target = expected or (candidates_here[0] if len(candidates_here) == 1 else None)
             if elsewhere and (target is None or elsewhere[0]["ref_id"] != target["id"]):
-                belongs = get_element(conn, elsewhere[0]["ref_id"])
+                owners = [get_element(conn, h["ref_id"]) for h in elsewhere]
+                belongs = owners[0]
                 bz = one(conn, "SELECT name, code FROM zones WHERE id = ?", (element_position(conn, belongs)["zone_id"],))
                 out.verdict = "mismatch"
                 here = f" at {target['tag']}" if target else ""
                 out.flag("WRONG_ITEM_AT_LOCATION", "critical",
-                         f"Nameplate model {model['value']}{here} is the unit drawn for {belongs['tag']} in {bz['name']} {bz['code']}.",
+                         f"Nameplate model {model['value']}{here} is the unit drawn for {', '.join(o['tag'] for o in owners)} "
+                         f"in {bz['name']} {bz['code']}.",
                          [*ev, belongs["citation"], *([target["citation"]] if target else [])],
                          f"Don't install here. Move it to {bz['name']} {bz['code']}.", target["id"] if target else belongs["id"])
-                out.action("hold_install", f"Hold: wrong unit{here}", {"observed_model": model["value"], "belongs_to": belongs["tag"]},
+                out.action("hold_install", f"Hold: wrong unit{here}", {"observed_model": model["value"],
+                                                                        "belongs_to": [o["tag"] for o in owners]},
                            ev, "hold_install")
                 out.link("element", belongs["id"], "belongs_to", "exact")
             elif target is not None:
@@ -412,54 +415,84 @@ def check_delivery_note(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outco
                  "Check the PO number with procurement.")
         out.reasons.append("unlinked")
         out.verdict = "needs_info"
+    pool = po_lines or rows(conn, "SELECT * FROM order_lines WHERE project_id = ?", (pid,))
     for line in cand.get("lines", []):
         lev = line.get("citations", ev)
-        match = None
-        for ol in po_lines or rows(conn, "SELECT * FROM order_lines WHERE project_id = ?", (pid,)):
-            if line.get("po_line_ref") and po_lines and str(ol["line_no"]) == str(line["po_line_ref"]).strip():
-                match = (ol, "line_ref", 0.9)
-                break
-            if line.get("model_no"):
+        group, method, score = [], None, 0.0
+        if line.get("po_line_ref") and po_lines:
+            group = [ol for ol in po_lines if str(ol["line_no"]) == str(line["po_line_ref"]).strip()]
+            method, score = "line_ref", 0.9
+        if not group and line.get("model_no"):
+            best = 0.0
+            for ol in pool:
                 m = compare_codes(line["model_no"], ol["model_no"])
-                if m.method in {"exact", "normalized", "ocr"} and (match is None or m.score > match[2]):
-                    match = (ol, m.method, m.score)
-        if match is None:
+                if m.method in {"exact", "normalized", "ocr"}:
+                    if m.score > best + 1e-9:
+                        group, best, method = [ol], m.score, m.method
+                    elif abs(m.score - best) < 1e-9:
+                        group.append(ol)
+            score = best
+        if not group:
             out.flag("UNMATCHED_DELIVERY_LINE", "warning", f"Delivery line '{line.get('description') or line.get('model_no')}' matches no order line.",
                      lev, "Check with the vendor before accepting it.")
             out.verdict = "mismatch"
             continue
-        ol, method, score = match
-        line["order_line"] = ol
-        out.link("order_line", ol["id"], "delivers", method, score)
-        out.citations.append(ol["citation"])
+        if len({ol["po_number"] for ol in group}) > 1:
+            out.flag("AMBIGUOUS_REFERENCE", "warning",
+                     f"Delivery line '{line.get('model_no')}' matches order lines on several POs; not allocated.", lev,
+                     "Ask the driver for the PO number.")
+            out.reasons.append("ambiguous")
+            continue
+        group.sort(key=lambda ol: ol["line_no"])
+        for ol in group:
+            out.link("order_line", ol["id"], "delivers", method, score)
+            out.citations.append(ol["citation"])
         qty = line.get("qty_parsed")
+        refs = ", ".join(str(ol["line_no"]) for ol in group)
+        po_no = group[0]["po_number"]
         if qty is None or not line.get("qty_agreed", True):
-            out.flag("ILLEGIBLE", "warning", f"Quantity for {ol['po_number']} line {ol['line_no']} couldn't be read reliably.", lev,
+            out.flag("ILLEGIBLE", "warning", f"Quantity for {po_no} line(s) {refs} couldn't be read reliably.", lev,
                      "Retake the delivery note photo.")
             out.action("retake_photo", "Retake the delivery note photo", {"unclear": "quantity"}, lev, "retake_photo")
             out.reasons.append("illegible")
             continue
-        q = convert(qty["value"], qty["unit"], ol["unit"]) if qty["unit"] else qty["value"]
-        prev = one(conn, "SELECT COALESCE(SUM(qty_received), 0) AS q FROM delivery_lines WHERE project_id = ? AND po_number = ? "
-                         "AND line_no = ? AND (capture_id IS NULL OR capture_id != ?)",
-                   (pid, ol["po_number"], ol["line_no"], cand["capture_id"]))["q"]
-        outstanding = (ol["qty"] or 0) - prev
-        line["qty_received"] = q
+        unit = group[0]["unit"]
+        q = convert(qty["value"], qty["unit"], unit) if qty["unit"] else qty["value"]
         if q is None:
+            out.notes.append(f"Quantity unit {qty['unit']} can't be converted to {unit}")
             continue
+        outstanding_by_line = []
+        for ol in group:
+            prev = one(conn, "SELECT COALESCE(SUM(qty_received), 0) AS q FROM delivery_lines WHERE project_id = ? AND po_number = ? "
+                             "AND line_no = ? AND (capture_id IS NULL OR capture_id != ?)",
+                       (pid, ol["po_number"], ol["line_no"], cand["capture_id"]))["q"]
+            outstanding_by_line.append((ol, max(0.0, (ol["qty"] or 0) - prev)))
+        outstanding = sum(o for _, o in outstanding_by_line)
+        # allocate what arrived across the matching lines, in line order
+        left, allocations = q, []
+        for ol, o in outstanding_by_line:
+            take = min(left, o)
+            if take > 0:
+                allocations.append({"order_line": ol, "qty": take})
+                left -= take
+        if left > 1e-9 and allocations:
+            allocations[-1]["qty"] += left
+        line["allocations"] = allocations
+        line["qty_received"] = q
+        desc = group[0]["description"]
         if q < outstanding - 1e-9:
             out.verdict = "short"
             out.flag("SHORT_DELIVERY", "warning",
-                     f"{ol['po_number']} line {ol['line_no']} ({ol['description']}): {q:g} {ol['unit']} delivered, "
-                     f"{outstanding:g} outstanding. {outstanding - q:g} short.",
-                     [*lev, ol["citation"]], "Note the shortage on the delivery note before signing.")
-            out.action("vendor_notice", f"Short delivery notice to {ol['vendor']}",
-                       {"po_number": ol["po_number"], "line_no": ol["line_no"], "short_by": outstanding - q, "unit": ol["unit"],
-                        "delivery_note": cand.get("delivery_note_no")}, [*lev, ol["citation"]], f"short:{ol['id']}")
+                     f"{po_no} line(s) {refs} ({desc}): {q:g} {unit} delivered, {outstanding:g} outstanding. {outstanding - q:g} short.",
+                     [*lev, *(ol["citation"] for ol in group)], "Note the shortage on the delivery note before signing.")
+            out.action("vendor_notice", f"Short delivery notice to {group[0]['vendor']}",
+                       {"po_number": po_no, "line_nos": [ol["line_no"] for ol in group], "short_by": outstanding - q, "unit": unit,
+                        "delivery_note": cand.get("delivery_note_no")}, [*lev, *(ol["citation"] for ol in group)],
+                       f"short:{po_no}:{refs}")
         elif q > outstanding + 1e-9:
             out.verdict = "mismatch" if out.verdict == "ok" else out.verdict
-            out.flag("OVER_DELIVERY", "info", f"{ol['po_number']} line {ol['line_no']}: {q:g} delivered, only {outstanding:g} outstanding.",
-                     [*lev, ol["citation"]], "Confirm before accepting the extra quantity.")
+            out.flag("OVER_DELIVERY", "info", f"{po_no} line(s) {refs}: {q:g} {unit} delivered, only {outstanding:g} outstanding.",
+                     [*lev, *(ol["citation"] for ol in group)], "Confirm before accepting the extra quantity.")
     return out
 
 

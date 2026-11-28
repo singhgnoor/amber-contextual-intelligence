@@ -98,3 +98,32 @@ def test_run_log_and_cost(app):
     assert {c["purpose"] for c in info["model_calls"]} == {"extract_decisions", "extract_decisions_check"}
     summary = S.cost_summary("alpha-l3")["result"]
     assert summary["by_kind"]["text"]["runs"] == 4
+
+
+def test_misquoted_number_in_quote_too_is_caught(app):
+    """The model misreports the value AND its quote. Only the real transcript counts."""
+    def tamper(data, variant):
+        for d in data["decisions"]:
+            if d.get("to_value") == "35 kA":
+                d["to_value"] = "25 kA"
+                d["value_evidence"] = {"span_id": "S3", "quote": "We'll take the 25 kA switchboard"}
+        return data
+    app.llm.tamper = tamper
+    _seed(app)
+    sub = one(app.conn, "SELECT * FROM decisions WHERE element_id = 'alpha-l3:SB-2' AND observed_at LIKE '2026-12-09%'")
+    assert sub["to_value"] is None
+    why = next(c["why"] for c in sub["confidence_breakdown"]["cleared_fields"] if c["field"] == "to_value")
+    assert "not in the recording" in why and "35" in why
+
+
+def test_misquoted_tag_is_not_linked(app):
+    def tamper(data, variant):
+        for d in data["decisions"]:
+            if d.get("element_ref") == "DB-3C":
+                d["element_ref"] = "DB-3B"
+                d["element_evidence"] = {"span_id": "S4", "quote": "let's move DB-3B out to the spine corridor"}
+        return data
+    app.llm.tamper = tamper
+    _seed(app)
+    d = one(app.conn, "SELECT * FROM decisions WHERE change_kind = 'move' AND capture_id = (SELECT id FROM captures WHERE client_capture_id = 'seed-01-walk-electrical-room')")
+    assert d["element_id"] is None and d["needs_human"]
