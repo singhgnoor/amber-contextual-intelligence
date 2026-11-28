@@ -35,7 +35,7 @@ Every reference row stores a `citation` that points at its source file and row.
 
 | Table | Key fields |
 |---|---|
-| `decisions` | element_id, element_ref (as said), change_kind (`move`, `substitute`, `quantity`, `requirement`, `other`), attribute, from_value, to_value, unit, reason, decided_by_role, observed_at, status (`proposed`, `conflicts`, `approved`, `rejected`, `superseded`), verdict, supersedes_id |
+| `decisions` | element_id, element_ref (as said), change_kind (`move`, `substitute`, `quantity`, `requirement`, `other`), attribute, from_value, to_value, unit, reason, decided_by_role, observed_at, status (`recorded` = confident and consistent, `needs_review` = uncertain, `conflicts` = breaks spec or contradicts another decision, `approved`, `rejected`, `superseded`), verdict, supersedes_id |
 | `observations` | kind (`nameplate`, `delivery_note`, `label`), element_id, claims `[{attribute, value, unit, raw, quote, span_id, verified, agreed}]` |
 | `flags` | code, severity, status, subject_type/id, element_id, message, suggested_action, `dedupe_key` |
 | `actions` | type, decision_id, flag_id, title, payload, status (`draft`, `approved`, `rejected`), decided_by_role, `idem_key` |
@@ -81,3 +81,7 @@ rows with no subject location.
 | `LOCATION_MISMATCH` | The speech says "here", but the named thing is somewhere else |
 | `ILLEGIBLE` | A critical field couldn't be read or the two readings disagree |
 | `VAGUE_DECISION` | A decision lacks an element, a value or a direction |
+| `MOVE_POSITION_APPROX` | A relative move inside a room; the exact new position is not on the plan yet |
+| `SCHEDULE_ZONE_STALE` | A schedule task still plans an element in the room it was moved out of |
+| `DECISION_NEEDS_INFO` | No requirement or traceable value to check a decision against |
+| `PROCESSING_FAILED` | A capture could not be processed (e.g. model unavailable) |
