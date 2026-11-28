@@ -12,3 +12,9 @@ __pycache__/
 .cache/
 
 *.env
+
+# backend runtime
+backend/var/
+*.db
+*.db-wal
+*.db-shm
