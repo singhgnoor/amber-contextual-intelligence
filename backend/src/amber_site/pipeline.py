@@ -318,6 +318,7 @@ def ground_decisions(state: State, ctx: Ctx):
             "element_ref_raw": d.get("element_ref"),
             "material_ref": d.get("material_ref") if material_ok else None,
             "target_zone_ref": d.get("target_zone_ref") if target_ok else None,
+            "target_zone_ref_raw": d.get("target_zone_ref") if target_ok else None,
             "from_value": d.get("from_value"), "to_value": d.get("to_value") if to_parsed else None, "to_parsed": to_parsed,
             "is_delta": d.get("is_delta", False), "reason": d.get("reason") if reason_ok else None,
             "decided_by_role": d.get("decided_by_role") if role_ok else None,
@@ -556,6 +557,8 @@ def score_node(state: State, ctx: Ctx):
                     "target_zone": bool(c.get("target_zone")), "attribute": bool(c.get("attribute")),
                     "to_value": c.get("to_parsed") is not None}
             req = REQUIRED.get(c["change_kind"], ["element_or_material"])
+            if c["change_kind"] == "move" and not c.get("target_zone_ref_raw"):
+                req = ["element_or_material"]  # relative move within the room
             completeness = sum(have[r] for r in req) / len(req)
             id_match = method_score(c["element_match_method"]) if c.get("element") else (
                 c.get("order_match_score", 0.0) if c.get("order_line") else (0.4 if c["element_match_method"] == "ambiguous" else 0.0))
@@ -590,7 +593,7 @@ def score_node(state: State, ctx: Ctx):
 
 
 def _insert_flag(conn: sqlite3.Connection, pid: str, f: dict[str, Any], cand: dict[str, Any], subject_type: str,
-                 subject_id: str, run_id: str, sc: dict[str, Any]) -> str | None:
+                 subject_id: str, run_id: str, sc: dict[str, Any], fallback: list[dict[str, Any]]) -> str | None:
     key = f"{f['code']}:{cand['capture_id']}:{cand['idx']}:{f.get('element_id') or ''}:{f['message'][:60]}"
     if conn.execute("SELECT 1 FROM flags WHERE dedupe_key = ?", (key,)).fetchone():
         return None
@@ -607,7 +610,7 @@ def _insert_flag(conn: sqlite3.Connection, pid: str, f: dict[str, Any], cand: di
                  "run_id, created_at, dedupe_key) VALUES (?,?,?,?, 'open', ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                  (fid, pid, f["code"], f["severity"], subject_type, subject_id, f.get("element_id"), f["message"],
                   f.get("suggested_action"), z, x, y, sc["confidence"], 1, sc["reason"] or "review",
-                  dumps([c for c in f["citations"] if c]), run_id, now_iso(), key))
+                  dumps([c for c in f["citations"] if c] or fallback), run_id, now_iso(), key))
     return fid
 
 
@@ -690,7 +693,7 @@ def persist(state: State, ctx: Ctx):
                                       al["qty"], ol["unit"], cap["captured_at"], cap["id"], dumps(ln["citations"][0])))
             flag_ids = []
             for f in o["flags"]:
-                fid = _insert_flag(conn, pid, f, c, subject_type, subject_id, run_id, sc)
+                fid = _insert_flag(conn, pid, f, c, subject_type, subject_id, run_id, sc, cites)
                 if fid:
                     flag_ids.append(fid)
                     made["flags"].append(fid)

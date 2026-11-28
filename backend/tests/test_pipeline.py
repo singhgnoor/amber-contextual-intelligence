@@ -8,7 +8,7 @@ def _seed(app):
 
 def test_seed_walk_records_move_and_order_change(app):
     out = _seed(app)
-    assert [o["status"] for o in out] == ["processed"] * 4
+    assert [o["status"] for o in out][:4] == ["processed"] * 4
     move = one(app.conn, "SELECT * FROM decisions WHERE element_ref = 'DB-3C'")
     assert move["change_kind"] == "move" and move["status"] == "recorded"
     assert move["target_zone_id"] == "alpha-l3:Z303" and move["subject_zone_id"] == "alpha-l3:Z303"

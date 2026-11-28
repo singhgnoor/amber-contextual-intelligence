@@ -203,7 +203,7 @@ def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None
                     run_ids=[cap["run_id"]] if cap["run_id"] else None)
 
 
-def seed_demo_captures(project_id: str | None = None, trigger: str = "seed") -> list[dict[str, Any]]:
+def seed_demo_captures(project_id: str | None = None, trigger: str = "seed", include_photos: bool = True) -> list[dict[str, Any]]:
     """Run the scripted seed captures (site walks/calls) through the pipeline. Uses audio when it has been
     generated (tools/make_audio.py), otherwise the script text."""
     app = get_app()
@@ -230,6 +230,31 @@ def seed_demo_captures(project_id: str | None = None, trigger: str = "seed") -> 
                                meta={"segments": segs, "timing": "estimated from script"}, **common)
         out.append({"file": sc["_file"], "capture_id": r["result"]["capture"]["id"], "status": r["result"]["capture"]["status"],
                     "decisions": len(r["result"]["decisions"]), "flags": len(r["result"]["flags"])})
+    if include_photos:
+        out += seed_demo_photos(pid, trigger)
+    return out
+
+
+def seed_demo_photos(project_id: str | None = None, trigger: str = "seed") -> list[dict[str, Any]]:
+    """Run the sample photos listed in projects/<id>/photos.yaml through the photo pipeline."""
+    import yaml
+    app = get_app()
+    pid = _project(app, project_id)
+    manifest = app.settings.projects_dir / pid / "photos.yaml"
+    if not manifest.exists():
+        return []
+    out = []
+    for ph in yaml.safe_load(manifest.read_text(encoding="utf-8")) or []:
+        f = app.settings.projects_dir / pid / ph["file"]
+        if not f.exists():
+            continue
+        loc = ph.get("location", {})
+        r = ingest_capture(project_id=pid, kind="photo", media=f.read_bytes(), filename=f.name, mime="image/jpeg",
+                           client_capture_id=ph["client_capture_id"], device_id=ph.get("device_id"),
+                           captured_at=ph.get("captured_at"), marker_id=loc.get("marker_id"), zone_code=loc.get("zone_code"),
+                           x=loc.get("x_m"), y=loc.get("y_m"), title=ph.get("title"), uploaded_via=trigger)
+        out.append({"file": ph["file"], "capture_id": r["result"]["capture"]["id"], "status": r["result"]["capture"]["status"],
+                    "observations": len(r["result"]["observations"]), "flags": len(r["result"]["flags"])})
     return out
 
 

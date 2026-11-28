@@ -82,9 +82,9 @@ def req_text(r: dict[str, Any]) -> str:
 
 def check_against_requirements(conn: sqlite3.Connection, element: dict[str, Any], attribute: str, value: float,
                                unit: str | None, out: Outcome, evidence: list[dict], *, conflict_code: str,
-                               subject: str) -> str:
-    """Compare a value to every applicable product requirement. Returns conflict | compliant | needs_info."""
-    reqs = requirements_for(conn, element, attribute)
+                               subject: str, scope: str | None = "product") -> str:
+    """Compare a value to every applicable requirement. Returns conflict | compliant | needs_info."""
+    reqs = requirements_for(conn, element, attribute, scope=scope)
     if not reqs:
         return "needs_info"
     verdict = "compliant"
@@ -170,7 +170,8 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
             out.reasons.append("needs_info")
         else:
             out.verdict = check_against_requirements(conn, el, attr, val["value"], val["unit"], out, ev,
-                                                     conflict_code="DECISION_CONFLICTS_SPEC", subject=f"Decision on {el['tag']}")
+                                                     conflict_code="DECISION_CONFLICTS_SPEC", subject=f"Decision on {el['tag']}",
+                                                     scope=None)
             if out.verdict == "needs_info":
                 out.flag("DECISION_NEEDS_INFO", "warning",
                          f"No spec requirement found for {attr} on {el['tag']}; can't say whether {val['value']:g} {val['unit'] or ''} is acceptable.",
@@ -194,11 +195,20 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
         tz = cand.get("target_zone")
         if el is None:
             out.verdict = "needs_info"
-        elif tz is None:
+        elif tz is None and cand.get("target_zone_ref_raw"):
             out.verdict = "needs_info"
-            out.flag("UNPLACED", "warning", f"Move of {el['tag']} recorded, but where it goes couldn't be placed on the plan.",
-                     ev, "Drag the decision onto the plan.", el["id"])
+            out.flag("UNPLACED", "warning", f"Move of {el['tag']} to '{cand['target_zone_ref_raw']}' recorded, but that place "
+                                            "couldn't be found on the plan.", ev, "Drag the decision onto the plan.", el["id"])
             out.reasons.append("unplaced")
+        elif tz is None:
+            # relative move within the same room ('1 m north'): recorded at the element, position not redrawn
+            out.verdict = "n/a"
+            out.flag("MOVE_POSITION_APPROX", "info", f"{el['tag']} moves within its room ({cand.get('summary')}). The exact new "
+                                                     "position isn't on the plan yet; the pin stays at the drawn position.", ev,
+                     "Mark the new position on the plan when it's set out.", el["id"])
+            out.action("drawing_revision", f"Revise {el['drawing_ref']}: {el['tag']} shifted within its room",
+                       {"sheet": el["drawing_ref"], "element": el["tag"], "change": cand.get("summary")},
+                       [el["citation"], *ev], "drawing_revision")
         else:
             out.verdict = "n/a"
             pos = element_position(conn, el)
