@@ -1,0 +1,14 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "127.0.0.1"
+headless = true
+# The source watcher walks every imported module (incl. all of transformers), which forces
+# lazy imports and floods the console with tracebacks. Not needed for a local end-user app.
+fileWatcherType = "none"
+# Match ingest.max_file_mb in config.yaml
+maxUploadSize = 50
+
+[client]
+toolbarMode = "minimal"

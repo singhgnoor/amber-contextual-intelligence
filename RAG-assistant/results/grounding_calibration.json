@@ -1,0 +1,233 @@
+{
+  "created_at": "2026-10-10T18:39:12.592031+00:00",
+  "split": "dev",
+  "inputs": {
+    "verifier_set": "eval/verifier_set.jsonl",
+    "verifier_set_sha256": "66115420f20fc32aa015d5aaca353176a9f26c4ea5acc9e219b07f227f18b3ef",
+    "retrieval_dev": "results/retrieval_dev.json",
+    "questions_sha256": "d8da5898537e4f677f68ff83727fa3bd7c539ea81a01f908bc4979f3a969295b"
+  },
+  "n_items": {
+    "supported": 25,
+    "hallucinated": 33,
+    "mis_cited": 20
+  },
+  "procedure": "(pre-specified here, before any test-split run):\n  1. sim_threshold \u03c4: grid 0.40..0.80 (step 0.05). For each \u03c4, run the real checker (LettuceDetect,\n     product embeddings) on every supported (label 0) and hallucinated (label 1) item and compute\n     the AUROC of `risk`. Choose the \u03c4 with the highest AUROC (ties: the value closest to the\n     default 0.55).\n  2. thresholds.reject: among candidate thresholds, the one with the highest F1 for\n     `risk >= reject` \u2192 hallucinated, subject to false-reject rate (supported items with\n     risk >= reject) <= 10%.\n  3. thresholds.flag: the largest threshold <= reject with recall >= 0.90 for hallucinated items.\n  4. retrieval.min_relevance: over dev questions, the threshold on max retrieval score that\n     maximises (answerable pass rate - unanswerable pass rate) subject to answerable pass\n     rate >= 0.95.\n  5. Report AUROC, precision, recall, F1, false-reject rate, mis-citation detection accuracy\n     (mis_cited items whose moved sentence is verdict 'mis_cited' with corrected_labels equal to\n     the true label(s), or contained in them) and checker latency.",
+  "chosen": {
+    "sim_threshold": 0.7,
+    "reject": 0.7,
+    "flag": 0.7,
+    "min_relevance": 0.7237
+  },
+  "previous_defaults": {
+    "sim_threshold": 0.55,
+    "flag": 0.3,
+    "reject": 0.6,
+    "min_relevance": 0.35
+  },
+  "sim_threshold_grid": [
+    {
+      "sim_threshold": 0.4,
+      "auroc": 0.9327272727272727,
+      "miscite_detection_accuracy": 0.8,
+      "skip_rate": 0.2692307692307692
+    },
+    {
+      "sim_threshold": 0.45,
+      "auroc": 0.9327272727272727,
+      "miscite_detection_accuracy": 0.8,
+      "skip_rate": 0.2692307692307692
+    },
+    {
+      "sim_threshold": 0.5,
+      "auroc": 0.9327272727272727,
+      "miscite_detection_accuracy": 0.8,
+      "skip_rate": 0.2692307692307692
+    },
+    {
+      "sim_threshold": 0.55,
+      "auroc": 0.9327272727272727,
+      "miscite_detection_accuracy": 0.8,
+      "skip_rate": 0.2692307692307692
+    },
+    {
+      "sim_threshold": 0.6,
+      "auroc": 0.9327272727272727,
+      "miscite_detection_accuracy": 0.8,
+      "skip_rate": 0.2692307692307692
+    },
+    {
+      "sim_threshold": 0.65,
+      "auroc": 0.9327272727272727,
+      "miscite_detection_accuracy": 0.8,
+      "skip_rate": 0.2692307692307692
+    },
+    {
+      "sim_threshold": 0.7,
+      "auroc": 0.9551515151515151,
+      "miscite_detection_accuracy": 0.75,
+      "skip_rate": 0.2692307692307692
+    },
+    {
+      "sim_threshold": 0.75,
+      "auroc": 0.9327272727272727,
+      "miscite_detection_accuracy": 0.75,
+      "skip_rate": 0.2692307692307692
+    },
+    {
+      "sim_threshold": 0.8,
+      "auroc": 0.9103030303030304,
+      "miscite_detection_accuracy": 0.75,
+      "skip_rate": 0.24358974358974358
+    }
+  ],
+  "at_chosen_sim_threshold": {
+    "auroc": 0.9551515151515151,
+    "reject": {
+      "threshold": 0.7,
+      "precision": 0.9428571428571428,
+      "recall": 1.0,
+      "f1": 0.9705882352941176,
+      "false_reject_rate": 0.08,
+      "tp": 33,
+      "fp": 2,
+      "fn": 0
+    },
+    "flag": {
+      "threshold": 0.7,
+      "precision": 0.9428571428571428,
+      "recall": 1.0,
+      "f1": 0.9705882352941176,
+      "false_reject_rate": 0.08,
+      "tp": 33,
+      "fp": 2,
+      "fn": 0
+    },
+    "miscite_detection_accuracy": 0.75,
+    "mis_cited_mean_risk": 0.0,
+    "call_b_skip_rate": 0.2692307692307692,
+    "risk_supported": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.6691291928291321,
+      1.0,
+      1.0
+    ],
+    "risk_hallucinated": [
+      0.7103414535522461,
+      0.873123049736023,
+      0.9408511519432068,
+      0.975047767162323,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "min_relevance": {
+    "threshold": 0.7236965894699097,
+    "answerable_pass": 1.0,
+    "unanswerable_pass": 0.4166666666666667,
+    "j": 0.5833333333333333,
+    "answerable_max_scores": [
+      0.7236965894699097,
+      0.7241251468658447,
+      0.726620614528656,
+      0.7399188280105591,
+      0.7449395656585693,
+      0.752409815788269,
+      0.7538573741912842,
+      0.770380437374115,
+      0.7872532606124878,
+      0.7943516969680786,
+      0.8011380434036255,
+      0.8036312460899353,
+      0.8050885796546936,
+      0.8062217831611633,
+      0.8086695075035095,
+      0.8121291399002075,
+      0.8200511932373047,
+      0.821456789970398,
+      0.8216116428375244,
+      0.82832270860672,
+      0.8283894658088684,
+      0.8330630660057068,
+      0.8334541320800781,
+      0.8442951440811157,
+      0.8449529409408569,
+      0.8481230139732361,
+      0.8490966558456421,
+      0.8504656553268433
+    ],
+    "unanswerable_max_scores": [
+      0.6345914006233215,
+      0.6512543559074402,
+      0.6671537756919861,
+      0.6871507167816162,
+      0.6979115009307861,
+      0.7055416107177734,
+      0.7103599309921265,
+      0.7278079390525818,
+      0.7433567047119141,
+      0.7465282082557678,
+      0.7581408023834229,
+      0.776199221611023
+    ],
+    "n_answerable": 28,
+    "n_unanswerable": 12
+  },
+  "checker_latency_ms_first_pass": {
+    "n": 78,
+    "mean": 922.469378204252,
+    "median": 920.2360999988741,
+    "max": 1616.5561000088928,
+    "note": "heuristics + LettuceDetect (CPU) per verified answer; includes embedding calls to Ollama"
+  },
+  "lettuce_calls": 133,
+  "config_updated": true
+}

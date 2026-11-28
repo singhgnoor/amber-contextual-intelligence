@@ -1,0 +1,15 @@
+{
+  "run_id": "smoke-dev",
+  "judges": [
+    "J1",
+    "J3",
+    "J2"
+  ],
+  "seconds": {
+    "J1_reference": 0.0005649999948218465,
+    "J3_guardian": 18.72645330001251,
+    "J2_ragas": 274.056566299987
+  },
+  "network_guard": true,
+  "blocked_network_attempts": []
+}

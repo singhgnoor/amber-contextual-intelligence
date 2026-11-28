@@ -1,0 +1,53 @@
+{
+  "frozen_at": "2026-10-10T18:59:04.039880+00:00",
+  "product": "rag_assistant",
+  "version": "1.0.0",
+  "config_yaml_sha256": "d227191bb5659046d6ec2468b4db09bbf12f38b21f9372b9e8500117e2421e50",
+  "streamlit_config_sha256": "be78281b3d75e8746bd234efd1230ad1d1a708b1734fbe9501448b468c2ba685",
+  "source_tree_sha256": "bb8f3f92012333101fe9bdbb7f07d1d7e3fc9db468a2830241392c035fac6417",
+  "source_files": {
+    "src/rag_assistant/__init__.py": "1a3bc2eacb6b120f914e2addf8736bd2759e31d4d6c069605932daa92223c27c",
+    "src/rag_assistant/attribution.py": "3b72ce5bfdd464a3f4c11d4f0a2d1834ff470a9561ff2efc920340629a9cd441",
+    "src/rag_assistant/chunking.py": "127f75fff77f032af2b6fd0b8ceec98c63aa1e5f8dda0f7e7ea550bb3163870f",
+    "src/rag_assistant/citations.py": "56c96b7cae0f49825c6d11ef0a89207d05588e6a1ac6d3cc84fef6a2199c7f96",
+    "src/rag_assistant/cli.py": "80c01052337e1a49cac7c8301ad769147f888fb5779b28ecd38beb50512f90ae",
+    "src/rag_assistant/config.py": "9094cf9c51ab9c40bcb9cc018016c7c96577bada29f316978d85d071ac8403c7",
+    "src/rag_assistant/embeddings.py": "eb8e5223a2da345b63457ba7cda42f10c6a26bc2018fc0e8b55f50966f5f47ef",
+    "src/rag_assistant/envcheck.py": "b9ca4fb2a92849344dec348c24c7e82dc44d1beeded1e1bcb657a95da78940f3",
+    "src/rag_assistant/factory.py": "c3eebb45cef52894cb773c02ccdb0bf4c7a9da154de6bdb597bf17487ab00f1a",
+    "src/rag_assistant/generate.py": "fb5f7563c003f40b15ac8f7e998409d94bd0412e5c25371f63c94edc898fdb11",
+    "src/rag_assistant/grounding/__init__.py": "48a60f45565c17101140f119ffbc21ed04a4e32952df49e0ce4de713f342633c",
+    "src/rag_assistant/grounding/checker.py": "b3cc496cb329802af704ee68e5e32d6be006b0f54138dfc464c7348a42ff807a",
+    "src/rag_assistant/grounding/heuristics.py": "c18ffcaefc1411f30843b00106188eddd4695c3545e82fcc74c7b6f009a738a3",
+    "src/rag_assistant/grounding/lettuce.py": "8ca865814c9aaf7ddc600888fdef4c5a190383cd092559db8dbecbfad7462d5c",
+    "src/rag_assistant/grounding/policy.py": "e3f45855c3024da39d1ff60e71ad115d20be72cf9ea51e65dd8586af7d172bd2",
+    "src/rag_assistant/grounding/sentences.py": "5a3a44d40abe9c4f7c3e61550d3db739d931e6d427b96dd9875297c591b20baa",
+    "src/rag_assistant/grounding/types.py": "2b5e5b60e09373956abc9720b9bb885e06c99d73962d1c819ea1121643945734",
+    "src/rag_assistant/index.py": "a37a23c5433325782b6470f59410476c1bd97fd1141ea4b08940907eded0c5b5",
+    "src/rag_assistant/ingest.py": "a522c23bc6286ce2560d226d96a6df40e09ec7cce7e29ee2103113a1daec2cbb",
+    "src/rag_assistant/llm.py": "d2e1c71e6a2210988e8c02dc423f48e6730489f95a52472dd5f7f853801db2fe",
+    "src/rag_assistant/privacy.py": "15b65b48127a9d6fe0aa552cb28e1ca1e4800a16c47d7206d308f9747de69bb4",
+    "src/rag_assistant/prompts.py": "9ce1ca3e845a7bc010995446003cc196be6772ee63e0a206a8c30f63819fee9b",
+    "src/rag_assistant/retrieval.py": "2d53c858f4f370f1f84113be3533c18f12ff8863de5bb4a9b65c56bd228cda93",
+    "src/rag_assistant/timing.py": "1dca7296a79dee47ca80424df34c59c620f853f19ab51f0e00bef6753f651698",
+    "src/rag_assistant/ui.py": "f4a557ed7595edc5942790207e4e2359da68e23433ee11139d64bbe3e486cfc5"
+  },
+  "git_parent_commit": "658c19916a2e42be0c767d06f10721948775181a",
+  "models": {
+    "llama3.1:8b": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+    "llama3.2:3b": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+    "nomic-embed-text": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f"
+  },
+  "lettuce_model": "KRLabsOrg/lettucedect-base-modernbert-en-v1",
+  "calibration_sha256": "6bd6e8e8c23e94d2e4946427915c26285390b7e280ab92097f199a7190e4a53c",
+  "library_versions": {
+    "langchain-core": "1.6.9",
+    "langchain-community": "0.4.2",
+    "langchain-ollama": "1.1.0",
+    "faiss-cpu": "1.15.1",
+    "lettucedetect": "0.2.3",
+    "torch": "2.14.1",
+    "transformers": "5.19.0",
+    "streamlit": "1.65.0"
+  }
+}

@@ -1,0 +1,50 @@
+{
+ "b523429daf9": {
+  "system": "KW",
+  "system_id": "keyword_assistant@1.0.0",
+  "question_id": "q001",
+  "output_index": 0
+ },
+ "bd67808677a": {
+  "system": "KW",
+  "system_id": "keyword_assistant@1.0.0",
+  "question_id": "q002",
+  "output_index": 1
+ },
+ "bb53432fce4": {
+  "system": "PROD",
+  "system_id": "rag_assistant@1.0.0",
+  "question_id": "q001",
+  "output_index": 2
+ },
+ "bfe83f6eab4": {
+  "system": "PROD",
+  "system_id": "rag_assistant@1.0.0",
+  "question_id": "q002",
+  "output_index": 3
+ },
+ "bf9607ab1fa": {
+  "system": "ABL-1",
+  "system_id": "ABL-1[rag_assistant@1.0.0, grounding off]",
+  "question_id": "q001",
+  "output_index": 4
+ },
+ "b0c37e81c24": {
+  "system": "ABL-1",
+  "system_id": "ABL-1[rag_assistant@1.0.0, grounding off]",
+  "question_id": "q002",
+  "output_index": 5
+ },
+ "b5464be2c99": {
+  "system": "ABL-2",
+  "system_id": "ABL-2[BM25 + rag_assistant@1.0.0 checks]",
+  "question_id": "q001",
+  "output_index": 6
+ },
+ "b764481c387": {
+  "system": "ABL-2",
+  "system_id": "ABL-2[BM25 + rag_assistant@1.0.0 checks]",
+  "question_id": "q002",
+  "output_index": 7
+ }
+}
