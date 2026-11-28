@@ -18,3 +18,19 @@ def conn(tmp_path):
     seed_all(c, PROJECTS)
     yield c
     c.close()
+
+
+@pytest.fixture()
+def app(tmp_path, monkeypatch):
+    """A full App on a temp var dir with the scripted LLM."""
+    monkeypatch.setenv("AMBER_VAR_DIR", str(tmp_path / "var"))
+    monkeypatch.setenv("AMBER_LLM_MODE", "off")
+    from amber_site import services
+    from amber_site.config import Settings
+    from tests.fakes import ScriptedLLM
+
+    a = services.App(Settings())
+    a.llm = ScriptedLLM(sink=a._log_call)
+    services.set_app(a)
+    yield a
+    services.set_app(None)

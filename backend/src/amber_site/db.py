@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS captures (id TEXT PRIMARY KEY, project_id TEXT NOT NU
     kind TEXT NOT NULL, title TEXT, media_path TEXT, media_sha256 TEXT, mime TEXT, text TEXT, device_id TEXT,
     captured_at TEXT NOT NULL, received_at TEXT NOT NULL, uploaded_via TEXT NOT NULL,
     captured_zone_id TEXT, captured_x REAL, captured_y REAL, captured_marker TEXT, captured_loc_source TEXT,
-    status TEXT NOT NULL DEFAULT 'received', run_id TEXT, error TEXT,
+    status TEXT NOT NULL DEFAULT 'received', run_id TEXT, error TEXT, meta TEXT NOT NULL DEFAULT '{}',
     UNIQUE (project_id, client_capture_id));
 CREATE TABLE IF NOT EXISTS spans (id TEXT PRIMARY KEY, capture_id TEXT NOT NULL, kind TEXT NOT NULL,
     seq INTEGER NOT NULL, text TEXT NOT NULL, t_start_ms INTEGER, t_end_ms INTEGER, speaker_role TEXT,
@@ -155,7 +155,7 @@ def loads(value: str | None, default: Any = None) -> Any:
 
 
 JSON_COLUMNS = {"meta", "polygon", "aliases", "design", "applies_tags", "applies_types", "value", "attributes",
-                "tags", "claims", "confidence_breakdown", "citations", "citation", "payload", "output"}
+                "tags", "meta", "claims", "confidence_breakdown", "citations", "citation", "payload", "output"}
 
 
 def row_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:
