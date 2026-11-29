@@ -17,15 +17,6 @@ android {
         versionName = "1.0"
     }
 
-    buildTypes {
-        release {
-            optimization {
-                enable = true
-            }
-            // Signed with the debug key so the server can hand it to workers without a store; replace for production.
-            signingConfig = signingConfigs.getByName("debug")
-        }
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -44,4 +35,13 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.gms.code.scanner)
+}
+
+// `gradlew shareApk` builds the app and puts it where the portal hands it to workers: <portal>/app.apk
+// (backend setting AMBER_APK_PATH, default mobile/dist/eyes-of-amber.apk). Debug-signed, for sideloading on site.
+tasks.register<Copy>("shareApk") {
+    dependsOn("assembleDebug")
+    from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
+    into(rootProject.layout.projectDirectory.dir("dist"))
+    rename { "eyes-of-amber.apk" }
 }
