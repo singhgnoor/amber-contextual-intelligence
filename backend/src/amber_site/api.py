@@ -61,7 +61,8 @@ async def _t(fn, *args, **kwargs):
 async def health() -> dict[str, Any]:
     a = await _t(S.get_app)
     return {"ok": True, "llm_mode": a.settings.llm_mode, "llm_available": a.llm.available,
-            "models": a.llm.models, "project": a.settings.default_project}
+            "models": a.llm.models, "project": a.settings.default_project, "public_url": a.settings.public_url or None,
+            "apk_available": a.settings.apk_path.is_file()}
 
 
 @app.get("/api/projects")
@@ -90,6 +91,11 @@ async def create_capture(project_id: str, kind: str = Form(...), client_capture_
                     text=text, media=media, filename=file.filename if file else None,
                     mime=file.content_type if file else None, device_id=device_id, captured_at=S.parse_time(captured_at),
                     marker_id=marker_id or None, zone_code=zone_code or None, x=x, y=y, title=title, uploaded_via="api")
+
+
+@app.get("/api/projects/{project_id}/captures")
+async def list_captures(project_id: str, limit: int = 30):
+    return await _t(S.list_captures, project_id, limit)
 
 
 @app.get("/api/captures/{capture_id}")
@@ -171,7 +177,7 @@ async def spec(project_id: str, q: str | None = None, clause: str | None = None,
 
 
 UPLOAD_FORM = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Site capture</title><style>
+<title>Eyes of Amber</title><style>
 :root{--bg:#f6f5f2;--fg:#1c1b19;--muted:#6b6862;--card:#fff;--line:#dedbd4;--accent:#b4531f}
 @media (prefers-color-scheme:dark){:root{--bg:#161513;--fg:#ecebe7;--muted:#a19d95;--card:#201f1c;--line:#34322e;--accent:#e08a50}}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
@@ -181,7 +187,8 @@ legend{font-weight:600;padding:0 6px}label{display:block;margin:8px 0 4px;font-s
 input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
 button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:600;width:100%}
 pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:.82rem;max-height:50vh;overflow:auto}
-</style></head><body><main><h1>Site capture</h1><p>Fallback upload form (same endpoint as the Android app).</p>
+</style></head><body><main><h1>Eyes of Amber</h1><p>Send a photo, a voice memo or a note to the site manager.
+<span id="apk" hidden>Android: <a href="/app.apk">get the app</a>, then scan this page's QR code in it.</span></p>
 <form id="f"><fieldset><legend>What</legend>
 <label>Photo (nameplate, delivery note)</label><input type="file" name="photo" accept="image/*" capture="environment">
 <label>Voice memo</label><input type="file" name="audio" accept="audio/*">
@@ -190,6 +197,7 @@ pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);bor
 <label>QR marker (optional)</label><input name="marker_id" placeholder="QR-L3-304"></fieldset>
 <button>Send</button></form><pre id="out" hidden></pre></main><script>
 const P=new URLSearchParams(location.search).get('project')||'alpha-l3';
+fetch('/api/health').then(r=>r.json()).then(h=>{if(h.apk_available)document.getElementById('apk').hidden=false}).catch(()=>{});
 fetch('/api/projects/'+P+'/map').then(r=>r.json()).then(m=>{const s=document.getElementById('zone');
 m.result.zones.sort((a,b)=>a.code.localeCompare(b.code)).forEach(z=>{const o=document.createElement('option');o.value=z.code;o.textContent=z.code+' '+z.name;s.appendChild(o)})});
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();const f=e.target,fd=new FormData(),out=document.getElementById('out');
@@ -208,6 +216,15 @@ actions:j.result.actions.map(a=>a.title),needs_human:j.needs_human,cost_usd:j.co
 @app.get("/upload", response_class=HTMLResponse)
 async def upload_form() -> str:
     return UPLOAD_FORM
+
+
+@app.get("/app.apk", include_in_schema=False)
+async def app_apk():
+    a = await _t(S.get_app)
+    if not a.settings.apk_path.is_file():
+        raise HTTPException(404, "The Eyes of Amber app hasn't been built on this server yet (see mobile/README.md)")
+    return FileResponse(a.settings.apk_path, media_type="application/vnd.android.package-archive",
+                        filename="eyes-of-amber.apk")
 
 
 if WEB_DIST.is_dir() and (WEB_DIST / "index.html").exists():

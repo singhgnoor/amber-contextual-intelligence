@@ -52,6 +52,11 @@ class Settings:
     # Calibrate with `uv run python eval/run_eval.py --suite rag --calibrate` once embeddings are on.
     rag_min_dense: float = field(default_factory=lambda: float(os.environ.get("AMBER_RAG_MIN_DENSE", "0.40")))
     rag_min_dense_with_keywords: float = field(default_factory=lambda: float(os.environ.get("AMBER_RAG_MIN_DENSE_KW", "0.25")))
+    # The address phones use to reach this server (e.g. the cloudflared https URL). The dashboard turns it into a
+    # QR code for the Eyes of Amber app; when unset it uses the address the dashboard was opened at.
+    public_url: str = field(default_factory=lambda: os.environ.get("AMBER_PUBLIC_URL", "").strip().rstrip("/"))
+    # Built Eyes of Amber APK, offered to workers at /app.apk (see mobile/README.md)
+    apk_path: Path = field(default_factory=lambda: _path("AMBER_APK_PATH", BACKEND_DIR.parent / "mobile" / "dist" / "eyes-of-amber.apk"))
     confirm_threshold: float = 0.85
     review_threshold: float = 0.60
 
