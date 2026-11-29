@@ -449,11 +449,11 @@ def _zone_why(app: App, pid: str, z: dict[str, Any] | None, how: str, t0: float)
                     sources=sources, t0=t0)
 
 
-def _start_query_run(app: App, pid: str, trigger: str) -> str:
-    with tx(app.conn):
+def _start_query_run(app: App, pid: str, trigger: str, purpose: str = "ask_why") -> str:
+    with app.lock, tx(app.conn):
         run_id = next_id(app.conn, "RUN")
         app.conn.execute("INSERT INTO runs(id, project_id, trigger, status, started_at, finished_at) VALUES (?,?,?, 'done', ?, ?)",
-                         (run_id, pid, f"{trigger}:ask_why", now_iso(), now_iso()))
+                         (run_id, pid, f"{trigger}:{purpose}", now_iso(), now_iso()))
     return run_id
 
 
@@ -676,21 +676,55 @@ def cost_summary(project_id: str | None = None) -> dict[str, Any]:
                     confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0)
 
 
-def search(project_id: str | None, q: str, limit: int = 10) -> dict[str, Any]:
-    """Exact codes first (DB-3C, PO-1042, 26 24 13), then prose via FTS5 with the query quoted as phrases."""
+def _rag_search(app: App, pid: str, q: str, k: int, trigger: str, kinds: tuple[str, ...] | None = None):
+    """Run the label-aware search on its own connection (it may store new embeddings). Embedding calls are
+    logged under a query run so their cost shows up like any other run."""
+    from .rag.search import PROSE_KINDS, SearchConfig, search as rag_search
+    cfg = SearchConfig(k=k, kinds=kinds or PROSE_KINDS, min_dense=app.settings.rag_min_dense,
+                       min_dense_with_keywords=app.settings.rag_min_dense_with_keywords, use_dense=app.llm.available)
+    run_id = _start_query_run(app, pid, trigger, "search") if app.llm.available else None
+    conn = connect(app.settings.app_db)
+    tok_r, tok_n = current_run.set(run_id), current_node.set("search")
+    try:
+        return rag_search(conn, app.llm, pid, q, cfg), run_id
+    finally:
+        current_run.reset(tok_r)
+        current_node.reset(tok_n)
+        conn.close()
+
+
+def _search_sources(sr) -> list[dict[str, Any]]:
+    recs = sr.records
+    return ([r["citation"] for r in recs["rules"]] + [h.citation for h in sr.hits if h.citation]
+            + [e["citation"] for e in recs["elements"]] + [o["citation"] for o in recs["order_lines"]]
+            + [d["citation"] for d in recs["deliveries"]] + [t["citation"] for t in recs["schedule_tasks"]])
+
+
+def _search_confidence(sr) -> tuple[float, str | None]:
+    """How much the result can be trusted, from how it was found (not from a model's opinion)."""
+    has_records = any(sr.records[k] for k in ("elements", "order_lines", "deliveries", "schedule_tasks", "rules"))
+    if sr.abstained:
+        return (0.9, None) if has_records else (0.0, "not_found")
+    if any(h.score >= 1.0 for h in sr.hits) or (has_records and sr.hits and sr.hits[0].label_score > 0):
+        return 0.95, None
+    if sr.hits and sr.hits[0].label_score > 0:
+        return 0.8, None
+    if sr.hits and sr.hits[0].dense is not None:
+        return 0.6, "low_confidence"
+    return 0.4, "low_confidence"  # keyword-only matches
+
+
+def search(project_id: str | None, q: str, limit: int = 5, trigger: str = "api") -> dict[str, Any]:
+    """Site-label search: exact SQL records for codes (tags, POs, deliveries, tasks) and the rules that apply,
+    plus spec clauses and transcript lines found by label, keyword and meaning, each with its reasons."""
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
-    from .resolve import find_codes
-    codes = find_codes(app.conn, pid, q, ("element", "po", "spec", "spec_section", "model", "zone", "task", "delivery", "marker"))
-    words = [w for w in re.findall(r"[A-Za-z0-9]+", q) if len(w) > 1]
-    hits = []
-    if words:
-        fts_q = " OR ".join('"' + w.replace('"', '') + '"' for w in words)
-        hits = rows(app.conn, "SELECT f.chunk_id, c.kind, c.ref_id, c.locator, c.text, bm25(chunks_fts) AS rank FROM chunks_fts f "
-                              "JOIN chunks c ON c.id = f.chunk_id WHERE chunks_fts MATCH ? AND f.project_id = ? ORDER BY rank LIMIT ?",
-                    (fts_q, pid, limit))
-    return envelope(app, {"codes": codes, "text_hits": hits}, confidence=1.0 if codes else (0.6 if hits else 0.0),
-                    needs_human=not codes and not hits, reason=None if codes or hits else "not_found", sources=[], t0=t0)
+    if not q or not q.strip():
+        raise ServiceError("q is required")
+    sr, run_id = _rag_search(app, pid, q, limit, trigger)
+    conf, reason = _search_confidence(sr)
+    return envelope(app, sr.as_dict(), confidence=conf, needs_human=reason is not None, reason=reason,
+                    sources=_search_sources(sr), t0=t0, run_ids=[run_id] if run_id else None)
 
 
 def parse_time(value: str | None) -> str | None:

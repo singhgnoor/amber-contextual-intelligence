@@ -4,6 +4,7 @@ persistence) deterministically and offline. Model calls are still logged, with z
 
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 from typing import Any
@@ -81,6 +82,8 @@ class ScriptedLLM(LLM):
         self.tamper = tamper  # optional fn(dict) -> dict to simulate a model that misquotes
         self.answer = answer
         self.calls: list[str] = []
+        self.embed_enabled = True
+        self.embedded: list[str] = []
 
     @property
     def available(self) -> bool:
@@ -107,6 +110,23 @@ class ScriptedLLM(LLM):
                 raise LLMUnavailable("no scripted answer")
             return schema.model_validate(self.answer)
         raise LLMUnavailable(f"no script for {schema.__name__}")
+
+    def embed(self, texts, *, purpose="embed"):
+        """Deterministic bag-of-words vectors (hashed, plural-insensitive), so the dense channel runs offline.
+        Set `embed_enabled = False` to simulate embeddings being unavailable."""
+        if not self.embed_enabled:
+            raise LLMUnavailable("embeddings turned off in this test")
+        self.calls.append(purpose)
+        self.embedded.extend(texts)
+        self._log(model="fake-embed", purpose=purpose, input_tokens=sum(len(t) // 4 for t in texts))
+        out = []
+        for t in texts:
+            v = [0.0] * 256
+            for w in re.findall(r"[a-z0-9]+", t.lower()):
+                w = w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+                v[int(hashlib.md5(w.encode()).hexdigest(), 16) % 256] += 1.0
+            out.append(v)
+        return out
 
     def vision_text(self, image_path, *, system, prompt, purpose, variant="a"):
         self.calls.append(purpose)

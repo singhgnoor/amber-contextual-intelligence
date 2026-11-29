@@ -65,7 +65,8 @@ export function Sources({ sources }) {
           <span className="n">[{i + 1}]</span>
           <span>
             <span className="loc">
-              <b>{label[s.source_type] || s.source_type}</b> {s.doc ? `${s.doc} ` : ""}{s.locator}
+              <b>{label[s.source_type] || s.source_type}</b> {s.locator}
+              {s.doc && <span className="doc" title="source file">{s.doc}{s.lines ? `:${s.lines}` : s.row ? ` row ${s.row}` : ""}</span>}
               {s.speaker_role && <span>· {s.speaker_role}</span>}
               {s.source_type === "span" && s.t_start_ms != null && s.capture_id && (
                 <button className="play" onClick={() => play(s)} title="Play this moment">▶ {fmt(s.t_start_ms)}</button>

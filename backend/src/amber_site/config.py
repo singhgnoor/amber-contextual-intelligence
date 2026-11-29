@@ -41,6 +41,10 @@ class Settings:
     model_transcribe: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_TRANSCRIBE", "whisper-1"))
     model_embed: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_EMBED", "text-embedding-3-small"))
     default_project: str = field(default_factory=lambda: os.environ.get("AMBER_PROJECT", "alpha-l3"))
+    # search: a hit found only by meaning must be at least this similar (cosine); with a keyword match, the lower bar.
+    # Calibrate with `uv run python eval/run_eval.py --suite rag --calibrate` once embeddings are on.
+    rag_min_dense: float = field(default_factory=lambda: float(os.environ.get("AMBER_RAG_MIN_DENSE", "0.40")))
+    rag_min_dense_with_keywords: float = field(default_factory=lambda: float(os.environ.get("AMBER_RAG_MIN_DENSE_KW", "0.25")))
     confirm_threshold: float = 0.85
     review_threshold: float = 0.60
 

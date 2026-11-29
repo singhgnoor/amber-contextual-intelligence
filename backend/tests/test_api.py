@@ -33,7 +33,9 @@ def test_api_end_to_end(app):
 
         spot = c.get("/api/projects/alpha-l3/spot", params={"marker": "QR-L3-304"}).json()["result"]
         assert spot["drawn_here_but_moved"][0]["tag"] == "DB-3C"
-        assert c.get("/api/projects/alpha-l3/search", params={"q": "DB-3C"}).json()["result"]["codes"]
+        found = c.get("/api/projects/alpha-l3/search", params={"q": "DB-3C"}).json()["result"]
+        assert [e["tag"] for e in found["records"]["elements"]] == ["DB-3C"]
+        assert found["records"]["order_lines"][0]["citation"]["locator"] == "PO-1043 line 1"
         assert c.get("/upload").status_code == 200
 
 

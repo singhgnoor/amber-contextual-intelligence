@@ -53,7 +53,8 @@ CREATE INDEX IF NOT EXISTS codes_lookup ON codes(project_id, code_norm);
 -- text whose hash is `text_hash`.
 CREATE TABLE IF NOT EXISTS chunks (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, kind TEXT NOT NULL,
     ref_id TEXT NOT NULL, locator TEXT, text TEXT NOT NULL, embedding BLOB, embedding_model TEXT, text_hash TEXT);
-CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(text, chunk_id UNINDEXED, project_id UNINDEXED);
+CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(text, chunk_id UNINDEXED, project_id UNINDEXED,
+    tokenize='porter unicode61');
 -- labels found in each chunk by the same extractor that reads queries (rag/labels.py)
 CREATE TABLE IF NOT EXISTS chunk_labels (chunk_id TEXT NOT NULL, project_id TEXT NOT NULL, kind TEXT NOT NULL,
     value TEXT NOT NULL, PRIMARY KEY (chunk_id, kind, value));
@@ -143,6 +144,11 @@ MIGRATIONS: dict[str, list[tuple[str, str]]] = {
 
 
 def migrate(conn: sqlite3.Connection) -> None:
+    fts = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'chunks_fts'").fetchone()
+    if fts and "porter" not in fts[0]:  # older databases: rebuild the full-text index with stemming
+        conn.executescript("DROP TABLE chunks_fts; CREATE VIRTUAL TABLE chunks_fts USING fts5(text, chunk_id UNINDEXED, "
+                           "project_id UNINDEXED, tokenize='porter unicode61');")
+        conn.execute("INSERT INTO chunks_fts(text, chunk_id, project_id) SELECT text, id, project_id FROM chunks")
     for table, cols in MIGRATIONS.items():
         have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
         for name, decl in cols:

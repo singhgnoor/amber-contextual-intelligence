@@ -148,3 +148,5 @@ table.cost th { color: var(--muted); font-weight: 600; font-size: .76rem; }
   .tray { left: 12px; right: 12px; max-width: none; }
   .zone-label, .el-label { font-size: 9.5px; }
 }
+
+.source .doc { margin-left: 6px; font-size: 0.85em; opacity: 0.6; font-family: ui-monospace, monospace; }

@@ -21,6 +21,7 @@ from .db import dumps, next_id, now_iso, tx
 from .normalize import norm_code
 from .rag.loader import load_folder
 from .rag.rules import check_rule, clause_sha, load_rules
+from .rag.search import label_all_chunks
 from .rag.spec_parser import parse_spec
 from .rag.vectors import text_hash
 from .vocab import attributes, canonical_attribute, canonical_unit, scope_for
@@ -29,8 +30,12 @@ REFERENCE_TABLES = ("plans", "zones", "elements", "spec_clauses", "requirements"
                     "schedule_tasks", "codes")
 
 
-def _cite(source_type: str, ref_id: str, doc: str, locator: str, quote: str) -> dict[str, Any]:
-    return {"source_type": source_type, "ref_id": ref_id, "doc": doc, "locator": locator, "quote": quote}
+def _cite(source_type: str, ref_id: str, doc: str, locator: str, quote: str, row: int | None = None) -> dict[str, Any]:
+    """Table rows are cited by their own key ('PO-1042 line 1'); `doc` and `row` keep the file position."""
+    out = {"source_type": source_type, "ref_id": ref_id, "doc": doc, "locator": locator, "quote": quote}
+    if row is not None:
+        out["row"] = row
+    return out
 
 
 def _csv(path: Path) -> list[tuple[int, dict[str, str], str]]:
@@ -117,7 +122,7 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
         for z in zones:
             zid = f"{pid}:Z{z['code']}"
             zone_ids[str(z["code"])] = zid
-            cite = _cite("zone", zid, "zones.json", f"code {z['code']}", f"{z['code']} {z['name']}")
+            cite = _cite("zone", zid, "zones.json", f"Room {z['code']} ({z['name']})", f"{z['code']} {z['name']}")
             conn.execute("INSERT INTO zones(id, project_id, plan_id, code, name, kind, polygon, aliases, marker_id, citation) "
                          "VALUES (?,?,?,?,?,?,?,?,?,?)",
                          (zid, pid, plan_id, str(z["code"]), z["name"], z.get("kind"), dumps(z["polygon"]),
@@ -132,7 +137,7 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
         for row_no, r, line in _csv(root / "elements.csv"):
             eid = f"{pid}:{r['tag']}"
             zone_id = zone_ids.get(r.get("zone", ""))
-            cite = _cite("element", eid, "elements.csv", f"row {row_no}", line)
+            cite = _cite("element", eid, "elements.csv", f"{r['tag']} on {r.get('drawing_ref') or 'the equipment list'}", line, row_no)
             x = float(r["x_m"]) if r.get("x_m") else None
             y = float(r["y_m"]) if r.get("y_m") else None
             aliases = [a.strip() for a in r.get("aliases", "").split("|") if a.strip()]
@@ -158,7 +163,7 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
         n = 0
         for row_no, r, line in _csv(root / "order_lines.csv"):
             oid = f"{pid}:{r['po_number']}/{r['line_no']}"
-            cite = _cite("order_line", oid, "order_lines.csv", f"row {row_no}", line)
+            cite = _cite("order_line", oid, "order_lines.csv", f"{r['po_number']} line {r['line_no']}", line, row_no)
             conn.execute("INSERT INTO order_lines(id, project_id, po_number, line_no, tag, vendor, manufacturer, model_no, "
                          "description, qty, unit, promised_date, attributes, citation) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                          (oid, pid, r["po_number"], int(r["line_no"]), r.get("tag") or None, r.get("vendor"),
@@ -176,7 +181,7 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
         if (root / "deliveries.csv").exists():
             for row_no, r, line in _csv(root / "deliveries.csv"):
                 did = f"{pid}:{r['note_no']}/{r['line_no']}"
-                cite = _cite("delivery_line", did, "deliveries.csv", f"row {row_no}", line)
+                cite = _cite("delivery_line", did, "deliveries.csv", f"{r['note_no']} line {r['line_no']}", line, row_no)
                 conn.execute("INSERT OR REPLACE INTO delivery_lines(id, project_id, note_no, po_number, line_no, model_no, "
                              "description, qty_received, unit, received_at, citation) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                              (did, pid, r["note_no"], r.get("po_number"), int(r["line_no"]) if r.get("line_no") else None,
@@ -191,7 +196,7 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
         if (root / "schedule.csv").exists():
             for row_no, r, line in _csv(root / "schedule.csv"):
                 tid = f"{pid}:{r['code']}"
-                cite = _cite("schedule_task", tid, "schedule.csv", f"row {row_no}", line)
+                cite = _cite("schedule_task", tid, "schedule.csv", f"Schedule task {r['code']}", line, row_no)
                 tags = [t.strip() for t in r.get("tags", "").split(";") if t.strip()]
                 conn.execute("INSERT INTO schedule_tasks(id, project_id, code, name, zone_id, tags, start, finish, citation) "
                              "VALUES (?,?,?,?,?,?,?,?,?)",
@@ -200,6 +205,9 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
                 _add_code(conn, pid, r["code"], "task", tid)
                 n += 1
         counts["schedule_tasks"] = n
+
+        # labels for every searchable chunk, now that all codes, rooms and clauses are loaded
+        counts["labelled_chunks"] = label_all_chunks(conn, pid)
 
     return {"project_id": pid, "seeded": True, "counts": counts, **result_extra}
 

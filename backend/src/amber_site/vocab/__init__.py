@@ -93,7 +93,7 @@ def convert(value: float, from_unit: str | None, to_unit: str | None) -> float |
 # Words a document or a person uses for each element type (singular; plurals are matched too).
 TYPE_NAMES: dict[str, list[str]] = {
     "switchboard": ["switchboard", "switchgear"],
-    "panelboard": ["panelboard", "panel board", "distribution board"],
+    "panelboard": ["panelboard", "panel board", "distribution board", "panel"],
     "transfer_switch": ["transfer switch", "automatic transfer switch", "ats"],
     "ups": ["ups", "ups module", "uninterruptible power supply"],
     "battery": ["battery", "battery string"],

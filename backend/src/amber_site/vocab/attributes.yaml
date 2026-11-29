@@ -33,7 +33,8 @@ front_clearance_m:
   unit: m
   kind: number
   scope: installation
-  synonyms: [working space, working clearance, clearance, front clearance, access clearance]
+  synonyms: [working space, working clearance, clearance, front clearance, access clearance, clear space, clear working space,
+             space in front, clear distance in front, maintenance clearance]
 runtime_min:
   label: battery runtime
   unit: min

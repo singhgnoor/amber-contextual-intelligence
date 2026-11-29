@@ -30,6 +30,8 @@ from .db import dumps, next_id, now_iso, one, rows, tx
 from .grounding import appears_in_reading, code_in_text, ground_evidence, ground_value
 from .llm import LLM, LLMUnavailable, current_node, current_run
 from .normalize import norm_code, parse_value, simplify_text
+from .rag.labels import extract_labels, store_labels
+from .rag.vectors import text_hash
 from .resolve import (element_position, get_element, nearest_elements, resolve_element, resolve_material,
                       resolve_zone, zone_point)
 from .schemas import (EXTRACT_SYSTEM, EXTRACT_SYSTEM_B, PHOTO_EXTRACT_SYSTEM, SECOND_READING_PROMPT, VERBATIM_PROMPT,
@@ -132,10 +134,14 @@ def _store_spans(ctx: Ctx, capture: dict[str, Any], kind: str, items: list[dict[
                               it.get("speaker_role"), source))
             if kind in {"transcript", "text"}:
                 cid = f"{capture['project_id']}:{sid}"
-                ctx.conn.execute("INSERT OR IGNORE INTO chunks(id, project_id, kind, ref_id, locator, text) VALUES (?,?,?,?,?,?)",
-                                 (cid, capture["project_id"], "transcript", sid, capture.get("title"), it["text"]))
+                ctx.conn.execute("INSERT OR IGNORE INTO chunks(id, project_id, kind, ref_id, locator, text, text_hash) "
+                                 "VALUES (?,?,?,?,?,?,?)",
+                                 (cid, capture["project_id"], "transcript", sid, capture.get("title"), it["text"],
+                                  text_hash(it["text"])))
                 ctx.conn.execute("INSERT INTO chunks_fts(text, chunk_id, project_id) VALUES (?,?,?)",
                                  (it["text"], cid, capture["project_id"]))
+                store_labels(ctx.conn, capture["project_id"], cid,
+                             extract_labels(ctx.conn, capture["project_id"], it["text"], query=False))
     return rows(ctx.conn, "SELECT * FROM spans WHERE capture_id = ? AND kind = ? ORDER BY seq", (capture["id"], kind))
 
 
