@@ -142,6 +142,23 @@ table.cost th { color: var(--muted); font-weight: 600; font-size: .76rem; }
 .zone-anchor { stroke: none; fill: none; }
 .leaflet-tooltip.el-label.leaflet-interactive { pointer-events: auto; }
 
+/* Feed tab (phone captures) */
+.feed-meta { margin: 2px 0 6px; font-size: .8rem; }
+.feed-photo { display: block; width: 100%; max-height: 240px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); margin: 6px 0; background: var(--soft); }
+.feed-audio { width: 100%; margin: 6px 0; }
+.feed-text { margin: 6px 0; font-style: italic; }
+.card .feed-item { margin: 4px 0 0; font-size: .88rem; }
+
+/* Connect phones dialog */
+.modal-back { position: fixed; inset: 0; z-index: 2000; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
+.modal { background: var(--panel); color: var(--ink); border-radius: 14px; padding: 18px; width: min(420px, 100%); max-height: 100%; overflow: auto; box-shadow: var(--shadow); }
+.modal h2 { margin: 0; }
+.modal .sub { margin-top: 8px; }
+.qr { background: #fff; border-radius: 10px; padding: 10px; width: min(280px, 100%); margin: 8px auto; }
+.qr svg { display: block; width: 100%; height: auto; }
+.qr-link { text-align: center; word-break: break-all; font-size: .8rem; color: var(--muted); }
+.modal pre { margin: 6px 0; white-space: pre-wrap; }
+
 /* phone overrides last, so they win over the base rules above */
 @media (max-width: 900px) {
   .legend { display: none; }

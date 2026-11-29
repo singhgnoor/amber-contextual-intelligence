@@ -27,6 +27,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role, note }),
     }),
+  captures: (p, limit = 30) => call(`/api/projects/${p}/captures?${q({ limit })}`),
   capture: (p, form) => call(`/api/projects/${p}/captures`, { method: "POST", body: form }),
   cost: (p) => call(`/api/projects/${p}/cost`),
   run: (id) => call(`/api/runs/${id}`),

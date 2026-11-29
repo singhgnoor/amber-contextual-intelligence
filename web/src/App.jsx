@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api.js";
 import PlanMap from "./components/PlanMap.jsx";
 import WhyPanel from "./components/WhyPanel.jsx";
@@ -6,6 +6,10 @@ import FlagsPanel from "./components/FlagsPanel.jsx";
 import ApprovalsPanel from "./components/ApprovalsPanel.jsx";
 import CapturePanel from "./components/CapturePanel.jsx";
 import CostPanel from "./components/CostPanel.jsx";
+import FeedPanel from "./components/FeedPanel.jsx";
+import ConnectPhones from "./components/ConnectPhones.jsx";
+
+const FEED_POLL_MS = 5000;
 
 function inside([x, y], poly) {
   let ok = false;
@@ -29,6 +33,9 @@ export default function App() {
   const [picked, setPicked] = useState(null);
   const [version, setVersion] = useState(0);
   const [err, setErr] = useState(null);
+  const [feed, setFeed] = useState(null);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const feedSig = useRef(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -38,6 +45,26 @@ export default function App() {
   }, []);
 
   useEffect(() => { api.health().then(setHealth).catch(() => {}); refresh(); }, [refresh]);
+
+  // Phones upload from the site; poll the (read-only, model-free) capture list and refresh the map only when
+  // something new arrives or finishes processing, so the Why/Cost panels don't refetch on every tick.
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await api.captures(PROJECT);
+        if (!alive) return;
+        const caps = r.result.captures;
+        const sig = `${r.result.total}|${caps.map((c) => `${c.id}:${c.status}`).join(",")}`;
+        if (feedSig.current !== null && sig !== feedSig.current) refresh();
+        feedSig.current = sig;
+        setFeed(r.result);
+      } catch { /* server briefly away: keep the last list */ }
+    };
+    tick();
+    const id = setInterval(() => { if (!document.hidden) tick(); }, FEED_POLL_MS);
+    return () => { alive = false; clearInterval(id); };
+  }, [refresh]);
 
   const elementsById = useMemo(() => Object.fromEntries((map?.elements || []).map((e) => [e.id, e])), [map]);
   const [selectedZone, setSelectedZone] = useState(null);
@@ -71,6 +98,7 @@ export default function App() {
         <span className={`stat ${map.counts.critical ? "crit" : ""}`}><b>{map.counts.critical}</b> critical</span>
         <span className="stat warn hide-sm"><b>{map.counts.open_flags}</b> open flags</span>
         <span className="stat"><b>{map.counts.pending_actions}</b> awaiting approval</span>
+        <button className="btn" onClick={() => setConnectOpen(true)}>Connect phones</button>
         {health && <span className="mode" title={JSON.stringify(health.models)}>models: {health.llm_mode}{health.llm_available ? "" : " (offline)"}</span>}
       </header>
       <div className="main">
@@ -93,7 +121,7 @@ export default function App() {
         </div>
         <aside className="panel">
           <nav className="tabs" role="tablist">
-            {[["why", "Why?"], ["flags", "Flags", flags.length], ["approvals", "Approvals", actions.length], ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
+            {[["why", "Why?"], ["feed", "Feed"], ["flags", "Flags", flags.length], ["approvals", "Approvals", actions.length], ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
               <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                 {label}{n ? <span className="count">{n}</span> : null}
               </button>
@@ -101,6 +129,7 @@ export default function App() {
           </nav>
           <div className="panel-body">
             {tab === "why" && <WhyPanel project={PROJECT} target={target} version={version} />}
+            {tab === "feed" && <FeedPanel captures={feed?.captures} total={feed?.total} onConnect={() => setConnectOpen(true)} />}
             {tab === "flags" && <FlagsPanel flags={flags} elementsById={elementsById} onFocus={onFlag} />}
             {tab === "approvals" && <ApprovalsPanel actions={actions} onChanged={refresh} />}
             {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={picked} pickMode={pickMode}
@@ -109,6 +138,7 @@ export default function App() {
           </div>
         </aside>
       </div>
+      {connectOpen && <ConnectPhones health={health} project={PROJECT} onClose={() => setConnectOpen(false)} />}
     </div>
   );
 }
