@@ -1,0 +1,49 @@
+{
+ "items": 35,
+ "checkers": {
+  "literal_only": {
+   "correct": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   },
+   "changed_number": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   },
+   "flipped_comparison": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   },
+   "wrong_equipment": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   },
+   "wrong_unit": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   }
+  },
+  "lettucedetect": {
+   "correct": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   },
+   "changed_number": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   },
+   "flipped_comparison": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   },
+   "wrong_equipment": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   },
+   "wrong_unit": {
+    "correct_verdicts": "7/7",
+    "rate": 1.0
+   }
+  }
+ }
+}

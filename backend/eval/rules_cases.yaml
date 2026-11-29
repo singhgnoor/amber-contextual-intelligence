@@ -1,0 +1,25 @@
+# Expected rule extraction per clause (eval/run_eval.py --suite rules), written from the clause text.
+# rules: what a correct extraction returns (canonical units). none: clauses that look measurable (numbers,
+# rating words) but hold no checkable rule; any active rule extracted from them is an invented rule.
+rules:
+  "26 24 13 §2.3.C":
+    - {applies_types: [switchboard], attribute: sccr_kA, op: gte, value: 50, unit: kA}
+    - {applies_types: [switchboard], attribute: voltage_V, op: eq, value: 480, unit: V}
+  "26 24 16 §2.2.B":
+    - {applies_types: [panelboard], attribute: sccr_kA, op: gte, value: 22, unit: kA}
+  "26 05 00 §3.4.D":
+    - {applies_types: [switchboard, panelboard, ups], attribute: front_clearance_m, op: gte, value: 1.2, unit: m}
+  "26 33 53 §2.1.A":
+    - {applies_types: [ups], attribute: rated_kVA, op: gte, value: 750, unit: kVA}
+  "23 64 26 §2.2.B":
+    - {applies_types: [chiller], attribute: cooling_kW, op: gte, value: 1400, unit: kW}
+  "23 81 23 §2.4.A":
+    - {applies_types: [crah], attribute: cooling_kW, op: gte, value: 150, unit: kW}
+none:
+  - "26 24 13 §1.1.B"    # section numbers, no requirement
+  - "26 24 13 §1.2.B.2"  # mentions the short-circuit current rating, no value
+  - "26 24 13 §2.1.A"    # section number
+  - "26 24 13 §2.3.B"    # rating applies to the assembly, no value
+  - "26 24 16 §2.2.C"    # series-rated combinations not permitted, no value
+  - "26 05 19 §1.1.A"    # 600 V wire class; conductors are not an equipment type here
+  - "26 05 19 §2.1.A"    # XHHW-2 is a code, not a value

@@ -75,7 +75,12 @@ def test_literals_cover_site_codes():
     assert not literal_check("SB-1 needs 50 kA.", [SPEC.text, DECISION.text])[0]
     assert literal_check("SB-2 gets a 35 kA board.", [DECISION.text]) == (True, [])
     assert literal_check("It must be at least 50 kA.", [SPEC.text]) == (True, [])
-    assert literal_check("It must be at least 5 kA.", [SPEC.text]) == (False, ["5"])
+    assert literal_check("It must be at least 5 kA.", [SPEC.text]) == (False, ["5 kA"])
+    assert literal_check("It must be at least 50 kV.", [SPEC.text]) == (False, ["50 kV"])  # unit matters
+    assert literal_check("At most 50 kA is allowed.", [SPEC.text])[1] == ["'at most 50 kA' (the source says at least)"]
+    assert literal_check("Chillers need at least 50 kA.", [SPEC.text])[1] == ["'Chillers'"]
+    assert literal_check("Keep 1200 mm clear.", ["a clear working space of not less than 1.2 m"]) == (True, [])
+    assert literal_check("SB-2 is rated 50 kA.", [SPEC.text, "SB-2,switchboard"]) == (True, [])  # no comparison claimed
 
 
 def test_sentence_split_keeps_citations_and_clause_numbers():

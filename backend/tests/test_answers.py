@@ -50,18 +50,22 @@ def test_why_answer_with_invented_value_is_dropped(app):
     assert "SB-2" in r["explanation"]  # the deterministic explanation is still there
 
 
-def test_answer_that_cites_too_little_is_corrected_and_flagged(app):
-    """'SB-2 ...' citing only the clause (which never names SB-2): the check moves or adds nothing silently."""
+def test_answer_that_cites_too_little_is_not_shown(app):
+    """'SB-2 needs at least 50 kA' citing only the clause (which never names SB-2), and no single source says
+    both: the answer is dropped, not silently re-cited."""
     app.detector = StubDetector()
     app.llm.answer = lambda user: {"answer": f"SB-2 needs at least 50 kA [{_num_of(user, '§2.3.C')}].",
                                    "used_sources": [], "insufficient": False}
     r = S.lookup_spec("alpha-l3", question="what fault rating does SB-2 need?", answer=True)
-    assert r["result"]["answer_check"]["status"] == "flagged" and r["confidence"] <= 0.6
+    chk = r["result"]["answer_check"]
+    assert chk["status"] == "unverified" and r["result"]["answer"] is None and r["confidence"] <= 0.6
+    assert any("'SB-2' not in cited text" == x for x in chk["check"]["sentences"][0]["reasons"])
+    assert r["result"]["clauses"][0]["clause"] == "Spec 26 24 13 §2.3.C"  # the clauses are still returned
 
 
 def test_without_detector_answer_is_only_flagged(app):
     S.seed_demo_captures("alpha-l3", include_photos=False)
-    app.llm.answer = lambda user: {"answer": f"SB-2 must be at least 50 kA [{_num_of(user, '§2.3.C')}].",
+    app.llm.answer = lambda user: {"answer": f"SB-2 must be at least 50 kA [{_num_of(user, '§2.3.C')}][{_num_of(user, 'SB-2 on')}].",
                                    "used_sources": [], "insufficient": False}
     r = S.ask_why("alpha-l3", "SB-2")["result"]
     assert r["answer_check"]["status"] == "flagged" and r["answer_check"]["check"]["detector"].startswith("unavailable")

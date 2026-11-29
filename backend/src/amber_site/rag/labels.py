@@ -36,6 +36,8 @@ from ..vocab import TYPE_NAMES, attributes, convert, type_pattern
 # single generic words that mean an attribute only when a person asks about it, not when a document uses them
 WEAK_ATTRIBUTE_NAMES = {"type", "model", "position", "location", "place", "quantity", "qty", "length", "amount",
                         "number of", "cooling", "clearance", "capacity", "rating"}
+# generic words that name 'the rating' of something; resolved only through an element with exactly one rating
+GENERIC_ATTRIBUTE_WORDS = ("capacity", "rating", "rated", "size", "output")
 # a value's unit implies the attribute when the unit belongs to exactly one numeric attribute
 UNIT_TO_ATTRIBUTE = {"kA": "sccr_kA", "kVA": "rated_kVA", "kW": "cooling_kW", "V": "voltage_V", "A": "rated_current_A",
                      "min": "runtime_min"}
@@ -218,6 +220,17 @@ def extract_labels(conn: sqlite3.Connection, project_id: str, text: str, query: 
     # attributes and values
     for attr, phrase in find_attributes(text, query).items():
         lab.add("attribute", attr, phrase)
+    if query and not lab.get("attribute") and lab.get("tag"):
+        # 'CRAH-A1 capacity': a generic word means the named element's only rating, if it has exactly one
+        word = next((w for w in GENERIC_ATTRIBUTE_WORDS if f" {w} " in simple), None)
+        if word:
+            rated: set[str] = set()
+            for eid in lab.get("tag"):
+                for el in rows(conn, "SELECT design FROM elements WHERE id = ?", (eid,)):
+                    rated |= {a for a in el["design"] if attributes().get(a, {}).get("unit")}
+            if len(rated) == 1:
+                attr = rated.pop()
+                lab.add("attribute", attr, f"'{word}' of an element whose only rating is {attr}")
     for pv in parse_values(text):
         if not pv.unit:
             continue

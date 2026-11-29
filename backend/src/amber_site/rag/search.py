@@ -69,7 +69,8 @@ STRONG_LABEL_SCORE = 3.0  # a hit with at least this much label evidence is kept
 STOPWORDS = {"a", "an", "the", "of", "for", "to", "in", "on", "at", "is", "are", "was", "be", "it", "this", "that", "what",
              "which", "who", "why", "how", "does", "do", "did", "need", "needs", "should", "shall", "must", "with", "and",
              "or", "by", "from", "about", "there", "here", "we", "you", "i", "me", "my", "our", "say", "says", "said", "tell",
-             "give", "show", "spec", "specs", "specification", "requirement", "required", "any", "can", "will"}
+             "give", "show", "spec", "specs", "specification", "requirement", "required", "any", "can", "will", "when",
+             "where", "much", "many", "each", "every", "have", "has", "get", "got", "per", "be", "been", "into"}
 
 _CACHE = IndexCache()
 
@@ -331,12 +332,14 @@ def query_words(query: str) -> list[str]:
 
 
 def _stem(w: str) -> str:
-    """Plural-insensitive key: 'cables' -> 'cable', 'batteries' -> 'battery'; 'glass' stays."""
+    """Light stem so word forms meet: cables/cable -> cabl, energised/energise -> energis, batteries -> battery.
+    One suffix is removed, and only if at least four letters remain."""
     w = w.lower()
-    if len(w) > 4 and w.endswith("ies"):
+    if len(w) > 5 and w.endswith("ies"):
         return w[:-3] + "y"
-    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
-        return w[:-1]
+    for suf in ("ing", "ed", "es", "s", "e"):
+        if w.endswith(suf) and len(w) - len(suf) >= 4 and not w.endswith("ss"):
+            return w[: -len(suf)]
     return w
 
 
@@ -412,6 +415,14 @@ def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg:
 
     t = time.perf_counter()
     bm25 = _bm25_channel(conn, project_id, query, lab, cfg.kinds) if cfg.use_bm25 else []
+    if bm25:
+        # keyword credit only for chunks that cover enough of the question's words (two, or the only one),
+        # and more of them ranks first: a clause that repeats one word is not a keyword match for the question
+        words_ = query_words(query)
+        need_ = min(2, len(words_))
+        texts = {c["id"]: c["text"] for c in rows(conn, f"SELECT id, text FROM chunks WHERE id IN ({','.join('?' * len(bm25))})", bm25)}
+        cov_ = {cid: coverage(words_, texts.get(cid, "")) for cid in bm25}
+        bm25 = sorted((cid for cid in bm25 if need_ and cov_[cid] >= need_), key=lambda cid: (-cov_[cid], bm25.index(cid)))
     channels["bm25"] = "on" if cfg.use_bm25 else "off"
     lat["bm25"] = (time.perf_counter() - t) * 1000
 
@@ -462,8 +473,9 @@ def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg:
             dropped += 1
             continue
         if dense_on:
+            # an equipment type alone (ls < STRONG) is weak: it doesn't lower the bar for a meaning match
             keep = (ls >= STRONG_LABEL_SCORE or full_cover or (d is not None and d >= cfg.min_dense)
-                    or ((in_bm25 or ls > 0) and d is not None and d >= cfg.min_dense_with_keywords)
+                    or (in_bm25 and d is not None and d >= cfg.min_dense_with_keywords)
                     or (in_bm25 and ls > 0))
         else:  # no embeddings (offline): labels, or keywords that also match a label; keyword-only is kept but marked
             keep = ls >= STRONG_LABEL_SCORE or in_bm25

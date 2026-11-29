@@ -1,0 +1,56 @@
+# Search cases for the label-aware retrieval (eval/run_eval.py --suite rag). Written by the team from the spec
+# documents (projects/alpha-l3/docs/specs/) and the project tables, never from system output.
+#
+# gold:       clause(s) that answer the question; a hit counts if its citation key is one of them
+# top: true   the first hit must be gold (exact clause numbers, unambiguous label questions)
+# abstain:    true -> nothing in the spec answers this; the system must say "not found"
+# records:    SQL rows that must come back, by citation key (tables are never searched as text)
+# rules:      checked rules that must be listed as applying
+# no_label:   a label that must NOT be read from the question (near-miss codes)
+# tags:       what the case exercises
+
+- {id: R01, q: "what fault rating does SB-2 need?", gold: ["Spec 26 24 13 §2.3.C"], top: true,
+   rules: ["sccr_kA ≥ 50 kA"], records: {order_lines: ["PO-1042 line 1"]}, tags: [tag, synonym]}
+- {id: R02, q: "SCCR for SB-1", gold: ["Spec 26 24 13 §2.3.C"], top: true, rules: ["sccr_kA ≥ 50 kA"], tags: [tag, acronym]}
+- {id: R03, q: "minimum short-circuit rating for panelboards", gold: ["Spec 26 24 16 §2.2.B"], top: true,
+   rules: ["sccr_kA ≥ 22 kA"], tags: [type, synonym]}
+- {id: R04, q: "kA rating of the corridor panel", gold: ["Spec 26 24 16 §2.2.B"], top: true, rules: ["sccr_kA ≥ 22 kA"],
+   tags: [alias, synonym, wrong-type-neighbour]}
+- {id: R05, q: "interrupting capacity of DB-3C", gold: ["Spec 26 24 16 §2.2.B"], top: true, tags: [tag, synonym]}
+- {id: R06, q: "how much working space in front of the UPS?", gold: ["Spec 26 05 00 §3.4.D"], top: true,
+   rules: ["front_clearance_m ≥ 1.2 m"], tags: [type, synonym]}
+- {id: R07, q: "clearance needed in front of switchboards", gold: ["Spec 26 05 00 §3.4.D"], top: true, tags: [type, synonym]}
+- {id: R08, q: "UPS-1 rated output", gold: ["Spec 26 33 53 §2.1.A"], top: true, rules: ["rated_kVA ≥ 750 kVA"], tags: [tag]}
+- {id: R09, q: "how many kVA must each UPS module deliver", gold: ["Spec 26 33 53 §2.1.A"], top: true, tags: [type, unit]}
+- {id: R10, q: "chiller cooling capacity", gold: ["Spec 23 64 26 §2.2.B"], top: true, rules: ["cooling_kW ≥ 1400 kW"],
+   tags: [type, synonym]}
+- {id: R11, q: "is 1600 kW enough for CH-2?", gold: ["Spec 23 64 26 §2.2.B"], top: true, tags: [tag, unit]}
+- {id: R12, q: "sensible cooling for CRAH units", gold: ["Spec 23 81 23 §2.4.A"], top: true, rules: ["cooling_kW ≥ 150 kW"],
+   tags: [type, synonym]}
+- {id: R13, q: "CRAH-A1 capacity", gold: ["Spec 23 81 23 §2.4.A"], tags: [tag, generic-word]}
+- {id: R14, q: "are aluminium conductors allowed?", gold: ["Spec 26 05 19 §2.1.A"], top: true, tags: [prose]}
+- {id: R15, q: "what insulation do the cables need", gold: ["Spec 26 05 19 §2.1.A"], tags: [prose]}
+- {id: R16, q: "are series rated panelboards permitted", gold: ["Spec 26 24 16 §2.2.C"], top: true, tags: [type, prose]}
+- {id: R17, q: "who has to approve deviations from the switchboard spec", gold: ["Spec 26 24 13 §1.2.C"], tags: [type, prose]}
+- {id: R18, q: "what has to be on the switchboard shop drawings", gold: ["Spec 26 24 13 §1.2.B", "Spec 26 24 13 §1.2.B.1",
+   "Spec 26 24 13 §1.2.B.2", "Spec 26 24 13 §1.2.B.3"], tags: [type, prose, subparagraph]}
+- {id: R19, q: "housekeeping pad for the UPS modules", gold: ["Spec 26 33 53 §3.1.A"], top: true, tags: [type, prose]}
+- {id: R20, q: "when can a switchboard be energised", gold: ["Spec 26 24 13 §3.1.B"], top: true, tags: [type, prose]}
+- {id: R21, q: "26 24 13 §2.3.C", gold: ["Spec 26 24 13 §2.3.C"], top: true, tags: [clause-number]}
+- {id: R22, q: "what does 262413 2.3.C say", gold: ["Spec 26 24 13 §2.3.C"], top: true, tags: [clause-number, compact]}
+- {id: R23, q: "section 26 05 00 clause 3.4.D", gold: ["Spec 26 05 00 §3.4.D"], top: true, tags: [clause-number, words]}
+- {id: R24, q: "what is in §2.2.B", gold: ["Spec 26 24 16 §2.2.B", "Spec 23 64 26 §2.2.B", "Spec 26 24 13 §2.2.B"], top: true,
+   tags: [partial-clause-number]}
+- {id: R25, q: "thirty five K A for S B two, is that ok", gold: ["Spec 26 24 13 §2.3.C"], top: true,
+   rules: ["sccr_kA ≥ 50 kA"], tags: [spoken, unit]}
+- {id: R26, q: "VLX-PB400-25 short circuit rating", gold: ["Spec 26 24 16 §2.2.B"], top: true, tags: [model-number]}
+- {id: R27, q: "SB-20 rating", gold: [], no_label: "tag:alpha-l3:SB-2", tags: [near-miss]}
+- {id: R28, q: "what colour should the site office be painted", gold: [], abstain: true, tags: [unanswerable]}
+- {id: R29, q: "who approved the pizza order for the site party", gold: [], abstain: true, tags: [unanswerable]}
+- {id: R30, q: "fire alarm cable requirements", gold: [], abstain: true, tags: [unanswerable, keyword-trap]}
+- {id: R31, q: "what is the warranty period for the chillers", gold: [], abstain: true, tags: [unanswerable, type-trap, hard]}
+- {id: R32, q: "PO-1042", gold: [], records: {order_lines: ["PO-1042 line 1"]}, tags: [table]}
+- {id: R33, q: "when is SB-2 promised", gold: [], records: {order_lines: ["PO-1042 line 1"], elements: ["SB-2 on E-301 rev B"]},
+   tags: [table, tag]}
+- {id: R34, q: "DN-7701", gold: [], records: {deliveries: ["DN-7701 line 1", "DN-7701 line 2"]}, tags: [table]}
+- {id: R35, q: "task A-310", gold: [], records: {schedule_tasks: ["Schedule task A-310"]}, tags: [table]}

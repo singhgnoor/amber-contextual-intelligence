@@ -284,16 +284,46 @@ def to_markdown(meta: dict[str, Any], summary: dict[str, Any], results: list[dic
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--suite", default="capture", choices=["capture", "rag", "rules", "grounding", "all"],
+                    help="capture: labelled site captures (default); rag: search; rules: spec rule extraction; "
+                         "grounding: answer checking")
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--keep", action="store_true", help="keep the temp databases")
+    ap.add_argument("--calibrate", action="store_true", help="rag: sweep the dense thresholds (needs embeddings)")
     args = ap.parse_args()
+    suites = ["capture", "rag", "rules", "grounding"] if args.suite == "all" else [args.suite]
+    started = datetime.now().strftime("%Y%m%d-%H%M%S")
+    out_dir = BACKEND / "eval" / "results"
+    out_dir.mkdir(exist_ok=True)
+    for suite in suites:
+        if suite == "capture":
+            run_capture_suite(args, started)
+            continue
+        sys.path.insert(0, str(BACKEND / "eval"))
+        import rag_eval as R
+        if suite == "rag":
+            res = R.run_rag(calibrate=args.calibrate, only=set(args.only.split(",")) if args.only else None)
+            md = R.rag_markdown(res)
+            (out_dir / f"{started}-rag.md").write_text(md, encoding="utf-8")
+            print(md.split("\n| Case |")[0])
+        elif suite == "rules":
+            res = R.run_rules()
+            print(json.dumps(res, indent=1, ensure_ascii=False))
+        else:
+            res = R.run_grounding()
+            print(json.dumps(res, indent=1, ensure_ascii=False))
+        (out_dir / f"{started}-{suite}.json").write_text(json.dumps(res, indent=1, default=str, ensure_ascii=False),
+                                                         encoding="utf-8")
+        print(f"written: eval/results/{started}-{suite}.json")
+
+
+def run_capture_suite(args, started: str) -> None:
     cases = yaml.safe_load((BACKEND / "eval" / "cases.yaml").read_text(encoding="utf-8"))
     if args.only:
         wanted = set(args.only.split(","))
         scen = {c.get("scenario") for c in cases if c["id"] in wanted and c.get("scenario")}
         cases = [c for c in cases if c["id"] in wanted or (c.get("scenario") in scen and c.get("scenario"))]
     root = Path(tempfile.mkdtemp(prefix="amber-eval-"))
-    started = datetime.now().strftime("%Y%m%d-%H%M%S")
     results, apps = [], {}
     meta: dict[str, Any] = {"started": started}
     for case in cases:
