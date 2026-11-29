@@ -1,0 +1,20 @@
+{
+ "purpose": "ask_why",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 831,
+  "output_tokens": 681,
+  "latency_ms": 11200
+ },
+ "response": {
+  "answer": "E-301 rev B places DB-3C in Room 304 [1]. The site walk calls for moving it to the spine corridor wall next to the riser door to keep the tray straight and the clearance clear [2][3][4]. The schedule still lists Room 304, and the numbered sources do not establish whether the move is approved [2][6]. The panel is rated 400 A, 480 V and 25 kA, but the sources do not explain why this panel or its original location was chosen [1].",
+  "used_sources": [
+   1,
+   2,
+   3,
+   4,
+   6
+  ],
+  "insufficient": true
+ }
+}

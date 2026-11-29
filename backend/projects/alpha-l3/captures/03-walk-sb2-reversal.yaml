@@ -1,0 +1,9 @@
+client_capture_id: seed-03-walk-sb2-reversal
+title: Site walk, Electrical Room, SB-2
+captured_at: "2026-12-14T09:05:00+05:30"
+device_id: DEV-TAB-07
+location: {marker_id: QR-L3-304}
+segments:
+  - {role: CONSULTANT_ELEC, text: "About SB-2, the 35 kA unit is not acceptable here, the fault level at this board is above 40 kA."}
+  - {role: CONSULTANT_ELEC, text: "Keep SB-2 at 50 kA and wait for the original unit."}
+  - {role: SITE_ENGINEER, text: "Understood, we'll resequence the energisation around it."}

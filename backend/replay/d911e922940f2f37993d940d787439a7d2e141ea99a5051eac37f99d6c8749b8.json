@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1117,
+  "output_tokens": 320,
+  "latency_ms": 4677
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Move D B three C to the spine corridor, next to the riser door.",
+    "element_ref": "D B three C",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "Move D B three C to the spine corridor"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "the spine corridor, next to the riser door",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "the spine corridor, next to the riser door"
+    },
+    "is_delta": false,
+    "target_zone_ref": "the spine corridor, next to the riser door",
+    "target_evidence": {
+     "span_id": "S1",
+     "quote": "the spine corridor, next to the riser door"
+    },
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "That's final."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

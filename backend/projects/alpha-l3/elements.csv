@@ -1,0 +1,17 @@
+tag,type,zone,x_m,y_m,drawing_ref,manufacturer,model_no,design,aliases
+SB-1,switchboard,304,4.0,30.0,E-301 rev B,Voltline (synthetic),VLX-SB4000-50,sccr_kA=50;voltage_V=480;rated_current_A=4000,main switchboard|main board|msb
+SB-2,switchboard,304,11.0,30.0,E-301 rev B,Voltline (synthetic),VLX-SB3000-50,sccr_kA=50;voltage_V=480;rated_current_A=3000,distribution switchboard|second switchboard|switchboard two
+DB-3C,panelboard,304,15.5,38.5,E-301 rev B,Voltline (synthetic),VLX-PB400-25,sccr_kA=25;voltage_V=480;rated_current_A=400,corridor panel|lighting panel|small power board
+ATS-1,transfer_switch,304,6.0,38.0,E-301 rev B,Voltline (synthetic),VLX-ATS1600,sccr_kA=50;voltage_V=480;rated_current_A=1600,transfer switch|ats
+UPS-1,ups,305,21.0,33.0,E-302 rev A,Aurum (synthetic),APX-750,rated_kVA=750,ups one
+UPS-2,ups,305,27.0,33.0,E-302 rev A,Aurum (synthetic),APX-750,rated_kVA=750,ups two
+BAT-1,battery,306,40.0,33.0,E-302 rev A,Aurum (synthetic),APB-480-40,runtime_min=10,battery string
+CH-1,chiller,307,50.0,33.0,M-301 rev B,Coolstream (synthetic),CS-AC1500,cooling_kW=1500,chiller one
+CH-2,chiller,307,57.0,33.0,M-301 rev B,Coolstream (synthetic),CS-AC1500,cooling_kW=1500,chiller two
+CRAH-A1,crah,301,2.0,4.0,M-302 rev A,Breezeline (synthetic),BL-CR160,cooling_kW=160,
+CRAH-A2,crah,301,2.0,18.0,M-302 rev A,Breezeline (synthetic),BL-CR160,cooling_kW=160,
+CRAH-B1,crah,302,62.0,4.0,M-302 rev A,Breezeline (synthetic),BL-CR160,cooling_kW=160,
+CRAH-B2,crah,302,62.0,18.0,M-302 rev A,Breezeline (synthetic),BL-CR160,cooling_kW=160,
+PDU-A1,pdu,301,15.0,11.0,E-303 rev A,Gridway (synthetic),GW-PDU300,rated_kVA=300,
+PDU-A2,pdu,301,24.0,11.0,E-303 rev A,Gridway (synthetic),GW-PDU300,rated_kVA=300,
+PDU-B1,pdu,302,48.0,11.0,E-303 rev A,Gridway (synthetic),GW-PDU300,rated_kVA=300,

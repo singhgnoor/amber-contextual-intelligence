@@ -1,0 +1,21 @@
+{
+ "purpose": "ask_why",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 832,
+  "output_tokens": 427,
+  "latency_ms": 6496
+ },
+ "response": {
+  "answer": "DB-3C is shown in Electrical Room 304 as a 480 V, 400 A panelboard with a 25 kA short-circuit rating [1]. A site-walk proposal would move it to the spine corridor wall next to the riser door to keep the tray straight and the clearance clear [2][3][4]. The schedule still places it in Room 304, and the numbered sources do not establish whether the move is approved [2][3][6]. The sources do not explain why this particular panel rating was selected [1][8].",
+  "used_sources": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   8
+  ],
+  "insufficient": true
+ }
+}

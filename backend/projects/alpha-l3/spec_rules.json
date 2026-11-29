@@ -1,0 +1,451 @@
+{
+ "schema_version": 1,
+ "extracted_by": {
+  "method": "hand-authored",
+  "note": "Carried over from the earlier hand-written spec_clauses.json. Replace by running `uv run amber-site extract-rules` with an OpenAI key and reviewing the diff."
+ },
+ "clauses": [
+  {
+   "locator": "23 64 26 §1.1.A",
+   "clause_sha": "681fa1081112556a",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "23 64 26 §2.2.A",
+   "clause_sha": "e3bf01ada238a976",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "23 64 26 §2.2.B",
+   "clause_sha": "764194038be08de1",
+   "status": "rules",
+   "rules": [
+    {
+     "applies_types": [
+      "chiller"
+     ],
+     "applies_tags": [],
+     "attribute": "cooling_kW",
+     "op": "gte",
+     "value": 1400,
+     "unit": "kW",
+     "quote": "not less than 1400 kW"
+    }
+   ],
+   "note": null
+  },
+  {
+   "locator": "23 64 26 §3.1.A",
+   "clause_sha": "d6c5adcaa89eee50",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "23 81 23 §1.1.A",
+   "clause_sha": "dfe78d2c6847d0eb",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "23 81 23 §2.4.A",
+   "clause_sha": "672dde51ee59ba36",
+   "status": "rules",
+   "rules": [
+    {
+     "applies_types": [
+      "crah"
+     ],
+     "applies_tags": [],
+     "attribute": "cooling_kW",
+     "op": "gte",
+     "value": 150,
+     "unit": "kW",
+     "quote": "not less than 150 kW"
+    }
+   ],
+   "note": null
+  },
+  {
+   "locator": "23 81 23 §2.4.B",
+   "clause_sha": "128cf1150257ded1",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "23 81 23 §3.1.A",
+   "clause_sha": "2dbc5926f6ba024f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 00 §1.1.A",
+   "clause_sha": "06631a31deadf227",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 00 §1.2.A",
+   "clause_sha": "2943bfc38cf058d6",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 00 §1.2.B",
+   "clause_sha": "95ee358226abb393",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 00 §3.4.A",
+   "clause_sha": "2fad4caff767800f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 00 §3.4.B",
+   "clause_sha": "37381b6e3266ef25",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 00 §3.4.C",
+   "clause_sha": "0652d9098af8e2e3",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 00 §3.4.D",
+   "clause_sha": "3f432be4f859a57a",
+   "status": "rules",
+   "rules": [
+    {
+     "applies_types": [
+      "switchboard",
+      "panelboard",
+      "ups"
+     ],
+     "applies_tags": [],
+     "attribute": "front_clearance_m",
+     "op": "gte",
+     "value": 1.2,
+     "unit": "m",
+     "quote": "not less than 1.2 m"
+    }
+   ],
+   "note": null
+  },
+  {
+   "locator": "26 05 19 §1.1.A",
+   "clause_sha": "8f88c9a8a919cc13",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 19 §2.1.A",
+   "clause_sha": "293cd48c3cd98ade",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 19 §2.1.B",
+   "clause_sha": "d72860fe6f6bb52f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 05 19 §3.1.A",
+   "clause_sha": "02639c79b0fe887f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §1.1.A",
+   "clause_sha": "392dd4822a272b5f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §1.1.B",
+   "clause_sha": "bd61cc891ebc2388",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §1.2.A",
+   "clause_sha": "f1558335ffd4bf40",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §1.2.B",
+   "clause_sha": "e8d3c0d9b60b8a28",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §1.2.B.1",
+   "clause_sha": "f8ba220008370e1d",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §1.2.B.2",
+   "clause_sha": "0a8115566287afaf",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §1.2.B.3",
+   "clause_sha": "524d9bb3db20473e",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §1.2.C",
+   "clause_sha": "fd16dbd45c205c32",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §2.1.A",
+   "clause_sha": "0924408b7394fae2",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §2.2.A",
+   "clause_sha": "599dbb378efd8298",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §2.2.B",
+   "clause_sha": "886dd7435ebe7a5f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §2.3.A",
+   "clause_sha": "fbf7af655f6255df",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §2.3.B",
+   "clause_sha": "6fe996fed2d0dd96",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §2.3.C",
+   "clause_sha": "279510e4bb9d4bda",
+   "status": "rules",
+   "rules": [
+    {
+     "applies_types": [
+      "switchboard"
+     ],
+     "applies_tags": [],
+     "attribute": "sccr_kA",
+     "op": "gte",
+     "value": 50,
+     "unit": "kA",
+     "quote": "not less than 50 kA symmetrical"
+    },
+    {
+     "applies_types": [
+      "switchboard"
+     ],
+     "applies_tags": [],
+     "attribute": "voltage_V",
+     "op": "eq",
+     "value": 480,
+     "unit": "V",
+     "quote": "at 480 V"
+    }
+   ],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §3.1.A",
+   "clause_sha": "f006ef65cfd41dc1",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §3.1.B",
+   "clause_sha": "d100ba026699b429",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 13 §3.2.A",
+   "clause_sha": "713a76aa37856bf8",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 16 §1.1.A",
+   "clause_sha": "dec49021224077da",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 16 §1.2.A",
+   "clause_sha": "d5c47191dfa5f74f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 16 §2.1.A",
+   "clause_sha": "f8b0df58d1e262bb",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 16 §2.2.A",
+   "clause_sha": "d7c3c89fdba22f9f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 16 §2.2.B",
+   "clause_sha": "224ec68bc50cfd6b",
+   "status": "rules",
+   "rules": [
+    {
+     "applies_types": [
+      "panelboard"
+     ],
+     "applies_tags": [],
+     "attribute": "sccr_kA",
+     "op": "gte",
+     "value": 22,
+     "unit": "kA",
+     "quote": "not less than 22 kA symmetrical"
+    }
+   ],
+   "note": null
+  },
+  {
+   "locator": "26 24 16 §2.2.C",
+   "clause_sha": "4cbb00698fab0e1f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 16 §3.1.A",
+   "clause_sha": "4f42120355a019ea",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 24 16 §3.1.B",
+   "clause_sha": "e25345e893f744af",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 33 53 §1.1.A",
+   "clause_sha": "c90fa230ce9be616",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 33 53 §1.2.A",
+   "clause_sha": "509374ed5eb5925f",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 33 53 §1.2.B",
+   "clause_sha": "52912f86658d3506",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 33 53 §2.1.A",
+   "clause_sha": "958c0d4b52ef3587",
+   "status": "rules",
+   "rules": [
+    {
+     "applies_types": [
+      "ups"
+     ],
+     "applies_tags": [],
+     "attribute": "rated_kVA",
+     "op": "gte",
+     "value": 750,
+     "unit": "kVA",
+     "quote": "not less than 750 kVA"
+    }
+   ],
+   "note": null
+  },
+  {
+   "locator": "26 33 53 §2.1.B",
+   "clause_sha": "18daf5f6815975fc",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 33 53 §3.1.A",
+   "clause_sha": "d0d9cd5dcf6b715b",
+   "status": "none",
+   "rules": [],
+   "note": null
+  },
+  {
+   "locator": "26 33 53 §3.1.B",
+   "clause_sha": "f5ced221354e1895",
+   "status": "none",
+   "rules": [],
+   "note": null
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+# Canonical attribute names. Extraction is constrained to these names (closed enum), and anything a
+# person or document calls them maps back here through `synonyms`. If a decision's attribute has no
+# matching requirement, the verdict is needs_info, never compliant.
+sccr_kA:
+  label: short-circuit current rating
+  unit: kA
+  kind: number
+  synonyms: [short circuit rating, short-circuit rating, short circuit current rating, short-circuit current rating,
+             sccr, aic, interrupting rating, interrupting capacity, fault rating, fault level rating, withstand rating,
+             ka rating, kilo amp rating, breaking capacity, icu]
+voltage_V:
+  label: voltage
+  unit: V
+  kind: number
+  synonyms: [voltage, rated voltage, system voltage, volts]
+rated_current_A:
+  label: rated current
+  unit: A
+  kind: number
+  synonyms: [rated current, current rating, amp rating, ampacity, frame size, bus rating]
+rated_kVA:
+  label: rated output
+  unit: kVA
+  kind: number
+  synonyms: [kva, rated output, capacity kva, ups capacity, pdu capacity, kva rating]
+cooling_kW:
+  label: cooling capacity
+  unit: kW
+  kind: number
+  synonyms: [cooling capacity, cooling, kw cooling, sensible cooling, chiller capacity]
+front_clearance_m:
+  label: front working clearance
+  unit: m
+  kind: number
+  scope: installation
+  synonyms: [working space, working clearance, clearance, front clearance, access clearance, clear space, clear working space,
+             space in front, clear distance in front, maintenance clearance]
+runtime_min:
+  label: battery runtime
+  unit: min
+  kind: number
+  synonyms: [runtime, battery runtime, autonomy, backup time]
+model_no:
+  label: model number
+  unit: null
+  kind: code
+  synonyms: [model, model number, model no, catalogue number, cat no, part number, type]
+quantity:
+  label: quantity
+  unit: null
+  kind: number
+  synonyms: [quantity, qty, length, amount, number of]
+location:
+  label: location
+  unit: null
+  kind: location
+  scope: installation
+  synonyms: [position, location, place, mounting location]

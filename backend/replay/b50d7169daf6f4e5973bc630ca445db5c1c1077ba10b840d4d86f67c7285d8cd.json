@@ -1,0 +1,25 @@
+{
+ "purpose": "extract_rules",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 808,
+  "output_tokens": 61,
+  "latency_ms": 2110
+ },
+ "response": {
+  "rules": [
+   {
+    "applies_types": [
+     "ups"
+    ],
+    "applies_tags": [],
+    "attribute": "rated_kVA",
+    "op": "gte",
+    "value": 750.0,
+    "unit": "kVA",
+    "quote": "rated output of not less than 750 kVA"
+   }
+  ],
+  "unclear": null
+ }
+}

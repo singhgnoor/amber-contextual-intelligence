@@ -1,0 +1,26 @@
+# Photo captures for the demo and the eval. `location` is where the photo is taken (QR / room / tap).
+# Expected outcomes live in eval/cases.yaml, not here.
+- file: photos/np-crah-a1-wrong-model.jpg
+  client_capture_id: seed-photo-crah-a1
+  title: Nameplate at CRAH-A1
+  captured_at: "2027-01-12T10:30:00+05:30"
+  device_id: DEV-PHN-05
+  location: {zone_code: "301", x_m: 2.4, y_m: 4.3}
+- file: photos/np-sb2-35ka.jpg
+  client_capture_id: seed-photo-sb2
+  title: Nameplate at SB-2
+  captured_at: "2027-02-02T09:10:00+05:30"
+  device_id: DEV-PHN-03
+  location: {marker_id: QR-L3-304, x_m: 11.2, y_m: 30.4}
+- file: photos/np-ch1-correct.jpg
+  client_capture_id: seed-photo-ch1
+  title: Nameplate at CH-1
+  captured_at: "2027-01-26T14:00:00+05:30"
+  device_id: DEV-PHN-05
+  location: {marker_id: QR-L3-307, x_m: 50.3, y_m: 33.2}
+- file: photos/dn-7734-pdu-short.jpg
+  client_capture_id: seed-photo-dn7734
+  title: Delivery note DN-7734
+  captured_at: "2027-01-27T08:45:00+05:30"
+  device_id: DEV-PHN-08
+  location: {marker_id: QR-L3-308}

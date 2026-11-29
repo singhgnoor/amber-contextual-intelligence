@@ -1,0 +1,873 @@
+"""The one service layer. FastAPI routes and MCP tools are thin wrappers over these functions.
+
+Every public function returns the same envelope:
+  {result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id,
+   cost_usd, latency_ms, models[]}
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import mimetypes
+import re
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from .config import Settings, get_settings
+from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
+from .llm import LLMUnavailable, build_llm, current_node, current_run
+from .pipeline import Ctx, Pipeline
+from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
+                      zone_at)
+from .schemas import WHY_SYSTEM
+from .seed import seed_all, seed_captures
+
+log = logging.getLogger("amber_site.services")
+
+MISMATCH_CODES = {"WRONG_ITEM_AT_LOCATION", "DECISION_CONFLICTS_SPEC", "OBSERVED_SPEC_CONFLICT", "CONTRADICTORY_DECISIONS",
+                  "LOCATION_MISMATCH", "SHORT_DELIVERY", "OVER_DELIVERY", "UNMATCHED_DELIVERY_LINE"}
+SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
+OP_SYMBOL = {"gte": "≥", "lte": "≤", "eq": "=", "in": "in"}
+
+
+class ServiceError(ValueError):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+class App:
+    """Process-wide state: settings, one shared read/write connection, the LLM client and the pipeline."""
+
+    def __init__(self, settings: Settings | None = None):
+        self.settings = settings or get_settings()
+        self.settings.var_dir.mkdir(parents=True, exist_ok=True)
+        self.conn = connect(self.settings.app_db)
+        init_schema(self.conn)
+        self.lock = threading.RLock()
+        self.llm = build_llm(self.settings, sink=self._log_call)
+        self.pipeline = Pipeline(self._ctx, self.settings.checkpoint_db)
+        seed_all(self.conn, self.settings.projects_dir)
+
+    def _log_call(self, row: dict[str, Any]) -> None:
+        conn = connect(self.settings.app_db)
+        try:
+            with tx(conn):
+                conn.execute("INSERT INTO model_calls(run_id, node, provider, model, purpose, input_tokens, output_tokens, "
+                             "audio_seconds, cost_usd, latency_ms, cached, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                             (row["run_id"], row["node"], row["provider"], row["model"], row["purpose"], row["input_tokens"],
+                              row["output_tokens"], row["audio_seconds"], row["cost_usd"], row["latency_ms"],
+                              int(row["cached"]), now_iso()))
+        finally:
+            conn.close()
+
+    def _ctx(self) -> Ctx:
+        return Ctx(connect(self.settings.app_db), self.llm, self.settings)
+
+    # grounding check for model-written answers (LettuceDetect loads once per process, ~25 s on CPU)
+    detector: Any = None
+    detector_error: str | None = None
+
+    def grounding_checker(self):
+        from .rag.grounding.checker import GroundingChecker
+        from .rag.grounding.lettuce import LettuceUnavailable, get_detector
+        if self.settings.grounding != "lettucedetect":
+            return GroundingChecker(self.detector, None if self.detector else "turned off (AMBER_GROUNDING=off)")
+        if self.detector is None and self.detector_error is None:
+            try:
+                self.detector = get_detector(self.settings.lettuce_model)
+            except LettuceUnavailable as exc:
+                self.detector_error = str(exc)
+                log.warning("grounding check runs without LettuceDetect: %s", exc)
+        return GroundingChecker(self.detector, self.detector_error)
+
+
+_APP: App | None = None
+_APP_LOCK = threading.Lock()
+
+
+def get_app() -> App:
+    global _APP
+    with _APP_LOCK:
+        if _APP is None:
+            _APP = App()
+        return _APP
+
+
+def set_app(app: App | None) -> None:
+    global _APP
+    _APP = app
+
+
+# ------------------------------------------------------------------ envelope
+
+def _run_cost(conn, run_ids: list[str]) -> tuple[float, list[str]]:
+    if not run_ids:
+        return 0.0, []
+    marks = ",".join("?" * len(run_ids))
+    r = one(conn, f"SELECT COALESCE(SUM(cost_usd), 0) AS c FROM model_calls WHERE run_id IN ({marks})", run_ids)
+    models = [x["model"] for x in rows(conn, f"SELECT DISTINCT model FROM model_calls WHERE run_id IN ({marks})", run_ids)]
+    return round(r["c"], 6), models
+
+
+def envelope(app: App, result: Any, *, confidence: float, needs_human: bool, reason: str | None,
+             sources: list[dict[str, Any]], t0: float, run_ids: list[str] | None = None,
+             breakdown: dict[str, Any] | None = None) -> dict[str, Any]:
+    cost, models = _run_cost(app.conn, [r for r in (run_ids or []) if r])
+    seen, srcs = set(), []
+    for s in sources:
+        if not s:
+            continue
+        k = (s.get("source_type"), s.get("ref_id"), s.get("quote"))
+        if k not in seen:
+            seen.add(k)
+            srcs.append(s)
+    return {"result": result, "confidence": round(confidence, 3), "confidence_breakdown": breakdown,
+            "needs_human": needs_human, "needs_human_reason": reason, "sources": srcs,
+            "run_id": (run_ids or [None])[0] if run_ids else None, "cost_usd": cost,
+            "latency_ms": int((time.perf_counter() - t0) * 1000), "models": models}
+
+
+def _project(app: App, project_id: str | None) -> str:
+    pid = project_id or app.settings.default_project
+    if not one(app.conn, "SELECT id FROM projects WHERE id = ?", (pid,)):
+        raise ServiceError(f"Unknown project '{pid}'", 404)
+    return pid
+
+
+# ------------------------------------------------------------------ captures
+
+EXT_BY_KIND = {"audio": ".m4a", "photo": ".jpg"}
+
+
+def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str | None = None, text: str | None = None,
+                   media: bytes | None = None, filename: str | None = None, mime: str | None = None,
+                   device_id: str | None = None, captured_at: str | None = None, marker_id: str | None = None,
+                   zone_code: str | None = None, x: float | None = None, y: float | None = None,
+                   title: str | None = None, meta: dict[str, Any] | None = None, uploaded_via: str = "api",
+                   process: bool = True) -> dict[str, Any]:
+    """Store a capture (idempotent on client_capture_id) and run the pipeline on it."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    if kind not in {"audio", "photo", "text"}:
+        raise ServiceError("kind must be audio, photo or text")
+    if kind == "text" and not (text and text.strip()) and not (meta or {}).get("segments"):
+        raise ServiceError("text capture needs text")
+    if kind in {"audio", "photo"} and not media:
+        raise ServiceError(f"{kind} capture needs a media file")
+    sha = hashlib.sha256(media).hexdigest() if media else hashlib.sha256((text or dumps(meta)).encode()).hexdigest()
+    client_capture_id = client_capture_id or f"auto-{sha[:16]}"
+    existing = one(app.conn, "SELECT * FROM captures WHERE project_id = ? AND client_capture_id = ?", (pid, client_capture_id))
+    if existing:
+        if existing["status"] in {"processed", "processing"} or not process:
+            return capture_result(existing["id"], duplicate=True, t0=t0)
+        return _process(app, existing["id"], uploaded_via, t0, duplicate=True)
+
+    loc = capture_location(app.conn, pid, marker_id, zone_code, x, y)
+    with app.lock, tx(app.conn):
+        cid = next_id(app.conn, "CAP")
+        media_path = None
+        if media:
+            ext = Path(filename or "").suffix.lower() or mimetypes.guess_extension(mime or "") or EXT_BY_KIND[kind]
+            media_path = app.settings.media_dir / f"{cid}{ext}"
+            media_path.parent.mkdir(parents=True, exist_ok=True)
+            media_path.write_bytes(media)
+        app.conn.execute(
+            "INSERT INTO captures(id, project_id, client_capture_id, kind, title, media_path, media_sha256, mime, text, device_id, "
+            "captured_at, received_at, uploaded_via, captured_zone_id, captured_x, captured_y, captured_marker, "
+            "captured_loc_source, status, meta) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'received', ?)",
+            (cid, pid, client_capture_id, kind, title, str(media_path) if media_path else None, sha, mime, text, device_id,
+             captured_at or now_iso(), now_iso(), uploaded_via, loc["zone_id"], x, y, marker_id, loc["source"],
+             dumps(meta or {})))
+    if not process:
+        return capture_result(cid, t0=t0)
+    return _process(app, cid, uploaded_via, t0)
+
+
+def _process(app: App, capture_id: str, trigger: str, t0: float, duplicate: bool = False) -> dict[str, Any]:
+    run = app.pipeline.run(capture_id, trigger=trigger)
+    return capture_result(capture_id, duplicate=duplicate, t0=t0, run=run)
+
+
+def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None = None,
+                   run: dict[str, Any] | None = None) -> dict[str, Any]:
+    app = get_app()
+    t0 = t0 or time.perf_counter()
+    cap = one(app.conn, "SELECT * FROM captures WHERE id = ?", (capture_id,))
+    if not cap:
+        raise ServiceError(f"Unknown capture {capture_id}", 404)
+    decisions = rows(app.conn, "SELECT * FROM decisions WHERE capture_id = ? ORDER BY id", (capture_id,))
+    observations = rows(app.conn, "SELECT * FROM observations WHERE capture_id = ? ORDER BY id", (capture_id,))
+    derived_ids = [d["id"] for d in decisions] + [o["id"] for o in observations]
+    flags = rows(app.conn, f"SELECT * FROM flags WHERE subject_id IN ({','.join('?' * len(derived_ids))}) "
+                           "OR (subject_type = 'capture' AND subject_id = ?) ORDER BY id", [*derived_ids, capture_id]) if derived_ids else \
+        rows(app.conn, "SELECT * FROM flags WHERE subject_type = 'capture' AND subject_id = ?", (capture_id,))
+    actions = rows(app.conn, f"SELECT * FROM actions WHERE decision_id IN ({','.join('?' * len(derived_ids))}) "
+                             f"OR flag_id IN ({','.join('?' * max(1, len(flags)))}) ORDER BY id",
+                   [*derived_ids, *([f["id"] for f in flags] or ["-"])]) if derived_ids else []
+    spans = rows(app.conn, "SELECT id, kind, seq, text, t_start_ms, t_end_ms, speaker_role FROM spans WHERE capture_id = ? ORDER BY kind, seq",
+                 (capture_id,))
+    items = decisions + observations
+    conf = min((i["confidence"] for i in items), default=0.0)
+    needs = any(i["needs_human"] for i in items) or cap["status"] == "failed" or not items
+    reason = next((i["needs_human_reason"] for i in items if i["needs_human"]), None) or \
+        ("processing_failed" if cap["status"] == "failed" else ("no_decision_found" if not items else None))
+    sources = [s for i in items for s in i["citations"]]
+    cap.pop("media_path", None)
+    result = {"capture": cap, "duplicate": duplicate, "decisions": decisions, "observations": observations,
+              "flags": flags, "actions": actions, "spans": spans, "run": run}
+    return envelope(app, result, confidence=conf, needs_human=needs, reason=reason, sources=sources, t0=t0,
+                    run_ids=[cap["run_id"]] if cap["run_id"] else None)
+
+
+def seed_demo_captures(project_id: str | None = None, trigger: str = "seed", include_photos: bool = True) -> list[dict[str, Any]]:
+    """Run the scripted seed captures (site walks/calls) through the pipeline. Uses audio when it has been
+    generated (tools/make_audio.py), otherwise the script text."""
+    app = get_app()
+    pid = _project(app, project_id)
+    out = []
+    for sc in seed_captures(app.settings.projects_dir, pid):
+        loc = sc.get("location", {})
+        audio = app.settings.projects_dir / pid / "captures" / "audio" / (Path(sc["_file"]).stem + ".m4a")
+        timeline_file = audio.with_suffix(".timeline.json")
+        common = dict(project_id=pid, client_capture_id=sc["client_capture_id"], device_id=sc.get("device_id"),
+                      captured_at=sc.get("captured_at"), marker_id=loc.get("marker_id"), zone_code=loc.get("zone_code"),
+                      x=loc.get("x_m"), y=loc.get("y_m"), title=sc.get("title"), uploaded_via=trigger)
+        if audio.exists() and timeline_file.exists():
+            import json
+            r = ingest_capture(kind="audio", media=audio.read_bytes(), filename=audio.name, mime="audio/mp4",
+                               meta={"timeline": json.loads(timeline_file.read_text(encoding="utf-8"))}, **common)
+        else:
+            segs, t = [], 0
+            for s in sc["segments"]:
+                dur = max(1500, int(len(s["text"].split()) / 2.6 * 1000))  # script time estimate, ~2.6 words/s
+                segs.append({**s, "t_start_ms": t, "t_end_ms": t + dur})
+                t += dur + 400
+            r = ingest_capture(kind="text", text="\n".join(s["text"] for s in sc["segments"]),
+                               meta={"segments": segs, "timing": "estimated from script"}, **common)
+        out.append({"file": sc["_file"], "capture_id": r["result"]["capture"]["id"], "status": r["result"]["capture"]["status"],
+                    "decisions": len(r["result"]["decisions"]), "flags": len(r["result"]["flags"])})
+    if include_photos:
+        out += seed_demo_photos(pid, trigger)
+    return out
+
+
+def seed_demo_photos(project_id: str | None = None, trigger: str = "seed") -> list[dict[str, Any]]:
+    """Run the sample photos listed in projects/<id>/photos.yaml through the photo pipeline."""
+    import yaml
+    app = get_app()
+    pid = _project(app, project_id)
+    manifest = app.settings.projects_dir / pid / "photos.yaml"
+    if not manifest.exists():
+        return []
+    out = []
+    for ph in yaml.safe_load(manifest.read_text(encoding="utf-8")) or []:
+        f = app.settings.projects_dir / pid / ph["file"]
+        if not f.exists():
+            continue
+        loc = ph.get("location", {})
+        r = ingest_capture(project_id=pid, kind="photo", media=f.read_bytes(), filename=f.name, mime="image/jpeg",
+                           client_capture_id=ph["client_capture_id"], device_id=ph.get("device_id"),
+                           captured_at=ph.get("captured_at"), marker_id=loc.get("marker_id"), zone_code=loc.get("zone_code"),
+                           x=loc.get("x_m"), y=loc.get("y_m"), title=ph.get("title"), uploaded_via=trigger)
+        out.append({"file": ph["file"], "capture_id": r["result"]["capture"]["id"], "status": r["result"]["capture"]["status"],
+                    "observations": len(r["result"]["observations"]), "flags": len(r["result"]["flags"])})
+    return out
+
+
+# ------------------------------------------------------------------ the map
+
+def _zone_label(app: App, zone_id: str | None) -> str | None:
+    if not zone_id:
+        return None
+    z = one(app.conn, "SELECT code, name FROM zones WHERE id = ?", (zone_id,))
+    return f"{z['name']} {z['code']}" if z else None
+
+
+def map_state(project_id: str | None = None) -> dict[str, Any]:
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    plan = one(app.conn, "SELECT * FROM plans WHERE project_id = ?", (pid,))
+    zones = rows(app.conn, "SELECT id, code, name, kind, polygon, marker_id FROM zones WHERE project_id = ?", (pid,))
+    open_flags = rows(app.conn, "SELECT * FROM flags WHERE project_id = ? AND status = 'open'", (pid,))
+    elements = []
+    for el in rows(app.conn, "SELECT * FROM elements WHERE project_id = ? ORDER BY tag", (pid,)):
+        pos = element_position(app.conn, el)
+        mine = [f for f in open_flags if f["element_id"] == el["id"]]
+        worst = min((SEVERITY_ORDER[f["severity"]] for f in mine), default=None)
+        decisions = one(app.conn, "SELECT COUNT(*) AS n FROM decisions WHERE element_id = ?", (el["id"],))["n"]
+        status = {0: "conflict", 1: "needs_review", 2: "info"}.get(worst, "decided" if decisions else "as_drawn")
+        elements.append({"id": el["id"], "tag": el["tag"], "type": el["type"], "model_no": el["model_no"],
+                         "x": pos["x"], "y": pos["y"], "zone_id": pos["zone_id"], "drawn": pos["drawn"],
+                         "moved_by": pos["moved_by"], "status": status, "open_flags": len(mine), "decisions": decisions,
+                         "drawing_ref": el["drawing_ref"]})
+    pins = []
+    for d in rows(app.conn, "SELECT * FROM decisions WHERE project_id = ? ORDER BY observed_at", (pid,)):
+        pins.append({"type": "decision", "id": d["id"], "x": d["subject_x"], "y": d["subject_y"], "zone_id": d["subject_zone_id"],
+                     "status": d["status"], "summary": d["summary"], "confidence": d["confidence"], "needs_human": d["needs_human"],
+                     "element_id": d["element_id"], "observed_at": d["observed_at"]})
+    for o in rows(app.conn, "SELECT * FROM observations WHERE project_id = ?", (pid,)):
+        pins.append({"type": "observation", "id": o["id"], "x": o["subject_x"], "y": o["subject_y"], "zone_id": o["subject_zone_id"],
+                     "status": "needs_review" if o["needs_human"] else "recorded", "summary": o["summary"],
+                     "confidence": o["confidence"], "needs_human": o["needs_human"], "element_id": o["element_id"]})
+    for f in open_flags:
+        if f["element_id"] is None and f["subject_type"] != "spec_clause":  # document issues aren't places
+            pins.append({"type": "flag", "id": f["id"], "x": f["subject_x"], "y": f["subject_y"], "zone_id": f["subject_zone_id"],
+                         "status": f["severity"], "summary": f["message"], "confidence": f["confidence"], "needs_human": True,
+                         "element_id": None})
+    placed = [p for p in pins if p["x"] is not None]
+    unplaced = [p for p in pins if p["x"] is None]
+    result = {"project": one(app.conn, "SELECT id, name, synthetic FROM projects WHERE id = ?", (pid,)), "plan": plan,
+              "zones": zones, "elements": elements, "pins": placed, "unplaced": unplaced,
+              "counts": {"open_flags": len(open_flags), "critical": sum(f["severity"] == "critical" for f in open_flags),
+                         "pending_actions": one(app.conn, "SELECT COUNT(*) AS n FROM actions WHERE project_id = ? AND status = 'draft'",
+                                                (pid,))["n"]}}
+    return envelope(app, result, confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0)
+
+
+# ------------------------------------------------------------------ ask why / check spot
+
+def _resolve_target(app: App, pid: str, element: str | None, x: float | None, y: float | None, zone: str | None,
+                    marker: str | None) -> tuple[dict[str, Any] | None, dict[str, Any] | None, str]:
+    """→ (element, zone, how). Element by id/tag/spoken ref, else nearest to the point (≤3 m), else the zone."""
+    if element:
+        el = get_element(app.conn, element) or get_element(app.conn, f"{pid}:{element}")
+        if el is None:
+            m = resolve_element(app.conn, pid, element)
+            if m.method == "ambiguous":
+                raise ServiceError(m.reason or "ambiguous element", 409)
+            el = m.record
+        if el is None:
+            raise ServiceError(f"No element matches '{element}'. Not guessing.", 404)
+        return el, None, "element"
+    if x is not None and y is not None:
+        near = nearest_elements(app.conn, pid, x, y, radius=3.0)
+        if near:
+            return near[0][1], None, f"nearest element ({near[0][0]} m from the point)"
+        z = zone_at(app.conn, pid, x, y)
+        return None, z, "zone at point"
+    if marker or zone:
+        loc = capture_location(app.conn, pid, marker, zone, None, None)
+        if loc["zone"] is None and zone:
+            m = resolve_zone(app.conn, pid, zone)
+            return None, m.record, "zone"
+        return None, loc["zone"], "zone"
+    raise ServiceError("Give an element (tag or id), a point (x, y) or a zone/marker.")
+
+
+def _decision_sentence(app: App, d: dict[str, Any]) -> str:
+    when = d["observed_at"][:10]
+    who = f" ({d['decided_by_role'].replace('_', ' ').lower()})" if d.get("decided_by_role") else ""
+    reason = f" Reason given: {d['reason']}." if d.get("reason") else ""
+    return f"On {when}{who}: {d['summary']}{reason}"
+
+
+def ask_why(project_id: str | None = None, element: str | None = None, x: float | None = None, y: float | None = None,
+            zone: str | None = None, marker: str | None = None, question: str | None = None,
+            trigger: str = "api") -> dict[str, Any]:
+    """Why is this element (or spot) the way it is? Deterministic trail + an optional model-written answer
+    that may only cite the numbered trail sources (checked)."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    el, z, how = _resolve_target(app, pid, element, x, y, zone, marker)
+    if el is None:
+        return _zone_why(app, pid, z, how, t0)
+
+    pos = element_position(app.conn, el)
+    sources: list[dict[str, Any]] = [el["citation"]]
+    decisions = rows(app.conn, "SELECT * FROM decisions WHERE element_id = ? ORDER BY observed_at, id", (el["id"],))
+    observations = rows(app.conn, "SELECT * FROM observations WHERE element_id = ? ORDER BY created_at", (el["id"],))
+    flags = rows(app.conn, "SELECT * FROM flags WHERE element_id = ? AND status = 'open' ORDER BY id", (el["id"],))
+    actions = rows(app.conn, "SELECT * FROM actions WHERE element_id = ? ORDER BY id", (el["id"],))
+    from .checks import order_lines_for_element, requirements_for, schedule_context
+    reqs = requirements_for(app.conn, el, scope=None)
+    orders = order_lines_for_element(app.conn, el)
+    tasks = schedule_context(app.conn, el)
+
+    lines: list[str] = []
+    drawn_zone = _zone_label(app, el["zone_id"])
+    here_zone = _zone_label(app, pos["zone_id"])
+    mover = next((d for d in decisions if d["id"] == pos["moved_by"]), None)
+    def _evidence(d: dict[str, Any]) -> list[dict[str, Any]]:
+        """Every recording span a decision quotes (what was said, incl. the value); its other citations (spec,
+        drawing, order) are added once for the element below."""
+        return [c for c in d["citations"] if c.get("source_type") == "span"] or d["citations"][:2]
+
+    if mover:
+        sources += _evidence(mover)
+        lines.append(f"{el['tag']} is in {here_zone}, not where {el['drawing_ref']} shows it ({drawn_zone}), because of decision "
+                     f"{mover['id']}. {_decision_sentence(app, mover)}")
+    else:
+        lines.append(f"{el['tag']} ({el['type'].replace('_', ' ')}, {el['model_no']}) is placed in {here_zone} as drawn on "
+                     f"{el['drawing_ref']}. No site decision has moved it.")
+    for d in decisions:
+        if d is mover:
+            continue
+        sources += _evidence(d)
+        conflict_text = ("conflicts with the spec and is waiting for a person" if d["verdict"] == "conflict"
+                         else "contradicts another decision and is waiting for a person")
+        state = {"conflicts": conflict_text,
+                 "needs_review": "is uncertain and needs review", "approved": "was approved", "rejected": "was rejected",
+                 "superseded": "was superseded", "recorded": "is recorded"}.get(d["status"], d["status"])
+        lines.append(f"{d['id']} {state}. {_decision_sentence(app, d)}")
+    for o in observations:
+        sources += o["citations"][:2]
+        lines.append(f"Observation {o['id']}: {o['summary']}.")
+    for f in flags:
+        sources += f["citations"][:2]
+    if flags:
+        lines.append("Open issues: " + " ".join(f"[{f['severity']}] {f['message']}" for f in flags))
+    pending = [a for a in actions if a["status"] == "draft"]
+    if pending:
+        lines.append("Waiting for approval: " + "; ".join(f"{a['id']} {a['title']}" for a in pending) + ".")
+    explanation = " ".join(lines)
+
+    # optional model-written answer: may only cite the numbered sources, and is grounding-checked
+    run_id, answer = None, None
+    if app.llm.available and (decisions or observations):
+        run_id = _start_query_run(app, pid, trigger)
+        answer = grounded_answer(app, run_id, question or f"Why is {el['tag']} here and like this?", explanation,
+                                 _dedupe_sources(sources + [r["clause_citation"] for r in reqs] + [o["citation"] for o in orders]),
+                                 WHY_SYSTEM, "ask_why")
+
+    if mover:
+        conf, reason = mover["confidence"], mover["needs_human_reason"] if mover["needs_human"] else None
+    else:
+        conf, reason = 0.95, None
+    serious = [f for f in flags if f["severity"] in {"critical", "warning"}]
+    needs = bool(serious) or (mover is not None and mover["needs_human"])
+    if serious:
+        reason = "open_conflict" if any(f["severity"] == "critical" for f in flags) else (reason or "open_issue")
+    result = {"element": {"id": el["id"], "tag": el["tag"], "type": el["type"], "model_no": el["model_no"],
+                          "drawing_ref": el["drawing_ref"]},
+              "resolved_by": how, "position": {"current": {"x": pos["x"], "y": pos["y"], "zone": here_zone},
+                                              "drawn": {"x": el["x"], "y": el["y"], "zone": drawn_zone},
+                                              "moved_by": pos["moved_by"]},
+              "explanation": explanation, "explanation_lines": lines,
+              "answer": answer["text"] if answer else None,
+              "answer_check": {k: answer[k] for k in ("status", "notes", "check")} if answer else None,
+              "timeline": [{"id": d["id"], "at": d["observed_at"], "status": d["status"], "summary": d["summary"],
+                            "confidence": d["confidence"]} for d in decisions],
+              "requirements": [{"clause": r["locator"], "rule": f"{r['attribute']} {OP_SYMBOL.get(r['op'], r['op'])} {r['value']} {r['unit'] or ''}".strip(),
+                                "scope": r["scope"]} for r in reqs],
+              "orders": [{"po": o["po_number"], "line": o["line_no"], "model_no": o["model_no"], "promised": o["promised_date"]}
+                         for o in orders],
+              "schedule": [{"task": t["code"], "name": t["name"], "start": t["start"]} for t in tasks],
+              "open_flags": flags, "actions": actions}
+    sources += [r["clause_citation"] for r in reqs] + [o["citation"] for o in orders]
+    return envelope(app, result, confidence=conf, needs_human=needs, reason=reason, sources=sources, t0=t0,
+                    run_ids=[run_id] if run_id else None)
+
+
+def _dedupe_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Same order and identity rule as the envelope, so [n] in an answer is source n of the response."""
+    seen, out = set(), []
+    for s in sources:
+        if not s:
+            continue
+        k = (s.get("source_type"), s.get("ref_id"), s.get("quote"))
+        if k not in seen:
+            seen.add(k)
+            out.append(s)
+    return out
+
+
+def _zone_why(app: App, pid: str, z: dict[str, Any] | None, how: str, t0: float) -> dict[str, Any]:
+    if z is None:
+        return envelope(app, {"explanation": "That point is outside every room on the plan.", "resolved_by": how},
+                        confidence=0.0, needs_human=True, reason="unplaced", sources=[], t0=t0)
+    decisions = rows(app.conn, "SELECT * FROM decisions WHERE subject_zone_id = ? ORDER BY observed_at", (z["id"],))
+    flags = rows(app.conn, "SELECT * FROM flags WHERE subject_zone_id = ? AND status = 'open'", (z["id"],))
+    expl = f"{z['name']} {z['code']}: {len(decisions)} decision(s), {len(flags)} open issue(s). " + " ".join(
+        _decision_sentence(app, d) for d in decisions)
+    sources = [z["citation"]] + [c for d in decisions for c in d["citations"][:2]]
+    return envelope(app, {"zone": {"id": z["id"], "code": z["code"], "name": z["name"]}, "resolved_by": how, "explanation": expl,
+                          "decisions": decisions, "open_flags": flags},
+                    confidence=0.9 if decisions else 0.5, needs_human=bool(flags), reason="open_issue" if flags else None,
+                    sources=sources, t0=t0)
+
+
+def _start_query_run(app: App, pid: str, trigger: str, purpose: str = "ask_why") -> str:
+    with app.lock, tx(app.conn):
+        run_id = next_id(app.conn, "RUN")
+        app.conn.execute("INSERT INTO runs(id, project_id, trigger, status, started_at, finished_at) VALUES (?,?,?, 'done', ?, ?)",
+                         (run_id, pid, f"{trigger}:{purpose}", now_iso(), now_iso()))
+    return run_id
+
+
+def _source_text(s: dict[str, Any]) -> str:
+    """What a numbered source says, as the grounding check sees it: its citation key and its words."""
+    return f"{s.get('locator') or ''}: {s.get('quote') or ''}".strip(": ")
+
+
+def grounded_answer(app: App, run_id: str | None, question: str, facts: str, sources: list[dict[str, Any]],
+                    system: str, purpose: str) -> dict[str, Any]:
+    """A model-written answer that may only cite the numbered sources, then checked: citations valid, every
+    number and site code present in what it cites, and no LettuceDetect hallucination span. Returns
+    {text, status: verified | flagged | unverified | unavailable, notes, check}. Unverified → text is None and
+    the caller shows its deterministic, code-built explanation instead."""
+    from .rag.grounding.policy import decide, finalize
+    from .rag.grounding.types import Source
+    from .schemas import WhyAnswer
+    numbered = "\n".join(f"[{i}] ({s.get('source_type')}) {_source_text(s)}" for i, s in enumerate(sources, start=1))
+    user = f"Question: {question}\n\nFacts compiled by the system:\n{facts}\n\nSources:\n{numbered}"
+    tok_r, tok_n = current_run.set(run_id), current_node.set(purpose)
+    try:
+        a = app.llm.structured(WhyAnswer, system=system, user=user, purpose=purpose, model_role="answer")
+    except LLMUnavailable as exc:
+        return {"text": None, "status": "unavailable", "notes": [str(exc)], "check": None}
+    finally:
+        current_run.reset(tok_r)
+        current_node.reset(tok_n)
+    if a.insufficient or not a.answer.strip():
+        return {"text": None, "status": "unverified", "notes": ["the model said the sources don't answer this"], "check": None}
+    srcs = [Source(str(i), _source_text(s), 1.0) for i, s in enumerate(sources, start=1)]
+    ver = app.grounding_checker().check(question, a.answer, srcs)
+    out = finalize(a.answer, ver, decide(ver))
+    return {"text": out.text, "status": out.status, "notes": out.notes, "check": ver.summary()}
+
+
+def check_spot(project_id: str | None = None, x: float | None = None, y: float | None = None, zone: str | None = None,
+               marker: str | None = None, element: str | None = None) -> dict[str, Any]:
+    """Everything that's off at a spot: mismatches, open flags, pending approvals, and elements that are
+    drawn here but were moved (or moved here)."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    el, z, how = _resolve_target(app, pid, element, x, y, zone, marker) if (element or x is not None or zone or marker) \
+        else (None, None, "")
+    if el is not None:
+        z = one(app.conn, "SELECT * FROM zones WHERE id = ?", (element_position(app.conn, el)["zone_id"],))
+    if z is None:
+        return envelope(app, {"mismatches": [], "note": "No room found at that spot."}, confidence=0.0, needs_human=True,
+                        reason="unplaced", sources=[], t0=t0)
+    here, moved_away = [], []
+    for e in rows(app.conn, "SELECT * FROM elements WHERE project_id = ?", (pid,)):
+        pos = element_position(app.conn, e)
+        if pos["zone_id"] == z["id"]:
+            here.append({"tag": e["tag"], "type": e["type"], "model_no": e["model_no"], "moved_by": pos["moved_by"],
+                         "x": pos["x"], "y": pos["y"]})
+        elif e["zone_id"] == z["id"] and pos["moved_by"]:
+            moved_away.append({"tag": e["tag"], "now_in": _zone_label(app, pos["zone_id"]), "moved_by": pos["moved_by"]})
+    flags = rows(app.conn, "SELECT * FROM flags WHERE project_id = ? AND status = 'open' AND (subject_zone_id = ? OR element_id IN "
+                           "(SELECT id FROM elements WHERE zone_id = ?))", (pid, z["id"], z["id"]))
+    if el is not None:
+        flags = [f for f in flags if f["element_id"] in (el["id"], None)]
+    flags.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["id"]))
+    mismatches = [f for f in flags if f["code"] in MISMATCH_CODES]
+    ids = [f["id"] for f in flags]
+    actions = rows(app.conn, f"SELECT * FROM actions WHERE status = 'draft' AND flag_id IN ({','.join('?' * len(ids))})", ids) if ids else []
+    sources = [z["citation"]] + [c for f in flags for c in f["citations"][:2]]
+    worst = min((SEVERITY_ORDER[f["severity"]] for f in flags), default=None)
+    result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"]}, "element": el and el["tag"], "resolved_by": how,
+              "elements_here": here, "drawn_here_but_moved": moved_away, "mismatches": mismatches,
+              "other_open_flags": [f for f in flags if f["code"] not in MISMATCH_CODES], "pending_actions": actions,
+              "verdict": "ok" if not flags else ("stop" if worst == 0 else "check")}
+    return envelope(app, result, confidence=min([f["confidence"] for f in mismatches] or [0.95]), needs_human=bool(mismatches),
+                    reason="mismatch" if mismatches else None, sources=sources, t0=t0)
+
+
+def list_open_flags(project_id: str | None = None, zone: str | None = None, severity: str | None = None) -> dict[str, Any]:
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    sql, params = "SELECT * FROM flags WHERE project_id = ? AND status = 'open'", [pid]
+    if zone:
+        z = capture_location(app.conn, pid, zone if zone.upper().startswith("QR") else None,
+                             None if zone.upper().startswith("QR") else zone, None, None)["zone"] or resolve_zone(app.conn, pid, zone).record
+        if z is None:
+            raise ServiceError(f"No room matches '{zone}'", 404)
+        sql += " AND (subject_zone_id = ? OR element_id IN (SELECT id FROM elements WHERE zone_id = ?))"
+        params += [z["id"], z["id"]]
+    if severity:
+        sql += " AND severity = ?"
+        params.append(severity)
+    flags = sorted(rows(app.conn, sql, params), key=lambda f: (SEVERITY_ORDER[f["severity"]], f["id"]))
+    return envelope(app, {"flags": flags, "count": len(flags)}, confidence=1.0, needs_human=any(f["severity"] == "critical" for f in flags),
+                    reason="critical_open" if any(f["severity"] == "critical" for f in flags) else None,
+                    sources=[c for f in flags for c in f["citations"][:1]], t0=t0)
+
+
+def spot_history(project_id: str | None = None, element: str | None = None, zone: str | None = None) -> dict[str, Any]:
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    el, z, _ = _resolve_target(app, pid, element, None, None, zone, None)
+    if el is not None:
+        decs = rows(app.conn, "SELECT * FROM decisions WHERE element_id = ? ORDER BY observed_at, id", (el["id"],))
+        obs = rows(app.conn, "SELECT * FROM observations WHERE element_id = ? ORDER BY created_at", (el["id"],))
+    else:
+        decs = rows(app.conn, "SELECT * FROM decisions WHERE subject_zone_id = ? ORDER BY observed_at, id", (z["id"],))
+        obs = rows(app.conn, "SELECT * FROM observations WHERE subject_zone_id = ? ORDER BY created_at", (z["id"],))
+    events = [{"type": "decision", "id": d["id"], "at": d["observed_at"], "status": d["status"], "summary": d["summary"],
+               "confidence": d["confidence"], "sources": d["citations"]} for d in decs]
+    events += [{"type": "observation", "id": o["id"], "at": o["created_at"], "status": "needs_review" if o["needs_human"] else "recorded",
+                "summary": o["summary"], "confidence": o["confidence"], "sources": o["citations"]} for o in obs]
+    events.sort(key=lambda e: e["at"])
+    return envelope(app, {"subject": el["tag"] if el else z["name"], "events": events}, confidence=1.0, needs_human=False,
+                    reason=None, sources=[s for e in events for s in e["sources"][:1]], t0=t0)
+
+
+# ------------------------------------------------------------------ approvals (people only)
+
+def list_actions(project_id: str | None = None, status: str | None = "draft") -> dict[str, Any]:
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    acts = rows(app.conn, "SELECT * FROM actions WHERE project_id = ?" + (" AND status = ?" if status else "") + " ORDER BY id",
+                [pid, status] if status else [pid])
+    return envelope(app, {"actions": acts, "count": len(acts)}, confidence=1.0, needs_human=bool(acts),
+                    reason="approval_required" if acts else None, sources=[], t0=t0)
+
+
+def decide_action(action_id: str, decision: str, role: str, note: str | None = None) -> dict[str, Any]:
+    """Approve or reject a drafted action. Safe to call twice: a second identical call returns the stored
+    outcome; a conflicting second call is refused. Only people call this (it is not an MCP tool)."""
+    app, t0 = get_app(), time.perf_counter()
+    if decision not in {"approve", "reject"}:
+        raise ServiceError("decision must be approve or reject")
+    if not role or not re.fullmatch(r"[A-Z][A-Z0-9_]{1,40}", role):
+        raise ServiceError("role must be a role label like ENGINEER_OF_RECORD (no personal names)")
+    new_status = "approved" if decision == "approve" else "rejected"
+    with app.lock, tx(app.conn):
+        act = one(app.conn, "SELECT * FROM actions WHERE id = ?", (action_id,))
+        if act is None:
+            raise ServiceError(f"Unknown action {action_id}", 404)
+        if act["status"] != "draft":
+            if act["status"] == new_status:
+                return envelope(app, {"action": act, "already_decided": True}, confidence=1.0, needs_human=False, reason=None,
+                                sources=act["citations"], t0=t0)
+            raise ServiceError(f"{action_id} was already {act['status']}; not changing it.", 409)
+        app.conn.execute("UPDATE actions SET status = ?, decided_by_role = ?, decided_at = ?, note = ? WHERE id = ?",
+                         (new_status, role, now_iso(), note, action_id))
+        _apply_decision(app, act, new_status)
+    act = one(app.conn, "SELECT * FROM actions WHERE id = ?", (action_id,))
+    return envelope(app, {"action": act, "already_decided": False}, confidence=1.0, needs_human=False, reason=None,
+                    sources=act["citations"], t0=t0)
+
+
+def _apply_decision(app: App, act: dict[str, Any], status: str) -> None:
+    """What approving/rejecting means for the records it touches. Runs inside the caller's transaction."""
+    c = app.conn
+    if act["type"] == "deviation_request" and act["decision_id"]:
+        c.execute("UPDATE decisions SET status = ?, needs_human = 0 WHERE id = ?",
+                  ("approved" if status == "approved" else "rejected", act["decision_id"]))
+        if status == "rejected":
+            c.execute("UPDATE actions SET status = 'approved', decided_by_role = 'SYSTEM', decided_at = ?, note = ? WHERE decision_id = ? "
+                      "AND type = 'hold_install' AND status = 'draft'", (now_iso(), f"Hold stays: {act['id']} rejected", act["decision_id"]))
+    elif act["type"] == "resolve_contradiction" and act["decision_id"]:
+        older = act["payload"].get("older")
+        if status == "approved":
+            c.execute("UPDATE decisions SET status = 'superseded' WHERE id = ?", (older,))
+            c.execute("UPDATE decisions SET status = CASE WHEN verdict = 'conflict' THEN 'conflicts' ELSE 'approved' END, "
+                      "needs_human = 0 WHERE id = ?", (act["decision_id"],))
+            c.execute("UPDATE decisions SET supersedes_id = ? WHERE id = ?", (older, act["decision_id"]))
+            for a in rows(c, "SELECT id FROM actions WHERE decision_id = ? AND status = 'draft'", (older,)):
+                c.execute("UPDATE actions SET status = 'rejected', decided_by_role = 'SYSTEM', decided_at = ?, note = ? WHERE id = ?",
+                          (now_iso(), f"{older} superseded via {act['id']}", a["id"]))
+            for f in rows(c, "SELECT id FROM flags WHERE subject_id = ? AND status = 'open'", (older,)):
+                c.execute("UPDATE flags SET status = 'resolved' WHERE id = ?", (f["id"],))
+        else:
+            c.execute("UPDATE decisions SET status = 'rejected', needs_human = 0 WHERE id = ?", (act["decision_id"],))
+    elif act["type"] in {"drawing_revision", "order_change"} and act["decision_id"] and status == "approved":
+        c.execute("UPDATE decisions SET status = 'approved', needs_human = 0 WHERE id = ? AND status IN ('recorded', 'needs_review')",
+                  (act["decision_id"],))
+    if act["flag_id"]:
+        c.execute("UPDATE flags SET status = 'resolved' WHERE id = ? AND status = 'open'", (act["flag_id"],))
+    if act["decision_id"]:
+        # once nothing is pending for a decision, its flags are settled
+        if not c.execute("SELECT 1 FROM actions WHERE decision_id = ? AND status = 'draft' AND type != 'hold_install'",
+                         (act["decision_id"],)).fetchone():
+            c.execute("UPDATE flags SET status = 'resolved' WHERE subject_id = ? AND status = 'open'", (act["decision_id"],))
+
+
+# ------------------------------------------------------------------ runs, cost, search
+
+def run_info(run_id: str) -> dict[str, Any]:
+    app, t0 = get_app(), time.perf_counter()
+    run = one(app.conn, "SELECT * FROM runs WHERE id = ?", (run_id,))
+    if not run:
+        raise ServiceError(f"Unknown run {run_id}", 404)
+    steps = rows(app.conn, "SELECT node, status, latency_ms, error FROM run_steps WHERE run_id = ? ORDER BY id", (run_id,))
+    calls = rows(app.conn, "SELECT node, model, purpose, input_tokens, output_tokens, audio_seconds, cost_usd, latency_ms, cached "
+                           "FROM model_calls WHERE run_id = ? ORDER BY id", (run_id,))
+    total = round(sum(c["cost_usd"] for c in calls), 6)
+    return envelope(app, {"run": run, "steps": steps, "model_calls": calls, "total_cost_usd": total,
+                          "total_latency_ms": sum(s["latency_ms"] or 0 for s in steps)},
+                    confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0, run_ids=[run_id])
+
+
+def cost_summary(project_id: str | None = None) -> dict[str, Any]:
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    per_run = rows(app.conn, "SELECT r.id, r.trigger, r.capture_id, c.kind, COALESCE(SUM(m.cost_usd), 0) AS cost_usd, "
+                             "COALESCE(SUM(m.input_tokens), 0) AS input_tokens, COALESCE(SUM(m.output_tokens), 0) AS output_tokens, "
+                             "COALESCE(SUM(m.audio_seconds), 0) AS audio_seconds, COUNT(m.id) AS calls, "
+                             "(SELECT SUM(latency_ms) FROM run_steps s WHERE s.run_id = r.id) AS latency_ms "
+                             "FROM runs r LEFT JOIN captures c ON c.id = r.capture_id LEFT JOIN model_calls m ON m.run_id = r.id "
+                             "WHERE r.project_id = ? GROUP BY r.id ORDER BY r.id", (pid,))
+    by_model = rows(app.conn, "SELECT model, purpose, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, "
+                              "SUM(output_tokens) AS output_tokens, SUM(audio_seconds) AS audio_seconds, SUM(cost_usd) AS cost_usd, "
+                              "AVG(latency_ms) AS avg_latency_ms FROM model_calls m JOIN runs r ON r.id = m.run_id "
+                              "WHERE r.project_id = ? GROUP BY model, purpose ORDER BY model, purpose", (pid,))
+    by_kind: dict[str, dict[str, float]] = {}
+    for r in per_run:
+        k = r["kind"] or r["trigger"].split(":")[-1]
+        agg = by_kind.setdefault(k, {"runs": 0, "cost_usd": 0.0, "latency_ms": 0})
+        agg["runs"] += 1
+        agg["cost_usd"] += r["cost_usd"]
+        agg["latency_ms"] += r["latency_ms"] or 0
+    for agg in by_kind.values():
+        agg["avg_cost_usd"] = round(agg["cost_usd"] / agg["runs"], 6)
+        agg["avg_latency_ms"] = int(agg["latency_ms"] / agg["runs"])
+    from .llm import pricing
+    return envelope(app, {"per_run": per_run, "by_model": by_model, "by_kind": by_kind,
+                          "pricing_checked_on": pricing().get("checked_on")},
+                    confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0)
+
+
+def _rag_search(app: App, pid: str, q: str, k: int, trigger: str, kinds: tuple[str, ...] | None = None):
+    """Run the label-aware search on its own connection (it may store new embeddings). Embedding calls are
+    logged under a query run so their cost shows up like any other run."""
+    from .rag.search import PROSE_KINDS, SearchConfig, search as rag_search
+    cfg = SearchConfig(k=k, kinds=kinds or PROSE_KINDS, min_dense=app.settings.rag_min_dense,
+                       min_dense_with_keywords=app.settings.rag_min_dense_with_keywords, use_dense=app.llm.available)
+    from .rag.labels import suggest_labels
+    run_id = _start_query_run(app, pid, trigger, "search") if app.llm.available else None
+    conn = connect(app.settings.app_db)
+    tok_r, tok_n = current_run.set(run_id), current_node.set("search")
+    suggest = (lambda text: suggest_labels(conn, app.llm, pid, text)) if app.llm.available else None
+    try:
+        return rag_search(conn, app.llm, pid, q, cfg, suggest=suggest), run_id
+    finally:
+        current_run.reset(tok_r)
+        current_node.reset(tok_n)
+        conn.close()
+
+
+def _search_sources(sr) -> list[dict[str, Any]]:
+    recs = sr.records
+    return ([r["citation"] for r in recs["rules"]] + [h.citation for h in sr.hits if h.citation]
+            + [e["citation"] for e in recs["elements"]] + [o["citation"] for o in recs["order_lines"]]
+            + [d["citation"] for d in recs["deliveries"]] + [t["citation"] for t in recs["schedule_tasks"]])
+
+
+def _search_confidence(sr) -> tuple[float, str | None]:
+    """How much the result can be trusted, from how it was found (not from a model's opinion). Labels a model
+    suggested (the question named nothing exactly) cap it at 0.5: the person should confirm what was meant."""
+    conf, reason = _search_confidence_raw(sr)
+    if sr.labels.suggested and conf > 0.5:
+        return 0.5, "low_confidence"
+    return conf, reason
+
+
+def _search_confidence_raw(sr) -> tuple[float, str | None]:
+    has_records = any(sr.records[k] for k in ("elements", "order_lines", "deliveries", "schedule_tasks", "rules"))
+    if sr.abstained:
+        return (0.9, None) if has_records else (0.0, "not_found")
+    if any(h.score >= 1.0 for h in sr.hits) or (has_records and sr.hits and sr.hits[0].label_score > 0):
+        return 0.95, None
+    if sr.hits and sr.hits[0].label_score > 0:
+        return 0.8, None
+    if sr.hits and sr.hits[0].dense is not None:
+        return 0.6, "low_confidence"
+    return 0.4, "low_confidence"  # keyword-only matches
+
+
+def search(project_id: str | None, q: str, limit: int = 5, trigger: str = "api") -> dict[str, Any]:
+    """Site-label search: exact SQL records for codes (tags, POs, deliveries, tasks) and the rules that apply,
+    plus spec clauses and transcript lines found by label, keyword and meaning, each with its reasons."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    if not q or not q.strip():
+        raise ServiceError("q is required")
+    sr, run_id = _rag_search(app, pid, q, limit, trigger)
+    conf, reason = _search_confidence(sr)
+    return envelope(app, sr.as_dict(), confidence=conf, needs_human=reason is not None, reason=reason,
+                    sources=_search_sources(sr), t0=t0, run_ids=[run_id] if run_id else None)
+
+
+def lookup_spec(project_id: str | None = None, question: str | None = None, clause: str | None = None,
+                element: str | None = None, answer: bool = False, limit: int = 5, trigger: str = "api") -> dict[str, Any]:
+    """What does the spec say? Give a question, a clause number ('26 24 13 §2.3.C'), an element tag, or any mix.
+    Returns the matching clauses (each with why it was found, its file and lines, and its checked rules), the rules
+    that apply to the element or type asked about, and, if `answer`, a short answer checked against those clauses."""
+    from .schemas import SPEC_SYSTEM
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    q = " ".join(x.strip() for x in (clause, element, question) if x and x.strip())
+    if not q:
+        raise ServiceError("give a question, a clause number or an element")
+    sr, run_id = _rag_search(app, pid, q, limit, trigger, kinds=("spec",))
+    clauses = []
+    for h in sr.hits:
+        c = one(app.conn, "SELECT * FROM spec_clauses WHERE id = ?", (h.ref_id,))
+        reqs = rows(app.conn, "SELECT attribute, op, value, unit, status, quote, problems FROM requirements WHERE clause_id = ?",
+                    (h.ref_id,))
+        clauses.append({"clause": f"Spec {c['locator']}", "title": c["title"], "text": c["text"], "lead_in": c["lead_in"],
+                        "rule_status": c["rule_status"], "rules": reqs, "reasons": h.reasons, "score": round(h.score, 4),
+                        "citation": h.citation})
+    conf, reason = _search_confidence(sr)
+    sources = _dedupe_sources([r["citation"] for r in sr.records["rules"]] + [c["citation"] for c in clauses]
+                              + [e["citation"] for e in sr.records["elements"]])
+    result: dict[str, Any] = {"query": q, "clauses": clauses, "rules": sr.records["rules"], "elements": sr.records["elements"],
+                              "labels": sr.labels.summary(), "channels": sr.channels, "abstained": sr.abstained,
+                              "reason": sr.reason, "answer": None, "answer_check": None}
+    if answer and clauses and app.llm.available:
+        run_id = run_id or _start_query_run(app, pid, trigger, "lookup_spec")
+        facts = "\n".join(f"{r['clause']}: {r['rule']} (applies because {', '.join(r['applies_because'])})"
+                           for r in sr.records["rules"]) or "No checked rule applies directly."
+        a = grounded_answer(app, run_id, question or q, facts, sources, SPEC_SYSTEM, "lookup_spec")
+        result["answer"], result["answer_check"] = a["text"], {k: a[k] for k in ("status", "notes", "check")}
+        if a["status"] != "verified" and conf > 0.6:
+            conf, reason = 0.6, reason or "low_confidence"
+    return envelope(app, result, confidence=conf, needs_human=reason is not None, reason=reason, sources=sources, t0=t0,
+                    run_ids=[run_id] if run_id else None)
+
+
+def _project_dir(app: App, pid: str) -> Path:
+    import yaml
+    for p in sorted(app.settings.projects_dir.glob("*/project.yaml")):
+        if (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("id") == pid:
+            return p.parent
+    raise ServiceError(f"No project folder for '{pid}'", 404)
+
+
+def extract_rules(project_id: str | None = None, force: bool = False, dry_run: bool = False) -> dict[str, Any]:
+    """LLM-extract the measurable rule of each spec clause into spec_rules.json (code checks every rule), then
+    reload the project so the new rules are used. `dry_run` reports without writing."""
+    from .rag.rules import extract_project_rules, save_rules
+    from .seed import seed_project
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    folder = _project_dir(app, pid)
+    if not app.llm.available:
+        raise ServiceError("Rule extraction needs a model: set OPENAI_API_KEY (or AMBER_LLM_MODE=replay with recordings)")
+    run_id = _start_query_run(app, pid, "cli", "extract_rules")
+    conn = connect(app.settings.app_db)
+    tok_r, tok_n = current_run.set(run_id), current_node.set("extract_rules")
+    try:
+        rf, report = extract_project_rules(conn, app.llm, pid, folder, force=force)
+    except LLMUnavailable as exc:
+        raise ServiceError(f"Rule extraction stopped, nothing was written: {exc}", 503) from exc
+    finally:
+        current_run.reset(tok_r)
+        current_node.reset(tok_n)
+        conn.close()
+    result: dict[str, Any] = {"extraction": report, "written": None, "seed": None}
+    if not dry_run:
+        result["written"] = str(save_rules(folder, rf))
+        with app.lock:
+            result["seed"] = seed_project(app.conn, folder, force=True).get("spec")
+    problems = bool(report["rejected"] or report["unclear"])
+    return envelope(app, result, confidence=1.0, needs_human=problems, reason="low_confidence" if problems else None,
+                    sources=[], t0=t0, run_ids=[run_id])
+
+
+def parse_time(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).isoformat()
+    except ValueError as exc:
+        raise ServiceError(f"captured_at must be ISO 8601, got {value!r}") from exc

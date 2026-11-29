@@ -1,0 +1,14 @@
+# Scripted site walk. This script is (a) the TTS input for the synthetic-voice audio and
+# (b) the reference transcript the eval compares against. Roles only, never names.
+client_capture_id: seed-01-walk-electrical-room
+title: Site walk, Electrical Room 304
+captured_at: "2026-12-02T10:14:00+05:30"
+device_id: DEV-TAB-07
+location: {marker_id: QR-L3-304}
+segments:
+  - {role: SITE_ENGINEER, text: "Okay, we're in the electrical room, room 304, north wall."}
+  - {role: SITE_ENGINEER, text: "The new cable tray run along this wall clashes with DB-3C where it's drawn on E-301."}
+  - {role: MEP_COORDINATOR, text: "If DB-3C stays here we also lose the 1.2 metre working space in front of it."}
+  - {role: SITE_ENGINEER, text: "Then let's move DB-3C out to the spine corridor, on the wall next to the riser door."}
+  - {role: MEP_COORDINATOR, text: "Agreed. That keeps the tray straight and the clearance clear. I'll tell the consultant."}
+  - {role: SITE_ENGINEER, text: "We'll need about twenty metres more of the 25 mm conduit for the extra run to the corridor."}

@@ -1,0 +1,228 @@
+"""HTTP API + web dashboard + MCP (streamable HTTP at /mcp), all in one process.
+
+Routes are thin wrappers over services.py. The Android app and the web upload form both use
+POST /api/projects/{id}/captures (multipart). Approvals are POST /api/actions/{id}/approve|reject.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+from pathlib import Path
+from typing import Any
+
+import anyio
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import services as S
+from .config import BACKEND_DIR
+from .mcp_server import _security, build_mcp
+
+log = logging.getLogger("amber_site.api")
+MAX_UPLOAD = 25 * 1024 * 1024
+WEB_DIST = (BACKEND_DIR.parent / "web" / "dist").resolve()
+
+mcp = build_mcp()
+mcp_app = mcp.streamable_http_app(streamable_http_path="/mcp", transport_security=_security())
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI):
+    a = await anyio.to_thread.run_sync(S.get_app)  # open DB, seed reference data
+    if a.settings.grounding == "lettucedetect":  # load the grounding model in the background (~25 s on CPU)
+        import threading
+        threading.Thread(target=a.grounding_checker, name="lettuce-warmup", daemon=True).start()
+    async with mcp.session_manager.run():  # the MCP session manager must run inside our lifespan
+        yield
+
+
+app = FastAPI(title="Amber site decision memory", version="0.1.0", lifespan=lifespan,
+              description="Every site decision pinned to the spot it is about, with sources. MCP at /mcp.")
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_methods=["*"],
+                   allow_headers=["*"])
+for route in mcp_app.routes:  # serve MCP at /mcp from this same process
+    app.router.routes.append(route)
+
+
+@app.exception_handler(S.ServiceError)
+async def service_error(_: Request, exc: S.ServiceError):
+    return JSONResponse({"error": str(exc), "needs_human": True}, status_code=exc.status)
+
+
+async def _t(fn, *args, **kwargs):
+    return await anyio.to_thread.run_sync(lambda: fn(*args, **kwargs))
+
+
+@app.get("/api/health")
+async def health() -> dict[str, Any]:
+    a = await _t(S.get_app)
+    return {"ok": True, "llm_mode": a.settings.llm_mode, "llm_available": a.llm.available,
+            "models": a.llm.models, "project": a.settings.default_project}
+
+
+@app.get("/api/projects")
+async def projects() -> list[dict[str, Any]]:
+    a = await _t(S.get_app)
+    from .db import rows
+    return rows(a.conn, "SELECT id, name, synthetic FROM projects ORDER BY id")
+
+
+@app.get("/api/projects/{project_id}/map")
+async def project_map(project_id: str):
+    return await _t(S.map_state, project_id)
+
+
+@app.post("/api/projects/{project_id}/captures")
+async def create_capture(project_id: str, kind: str = Form(...), client_capture_id: str | None = Form(None),
+                         text: str | None = Form(None), device_id: str | None = Form(None), captured_at: str | None = Form(None),
+                         marker_id: str | None = Form(None), zone_code: str | None = Form(None), x: float | None = Form(None),
+                         y: float | None = Form(None), title: str | None = Form(None), file: UploadFile | None = File(None)):
+    media = None
+    if file is not None and file.filename:
+        media = await file.read(MAX_UPLOAD + 1)
+        if len(media) > MAX_UPLOAD:
+            raise HTTPException(413, "File is larger than 25 MB")
+    return await _t(S.ingest_capture, project_id=project_id, kind=kind, client_capture_id=client_capture_id or None,
+                    text=text, media=media, filename=file.filename if file else None,
+                    mime=file.content_type if file else None, device_id=device_id, captured_at=S.parse_time(captured_at),
+                    marker_id=marker_id or None, zone_code=zone_code or None, x=x, y=y, title=title, uploaded_via="api")
+
+
+@app.get("/api/captures/{capture_id}")
+async def get_capture(capture_id: str):
+    return await _t(S.capture_result, capture_id)
+
+
+@app.get("/api/captures/{capture_id}/media")
+async def get_capture_media(capture_id: str):
+    a = await _t(S.get_app)
+    from .db import one
+    cap = one(a.conn, "SELECT media_path, mime FROM captures WHERE id = ?", (capture_id,))
+    if not cap or not cap["media_path"] or not Path(cap["media_path"]).is_file():
+        raise HTTPException(404, "No media for this capture")
+    return FileResponse(cap["media_path"], media_type=cap["mime"] or None)
+
+
+@app.get("/api/projects/{project_id}/why")
+async def why(project_id: str, element: str | None = None, x: float | None = None, y: float | None = None,
+              zone: str | None = None, marker: str | None = None, question: str | None = None):
+    return await _t(S.ask_why, project_id, element, x, y, zone, marker, question)
+
+
+@app.get("/api/projects/{project_id}/spot")
+async def spot(project_id: str, x: float | None = None, y: float | None = None, zone: str | None = None,
+               marker: str | None = None, element: str | None = None):
+    return await _t(S.check_spot, project_id, x, y, zone, marker, element)
+
+
+@app.get("/api/projects/{project_id}/flags")
+async def flags(project_id: str, zone: str | None = None, severity: str | None = None):
+    return await _t(S.list_open_flags, project_id, zone, severity)
+
+
+@app.get("/api/projects/{project_id}/history")
+async def history(project_id: str, element: str | None = None, zone: str | None = None):
+    return await _t(S.spot_history, project_id, element, zone)
+
+
+@app.get("/api/projects/{project_id}/actions")
+async def actions(project_id: str, status: str | None = "draft"):
+    return await _t(S.list_actions, project_id, status or None)
+
+
+class Decide(BaseModel):
+    role: str
+    note: str | None = None
+
+
+@app.post("/api/actions/{action_id}/approve")
+async def approve(action_id: str, body: Decide):
+    return await _t(S.decide_action, action_id, "approve", body.role, body.note)
+
+
+@app.post("/api/actions/{action_id}/reject")
+async def reject(action_id: str, body: Decide):
+    return await _t(S.decide_action, action_id, "reject", body.role, body.note)
+
+
+@app.get("/api/runs/{run_id}")
+async def run(run_id: str):
+    return await _t(S.run_info, run_id)
+
+
+@app.get("/api/projects/{project_id}/cost")
+async def cost(project_id: str):
+    return await _t(S.cost_summary, project_id)
+
+
+@app.get("/api/projects/{project_id}/search")
+async def search(project_id: str, q: str, limit: int = 5):
+    return await _t(S.search, project_id, q, limit)
+
+
+@app.get("/api/projects/{project_id}/spec")
+async def spec(project_id: str, q: str | None = None, clause: str | None = None, element: str | None = None,
+               answer: bool = False, limit: int = 5):
+    return await _t(S.lookup_spec, project_id, q, clause, element, answer, limit)
+
+
+UPLOAD_FORM = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site capture</title><style>
+:root{--bg:#f6f5f2;--fg:#1c1b19;--muted:#6b6862;--card:#fff;--line:#dedbd4;--accent:#b4531f}
+@media (prefers-color-scheme:dark){:root{--bg:#161513;--fg:#ecebe7;--muted:#a19d95;--card:#201f1c;--line:#34322e;--accent:#e08a50}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:20px 16px}h1{font-size:1.3rem;margin:0 0 4px}p{color:var(--muted);margin:0 0 16px}
+fieldset{border:1px solid var(--line);border-radius:10px;background:var(--card);margin:0 0 14px;padding:12px 14px}
+legend{font-weight:600;padding:0 6px}label{display:block;margin:8px 0 4px;font-size:.92rem}
+input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:600;width:100%}
+pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:.82rem;max-height:50vh;overflow:auto}
+</style></head><body><main><h1>Site capture</h1><p>Fallback upload form (same endpoint as the Android app).</p>
+<form id="f"><fieldset><legend>What</legend>
+<label>Photo (nameplate, delivery note)</label><input type="file" name="photo" accept="image/*" capture="environment">
+<label>Voice memo</label><input type="file" name="audio" accept="audio/*">
+<label>Or type it</label><textarea name="text" rows="3" placeholder="e.g. We moved DB-3C to the spine corridor because..."></textarea></fieldset>
+<fieldset><legend>Where you are</legend><label>Room</label><select name="zone_code" id="zone"><option value="">(pick a room)</option></select>
+<label>QR marker (optional)</label><input name="marker_id" placeholder="QR-L3-304"></fieldset>
+<button>Send</button></form><pre id="out" hidden></pre></main><script>
+const P=new URLSearchParams(location.search).get('project')||'alpha-l3';
+fetch('/api/projects/'+P+'/map').then(r=>r.json()).then(m=>{const s=document.getElementById('zone');
+m.result.zones.sort((a,b)=>a.code.localeCompare(b.code)).forEach(z=>{const o=document.createElement('option');o.value=z.code;o.textContent=z.code+' '+z.name;s.appendChild(o)})});
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();const f=e.target,fd=new FormData(),out=document.getElementById('out');
+const photo=f.photo.files[0],audio=f.audio.files[0];
+if(photo){fd.append('kind','photo');fd.append('file',photo)}else if(audio){fd.append('kind','audio');fd.append('file',audio)}
+else if(f.text.value.trim()){fd.append('kind','text');fd.append('text',f.text.value)}else{alert('Add a photo, a voice memo or text');return}
+fd.append('client_capture_id','web-'+crypto.randomUUID());fd.append('device_id','WEB-FORM');
+if(f.zone_code.value)fd.append('zone_code',f.zone_code.value);if(f.marker_id.value)fd.append('marker_id',f.marker_id.value);
+out.hidden=false;out.textContent='Processing…';
+const r=await fetch('/api/projects/'+P+'/captures',{method:'POST',body:fd});const j=await r.json();
+out.textContent=JSON.stringify(j.result?{decisions:j.result.decisions.map(d=>[d.id,d.summary,d.status,d.confidence]),
+observations:j.result.observations.map(o=>[o.id,o.summary,o.confidence]),flags:j.result.flags.map(x=>[x.code,x.message]),
+actions:j.result.actions.map(a=>a.title),needs_human:j.needs_human,cost_usd:j.cost_usd}:j,null,2)}</script></body></html>"""
+
+
+@app.get("/upload", response_class=HTMLResponse)
+async def upload_form() -> str:
+    return UPLOAD_FORM
+
+
+if WEB_DIST.is_dir() and (WEB_DIST / "index.html").exists():
+    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def spa(path: str):
+        target = (WEB_DIST / path).resolve()
+        if path and target.is_file() and target.is_relative_to(WEB_DIST):
+            return FileResponse(target)
+        return FileResponse(WEB_DIST / "index.html")
+else:
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    async def root() -> str:
+        return ("<!doctype html><meta charset=utf-8><title>Amber site memory</title><body style='font:16px system-ui;"
+                "padding:24px'><h1>Amber site decision memory</h1><p>The dashboard isn't built yet "
+                "(<code>cd web && npm install && npm run build</code>).</p><ul><li><a href=/upload>Capture upload form</a></li>"
+                "<li><a href=/docs>API docs</a></li><li>MCP endpoint: <code>/mcp</code></li></ul>")

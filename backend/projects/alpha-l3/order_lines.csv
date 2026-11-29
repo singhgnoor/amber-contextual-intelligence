@@ -1,0 +1,19 @@
+po_number,line_no,tag,vendor,manufacturer,model_no,description,qty,unit,promised_date,attributes
+PO-1041,1,SB-1,Voltline Switchgear Pvt Ltd (synthetic),Voltline (synthetic),VLX-SB4000-50,Main switchboard 4000 A,1,ea,2027-01-20,sccr_kA=50;voltage_V=480
+PO-1042,1,SB-2,Voltline Switchgear Pvt Ltd (synthetic),Voltline (synthetic),VLX-SB3000-50,Distribution switchboard 3000 A,1,ea,2027-02-24,sccr_kA=50;voltage_V=480
+PO-1043,1,DB-3C,Voltline Switchgear Pvt Ltd (synthetic),Voltline (synthetic),VLX-PB400-25,Panelboard 400 A,1,ea,2027-01-25,sccr_kA=25;voltage_V=480
+PO-1044,1,ATS-1,Voltline Switchgear Pvt Ltd (synthetic),Voltline (synthetic),VLX-ATS1600,Automatic transfer switch 1600 A,1,ea,2027-01-25,sccr_kA=50
+PO-1050,1,UPS-1,Aurum Power Systems (synthetic),Aurum (synthetic),APX-750,UPS module 750 kVA,1,ea,2027-02-01,rated_kVA=750
+PO-1050,2,UPS-2,Aurum Power Systems (synthetic),Aurum (synthetic),APX-750,UPS module 750 kVA,1,ea,2027-02-01,rated_kVA=750
+PO-1055,1,BAT-1,Aurum Power Systems (synthetic),Aurum (synthetic),APB-480-40,Battery string,1,ea,2027-02-10,runtime_min=10
+PO-1060,1,CH-1,Coolstream Mechanical (synthetic),Coolstream (synthetic),CS-AC1500,Air-cooled chiller 1500 kW,1,ea,2027-01-15,cooling_kW=1500
+PO-1060,2,CH-2,Coolstream Mechanical (synthetic),Coolstream (synthetic),CS-AC1500,Air-cooled chiller 1500 kW,1,ea,2027-01-15,cooling_kW=1500
+PO-1070,1,CRAH-A1,Breezeline HVAC (synthetic),Breezeline (synthetic),BL-CR160,CRAH 160 kW,1,ea,2027-01-05,cooling_kW=160
+PO-1070,2,CRAH-A2,Breezeline HVAC (synthetic),Breezeline (synthetic),BL-CR160,CRAH 160 kW,1,ea,2027-01-05,cooling_kW=160
+PO-1070,3,CRAH-B1,Breezeline HVAC (synthetic),Breezeline (synthetic),BL-CR160,CRAH 160 kW,1,ea,2027-03-01,cooling_kW=160
+PO-1070,4,CRAH-B2,Breezeline HVAC (synthetic),Breezeline (synthetic),BL-CR160,CRAH 160 kW,1,ea,2027-03-01,cooling_kW=160
+PO-1080,1,PDU-A1,Gridway Electricals (synthetic),Gridway (synthetic),GW-PDU300,PDU 300 kVA,1,ea,2027-01-28,rated_kVA=300
+PO-1080,2,PDU-A2,Gridway Electricals (synthetic),Gridway (synthetic),GW-PDU300,PDU 300 kVA,1,ea,2027-01-28,rated_kVA=300
+PO-1080,3,PDU-B1,Gridway Electricals (synthetic),Gridway (synthetic),GW-PDU300,PDU 300 kVA,1,ea,2027-01-28,rated_kVA=300
+PO-1085,1,,Metro Electrical Supplies (synthetic),Metro (synthetic),EMT-25,EMT conduit 25 mm,120,m,2026-12-20,
+PO-1085,2,,Metro Electrical Supplies (synthetic),Metro (synthetic),CT-300,Cable tray 300 mm,60,m,2026-12-20,

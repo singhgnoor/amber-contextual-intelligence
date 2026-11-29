@@ -1,0 +1,48 @@
+[project]
+name = "amber-site"
+version = "0.1.0"
+description = "Site decision memory for Amber: why is this here? (Kaya AI Grand Challenge, Track 02)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "pydantic>=2.8",
+    "pyyaml>=6.0",
+    "rapidfuzz>=3.9",
+    "numpy>=1.26",
+    "openai>=1.40",
+    "langgraph>=0.2",
+    "langgraph-checkpoint-sqlite>=2.0",
+    "mcp>=2.0,<3",
+    "imageio-ffmpeg>=0.5",
+    "httpx>=0.27",
+    "anyio>=4",
+    "faiss-cpu>=1.9",
+    "lettucedetect>=0.2.3",
+    "torch>=2.6",
+]
+
+[project.scripts]
+amber-site = "amber_site.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8", "pillow>=10"]
+
+# CPU-only torch on Linux/Windows (the PyPI Linux wheel pulls several GB of CUDA libraries).
+# macOS wheels on PyPI are already CPU-only.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

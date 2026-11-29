@@ -1,0 +1,10 @@
+{
+ "purpose": "photo_verbatim",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1009,
+  "output_tokens": 56,
+  "latency_ms": 2483
+ },
+ "response": "BREEZELINE (synthetic)\nSAMPLE RENDER - NOT A REAL PRODUCT\nMODEL BL-CR120\nCOOLING 120 kW\nSUPPLY 415 V 3PH 50 Hz\nSERIAL BZ-7781-A"
+}
