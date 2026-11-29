@@ -46,10 +46,19 @@ uv run amber-site seed --captures    # load the sample project and run the scrip
 uv run amber-site serve              # http://127.0.0.1:8000  (dashboard, /upload form, /docs, MCP at /mcp)
 ```
 
+```bash
+uv run amber-site models-check --download   # one tiny live call per configured model + fetch the grounding model
+```
+
+```bash
+uv run amber-site extract-rules      # LLM-extract each spec clause's measurable rule; code checks every one
+```
+
 Without a key, `AMBER_LLM_MODE=replay` serves recorded model responses for the seeded demo (record them once
 with `AMBER_RECORD=1`). New inputs then return `needs_human` instead of a guess.
 
-Tests run offline with a scripted model: `uv run pytest -q` (45 tests).
+Tests run offline with a scripted model: `uv run pytest -q` (92 tests; the one that needs the real LettuceDetect
+model is skipped until it has been downloaded).
 
 ### Use it from Amber / Claude Desktop (MCP)
 
@@ -63,6 +72,7 @@ Tests run offline with a scripted model: `uv run pytest -q` (45 tests).
 | `check_spot(x,y \| zone \| marker_id)` | `ok / check / stop`, mismatches, open flags, pending approvals, items moved in or out |
 | `list_open_flags(zone?, severity?)` | Open issues, most severe first |
 | `get_spot_history(element \| zone)` | Every decision and observation over time, superseded ones included |
+| `lookup_spec(question \| clause \| element, answer?)` | Matching spec clauses with why each was found, file and lines, the checked rules that apply ("sccr_kA ≥ 50 kA, because SB-2 is a switchboard"), optionally a checked answer |
 | `list_pending_actions()` | Drafted actions waiting for a person |
 | `log_site_observation(text \| media_url \| file_path, location)` | Runs a capture through the pipeline |
 
@@ -76,6 +86,33 @@ Run `cloudflared tunnel --url localhost:8000` and open the HTTPS URL on the phon
 dashboard's Capture tab). The tunnel gets past campus Wi-Fi blocking devices from each other, and HTTPS
 lets the browser use the camera and mic. Set `AMBER_MCP_ALLOWED_HOSTS` to the tunnel hostname so a remote
 Amber can call `/mcp`. Fallback: put the laptop on the phone's hotspot.
+
+## Search over site data (RAG built for labels, not paragraphs)
+
+Questions about a site are full of labels: `SB-2`, `VLX-SB3000-50`, `PO-1042`, `26 24 13 §2.3.C`, "fault rating",
+"35 kA", "the corridor panel". Embeddings blur exactly these (SB-1 and SB-2 embed almost the same), so search works
+label-first ([backend/src/amber_site/rag/](backend/src/amber_site/rag/)):
+
+- **Specs are split by clause, not every 800 characters.** `docs/specs/*.md` are numbered CSI sections; each
+  clause (`§2.3.C`, `§1.2.B.1`) is one chunk with its file and lines, and cites as **Spec 26 24 13 §2.3.C**.
+- **Tables stay out of the index.** Purchase orders, deliveries, the equipment list and the work schedule are
+  answered with SQL and cited by their own key: **PO-1042 line 1**, **DN-7701 line 2**, **Schedule task A-310**.
+- **One label extractor reads documents and questions:** tags (also spoken "S B two", model numbers, aliases),
+  equipment types, attributes ("fault rating" → `sccr_kA`, longest phrase wins), values in base units
+  (1200 mm = 1.2 m), clause numbers (full, compact `262413 2.3.C`, or partial `§2.2.B`), POs, deliveries, rooms.
+- **Ranking:** exact label evidence first; BM25 (stemmed) and FAISS embeddings fused by reciprocal rank on top.
+  An exact clause number always comes first, a clause about another equipment type is pushed down, and a weak
+  match is dropped; with nothing left the answer is **not found**. Every hit says why it was returned.
+- **The LLM pulls out facts, code decides.** `extract-rules` asks the model for each clause's rule
+  `{attribute, op, value, unit, quote}`; code checks the quote is in the clause, the value and unit are in the
+  quote, the comparison words match the op and the equipment type is named. A failing rule is never used and is
+  flagged `SPEC_RULE_UNCLEAR`. Decisions are then compared in Python
+  (`35 kA ≥ 50 kA? no → CONFLICT`, recorded with the rule's source) and the approval request is drafted.
+- **Model-written prose is checked** before it is shown (`ask_why`, `lookup_spec answer=true`): every citation
+  must exist; every number, unit, comparison, equipment type and site code must be in what it cites; and
+  LettuceDetect must find no unsupported span. Otherwise the code-built explanation is shown instead.
+- **When a question names nothing exactly**, GPT-6 Luna picks labels from the project's closed lists (it can't
+  invent one); those are marked as suggested and the result's confidence is capped at 0.5.
 
 ## Why you can trust the answers
 
@@ -102,9 +139,16 @@ Amber can call `/mcp`. Fallback: put the laptop on the phone's hotspot.
 | Step | Model (configurable in `.env`) |
 |---|---|
 | Speech to text with segment timestamps | `whisper-1` (`verbose_json`) |
-| Decision extraction (2 passes) | `gpt-4.1-mini`, strict JSON schema |
-| Photo reading (2 independent readings) + field extraction | `gpt-4.1-mini` (vision) |
-| "Why" answer (may only cite numbered sources; checked) | `gpt-4.1-mini` |
+| Decision extraction (2 passes, different prompts) | `gpt-6.1-terra`, strict JSON schema |
+| Photo reading (2 independent readings) + field extraction | `gpt-6.1-terra` (vision) |
+| Spec rule extraction (`amber-site extract-rules`) | `gpt-6.1-terra`, strict JSON schema |
+| "Why" and spec answers (may only cite numbered sources; grounding-checked) | `gpt-6.1-terra` |
+| Labels for a question that names nothing exactly (closed lists) | `gpt-6-luna` |
+| Search embeddings (stored per clause, only new text is embedded) | `text-embedding-3-large` |
+| Grounding check on prose | LettuceDetect `KRLabsOrg/lettucedect-base-modernbert-en-v1`, CPU, local |
+
+`uv run amber-site models-check` confirms your key can use each model before a demo. Models that reject the
+`temperature` parameter are detected on the first call and called without it.
 
 Every call is logged to `model_calls` (tokens, audio seconds, cost, latency, run). `uv run amber-site report` and
 the dashboard's Cost tab show cost and latency **per run** and per input kind. Prices are in
@@ -122,6 +166,17 @@ count**, **invented values** (independently re-checked) and calibration by confi
 
 > Results: *to be filled in from the first live eval run (eval/results/).*
 
+`uv run python eval/run_eval.py --suite rag|rules|grounding` scores the retrieval layer:
+
+| Suite | What it measures | Result so far |
+|---|---|---|
+| `rag` | 35 labelled questions (codes, aliases, synonyms, spoken numbers, clause numbers, near-miss tags, unanswerable, table lookups), each under full / labels-only / BM25-only / dense-only | Offline (no embeddings): full **35/35**, labels-only 28/35, BM25-only 23/35 (McNemar p = 0.016 and p < 0.001). Dense and `--calibrate` need a key |
+| `rules` | LLM rule extraction vs the expected rule of every measurable clause; invented and code-rejected rules | Needs a key |
+| `grounding` | 7 correct answers and 28 corrupted ones (changed number, flipped comparison, wrong equipment, wrong unit) | All 35 verdicts right. LettuceDetect alone caught 1 of the 21 non-number corruptions, so those are checked by code |
+
+The questions were written by us while building the search, so they are a development set; add unseen questions
+to `eval/rag_cases.yaml` before quoting numbers.
+
 ## Data
 
 All sample data is synthetic and made by us: see [backend/projects/alpha-l3/PROVENANCE.md](backend/projects/alpha-l3/PROVENANCE.md).
@@ -132,11 +187,15 @@ Voices are synthetic (text-to-speech, one voice per role); photos are rendered s
 ```
 backend/src/amber_site/   pipeline.py (LangGraph), grounding.py, resolve.py, checks.py, confidence.py,
                           llm.py (OpenAI + cost log + replay), services.py, api.py, mcp_server.py, cli.py
-backend/projects/alpha-l3 sample project (drawings, spec, orders, schedule, scripts, photos)
-backend/eval/             labelled cases + scorer
+backend/src/amber_site/rag/  loader.py, spec_parser.py (clauses), labels.py, search.py (labels + BM25 + FAISS),
+                          vectors.py, rules.py (extraction + code checks), grounding/ (LettuceDetect checker)
+backend/projects/alpha-l3 sample project (drawings, docs/specs, spec_rules.json, orders, schedule, scripts, photos)
+backend/eval/             labelled cases + scorers (captures, search, rules, grounding)
 backend/tools/            make_audio.py (TTS), make_sample_photos.py, mcp_smoke.py
 web/                      dashboard (React + Leaflet CRS.Simple); dist/ is served by FastAPI
 docs/                     architecture.md, data-model.md
 ```
 
-`RAG-assistant/` is an earlier, separate project kept for reference. Nothing in `backend/` imports it.
+`RAG-assistant/` is an earlier, separate project kept unchanged for reference. Its loader, FAISS index,
+LettuceDetect check and eval metrics were ported (copied and adapted) into `backend/src/amber_site/rag/` and
+`backend/eval/`; nothing in `backend/` imports it.

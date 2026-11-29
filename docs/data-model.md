@@ -14,15 +14,18 @@ and in the demo.
 | `plans` | id, sheet, revision, level, width_m, height_m |
 | `zones` | id, code, name, kind, polygon, aliases, marker_id (QR) |
 | `elements` | id, tag (`SB-2`), type, zone_id, x, y, design (`{model_no, rated_kA, …}`), drawing_ref, aliases |
-| `spec_clauses` | id, locator (`26 24 13 §2.3.C`), title, text |
-| `requirements` | clause_id, applies_tags, applies_types, attribute, op, value, unit, scope |
+| `spec_clauses` | id, locator (`26 24 13 §2.3.C`), title, text, section, article, label, level (`paragraph`, `subparagraph`, `item`), parent_locator, lead_in, doc, start_line, end_line, clause_sha, rule_status (`rules`, `none`, `partial`, `unclear`, `stale`, `not_extracted`) |
+| `requirements` | clause_id, applies_tags, applies_types, attribute, op, value, unit, scope, status (`active` = passed its check and used; `rejected`; `stale`), quote, problems |
 | `order_lines` | po_number, line_no, tag, vendor, manufacturer, model_no, qty, unit, promised_date, attributes |
 | `deliveries` / `delivery_lines` | note_no, po_number, received_at / line_no, model_no, qty_received |
 | `schedule_tasks` | code, name, zone_id, tags, start, finish |
 | `codes` | code_norm, kind, ref_id: exact lookup for tags, PO numbers, clause numbers, model numbers, zone codes |
-| `chunks` (+ `chunks_fts`) | searchable prose: spec text, transcripts, with an optional embedding |
+| `chunks` (+ `chunks_fts`, porter-stemmed) | searchable prose only: one per spec clause, one per transcript line; embedding + embedding_model + text_hash. Tables never go here |
+| `chunk_labels` | chunk_id, kind (`tag`, `type`, `attribute`, `value`, `spec`, `article`, `clause`, `section`, `xref`, `po`, `order_line`, `delivery`, `task`, `zone`, `model`), value |
 
-Every reference row stores a `citation` that points at its source file and row.
+Every reference row stores a `citation` that points at its source file and row, and reads by its own key:
+`Spec 26 24 13 §2.3.C` (with `doc` and `lines`), `PO-1042 line 1`, `DN-7701 line 2`, `Schedule task A-310`,
+`SB-2 on E-301 rev B`, `Room 304 (Electrical Room)` (with `doc` and `row`).
 
 ## 2. Evidence (raw input, never edited)
 
@@ -62,7 +65,15 @@ rows with no subject location.
 {"source_type": "span|spec|element|order_line|delivery_line|schedule_task|zone|decision|observation|capture",
  "ref_id": "SPN-0042", "locator": "walk-03 01:23–01:31", "quote": "take the 35 kA board from stock",
  "capture_id": "CAP-0007", "t_start_ms": 83000, "t_end_ms": 91000}
+{"source_type": "spec", "ref_id": "alpha-l3:26 24 13 §2.3.C", "locator": "Spec 26 24 13 §2.3.C",
+ "doc": "docs/specs/26-24-13-switchboards.md", "lines": "46", "quote": "Switchboards shall have ..."}
+{"source_type": "order_line", "ref_id": "alpha-l3:PO-1042/1", "locator": "PO-1042 line 1",
+ "doc": "order_lines.csv", "row": 2, "quote": "PO-1042,1,SB-2,..."}
 ```
+
+Decisions and observations also store `confidence_breakdown.comparisons`: every value-vs-rule comparison code
+made, e.g. `{"element": "SB-2", "attribute": "sccr_kA", "from": "50 kA", "to": 35, "unit": "kA",
+"rule": {"op": "gte", "value": 50, "unit": "kA", "source": "Spec 26 24 13 §2.3.C"}, "result": "CONFLICT"}`.
 
 ## Flag codes
 
@@ -85,3 +96,5 @@ rows with no subject location.
 | `SCHEDULE_ZONE_STALE` | A schedule task still plans an element in the room it was moved out of |
 | `DECISION_NEEDS_INFO` | No requirement or traceable value to check a decision against |
 | `PROCESSING_FAILED` | A capture could not be processed (e.g. model unavailable) |
+| `SPEC_RULE_UNCLEAR` | A spec clause's extracted rule failed its check, or its requirement can't be expressed as a checkable rule; it is not used |
+| `SPEC_RULE_STALE` | A spec clause changed after its rules were extracted; its rules are not used until extraction runs again |

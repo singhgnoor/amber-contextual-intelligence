@@ -13,7 +13,10 @@ This document records the decisions we agreed on. The data model is in [data-mod
 | Map model | **Current state only.** One map of the site as it is now, built from drawings plus every captured decision and observation. (An Ideal-vs-Current map is a separate discussion and isn't part of this build.) |
 | Storage | **SQLite**, one file (`var/app.db`), WAL mode, `busy_timeout=5000`, short write transactions. LangGraph checkpoints go in their own file (`var/checkpoints.db`). |
 | Approvals | **No paused graph.** The pipeline ends by saving a *draft* `Action`. Approving or rejecting is a plain endpoint, and calling it twice is safe (`idem_key` + status check). Agents can draft actions but can't approve them. |
-| Model provider | **OpenAI** (one API key). Model names live in config, and every call is logged with tokens, cost and latency. |
+| Model provider | **OpenAI** (one API key). Model names live in config, and every call is logged with tokens, cost and latency. Defaults: `gpt-6.1-terra` for extraction, vision, rules and answers; `gpt-6-luna` for closed-list label suggestions; `text-embedding-3-large`. |
+| Retrieval | **Label-first hybrid search** (`amber_site/rag/`): exact site labels, BM25 (FTS5, porter) and FAISS embeddings. Specs are split **by clause**; tables (orders, deliveries, schedule, equipment) are **never indexed**, only queried with SQL. Ported from `RAG-assistant/` (loader, FAISS index, LettuceDetect check, eval metrics), which stays untouched. |
+| Spec rules | **Extracted by the LLM, checked by code** (`amber-site extract-rules` → `spec_rules.json`). Only rules that pass the check are used for verdicts. |
+| Prose answers | **Grounding-checked** before they are shown: citation integrity, literal numbers/units/comparisons/types/codes, LettuceDetect spans. Failing answers fall back to the code-built explanation. |
 | Ownership | Shared. No split by component. |
 | Code location | `backend/` (Python package `amber_site`). `RAG-assistant/` and the `Maps` branch are untouched. |
 
@@ -61,12 +64,35 @@ MCP server (for Claude Desktop) is the only second process, and its tools are re
 - Pins are shown at `subject_*`. `LOCATION_MISMATCH` is raised only when the speech points at the
   current spot ("this panel here") and the named element or room is somewhere else.
 
-## Exact-code lookup
+## Exact-code lookup and search
 
 FTS5 splits `DB-2`, `2.3.C` and `26 24 13` into loose tokens, so exact codes go through a `codes` table
 (`code_norm` = uppercase with every non-alphanumeric character removed). Queries get the same cleanup.
-FTS5 is used only for prose, and user terms are always wrapped as quoted phrases. Semantic search uses
-embeddings stored in SQLite, compared with NumPy cosine similarity. No sqlite-vec.
+
+Search (`rag/search.py`) runs in this order:
+
+1. **Labels** (`rag/labels.py`): the same extractor reads every chunk at load time (stored in `chunk_labels`)
+   and every question: tags, model numbers, aliases (questions only), equipment types, attributes (longest
+   synonym wins), values in base units, clause numbers (full, article, partial), POs, deliveries, tasks, rooms.
+2. **SQL records** for the codes in the question, and the active rules that apply to the tags/types asked about.
+3. **Prose ranking** over clause and transcript chunks: label evidence `ls/(ls+4)` plus `0.5 ×` the reciprocal-
+   rank fusion of BM25 (only chunks covering the question's words) and FAISS cosine. Exact clause numbers are
+   pinned first, other equipment types and other tags are pushed down, weak matches are dropped, and an empty
+   result is reported as "not found".
+
+Embeddings are stored per chunk in SQLite with the model name and a text hash, so only new or changed text is
+embedded; the FAISS `IndexFlatIP` (cosine on normalised vectors) is rebuilt in memory from them. Nothing is
+unpickled. When embeddings are unavailable, labels and BM25 still answer and the response says so.
+
+## Specs: split by clause, rules checked by code
+
+`docs/specs/*.md` are numbered sections (`SECTION 26 24 13`, `PART 2`, `2.3`, `C.`, `1.`, `a.`).
+`rag/spec_parser.py` turns each numbered unit into one clause with its file and line range; its searchable text
+carries its section/article path and its parents' lead-in. Duplicate clause numbers are an error.
+`spec_rules.json` holds one rule set per clause with the clause text's hash. On load, each rule is checked
+against the clause (quote present, value + unit in the quote, comparison words match the op, equipment type
+named); failures become `rejected` (flag `SPEC_RULE_UNCLEAR`), changed clauses `stale` (flag `SPEC_RULE_STALE`),
+and neither is used for verdicts.
 
 ## Speech and photos
 

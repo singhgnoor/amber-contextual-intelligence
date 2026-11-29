@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import shutil
 
 import pytest
@@ -10,7 +9,7 @@ import pytest
 from amber_site import services as S
 from amber_site.db import connect, init_schema, one, rows
 from amber_site.llm import LLMUnavailable
-from amber_site.rag.rules import extract_project_rules, load_rules, save_rules
+from amber_site.rag.rules import extract_project_rules, save_rules
 from amber_site.rag.search import ensure_vectors, reset_index_cache
 from amber_site.seed import seed_all, seed_project
 from tests.conftest import PROJECTS
