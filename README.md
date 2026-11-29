@@ -2,7 +2,7 @@
 
 Kaya AI Grand Challenge, Track 02 (Contextual Intelligence).
 
-There are two 2D maps of the same site:
+There are two maps of the same site:
 
 - **Ideal map** (built): what should be where, to what spec and by when. It is compiled from drawings, spec, POs and schedule, and it changes only when someone approves a decision.
 - **Current map** (next): what the evidence (photos, WhatsApp, voice, cameras) says is actually on site.
@@ -65,6 +65,36 @@ These rules hold everywhere:
 | `DUPLICATE_ZONE` / `DUPLICATE_TAG` / `MULTIPLE_PO_LINES` | The same id appears twice; the first is kept |
 | `SPEC_NO_TARGET` / `PROMISE_DATE_MISSING` | A clause applies to nothing drawn / a PO line has no promised date |
 | `AMENDMENT_NOT_APPLICABLE` | An approved change no longer fits the current source files |
+
+## 3D view
+
+Click **3D** in the viewer header. Both modes use the same versioned Ideal map response at
+`GET /api/projects/{id}/ideal?version=N`. Plan x maps to Three.js x, plan y maps to Three.js z,
+and vertical height maps to Three.js y. The pinned Three.js module loads from cdnjs and the
+matching OrbitControls module loads from jsDelivr. The browser needs WebGL and access to both CDNs.
+
+- Set `floor_height_m` and `elevation_m` in the `plan` object in `project.json`. The renderer
+  extrudes each zone boundary to the floor height and groups frame geometry by elevation.
+  Both samples use synthetic wall-height placeholders and a local elevation datum of 0 m.
+  Missing wall heights leave the floor visible without walls. Missing elevations are labelled and
+  shown at the datum. The slab lip is a display edge with no measured thickness.
+- Item positions are box centres in plan. Optional equipment CSV columns are `width_m` and
+  `depth_m` (both needed for `footprint_m`), `height_m`, and `rotation_deg` (clockwise from
+  plan x). When a field is missing, the compiler checks the item's category against
+  `geometry_defaults.json`. Each record has a category `id`, a placeholder disclosure, and a
+  `dimensions` object with any of `footprint_m`, `height_m`, and `rotation_deg`. The sample
+  dimensions are synthetic display placeholders. Any applied default adds a resolvable citation
+  and sets `geometry_assumed`; the 3D view marks its tag with an asterisk and shows **assumed size**
+  in the detail panel. An item with incomplete dimensions uses a location diamond. When only
+  rotation is missing, the box is aligned to the plan axes and its detail says rotation is unstated.
+- Drag to orbit, right-drag to pan, and scroll to zoom. Click an item to fly to it and open the
+  same detail panel and citations as in 2D. **Reset view** returns to the overview and
+  **Top down** matches the 2D axes. The grid has 1 m spacing with heavier lines every 5 m.
+  **Explode levels** is disabled while the project has one level.
+- For the finale, choose **Present** to hide the side panel and start a slow orbit. Use the same
+  **Version** picker to replay changes from the version on screen. Moved items travel between
+  positions and other amended items are highlighted. **Download PNG** exports the current scene
+  with its project, version, and geometry notes. The viewer respects the OS reduced-motion setting.
 
 ## API
 

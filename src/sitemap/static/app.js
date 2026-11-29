@@ -6,6 +6,7 @@ const OP = { eq: "=", gte: "≥", lte: "≤", in: "in" };
 const RANK = { critical: 0, warning: 1, info: 2 };
 
 const state = { projectId: null, map: null, view: null, sel: null };
+let view3d, viewRequest = 0, mapRequest = 0;
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -49,6 +50,7 @@ function centroid(poly) {
 const zoneName = (id) => state.map.zones.find((z) => z.id === id)?.name ?? id;
 
 function citeChips(citations) {
+  const projectId = state.map.project_id;
   return h("div", { class: "cites" }, citations.map((c) => {
     const holder = h("span");
     const chip = h("button", {
@@ -57,7 +59,7 @@ function citeChips(citations) {
         e.stopPropagation();
         if (holder.firstChild) { holder.replaceChildren(); return; }
         try {
-          const r = await api(`/api/projects/${state.projectId}/citations/resolve`, {
+          const r = await api(`/api/projects/${projectId}/citations/resolve`, {
             method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c),
           });
           holder.replaceChildren(r.resolved
@@ -66,7 +68,7 @@ function citeChips(citations) {
         } catch (err) { holder.replaceChildren(h("code", { class: "source bad" }, String(err))); }
       },
     }, `${c.doc} · ${c.locator}`);
-    return h("span", {}, chip, holder);
+    return h("span", c.source_type === "geometry_defaults" ? { class: "only-3d" } : {}, chip, holder);
   }));
 }
 
@@ -162,7 +164,8 @@ function itemDetail(it) {
   const po = it.po;
   const fl = flagsFor(it.tag).sort((a, b) => RANK[a.severity] - RANK[b.severity]);
   return [
-    h("h2", {}, it.tag, " ", h("span", { class: "badge" }, it.expected_status)),
+    h("h2", {}, it.tag, " ", h("span", { class: "badge" }, it.expected_status),
+      it.geometry_assumed ? [" ", h("span", { class: "badge only-3d" }, "assumed size")] : null),
     h("p", { class: "muted small" }, it.description),
     h("dl", { class: "kv" },
       h("dt", {}, "Zone"), h("dd", {}, `${zoneName(it.zone_id)} (${it.zone_id})`),
@@ -170,6 +173,9 @@ function itemDetail(it) {
       h("dt", {}, "Category"), h("dd", {}, it.category),
       h("dt", {}, "Need by"), h("dd", {}, it.need_by ?? "no schedule activity"),
       h("dt", {}, "Confidence"), h("dd", { class: "conf" }, it.confidence.toFixed(2))),
+    h("p", { class: "muted small only-3d" }, it.footprint_m && it.height_m != null
+      ? `${it.footprint_m.join(" × ")} m footprint · ${it.height_m} m high · ${it.rotation_deg == null ? "rotation unstated" : `${it.rotation_deg}° rotation`}`
+      : "Incomplete dimensions · location marker shown"),
     citeChips(it.citations),
     fl.length ? [h("h4", {}, "Flags"), h("ul", { class: "flaglist" }, fl.map(flagItem))] : null,
     h("h4", {}, "Requirements"), reqs.length ? reqs : h("p", { class: "muted small" }, "No spec clause applies."),
@@ -195,6 +201,9 @@ function zoneDetail(z) {
   return [
     h("h2", {}, z.name), h("p", { class: "muted small" }, `${z.id} · ${z.kind}${z.marker_id ? " · marker " + z.marker_id : " · no photo marker"}`),
     citeChips(z.citations),
+    state.map.plan.geometry_citation
+      ? h("div", { class: "only-3d" }, h("h4", {}, "Level geometry"), citeChips([state.map.plan.geometry_citation]))
+      : null,
     h("h4", {}, `Planned items (${items.length})`),
     items.length ? h("ul", { class: "flaglist" }, items.map((i) => h("li", { onclick: () => select({ tag: i.tag }) },
       h("div", { class: "code" }, i.tag), h("div", {}, i.description)))) : h("p", { class: "muted small" }, "Nothing planned here."),
@@ -203,14 +212,15 @@ function zoneDetail(z) {
   ];
 }
 
-function select(sel) {
+function select(sel, { fly = true } = {}) {
   state.sel = sel;
   const d = $("detail");
   if (sel?.tag) d.replaceChildren(...itemDetail(state.map.items.find((i) => i.tag === sel.tag)).flat());
   else if (sel?.zone) d.replaceChildren(...zoneDetail(state.map.zones.find((z) => z.id === sel.zone)).flat());
   else if (sel?.flag) d.replaceChildren(h("h2", {}, sel.flag.subject), h("p", {}, sel.flag.message), citeChips(sel.flag.citations));
   else d.replaceChildren(h("h2", {}, "Select a pin or zone"), h("p", { class: "muted" }, "Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from."));
-  drawMap();
+  if (view3d?.active) view3d.select(sel, fly);
+  else drawMap();
 }
 
 function drawLists() {
@@ -224,21 +234,96 @@ function drawLists() {
 }
 
 // ------------------------------------------------------------------ loading
-async function loadVersions() {
-  const vs = await api(`/api/projects/${state.projectId}/ideal/versions`);
-  $("version").replaceChildren(...vs.map((v) => h("option", { value: v.version }, `v${v.version} · ${v.summary}`)));
-  $("version").value = vs.at(-1).version;
+function showMap(map) {
+  const previous = state.map;
+  state.map = map;
+  drawLists();
+  if (view3d?.active) updateScene(previous);
+  const { sel } = state;
+  const keep = sel && (!sel.tag || map.items.some((i) => i.tag === sel.tag))
+    && (!sel.zone || map.zones.some((z) => z.id === sel.zone));
+  select(keep ? sel : null, { fly: false });
 }
 async function loadMap(version) {
-  state.map = await api(`/api/projects/${state.projectId}/ideal${version ? `?version=${version}` : ""}`);
-  drawLists();
-  const keep = state.sel && (state.sel.tag ? state.map.items.some((i) => i.tag === state.sel.tag) : true);
-  select(keep ? state.sel : null);
+  const request = ++mapRequest;
+  const map = await api(`/api/projects/${state.projectId}/ideal?version=${version}`);
+  if (request === mapRequest) showMap(map);
 }
 async function loadProject(id) {
+  const request = ++mapRequest;
   state.projectId = id; state.view = null; state.sel = null;
-  await loadVersions();
-  await loadMap();
+  $("version").disabled = true;
+  const versions = await api(`/api/projects/${id}/ideal/versions`);
+  if (request !== mapRequest) return;
+  const map = await api(`/api/projects/${id}/ideal`);
+  if (request !== mapRequest) return;
+  $("version").replaceChildren(...versions.map((v) => h("option", { value: v.version }, `v${v.version} · ${v.summary}`)));
+  $("version").value = map.version;
+  $("version").disabled = false;
+  showMap(map);
+}
+
+// ------------------------------------------------------------------ renderer switch
+function setPresentation(on) {
+  document.querySelector(".layout").classList.toggle("presenting", on);
+  $("present3d").setAttribute("aria-pressed", on);
+  $("present3d").textContent = on ? "Exit presentation" : "Present";
+  view3d?.present(on);
+}
+
+function updateScene(previous) {
+  view3d.setMap(state.map, previous);
+  $("explode3d").disabled = view3d.levelCount < 2;
+  $("explode3d").value = view3d.explode;
+  const notes = view3d.notes;
+  $("scene-note").textContent = notes.join(" · ");
+  $("scene-note").hidden = !notes.length;
+}
+
+async function switchView(to3d) {
+  const request = ++viewRequest;
+  $("view-status").hidden = true;
+  if (to3d && !view3d) {
+    $("view-status").textContent = "Loading 3D view…";
+    $("view-status").hidden = false;
+    try {
+      const { SiteView3D } = await import("/static/view3d.js");
+      if (request !== viewRequest) return;
+      view3d = new SiteView3D($("scene3d"), { select, worst, centroid });
+    } catch (err) {
+      if (request !== viewRequest) return;
+      $("view-status").textContent = "3D is unavailable. Check WebGL and the connection to the script CDNs.";
+      console.error(err);
+      return;
+    }
+    $("view-status").hidden = true;
+  }
+  $("show-2d").setAttribute("aria-pressed", !to3d);
+  $("show-3d").setAttribute("aria-pressed", to3d);
+  $("map").toggleAttribute("hidden", to3d);
+  $("scene3d").hidden = $("tools3d").hidden = !to3d;
+  $("map-hint").textContent = to3d ? "Drag to orbit · right-drag to pan · scroll to zoom · click to select"
+    : "Scroll to zoom · drag to pan · click a pin or zone";
+  document.querySelector(".layout").classList.toggle("has-3d", to3d);
+  view3d?.setActive(to3d);
+  if (to3d) {
+    updateScene();
+    view3d.select(state.sel, false);
+  } else {
+    $("scene-note").hidden = true;
+    setPresentation(false);
+    if (state.map) drawMap();
+  }
+}
+
+function enableViewSwitcher() {
+  $("show-2d").onclick = () => switchView(false);
+  $("show-3d").onclick = () => { if (state.map && !view3d?.active) switchView(true); };
+  $("reset3d").onclick = () => view3d.reset();
+  $("top3d").onclick = () => view3d.topDown();
+  $("present3d").onclick = () => setPresentation($("present3d").getAttribute("aria-pressed") !== "true");
+  $("png3d").onclick = () => view3d.download();
+  $("explode3d").oninput = (e) => view3d.setExplode(Number(e.target.value));
 }
 
 (async function init() {
@@ -247,6 +332,7 @@ async function loadProject(id) {
   $("project").addEventListener("change", (e) => loadProject(e.target.value));
   $("version").addEventListener("change", (e) => loadMap(e.target.value));
   enablePanZoom();
+  enableViewSwitcher();
   const start = new URLSearchParams(location.search).get("project") || ps[0].id;
   $("project").value = start;
   await loadProject(start);

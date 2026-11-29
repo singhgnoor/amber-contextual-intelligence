@@ -15,6 +15,7 @@ from .models import (
     Citation,
     Flag,
     IdealMap,
+    ItemGeometry,
     ItemStatus,
     PlanFrame,
     PlannedItem,
@@ -24,7 +25,7 @@ from .models import (
     UnplacedRecord,
     Zone,
 )
-from .sources import ProjectSources, normalise_tag, parse_attributes, parse_value
+from .sources import ProjectSources, Record, normalise_tag, parse_attributes, parse_value
 
 CONF_EXACT = 1.0
 CONF_NORMALISED_TAG = 0.85
@@ -124,7 +125,39 @@ def _load_zones(src: ProjectSources, b: _Baseline) -> None:
             )
 
 
+def _geometry_defaults(src: ProjectSources, b: _Baseline) -> dict[str, tuple[ItemGeometry, Citation]]:
+    defaults = {}
+    if src.geometry_error:
+        b.flag("BAD_RECORD", "warning", src.meta["id"], src.geometry_error, [src.project_citation])
+    for rec in src.geometry_defaults:
+        with b.guard(rec):
+            category = rec.data["id"]
+            if category in defaults:
+                raise ValueError(f"Geometry defaults are already defined for {category}.")
+            defaults[category] = (ItemGeometry.model_validate(rec.data["dimensions"]), rec.citation)
+    return defaults
+
+
+def _item_geometry(rec: Record, b: _Baseline) -> dict[str, Any]:
+    d = rec.data
+    geometry = {}
+    fields = {
+        "footprint_m": (d.get("width_m"), d.get("depth_m")),
+        "height_m": d.get("height_m"),
+        "rotation_deg": d.get("rotation_deg"),
+    }
+    for field, value in fields.items():
+        if not (any(value) if field == "footprint_m" else value):
+            continue
+        try:
+            geometry[field] = getattr(ItemGeometry.model_validate({field: value}), field)
+        except ValueError:
+            b.flag("BAD_RECORD", "warning", d["tag"], f"Invalid {field} in the equipment schedule.", [rec.citation])
+    return geometry
+
+
 def _load_items(src: ProjectSources, b: _Baseline) -> None:
+    defaults = _geometry_defaults(src, b)
     for rec in src.equipment:
         with b.guard(rec):
             d, cite = rec.data, rec.citation
@@ -143,14 +176,27 @@ def _load_items(src: ProjectSources, b: _Baseline) -> None:
                 b.unplaced_tags.add(key)
                 b.unplace(tag, f"{tag} has no usable x_m/y_m position.", [cite], "NO_POSITION")
                 continue
+            category = d.get("category", "")
+            geometry = _item_geometry(rec, b)
+            citations = [cite]
+            assumed = False
+            if category in defaults:
+                default, default_citation = defaults[category]
+                fallback = default.model_dump(exclude_none=True, exclude=set(geometry))
+                if fallback:
+                    geometry.update(fallback)
+                    citations.append(default_citation)
+                    assumed = True
             b.items[key] = PlannedItem(
                 tag=tag,
                 description=d.get("description", ""),
-                category=d.get("category", ""),
+                category=category,
                 zone_id=zone.id,
                 position=pos,
                 confidence=CONF_EXACT,
-                citations=[cite],
+                citations=citations,
+                geometry_assumed=assumed,
+                **geometry,
             )
 
 
@@ -355,13 +401,16 @@ def build_ideal(src: ProjectSources, amendments: list[Amendment], version: int, 
     flags = [*b.flags, *derive_flags(b.items, b.zones), *(extra_flags or [])]
     order = {"critical": 0, "warning": 1, "info": 2}
     flags.sort(key=lambda f: (order[f.severity], f.subject, f.code))
+    plan = PlanFrame(**src.meta["plan"])
+    if plan.geometry_citation is None and (plan.floor_height_m is not None or plan.elevation_m is not None):
+        plan.geometry_citation = src.project_citation
     return IdealMap(
         project_id=src.meta["id"],
         project_name=src.meta["name"],
         synthetic=bool(src.meta.get("synthetic", False)),
         version=version,
         as_of=as_of,
-        plan=PlanFrame(**src.meta["plan"]),
+        plan=plan,
         zones=list(b.zones.values()),
         items=sorted(b.items.values(), key=lambda i: i.tag),
         unplaced=b.unplaced,

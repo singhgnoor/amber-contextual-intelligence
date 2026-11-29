@@ -155,6 +155,76 @@ def test_differently_shaped_project_compiles(house):
 # ---------------------------------------------------------------- API
 
 
+def test_geometry_defaults_are_assumed_and_cited(alpha):
+    item = next(i for i in alpha.ideal().items if i.tag == "UPS-2")
+    assert item.footprint_m == (1.8, 1.0)
+    assert item.height_m == 1.9 and item.rotation_deg == 0
+    assert item.geometry_assumed
+    cite = next(c for c in item.citations if c.source_type == "geometry_defaults")
+    assert "Synthetic display placeholder" in resolve_citation(alpha.root, cite)
+
+
+def test_source_geometry_takes_precedence(tmp_path):
+    from shutil import copytree
+
+    root = copytree(PROJECTS / "house-g1", tmp_path / "house")
+    schedule = root / "fixtures.csv"
+    header, *rows = schedule.read_text(encoding="utf-8").splitlines()
+    schedule.write_text(
+        "\n".join([
+            header + ",width_m,depth_m,height_m,rotation_deg",
+            rows[0] + ",0.3,0.15,0.6,90",
+            rows[1] + ",,,0.8,",
+            *rows[2:],
+        ]),
+        encoding="utf-8",
+    )
+    items = {i.tag: i for i in ProjectStore(root, tmp_path).ideal().items}
+    board, heater = items["DB-1"], items["GEY-1"]
+    assert (board.footprint_m, board.height_m, board.rotation_deg) == ((0.3, 0.15), 0.6, 90)
+    assert not board.geometry_assumed
+    assert len(board.citations) == 1
+    assert (heater.footprint_m, heater.height_m) == ((0.5, 0.4), 0.8)
+    assert heater.geometry_assumed
+
+
+def test_items_without_geometry_still_compile(tmp_path):
+    root = tmp_path / "legacy"
+    _write_dirty_project(root)
+    ideal = ProjectStore(root, tmp_path / "rt").ideal()
+    assert ideal.plan.floor_height_m is None and ideal.plan.elevation_m is None
+    assert ideal.items
+    for item in ideal.items:
+        assert item.footprint_m is item.height_m is item.rotation_deg is None
+        assert not item.geometry_assumed
+
+
+@pytest.mark.parametrize(
+    ("project", "wall_height", "tag"),
+    [("dc-alpha", 4.5, "UPS-2"), ("house-g1", 2.8, "GEY-1")],
+)
+def test_api_returns_project_geometry(project, wall_height, tag, tmp_path, monkeypatch):
+    import sitemap.store as store_mod
+    from sitemap.api import app
+
+    monkeypatch.setattr(store_mod, "RUNTIME_DIR", tmp_path)
+    client = TestClient(app)
+    response = client.get(f"/api/projects/{project}/ideal?version=1")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["plan"]["floor_height_m"] == wall_height
+    assert data["plan"]["elevation_m"] == 0
+    item = next(i for i in data["items"] if i["tag"] == tag)
+    assert len(item["footprint_m"]) == 2
+    assert item["height_m"] > 0 and item["rotation_deg"] == 0
+    assert item["geometry_assumed"] is True
+    for cite in [
+        data["plan"]["geometry_citation"],
+        next(c for c in item["citations"] if c["source_type"] == "geometry_defaults"),
+    ]:
+        assert client.post(f"/api/projects/{project}/citations/resolve", json=cite).json()["resolved"]
+
+
 def test_api_round_trip(tmp_path, monkeypatch):
     import sitemap.store as store_mod
 

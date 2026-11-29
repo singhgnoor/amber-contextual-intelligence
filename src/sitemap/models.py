@@ -29,6 +29,7 @@ class Strict(BaseModel):
 SourceType = Literal[
     "zones",  # zone register traced from the architectural drawing
     "equipment_schedule",  # equipment schedule on the drawings (what is drawn where)
+    "geometry_defaults",  # disclosed display placeholders by category
     "spec",  # specification clause
     "po",  # purchase order line
     "schedule",  # construction schedule activity
@@ -56,12 +57,18 @@ Citations = Annotated[list[Citation], Field(min_length=1)]
 
 # ---------------------------------------------------------------- plan + zones
 
+PositiveMetres = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+FiniteNumber = Annotated[float, Field(allow_inf_nan=False)]
+
 
 class PlanFrame(Strict):
     level: str
     width_m: float = Field(gt=0)
     height_m: float = Field(gt=0)
     drawing_ref: str
+    floor_height_m: PositiveMetres | None = None
+    elevation_m: FiniteNumber | None = None
+    geometry_citation: Citation | None = None
 
 
 class Zone(Strict):
@@ -124,7 +131,13 @@ class ScheduleLink(Strict):
     citations: Citations
 
 
-class PlannedItem(Strict):
+class ItemGeometry(Strict):
+    footprint_m: tuple[PositiveMetres, PositiveMetres] | None = None  # width, depth
+    height_m: PositiveMetres | None = None
+    rotation_deg: FiniteNumber | None = None  # clockwise in plan view
+
+
+class PlannedItem(ItemGeometry):
     tag: str
     description: str
     category: str
@@ -137,6 +150,7 @@ class PlannedItem(Strict):
     expected_status: ItemStatus = ItemStatus.planned
     confidence: float = Field(ge=0, le=1)
     citations: Citations
+    geometry_assumed: bool = False
 
 
 class UnplacedRecord(Strict):

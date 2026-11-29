@@ -16,6 +16,7 @@ from .models import Citation, SourceType
 
 REQUIRED_FILES = ("zones", "equipment_schedule", "po")
 OPTIONAL_FILES = ("spec", "schedule")
+GEOMETRY_FILE = "geometry_defaults.json"
 
 
 @dataclass
@@ -33,6 +34,8 @@ class ProjectSources:
     spec: list[Record] = field(default_factory=list)
     po: list[Record] = field(default_factory=list)
     schedule: list[Record] = field(default_factory=list)
+    geometry_defaults: list[Record] = field(default_factory=list)
+    geometry_error: str | None = None
     missing_optional: list[str] = field(default_factory=list)
     hashes: dict[str, str] = field(default_factory=dict)
 
@@ -122,6 +125,13 @@ def load_project(root: Path) -> ProjectSources:
     src.zones = _read_json_list(root / files["zones"], "zones", "name")
     src.equipment = _read_csv(root / files["equipment_schedule"], "equipment_schedule")
     src.po = _read_csv(root / files["po"], "po")
+    geometry_path = root / GEOMETRY_FILE
+    if geometry_path.is_file():
+        src.hashes[GEOMETRY_FILE] = hashlib.sha256(geometry_path.read_bytes()).hexdigest()
+        try:
+            src.geometry_defaults = _read_json_list(geometry_path, "geometry_defaults", "geometry")
+        except (ValueError, TypeError) as exc:
+            src.geometry_error = f"Could not read {GEOMETRY_FILE}: {exc}"
     for key in OPTIONAL_FILES:
         name = files.get(key)
         if not name or not (root / name).exists():
