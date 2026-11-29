@@ -1,0 +1,9 @@
+activity_id,name,zone_id,tags,start,finish
+A-310,Set main switchboards,Z-ELEC-L3,SB-1;SB-2,2027-02-01,2027-02-12
+A-320,Set UPS modules,Z-UPS-L3,UPS-1;UPS-2,2027-02-15,2027-02-26
+A-321,Install battery strings,Z-BATT-L3,BAT-1,2027-02-20,2027-03-05
+A-330,Set chillers,Z-MECH-L3,CH-1;CH-2,2027-01-25,2027-02-05
+A-340,Install CRAH units Hall A,Z-DH-A,CRAH-A1;CRAH-A2,2027-03-08,2027-03-19
+A-341,Install CRAH units Hall B,Z-DH-B,CRAH-B1,2027-03-22,2027-04-02
+A-350,Install PDUs,Z-DH-A,PDU-A1;PDU-B1,2027-03-15,2027-03-26
+A-360,Energise Level 3,,SB-1;SB-2;UPS-1;UPS-2,2027-04-05,2027-04-09

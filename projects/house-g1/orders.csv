@@ -1,0 +1,5 @@
+line,po_id,tag,model,manufacturer,vendor,qty,unit,attributes,promised_date
+1,ORD-07,DB-1,SDB-8W,Sparkline (synthetic),Shree Electricals (synthetic),1,ea,ways=8;main_A=63,2026-12-10
+2,ORD-07,DB 2,SDB-4W,Sparkline (synthetic),Shree Electricals (synthetic),1,ea,ways=4;main_A=40,2026-12-10
+1,ORD-09,gey-1,HT-15,Warmnest (synthetic),Jal Plumbing Stores (synthetic),1,ea,capacity_L=15,
+1,ORD-11,PMP-1,SP-100,Aquaflow (synthetic),Jal Plumbing Stores (synthetic),1,ea,power_HP=1,2026-12-20
