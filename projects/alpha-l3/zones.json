@@ -1,0 +1,277 @@
+[
+  {
+    "id": "301",
+    "name": "Data Hall A",
+    "kind": "room",
+    "marker_id": "QR-L3-301",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        0,
+        0
+      ],
+      [
+        30,
+        0
+      ],
+      [
+        30,
+        22
+      ],
+      [
+        0,
+        22
+      ]
+    ]
+  },
+  {
+    "id": "302",
+    "name": "Data Hall B",
+    "kind": "room",
+    "marker_id": "QR-L3-302",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        34,
+        0
+      ],
+      [
+        64,
+        0
+      ],
+      [
+        64,
+        22
+      ],
+      [
+        34,
+        22
+      ]
+    ]
+  },
+  {
+    "id": "303",
+    "name": "Spine Corridor",
+    "kind": "corridor",
+    "marker_id": "QR-L3-303",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        30,
+        0
+      ],
+      [
+        34,
+        0
+      ],
+      [
+        34,
+        22
+      ],
+      [
+        30,
+        22
+      ]
+    ]
+  },
+  {
+    "id": "304",
+    "name": "Electrical Room",
+    "kind": "room",
+    "marker_id": "QR-L3-304",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        0,
+        26
+      ],
+      [
+        18,
+        26
+      ],
+      [
+        18,
+        40
+      ],
+      [
+        0,
+        40
+      ]
+    ]
+  },
+  {
+    "id": "305",
+    "name": "UPS Room",
+    "kind": "room",
+    "marker_id": "QR-L3-305",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        18,
+        26
+      ],
+      [
+        30,
+        26
+      ],
+      [
+        30,
+        40
+      ],
+      [
+        18,
+        40
+      ]
+    ]
+  },
+  {
+    "id": "306",
+    "name": "Battery Room",
+    "kind": "room",
+    "marker_id": "QR-L3-306",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        34,
+        26
+      ],
+      [
+        46,
+        26
+      ],
+      [
+        46,
+        40
+      ],
+      [
+        34,
+        40
+      ]
+    ]
+  },
+  {
+    "id": "307",
+    "name": "Mechanical Plant",
+    "kind": "room",
+    "marker_id": "QR-L3-307",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        46,
+        26
+      ],
+      [
+        62,
+        26
+      ],
+      [
+        62,
+        40
+      ],
+      [
+        46,
+        40
+      ]
+    ]
+  },
+  {
+    "id": "308",
+    "name": "Loading Bay",
+    "kind": "laydown",
+    "marker_id": "QR-L3-308",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        64,
+        0
+      ],
+      [
+        72,
+        0
+      ],
+      [
+        72,
+        22
+      ],
+      [
+        64,
+        22
+      ]
+    ]
+  },
+  {
+    "id": "309",
+    "name": "Service Corridor",
+    "kind": "corridor",
+    "marker_id": "QR-L3-309",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        0,
+        22
+      ],
+      [
+        72,
+        22
+      ],
+      [
+        72,
+        26
+      ],
+      [
+        0,
+        26
+      ]
+    ]
+  },
+  {
+    "id": "310",
+    "name": "Riser",
+    "kind": "other",
+    "marker_id": null,
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        30,
+        26
+      ],
+      [
+        34,
+        26
+      ],
+      [
+        34,
+        40
+      ],
+      [
+        30,
+        40
+      ]
+    ]
+  },
+  {
+    "id": "311",
+    "name": "Hoist Landing",
+    "kind": "exterior",
+    "marker_id": "QR-L3-311",
+    "drawing_ref": "A-301 rev C",
+    "polygon": [
+      [
+        62,
+        26
+      ],
+      [
+        72,
+        26
+      ],
+      [
+        72,
+        40
+      ],
+      [
+        62,
+        40
+      ]
+    ]
+  }
+]

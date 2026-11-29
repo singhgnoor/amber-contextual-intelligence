@@ -1,0 +1,131 @@
+[
+  {
+    "id": "23 64 26 §2.2.B",
+    "title": "Performance",
+    "text": "Each chiller shall provide not less than 1400 kW of cooling at design conditions.",
+    "applies_to": {
+      "tags": [],
+      "categories": [
+        "chiller"
+      ]
+    },
+    "requirements": [
+      {
+        "attribute": "cooling_kW",
+        "op": "gte",
+        "value": 1400,
+        "unit": "kW",
+        "scope": "product"
+      }
+    ]
+  },
+  {
+    "id": "23 81 23 §2.4.A",
+    "title": "Performance",
+    "text": "CRAH units shall deliver not less than 150 kW of sensible cooling.",
+    "applies_to": {
+      "tags": [],
+      "categories": [
+        "crah"
+      ]
+    },
+    "requirements": [
+      {
+        "attribute": "cooling_kW",
+        "op": "gte",
+        "value": 150,
+        "unit": "kW",
+        "scope": "product"
+      }
+    ]
+  },
+  {
+    "id": "26 05 00 §3.4.D",
+    "title": "Equipment Installation",
+    "text": "Provide a clear working space of not less than 1.2 m in front of all switchboards, panelboards and UPS modules.",
+    "applies_to": {
+      "tags": [],
+      "categories": [
+        "panelboard",
+        "switchboard",
+        "ups"
+      ]
+    },
+    "requirements": [
+      {
+        "attribute": "front_clearance_m",
+        "op": "gte",
+        "value": 1.2,
+        "unit": "m",
+        "scope": "installation"
+      }
+    ]
+  },
+  {
+    "id": "26 24 13 §2.3.C",
+    "title": "Ratings",
+    "text": "Switchboards shall have a short-circuit current rating of not less than 50 kA symmetrical at 480 V.",
+    "applies_to": {
+      "tags": [],
+      "categories": [
+        "switchboard"
+      ]
+    },
+    "requirements": [
+      {
+        "attribute": "sccr_kA",
+        "op": "gte",
+        "value": 50,
+        "unit": "kA",
+        "scope": "product"
+      },
+      {
+        "attribute": "voltage_V",
+        "op": "eq",
+        "value": 480,
+        "unit": "V",
+        "scope": "product"
+      }
+    ]
+  },
+  {
+    "id": "26 24 16 §2.2.B",
+    "title": "Ratings",
+    "text": "Panelboards shall be fully rated with a short-circuit current rating of not less than 22 kA symmetrical.",
+    "applies_to": {
+      "tags": [],
+      "categories": [
+        "panelboard"
+      ]
+    },
+    "requirements": [
+      {
+        "attribute": "sccr_kA",
+        "op": "gte",
+        "value": 22,
+        "unit": "kA",
+        "scope": "product"
+      }
+    ]
+  },
+  {
+    "id": "26 33 53 §2.1.A",
+    "title": "Performance",
+    "text": "Each UPS module shall have a rated output of not less than 750 kVA.",
+    "applies_to": {
+      "tags": [],
+      "categories": [
+        "ups"
+      ]
+    },
+    "requirements": [
+      {
+        "attribute": "rated_kVA",
+        "op": "gte",
+        "value": 750,
+        "unit": "kVA",
+        "scope": "product"
+      }
+    ]
+  }
+]

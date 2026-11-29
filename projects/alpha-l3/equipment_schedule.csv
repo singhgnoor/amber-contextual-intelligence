@@ -1,0 +1,17 @@
+tag,description,category,zone_id,x_m,y_m,drawing_ref
+SB-1,Main switchboard 4000 A,switchboard,304,4.0,30.0,E-301 rev B
+SB-2,Distribution switchboard 3000 A,switchboard,304,11.0,30.0,E-301 rev B
+DB-3C,Panelboard 400 A,panelboard,304,15.5,38.5,E-301 rev B
+ATS-1,Automatic transfer switch 1600 A,transfer_switch,304,6.0,38.0,E-301 rev B
+UPS-1,UPS module 750 kVA,ups,305,21.0,33.0,E-302 rev A
+UPS-2,UPS module 750 kVA,ups,305,27.0,33.0,E-302 rev A
+BAT-1,Battery string,battery,306,40.0,33.0,E-302 rev A
+CH-1,Air-cooled chiller 1500 kW,chiller,307,50.0,33.0,M-301 rev B
+CH-2,Air-cooled chiller 1500 kW,chiller,307,57.0,33.0,M-301 rev B
+CRAH-A1,CRAH 160 kW,crah,301,2.0,4.0,M-302 rev A
+CRAH-A2,CRAH 160 kW,crah,301,2.0,18.0,M-302 rev A
+CRAH-B1,CRAH 160 kW,crah,302,62.0,4.0,M-302 rev A
+CRAH-B2,CRAH 160 kW,crah,302,62.0,18.0,M-302 rev A
+PDU-A1,PDU 300 kVA,pdu,301,15.0,11.0,E-303 rev A
+PDU-A2,PDU 300 kVA,pdu,301,24.0,11.0,E-303 rev A
+PDU-B1,PDU 300 kVA,pdu,302,48.0,11.0,E-303 rev A

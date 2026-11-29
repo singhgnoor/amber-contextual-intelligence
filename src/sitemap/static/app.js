@@ -215,8 +215,9 @@ function zoneDetail(z) {
 function select(sel, { fly = true } = {}) {
   state.sel = sel;
   const d = $("detail");
-  if (sel?.tag) d.replaceChildren(...itemDetail(state.map.items.find((i) => i.tag === sel.tag)).flat());
-  else if (sel?.zone) d.replaceChildren(...zoneDetail(state.map.zones.find((z) => z.id === sel.zone)).flat());
+  const nodes = (parts) => parts.flat().filter((n) => n != null && n !== false); // skip empty optional sections
+  if (sel?.tag) d.replaceChildren(...nodes(itemDetail(state.map.items.find((i) => i.tag === sel.tag))));
+  else if (sel?.zone) d.replaceChildren(...nodes(zoneDetail(state.map.zones.find((z) => z.id === sel.zone))));
   else if (sel?.flag) d.replaceChildren(h("h2", {}, sel.flag.subject), h("p", {}, sel.flag.message), citeChips(sel.flag.citations));
   else d.replaceChildren(h("h2", {}, "Select a pin or zone"), h("p", { class: "muted" }, "Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from."));
   if (view3d?.active) view3d.select(sel, fly);
@@ -249,6 +250,44 @@ async function loadMap(version) {
   const map = await api(`/api/projects/${state.projectId}/ideal?version=${version}`);
   if (request === mapRequest) showMap(map);
 }
+// ------------------------------------------------------------------ Site Memory link
+// The server mirrors approvals from the Site Memory dashboard into new Ideal-map versions. Poll for them,
+// and follow along (with the 3D replay animation) when the viewer is on the latest version.
+function versionOptions(versions) {
+  $("version").replaceChildren(...versions.map((v) => h("option", { value: v.version }, `v${v.version} · ${v.summary}`)));
+}
+function showLink(st) {
+  const el = $("link-status");
+  el.hidden = !st?.linked;
+  if (!st?.linked) return;
+  el.className = `link ${st.connected ? "ok" : st.connected === false ? "off" : ""}`;
+  el.textContent = st.connected ? "Site Memory · live" : st.connected === false ? "Site Memory · offline" : "Site Memory · connecting";
+  el.title = st.connected
+    ? `Approvals in the Site Memory dashboard (${st.backend}) become new versions here. Applied: ${st.applied.join(", ") || "none yet"}.`
+      + (Object.keys(st.skipped).length ? `
+Not map changes: ${Object.entries(st.skipped).map(([k, v]) => `${k} (${v})`).join("; ")}` : "")
+    : st.error || "";
+}
+async function poll() {
+  const id = state.projectId;
+  if (!id || document.hidden) return;
+  try {
+    const st = await api(`/api/projects/${id}/site-memory`);
+    if (id !== state.projectId) return;
+    showLink(st);
+    if (!st.linked) return;
+    const versions = await api(`/api/projects/${id}/ideal/versions`);
+    const shown = $("version").options.length;
+    if (id !== state.projectId || versions.length <= shown) return;
+    const onLatest = Number($("version").value) === shown;
+    versionOptions(versions);
+    if (onLatest) {
+      $("version").value = versions.length;
+      await loadMap(versions.length);
+    } else $("version").value = state.map.version;
+  } catch (err) { console.warn("Site Memory poll failed", err); }
+}
+
 async function loadProject(id) {
   const request = ++mapRequest;
   state.projectId = id; state.view = null; state.sel = null;
@@ -257,7 +296,7 @@ async function loadProject(id) {
   if (request !== mapRequest) return;
   const map = await api(`/api/projects/${id}/ideal`);
   if (request !== mapRequest) return;
-  $("version").replaceChildren(...versions.map((v) => h("option", { value: v.version }, `v${v.version} · ${v.summary}`)));
+  versionOptions(versions);
   $("version").value = map.version;
   $("version").disabled = false;
   showMap(map);
@@ -328,12 +367,19 @@ function enableViewSwitcher() {
 
 (async function init() {
   const ps = await api("/api/projects");
-  $("project").replaceChildren(...ps.map((p) => h("option", { value: p.id }, p.name)));
+  $("project").replaceChildren(...ps.map((p) => h("option", { value: p.id }, `${p.name} · ${p.id}`)));
   $("project").addEventListener("change", (e) => loadProject(e.target.value));
   $("version").addEventListener("change", (e) => loadMap(e.target.value));
   enablePanZoom();
   enableViewSwitcher();
-  const start = new URLSearchParams(location.search).get("project") || ps[0].id;
+  // Deep links from the Site Memory dashboard: ?project=alpha-l3&tag=DB-3C&view=3d
+  const q = new URLSearchParams(location.search);
+  const start = ps.some((p) => p.id === q.get("project")) ? q.get("project") : ps[0].id;
   $("project").value = start;
   await loadProject(start);
+  if (q.get("view") === "3d") await switchView(true);
+  const tag = state.map.items.find((i) => i.tag.toUpperCase() === (q.get("tag") || "").toUpperCase())?.tag;
+  if (tag) select({ tag });
+  poll();
+  setInterval(poll, 5000);
 })();

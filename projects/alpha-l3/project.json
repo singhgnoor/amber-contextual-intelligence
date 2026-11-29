@@ -1,0 +1,23 @@
+{
+  "id": "alpha-l3",
+  "name": "Project Alpha, Data Hall Level 3",
+  "synthetic": true,
+  "note": "Generated from backend/projects/alpha-l3 by `uv run sitemap-import`; do not edit by hand. Every vendor, model number, tag and date is invented (see backend/projects/alpha-l3/PROVENANCE.md).",
+  "plan": {
+    "level": "L3",
+    "width_m": 72.0,
+    "height_m": 40.0,
+    "drawing_ref": "A-301 rev C",
+    "floor_height_m": 4.5,
+    "elevation_m": 0
+  },
+  "geometry_note": "Synthetic wall-height placeholder for the demo. Elevation is relative to the local plan datum.",
+  "site_memory_project": "alpha-l3",
+  "files": {
+    "zones": "zones.json",
+    "equipment_schedule": "equipment_schedule.csv",
+    "spec": "spec_clauses.json",
+    "po": "po_lines.csv",
+    "schedule": "schedule.csv"
+  }
+}

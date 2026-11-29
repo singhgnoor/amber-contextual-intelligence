@@ -123,10 +123,12 @@ local and remote, has nothing that isn't in `main`.
 
 **What doesn't fit yet (all checked Nov 30):**
 
-- **No link to the backend.** Nothing in `backend/` calls the site map and nothing in `src/sitemap/` reads
-  `backend/var/app.db`. A decision approved in the dashboard doesn't become an Ideal-map amendment. The two apps
-  are side by side, not one product.
-- **Its sample data is a separate, drifted copy.** `projects/dc-alpha` claims to be the same "Project Alpha,
+- ~~**No link to the backend.**~~ Linked 2026-11-30: the site map polls the dashboard's REST API and turns
+  approved moves and SB-2 decisions into Ideal-map versions. The dashboard links to the 3D view. See "Linked to
+  Site Memory" in `README.sitemap.md`.
+- **Its sample data is a separate, drifted copy.** Fixed 2026-11-30 for the demo: the new `projects/alpha-l3` is
+  generated from the backend's files (`uv run sitemap-import`), and a test guards against drift. The old notes
+  below still describe `dc-alpha`, which is kept as Parv's standalone sample. `projects/dc-alpha` claims to be the same "Project Alpha,
   Data Hall Level 3" as `backend/projects/alpha-l3`, but:
   - **DB-3C is missing**, though it's the element in demo act 1. So are ATS-1, CRAH-B2 and PDU-A2. GEN-1
     exists only in the Maps copy.
@@ -134,8 +136,8 @@ local and remote, has nothing that isn't in `main`.
   - The SB-2 model number differs (`VLX-SB-3000-50` vs `VLX-SB3000-50`).
   - The attribute name differs (`rated_kA` vs `sccr_kA`).
   If both are shown in the video, a sharp judge will notice that the "same" site doesn't match.
-- **Both servers default to port 8000.** `README.sitemap.md` says to run the map on `--port 8001` beside the
-  dashboard. That works, but the demo script has to say so.
+- ~~**Both servers default to port 8000.**~~ Fixed 2026-11-30: Site Maps now defaults to 8001
+  (`SITEMAP_PORT` to override); the dashboard stays on 8000. See the Ports table in `README.sitemap.md`.
 - **The 3D view loads Three.js from cdnjs and jsDelivr.** Without internet (or on campus Wi-Fi that blocks
   them), 3D is blank. The 2D view works offline.
 - **The docs contradict each other.** `README.md` (line 5) points to the site map; `docs/architecture.md` (line 13) says
@@ -235,7 +237,7 @@ evening commits has touched `backend/`; Nov 30 only added the site map and its 3
 | **Tue Dec 1** | Gaps 7–10: unseen search questions, the phone app's device ID, verified prices, one live voice memo end to end. Make the APK release (gap 12). If the map is in the demo, align `dc-alpha` with `alpha-l3` (gap 14) | Numbers in the README are honest and current; the APK is on GitHub Releases |
 | **Wed Dec 2** | Pitch deck: problem (house build story), the core loop, the demo acts, why we're not photo-pinning, trust design, numbers, cost and speed, Round 2 (Ideal vs Current) | 8–10 slides reviewed by the team |
 | **Thu Dec 3** | Video script + dry run on a fresh seed, including MCP in Claude Desktop (act 6). Record the TTS audio. **Feature freeze at end of day** | Every act below shows what it says; script times out under 5 min |
-| **Fri Dec 4** | Record and edit the video. Fresh-clone setup test on another machine, with and without a key (replay), for **both** `backend/` and the root site map | Video ≤ 5 min; a clean clone runs `seed` + `serve` (and `uv run sitemap --port 8001`) with no fixes |
+| **Fri Dec 4** | Record and edit the video. Fresh-clone setup test on another machine, with and without a key (replay), for **both** `backend/` and the root site map | Video ≤ 5 min; a clean clone runs `seed` + `serve` (and `uv run sitemap`, on 8001) with no fixes |
 | **Sat Dec 5** | README + `architecture.md` final pass (team, deadline, links to the video, deck and APK release). **Submit on Devpost** | Submitted |
 | **Sun Dec 6** | Buffer only. Deadline 11:45 PM IST | — |
 

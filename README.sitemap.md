@@ -13,14 +13,21 @@ The product is the difference between them. Both maps share one data model ([src
 
 ```powershell
 uv sync
-uv run sitemap            # http://127.0.0.1:8000
+uv run sitemap            # http://127.0.0.1:8001
 uv run pytest -q tests
 ```
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer (tested on 3.12 and 3.14). No model calls yet, so cost per run is $0.
 
-If the Site Memory dashboard is running on port 8000, start Site Maps with
-`uv run sitemap --port 8001` and open `http://127.0.0.1:8001`.
+### Ports
+
+| Server | Command | Default URL | Override |
+|---|---|---|---|
+| Site Memory dashboard | `uv run amber-site serve` (in `backend/`) | `http://127.0.0.1:8000` | `--port N` or `AMBER_PORT` |
+| Site Maps | `uv run sitemap` (repo root) | `http://127.0.0.1:8001` | `--port N` or `SITEMAP_PORT` |
+
+The two defaults differ, so both servers can run side by side with no flags. Keep the dashboard on 8000:
+the phone app, the cloudflared tunnel and the web dev proxy all expect it there.
 
 ## How the Ideal map is built
 
@@ -99,6 +106,39 @@ matching OrbitControls module loads from jsDelivr. The browser needs WebGL and a
   positions and other amended items are highlighted. **Download PNG** exports the current scene
   with its project, version, and geometry notes. The viewer respects the OS reduced-motion setting.
 
+## Linked to Site Memory
+
+`projects/alpha-l3` is the same site as the Site Memory backend, and approvals made in the dashboard become
+new Ideal-map versions here.
+
+- **One source of truth.** `projects/alpha-l3` is generated from `backend/projects/alpha-l3` by
+  `uv run sitemap-import` (rooms, tags, positions, models, POs, schedule and spec rules). Don't edit it by hand;
+  re-run the import when the backend sample changes. A test fails if the two drift apart.
+  `dc-alpha` and `house-g1` stay as Parv's standalone samples and are not linked.
+- **One way, read only.** The site map polls the dashboard's REST API (`SITE_MEMORY_URL`, default
+  `http://127.0.0.1:8000`) at most every 3 s. The backend never calls the site map. Each approved action becomes
+  one amendment whose id is the action id, so a replay never applies it twice:
+
+  | Approved in the dashboard | Ideal map amendment |
+  |---|---|
+  | `drawing_revision` (a move, e.g. ACT-0001 DB-3C → Spine Corridor 303) | `move_item` to the decision's room and recorded position |
+  | `deviation_request` (e.g. accept SB-2 at 35 kA) | `set_requirement` to the approved value |
+  | `resolve_contradiction` (e.g. keep SB-2 at 50 kA) | `set_requirement` to the newer decision's value |
+  | anything else (order changes, holds, clarify) or rejected | nothing; listed as skipped with a reason |
+
+- The amendment cites the decision's own words (`source_type: decision`, `doc: Site Memory`), and clicking it
+  shows the quote. The header chip shows **Site Memory · live** or **offline**. When the backend is down, the map
+  keeps the last synced version.
+- The viewer polls every 5 s. When you're on the latest version it follows new ones, so approving ACT-0001 in
+  the dashboard animates DB-3C into the corridor in 3D.
+- The dashboard has an **Ideal map** button in the header and **View on Ideal map (3D)** on each element. They
+  open `http://<host>:8001/?project=alpha-l3&tag=<TAG>&view=3d` (override with `VITE_SITEMAP_URL` at build time).
+- **Reset:** the log is in `runtime/alpha-l3/events.jsonl`. **Delete it whenever you re-seed the backend**,
+  otherwise it keeps amendments for approvals that no longer exist.
+
+Demo order: start the dashboard (`uv run amber-site serve` in `backend/`), then `uv run sitemap` here. Open the
+Ideal map in 3D, then approve ACT-0001 and ACT-0005 in the dashboard.
+
 ## API
 
 | Method | Path | |
@@ -108,6 +148,7 @@ matching OrbitControls module loads from jsDelivr. The browser needs WebGL and a
 | GET | `/api/projects/{id}/ideal/versions` | Version history |
 | POST | `/api/projects/{id}/ideal/amendments` | Approve an amendment and get the new version (409 if it is a duplicate or can't apply; 422 if the body is malformed) |
 | POST | `/api/projects/{id}/citations/resolve` | Return the source text behind a citation |
+| GET | `/api/projects/{id}/site-memory?sync=true` | Link status: connected, last sync, approvals applied or skipped (`sync=true` skips the throttle) |
 
 The event log lives in `runtime/<project>/events.jsonl`, which git ignores. Delete it to reset to v1.
 

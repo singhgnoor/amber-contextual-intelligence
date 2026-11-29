@@ -1,34 +1,44 @@
 :root {
-  --bg: #f6f7f9; --surface: #ffffff; --ink: #1b1f24; --muted: #5d6673; --line: #d9dde3;
-  --grid: #eceef1; --grid5: #dde1e6;
-  --room: #eef3fb; --corridor: #f3f4f6; --laydown: #fbf3e4; --exterior: #eef7ef; --other: #f0eef6;
-  --zone-stroke: #8a96a8; --zone-sel: #2f6fdf;
-  --crit: #d23b3b; --warn: #d48a12; --ok: #2e9a5b; --info: #4d7bd1; --accent: #2f6fdf;
+  /* Same palette as the Site Memory dashboard (web/src/styles.css) and the Eyes of Amber app. */
+  --bg: #f4f2ee; --surface: #ffffff; --ink: #1f1d1a; --muted: #6d685f; --line: #e2ded6; --soft: #efece6;
+  --grid: #e2ded6; --grid5: #cfc9be;
+  --room: #e9e5dc; --corridor: #f1eee8; --laydown: #f1eee8; --exterior: #f1eee8; --other: #f1eee8;
+  --zone-stroke: #b9b2a5; --zone-sel: #c2571a;
+  --crit: #c0392b; --warn: #b7791f; --ok: #2f7d4f; --info: #3a6ea5; --accent: #c2571a; --accent-ink: #ffffff;
+  --scene-bg: #f4f2ee; --label-bg: rgba(255, 255, 255, .92);
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #111418; --surface: #1a1e24; --ink: #e7eaee; --muted: #9aa3af; --line: #2c323b;
-    --grid: #1d2229; --grid5: #262c35;
-    --room: #1c2636; --corridor: #20242b; --laydown: #2e2719; --exterior: #1b2a20; --other: #251f30;
-    --zone-stroke: #5d6b80; --zone-sel: #6ea0ff;
-    --crit: #ff6b6b; --warn: #f0a93b; --ok: #4cc283; --info: #7aa2ff; --accent: #6ea0ff;
+    --bg: #151412; --surface: #1e1c1a; --ink: #ecebe7; --muted: #a29d94; --line: #33302c; --soft: #262421;
+    --grid: #262421; --grid5: #3a3631;
+    --room: #24221f; --corridor: #1c1a18; --laydown: #1c1a18; --exterior: #1c1a18; --other: #1c1a18;
+    --zone-stroke: #4a463f; --zone-sel: #e0783a;
+    --crit: #ef6a5a; --warn: #e0a843; --ok: #4fae75; --info: #6a9fd6; --accent: #e0783a; --accent-ink: #ffffff;
+    --scene-bg: #151412; --label-bg: rgba(30, 28, 26, .92);
+    color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #111418; --surface: #1a1e24; --ink: #e7eaee; --muted: #9aa3af; --line: #2c323b;
-  --grid: #1d2229; --grid5: #262c35;
-  --room: #1c2636; --corridor: #20242b; --laydown: #2e2719; --exterior: #1b2a20; --other: #251f30;
-  --zone-stroke: #5d6b80; --zone-sel: #6ea0ff;
-  --crit: #ff6b6b; --warn: #f0a93b; --ok: #4cc283; --info: #7aa2ff; --accent: #6ea0ff;
+  --bg: #151412; --surface: #1e1c1a; --ink: #ecebe7; --muted: #a29d94; --line: #33302c; --soft: #262421;
+  --grid: #262421; --grid5: #3a3631;
+  --room: #24221f; --corridor: #1c1a18; --laydown: #1c1a18; --exterior: #1c1a18; --other: #1c1a18;
+  --zone-stroke: #4a463f; --zone-sel: #e0783a;
+  --crit: #ef6a5a; --warn: #e0a843; --ok: #4fae75; --info: #6a9fd6; --accent: #e0783a; --accent-ink: #ffffff;
+  --scene-bg: #151412; --label-bg: rgba(30, 28, 26, .92);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
 
 .bar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
   padding: 12px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand { display: flex; gap: 10px; align-items: center; }
-.dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+.link { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); white-space: nowrap; cursor: help; }
+.link::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+.link.ok { color: var(--ok); } .link.off { color: var(--warn); }
+.dot { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); }
 .title { font-weight: 650; font-size: 16px; }
 .sub { color: var(--muted); font-size: 12px; }
 .controls { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -50,6 +60,7 @@ select { background: var(--surface); color: var(--ink); border: 1px solid var(--
 .zone { stroke: var(--zone-stroke); stroke-width: calc(var(--u) * .12px); cursor: pointer; }
 .zone.room { fill: var(--room); } .zone.corridor { fill: var(--corridor); } .zone.laydown { fill: var(--laydown); }
 .zone.exterior { fill: var(--exterior); } .zone.other { fill: var(--other); }
+.zone.laydown, .zone.exterior { stroke-dasharray: calc(var(--u) * .5px) calc(var(--u) * .4px); }
 .zone:hover { stroke-width: calc(var(--u) * .25px); }
 .zone.sel { stroke: var(--zone-sel); stroke-width: calc(var(--u) * .35px); }
 .zlabel { fill: var(--muted); font-size: calc(var(--u) * .95px); font-weight: 600; pointer-events: none; text-anchor: start; }
@@ -71,7 +82,7 @@ select { background: var(--surface); color: var(--ink); border: 1px solid var(--
 .kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; }
 .flaglist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .flaglist li { border-left: 3px solid var(--line); padding: 4px 8px; font-size: 13px; cursor: pointer; border-radius: 0 6px 6px 0; }
-.flaglist li:hover { background: var(--bg); }
+.flaglist li:hover { background: var(--soft); }
 .flaglist li.critical { border-color: var(--crit); } .flaglist li.warning { border-color: var(--warn); } .flaglist li.info { border-color: var(--info); }
 .code { font: 600 11px ui-monospace, Consolas, monospace; color: var(--muted); }
 .req { padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
@@ -94,7 +105,7 @@ select { background: var(--surface); color: var(--ink); border: 1px solid var(--
 }
 .view-switch button:hover, .scene-tools button:hover { border-color: var(--accent); }
 .view-switch button[aria-pressed="true"], .scene-tools button[aria-pressed="true"] {
-  background: #263b58; border-color: #6386b7; color: #f4f7fc;
+  background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
 }
 #scene3d { position: absolute; inset: 0; }
 #scene3d canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }

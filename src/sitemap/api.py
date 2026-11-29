@@ -12,6 +12,7 @@ from .models import Amendment, IdealMap, VersionInfo
 from .sources import resolve_citation
 from .models import Citation
 from .store import AmendmentRejected, list_projects, open_project
+from . import site_memory
 
 STATIC = Path(__file__).parent / "static"
 
@@ -32,15 +33,25 @@ def projects() -> list[dict]:
 
 @app.get("/api/projects/{project_id}/ideal")
 def ideal(project_id: str, version: int | None = None) -> IdealMap:
+    store = _store(project_id)
+    site_memory.sync(store)  # mirror any new approvals from Site Memory first (throttled, never raises)
     try:
-        return _store(project_id).ideal(version)
+        return store.ideal(version)
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/projects/{project_id}/ideal/versions")
 def versions(project_id: str) -> list[VersionInfo]:
-    return _store(project_id).versions()
+    store = _store(project_id)
+    site_memory.sync(store)
+    return store.versions()
+
+
+@app.get("/api/projects/{project_id}/site-memory")
+def site_memory_status(project_id: str, sync: bool = False) -> dict:
+    """Link status to the Site Memory backend: connected, last sync, which approvals were applied or skipped."""
+    return site_memory.sync(_store(project_id), force=sync)
 
 
 @app.post("/api/projects/{project_id}/ideal/amendments", status_code=201)

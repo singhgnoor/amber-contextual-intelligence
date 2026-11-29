@@ -646,6 +646,16 @@ def list_actions(project_id: str | None = None, status: str | None = "draft") ->
                     reason="approval_required" if acts else None, sources=[], t0=t0)
 
 
+def list_decisions(project_id: str | None = None) -> dict[str, Any]:
+    """Read-only list of decisions (used by the Ideal site map to turn approved ones into amendments)."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    decs = rows(app.conn, "SELECT id, element_ref, element_id, change_kind, attribute, from_value, to_value, unit, target_zone_id, "
+                          "subject_zone_id, subject_x, subject_y, status, verdict, supersedes_id, summary, decided_by_role, "
+                          "observed_at, citations FROM decisions WHERE project_id = ? ORDER BY observed_at, id", (pid,))
+    return envelope(app, {"decisions": decs, "count": len(decs)}, confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0)
+
+
 def decide_action(action_id: str, decision: str, role: str, note: str | None = None) -> dict[str, Any]:
     """Approve or reject a drafted action. Safe to call twice: a second identical call returns the stored
     outcome; a conflicting second call is refused. Only people call this (it is not an MCP tool)."""

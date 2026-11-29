@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "./api.js";
+import { api, idealMapUrl } from "./api.js";
 import PlanMap from "./components/PlanMap.jsx";
 import WhyPanel from "./components/WhyPanel.jsx";
 import FlagsPanel from "./components/FlagsPanel.jsx";
@@ -98,6 +98,7 @@ export default function App() {
         <span className={`stat ${map.counts.critical ? "crit" : ""}`}><b>{map.counts.critical}</b> critical</span>
         <span className="stat warn hide-sm"><b>{map.counts.open_flags}</b> open flags</span>
         <span className="stat"><b>{map.counts.pending_actions}</b> awaiting approval</span>
+        <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="Planned state of the site in 2D/3D. Approvals here update it.">Ideal map</a>
         <button className="btn" onClick={() => setConnectOpen(true)}>Connect phones</button>
         {health && <span className="mode" title={JSON.stringify(health.models)}>models: {health.llm_mode}{health.llm_available ? "" : " (offline)"}</span>}
       </header>

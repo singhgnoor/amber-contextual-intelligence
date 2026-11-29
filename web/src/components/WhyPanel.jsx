@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api } from "../api.js";
+import { api, idealMapUrl } from "../api.js";
 import { Chip, Confidence, Sources } from "./Bits.jsx";
 
 export default function WhyPanel({ project, target, version }) {
@@ -25,10 +25,10 @@ export default function WhyPanel({ project, target, version }) {
   if (loading && !res) return <p className="sub">Looking it up…</p>;
   if (err) return <p className="err">{err}</p>;
   if (!res) return null;
-  return target.element ? <ElementWhy res={res} /> : <SpotCheck res={res} />;
+  return target.element ? <ElementWhy res={res} project={project} /> : <SpotCheck res={res} />;
 }
 
-function ElementWhy({ res }) {
+function ElementWhy({ res, project }) {
   const r = res.result;
   const pos = r.position;
   return (
@@ -40,6 +40,9 @@ function ElementWhy({ res }) {
         </div>
         <Confidence value={res.confidence} />
       </div>
+      <p className="row" style={{ margin: "6px 0 0" }}>
+        <a className="btn" href={idealMapUrl(project, r.element.tag)} target="ideal-map" rel="noopener">View on Ideal map (3D)</a>
+      </p>
       {pos.moved_by ? (
         <div className="callout">Now in <b>{pos.current.zone}</b>. The drawing still shows <b>{pos.drawn.zone}</b>. Moved by <span className="mono">{pos.moved_by}</span>.</div>
       ) : (

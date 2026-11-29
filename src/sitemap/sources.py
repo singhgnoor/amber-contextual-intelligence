@@ -147,6 +147,9 @@ def load_project(root: Path) -> ProjectSources:
 def resolve_citation(root: Path, citation: Citation) -> str | None:
     """Return the source text a citation points at, or None if it does not resolve
     (missing file, bad locator, or excerpt not found at that location)."""
+    if citation.source_type == "decision" and citation.doc == "Site Memory":
+        # Evidence for an approved site decision, copied from Site Memory into the amendment log.
+        return f"Site Memory {citation.locator}: “{citation.excerpt}”"
     base = Path(root).resolve()
     path = (base / citation.doc).resolve()
     if not path.is_relative_to(base) or not path.is_file():  # never read outside the project

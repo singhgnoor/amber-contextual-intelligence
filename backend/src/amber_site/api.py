@@ -140,6 +140,11 @@ async def actions(project_id: str, status: str | None = "draft"):
     return await _t(S.list_actions, project_id, status or None)
 
 
+@app.get("/api/projects/{project_id}/decisions")
+async def decisions(project_id: str):
+    return await _t(S.list_decisions, project_id)
+
+
 class Decide(BaseModel):
     role: str
     note: str | None = None

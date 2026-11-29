@@ -1,10 +1,19 @@
 import * as THREE from "three";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
 
-const ZONE = { room: 0x395473, corridor: 0x526475, laydown: 0x806440, exterior: 0x3c6756, other: 0x67547a };
-const ITEM = { crit: 0xff6b6b, warn: 0xf0a93b, ok: 0x4cc283 };
-const ACCENT = 0x98bfff;
-const REPLAY_COLOR = new THREE.Color(ACCENT);
+// Colours come from the CSS tokens in style.css (the same palette as the dashboard and the phone app),
+// so the 3D scene follows light/dark mode like everything else.
+function readPalette() {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name) => css.getPropertyValue(name).trim();
+  const zone = { room: v("--room"), corridor: v("--corridor"), laydown: v("--laydown"), exterior: v("--exterior"), other: v("--other") };
+  return {
+    dark: css.colorScheme.includes("dark") && !css.colorScheme.includes("light"),
+    bg: v("--scene-bg"), ink: v("--ink"), muted: v("--muted"), surface: v("--surface"), labelBg: v("--label-bg"),
+    grid: v("--grid5"), edge: v("--zone-stroke"), accent: v("--accent"), wall: v("--muted"),
+    zone, item: { crit: v("--crit"), warn: v("--warn"), ok: v("--ok") },
+  };
+}
 const ANGLE = new THREE.Vector3(-0.72, 0.99, 1.05).normalize();
 const ease = (t) => t * t * (3 - 2 * t);
 const normaliseTag = (tag) => tag.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -50,9 +59,11 @@ export class SiteView3D {
     container.append(canvas);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x111923);
+    this.c = readPalette();
+    this.scene.background = new THREE.Color(this.c.bg);
     this.content = new THREE.Group();
-    this.scene.add(this.content, new THREE.HemisphereLight(0xf1f6ff, 0x768096, 2));
+    this.hemi = new THREE.HemisphereLight(0xfffaf3, 0x8a8174, 2);
+    this.scene.add(this.content, this.hemi);
     const light = new THREE.DirectionalLight(0xffffff, 2);
     light.position.set(-10, 30, 15);
     this.scene.add(light);
@@ -71,6 +82,20 @@ export class SiteView3D {
     this.active = false;
     this.bindPicking(canvas);
     new ResizeObserver(() => { if (this.active && this.map) this.resize(); }).observe(container);
+    // Rebuild in the new palette when the OS (or a data-theme attribute) switches light/dark.
+    const retheme = () => this.applyTheme();
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+    new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+
+  applyTheme() {
+    this.c = readPalette();
+    this.scene.background = new THREE.Color(this.c.bg);
+    if (!this.map) return;
+    const map = this.map, sel = this.selected;
+    this.map = { project_id: map.project_id }; // same project: keeps the camera and explode setting
+    this.setMap(map);
+    this.select(sel, false);
   }
 
   get levelCount() { return this.levels.size; }
@@ -132,11 +157,11 @@ export class SiteView3D {
     const minor = [], major = [], y = this.u * 0.01;
     for (let x = 0; x <= width; x++) (x % 5 ? minor : major).push(x, y, 0, x, y, depth);
     for (let z = 0; z <= depth; z++) (z % 5 ? minor : major).push(0, y, z, width, y, z);
-    level.add(lines(minor, 0xa1b5cd, 0.09), lines(major, 0xa1b5cd, 0.21));
+    level.add(lines(minor, this.c.grid, this.c.dark ? 0.35 : 0.45), lines(major, this.c.grid, this.c.dark ? 0.8 : 0.9));
   }
 
   buildZone(level, zone, wallHeight) {
-    const color = ZONE[zone.kind] ?? ZONE.other;
+    const color = this.c.zone[zone.kind] ?? this.c.zone.other;
     const polygon = zone.polygon;
     const thickness = this.u * 0.14; // A display edge for the slab.
     const slab = new THREE.ExtrudeGeometry(polygonShape(polygon), { depth: thickness, bevelEnabled: false });
@@ -150,13 +175,13 @@ export class SiteView3D {
       const [x, z] = polygon[i], [nx, nz] = polygon[(i + 1) % polygon.length];
       edgePoints.push(x, this.u * 0.02, z, nx, this.u * 0.02, nz);
     }
-    const outline = lines(edgePoints, 0x9bb1cc, 0.72);
+    const outline = lines(edgePoints, this.c.edge, 0.9);
     level.add(floor, outline);
     this.zones.set(zone.id, outline);
 
     if (wallHeight != null) {
       const walls = new THREE.Mesh(wallFaces(polygon, wallHeight), new THREE.MeshBasicMaterial({
-        color: new THREE.Color(color).lerp(new THREE.Color(0xa5c0e5), 0.55),
+        color: new THREE.Color(color).lerp(new THREE.Color(this.c.wall), 0.55),
         side: THREE.DoubleSide, transparent: true, opacity: 0.18, depthWrite: false,
       }));
       const wallEdges = [];
@@ -164,12 +189,12 @@ export class SiteView3D {
         const [x, z] = polygon[i], [nx, nz] = polygon[(i + 1) % polygon.length];
         wallEdges.push(x, 0, z, x, wallHeight, z, x, wallHeight, z, nx, wallHeight, nz);
       }
-      const edges = lines(wallEdges, 0x9bb1cc, 0.43);
+      const edges = lines(wallEdges, this.c.edge, 0.6);
       level.add(walls, edges);
     }
 
     const [x, z] = this.hooks.centroid(polygon);
-    const label = this.label(zone.name, "#d3dfef", "rgba(20, 31, 46, .83)", 10);
+    const label = this.label(zone.name, this.c.muted, this.c.labelBg, 10);
     label.position.set(x, this.u * 0.05, z);
     label.userData.selection = floor.userData.selection;
     label.userData.isZoneLabel = true;
@@ -179,7 +204,7 @@ export class SiteView3D {
 
   buildItem(level, item) {
     const severity = this.hooks.worst(item.tag);
-    const color = ITEM[severity];
+    const color = this.c.item[severity];
     const group = new THREE.Group();
     group.position.set(item.position[0], 0, item.position[1]);
     level.add(group);
@@ -194,16 +219,16 @@ export class SiteView3D {
     group.add(mesh);
 
     const radius = hasBox ? Math.max(Math.hypot(width, depth) / 2, this.u * 0.62) : this.u * 0.62;
-    const halo = this.ring(radius, severity === "crit" ? color : ACCENT);
+    const halo = this.ring(radius, severity === "crit" ? color : this.c.accent);
     halo.visible = severity === "crit";
     group.add(halo);
-    const selection = this.ring(radius * 1.18, 0xcce1ff);
+    const selection = this.ring(radius * 1.18, this.c.accent);
     selection.material.opacity = 0.95;
     selection.visible = false;
     group.add(selection);
     if (severity === "crit") this.halos.push(halo);
 
-    const label = this.label(item.tag + (item.geometry_assumed ? " *" : ""), "#f4f7fc", "rgba(14, 22, 33, .94)", 12);
+    const label = this.label(item.tag + (item.geometry_assumed ? " *" : ""), this.c.ink, this.c.labelBg, 12);
     label.position.y = (hasBox ? height : this.u * 0.84) + this.u * 0.23;
     label.userData.selection = mesh.userData.selection;
     group.add(label);
@@ -247,8 +272,8 @@ export class SiteView3D {
 
   buildScale(level, width, depth) {
     const bar = width >= 30 ? 5 : 1, z = depth + this.u * 1.5, tick = this.u * 0.38;
-    level.add(lines([0, 0, z, bar, 0, z, 0, 0, z - tick, 0, 0, z + tick, bar, 0, z - tick, bar, 0, z + tick], 0xe2eaf5));
-    const label = this.label(`${bar} m`, "#e2eaf5", "rgba(17, 25, 35, .92)", 11);
+    level.add(lines([0, 0, z, bar, 0, z, 0, 0, z - tick, 0, 0, z + tick, bar, 0, z - tick, bar, 0, z + tick], this.c.ink));
+    const label = this.label(`${bar} m`, this.c.ink, this.c.labelBg, 11);
     label.position.set(bar / 2, this.u * 0.1, z + this.u * 0.9);
     level.add(label);
   }
@@ -309,8 +334,9 @@ export class SiteView3D {
   }
 
   select(sel, fly) {
+    this.selected = sel;
     for (const [tag, item] of this.items) item.selection.visible = sel?.tag === tag;
-    for (const [id, outline] of this.zones) outline.material.color.setHex(sel?.zone === id ? ACCENT : 0x9bb1cc);
+    for (const [id, outline] of this.zones) outline.material.color.set(sel?.zone === id ? this.c.accent : this.c.edge);
     if (!fly) return;
     this.flight = null;
     const item = this.items.get(sel?.tag);
@@ -376,7 +402,7 @@ export class SiteView3D {
       const t = this.motion.matches ? 1 : Math.min((now - this.replayStart) / 1100, 1);
       for (const { item, from, to, originalColor } of this.changes) {
         item.group.position.lerpVectors(from, to, ease(t));
-        item.mesh.material.color.copy(originalColor).lerp(REPLAY_COLOR, Math.sin(Math.PI * t) * 0.75);
+        item.mesh.material.color.copy(originalColor).lerp(new THREE.Color(this.c.accent), Math.sin(Math.PI * t) * 0.75);
       }
       if (t === 1) this.changes = [];
     }
@@ -434,15 +460,15 @@ export class SiteView3D {
     image.height = source.height + footer;
     const ctx = image.getContext("2d");
     ctx.drawImage(source, 0, 0);
-    ctx.fillStyle = "#111923";
+    ctx.fillStyle = this.c.surface;
     ctx.fillRect(0, source.height, image.width, footer);
     ctx.scale(pixelRatio, pixelRatio);
-    ctx.fillStyle = "#e2eaf5";
+    ctx.fillStyle = this.c.ink;
     ctx.font = "600 13px system-ui";
     const y = source.height / pixelRatio + 19;
     ctx.fillText(`${this.map.project_name} · ${this.map.plan.level} · v${this.map.version}${this.map.synthetic ? " · synthetic data" : ""}`, 14, y, image.width / pixelRatio - 28);
     if (this.notes.length) {
-      ctx.fillStyle = "#bbc9db";
+      ctx.fillStyle = this.c.muted;
       ctx.font = "12px system-ui";
       ctx.fillText(this.notes.join(" · "), 14, y + 19, image.width / pixelRatio - 28);
     }

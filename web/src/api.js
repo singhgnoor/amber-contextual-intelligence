@@ -14,6 +14,13 @@ const q = (params) => {
   return s.toString();
 };
 
+// The Ideal site map (`uv run sitemap` at the repo root) runs beside this dashboard on port 8001.
+// It mirrors approvals made here as new map versions. Override with VITE_SITEMAP_URL at build time.
+export function idealMapUrl(project, tag) {
+  const base = import.meta.env.VITE_SITEMAP_URL || `${location.protocol}//${location.hostname}:8001`;
+  return `${base}/?${q({ project, tag, view: "3d" })}`;
+}
+
 export const api = {
   health: () => call("/api/health"),
   map: (p) => call(`/api/projects/${p}/map`),
