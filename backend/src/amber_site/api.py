@@ -188,7 +188,7 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px s
 button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:600;width:100%}
 pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:.82rem;max-height:50vh;overflow:auto}
 </style></head><body><main><h1>Eyes of Amber</h1><p>Send a photo, a voice memo or a note to the site manager.
-<span id="apk" hidden>Android: <a href="/app.apk">get the app</a>, then scan this page's QR code in it.</span></p>
+<span id="apk" hidden>Android: <a href="/app.apk">get the Eyes of Amber app</a>, then scan the site manager's QR code in it.</span></p>
 <form id="f"><fieldset><legend>What</legend>
 <label>Photo (nameplate, delivery note)</label><input type="file" name="photo" accept="image/*" capture="environment">
 <label>Voice memo</label><input type="file" name="audio" accept="audio/*">

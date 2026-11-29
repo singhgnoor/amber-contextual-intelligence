@@ -26,7 +26,9 @@ dashboard (same computer) <── polls /api/projects/{id}/captures every 5 s
    once, or set `AMBER_PUBLIC_URL` in `backend/.env`. The quick-tunnel address changes every time cloudflared
    restarts, so workers then scan the new QR code.
 2. Workers scan that QR code with the phone camera. It opens `<portal>/upload`, which links the app
-   (`<portal>/app.apk`) and also works as a web form without the app.
+   (`<portal>/app.apk`) and also works as a web form without the app. To install the APK, the phone has to
+   allow its browser to "install unknown apps". Play Protect may warn about it, because it is debug-signed and
+   doesn't come from the Play Store.
 3. In the app: type your name, tap **Scan the portal QR code**, point it at the same QR code. Pick a room, then
    take a photo, record a voice memo or type a note, and tap **Send**.
 

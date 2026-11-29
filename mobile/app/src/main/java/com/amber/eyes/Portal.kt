@@ -150,6 +150,8 @@ class PortalClient(private val base: String) {
                 when {
                     serverMsg != null -> serverMsg
                     code == 404 -> "That link isn't the Amber site portal."
+                    // 524/504: the tunnel is fine but the portal was slow (busy reading other captures)
+                    code == 524 || code == 504 -> "The portal is busy and didn't answer in time. Tap Send again (it won't be stored twice)."
                     code >= 500 -> "The portal link isn't working right now (error $code). Ask the site manager for the new QR code."
                     else -> "The portal said no (error $code)."
                 }
@@ -159,7 +161,7 @@ class PortalClient(private val base: String) {
         } catch (e: UnknownHostException) {
             throw PortalError("Can't find the portal. Check your internet, or scan the site manager's QR code again (the link changes when the portal restarts).")
         } catch (e: SocketTimeoutException) {
-            throw PortalError("The portal took too long to answer. Try again.")
+            throw PortalError("The portal took too long to answer. Tap Send again (it won't be stored twice).")
         } catch (e: ConnectException) {
             throw PortalError("Can't reach the portal. Check your internet, or scan the QR code again.")
         } catch (e: SSLException) {
