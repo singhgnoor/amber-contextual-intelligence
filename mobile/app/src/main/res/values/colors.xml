@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same tokens as the web dashboard (web/src/styles.css). -->
+    <color name="bg">#F4F2EE</color>
+    <color name="accent">#C2571A</color>
+</resources>
