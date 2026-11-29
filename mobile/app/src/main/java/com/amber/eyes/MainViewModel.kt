@@ -274,5 +274,5 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         UUID.randomUUID().toString().take(6)
     private fun isoNow() = iso(Date())
     private fun iso(d: Date) = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).format(d)
-    private fun clock() = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    private fun clock() = android.text.format.DateFormat.getTimeFormat(getApplication()).format(Date()) // follows the phone's 12/24 h setting
 }

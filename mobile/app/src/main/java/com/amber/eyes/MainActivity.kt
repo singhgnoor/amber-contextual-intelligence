@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -215,6 +216,7 @@ private fun ConnectScreen(vm: MainViewModel, scan: ((String?, String?) -> Unit) 
             value = vm.linkInput, onValueChange = { vm.linkInput = it }, singleLine = true,
             label = { Text("Portal link") }, placeholder = { Text("https://….trycloudflare.com") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (!vm.connecting && vm.linkInput.isNotBlank()) vm.connect() }),
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedButton(
@@ -333,12 +335,12 @@ private fun CaptureScreen(vm: MainViewModel) {
         if (vm.sent.isNotEmpty()) {
             SectionTitle("Sent")
             vm.sent.forEach { s ->
-                Row(Modifier.padding(vertical = 6.dp)) {
-                    Muted(s.time, Modifier.widthIn(min = 48.dp), size = 13)
-                    Column(Modifier.weight(1f)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("✓ ${s.kind.label}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.tertiary)
-                        Text(s.message, fontSize = 14.sp)
+                        Muted("  ·  ${s.time}", size = 13)
                     }
+                    Text(s.message, fontSize = 14.sp)
                 }
             }
         }
@@ -356,9 +358,11 @@ private fun RoomPicker(vm: MainViewModel) {
             border = cardBorder,
         ) {
             Text(
-                current?.let { "${it.code}  ${it.name}" } ?: "Pick a room (optional)",
+                current?.let { "${it.code}  ${it.name}" }
+                    ?: vm.zoneCode.takeIf { it.isNotBlank() }?.let { "Room $it" } // rooms not loaded yet (offline)
+                    ?: "Pick a room (optional)",
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (current == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                color = if (vm.zoneCode.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
             Text("▾", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
