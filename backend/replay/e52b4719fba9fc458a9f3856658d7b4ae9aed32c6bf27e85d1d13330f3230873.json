@@ -1,0 +1,50 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1118,
+  "output_tokens": 367,
+  "latency_ms": 5246
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Shift that thing a bit to the left.",
+    "element_ref": "that thing",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "Shift that thing a bit to the left"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "a bit to the left",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "Shift that thing a bit to the left"
+    },
+    "is_delta": false,
+    "target_zone_ref": "to the left",
+    "target_evidence": {
+     "span_id": "S1",
+     "quote": "Shift that thing a bit to the left"
+    },
+    "reason": "it's in the way of the aisle",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "it's in the way of the aisle"
+    },
+    "decided_by_role": "FOREMAN_ELEC",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Shift that thing a bit to the left"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "purpose": "extract_rules",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 809,
+  "output_tokens": 64,
+  "latency_ms": 4597
+ },
+ "response": {
+  "rules": [
+   {
+    "applies_types": [
+     "chiller"
+    ],
+    "applies_tags": [],
+    "attribute": "cooling_kW",
+    "op": "gte",
+    "value": 1400.0,
+    "unit": "kW",
+    "quote": "not less than 1400 kW of cooling"
+   }
+  ],
+  "unclear": null
+ }
+}

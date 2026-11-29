@@ -111,11 +111,11 @@ def _project_copy(tmp_path):
 def test_rejected_rule_is_flagged_and_not_used(tmp_path):
     projects = _project_copy(tmp_path)
     p = projects / "alpha-l3" / "spec_rules.json"
-    data = json.loads(p.read_text())
+    data = json.loads(p.read_text(encoding="utf-8"))
     for c in data["clauses"]:
         if c["locator"] == "26 24 13 §2.3.C":
             c["rules"][0]["value"] = 65  # the model "misread" 50 as 65
-    p.write_text(json.dumps(data))
+    p.write_text(json.dumps(data), encoding="utf-8")
     conn = connect(tmp_path / "app.db")
     init_schema(conn)
     res = seed_all(conn, projects)[0]
@@ -134,7 +134,7 @@ def test_rejected_rule_is_flagged_and_not_used(tmp_path):
 def test_changed_clause_makes_its_rules_stale(tmp_path):
     projects = _project_copy(tmp_path)
     f = projects / "alpha-l3" / "docs" / "specs" / "26-24-13-switchboards.md"
-    f.write_text(f.read_text().replace("not less than 50 kA", "not less than 65 kA"))
+    f.write_text(f.read_text(encoding="utf-8").replace("not less than 50 kA", "not less than 65 kA"), encoding="utf-8")
     conn = connect(tmp_path / "app.db")
     init_schema(conn)
     res = seed_all(conn, projects)[0]

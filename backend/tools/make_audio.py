@@ -78,7 +78,7 @@ def main() -> None:
             subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"anullsrc=r=24000:cl=mono", "-t", str(PAUSE_S),
                             str(silence)], check=True)
             listing = Path(tmp) / "list.txt"
-            listing.write_text("".join(f"file '{p}'\nfile '{silence}'\n" for p in parts))
+            listing.write_text("".join(f"file '{p}'\nfile '{silence}'\n" for p in parts), encoding="utf-8")
             target = out_dir / f"{script.stem}.m4a"
             subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-c:a", "aac",
                             "-b:a", "64k", str(target)], check=True)

@@ -154,7 +154,18 @@ Every call is logged to `model_calls` (tokens, audio seconds, cost, latency, run
 the dashboard's Cost tab show cost and latency **per run** and per input kind. Prices are in
 [pricing.yaml](backend/src/amber_site/pricing.yaml); **check them before quoting numbers.**
 
-> Measured cost and latency per run: *to be filled in from the first live eval run.*
+Measured on the 25-case eval below (live models, 2026-11-29, `eval/results/20261129-194003.*`):
+
+| Input | Cases | Avg cost per run | Median latency |
+|---|---|---|---|
+| Voice note (transcript segments) | 11 | $0.0063 | 10.4 s |
+| Text message | 5 | $0.0053 | 9.0 s |
+| Photo (nameplate / delivery note) | 4 | $0.0056 | 8.8 s |
+| Scripted site walk / call (seed scripts) | 4 | $0.0077 | 12.5 s |
+| "Why is this here?" question | 1 | $0.0042 | 11.2 s |
+| **All 25** | 25 | **$0.0062** (total $0.15) | **10.3 s** (p90 15.4 s) |
+
+The eval feeds voice notes as timestamped transcript segments, so Whisper's cost and time are not included.
 
 ## Accuracy
 
@@ -164,15 +175,30 @@ non-decisions, spoken numbers, mm vs m, Hinglish, a multi-decision meeting. It r
 recall/precision, field and link accuracy, flag recall, false alarms, handoff accuracy, **confidently-wrong
 count**, **invented values** (independently re-checked) and calibration by confidence bucket.
 
-> Results: *to be filled in from the first live eval run (eval/results/).*
+First live run (2026-11-29, `gpt-6.1-terra`, `eval/results/20261129-194003.md`):
+
+| Metric | Result |
+|---|---|
+| Cases fully correct | **15 / 25** |
+| Decision recall / precision | 0.89 / 0.82 |
+| Field accuracy (matched decisions) | 0.92 |
+| Flag recall / false-alarm flags | **1.00 / 0** |
+| Invented values | **0** |
+| Confidently wrong | **1** (C25: a confirmation that changes nothing was stored as a decision at confidence 1.0) |
+| Handoff accuracy (`needs_human` as labelled) | 0.67 |
+| Calibration: accuracy at confidence 0.85–1.00 / 0.50–0.85 / < 0.50 | 0.91 (n=11) / 1.00 (n=5) / 1.00 (n=2) |
+
+Known misses: handoff is wrong in both directions (C01, C10, C14 hand off when they shouldn't; C05, C15, C22
+don't when they should), C11/C19/C21/C25 produce an unexpected or mis-typed decision, and C10's compliant
+substitution gets `needs_info` instead of `compliant`.
 
 `uv run python eval/run_eval.py --suite rag|rules|grounding` scores the retrieval layer:
 
 | Suite | What it measures | Result so far |
 |---|---|---|
-| `rag` | 35 labelled questions (codes, aliases, synonyms, spoken numbers, clause numbers, near-miss tags, unanswerable, table lookups), each under full / labels-only / BM25-only / dense-only | Offline (no embeddings): full **35/35**, labels-only 28/35, BM25-only 23/35 (McNemar p = 0.016 and p < 0.001). Dense and `--calibrate` need a key |
-| `rules` | LLM rule extraction vs the expected rule of every measurable clause; invented and code-rejected rules | Needs a key |
-| `grounding` | 7 correct answers and 28 corrupted ones (changed number, flipped comparison, wrong equipment, wrong unit) | All 35 verdicts right. LettuceDetect alone caught 1 of the 21 non-number corruptions, so those are checked by code |
+| `rag` | 35 labelled questions (codes, aliases, synonyms, spoken numbers, clause numbers, near-miss tags, unanswerable, table lookups), each under full / labels-only / BM25-only / dense-only | Live (`text-embedding-3-large`): full **33/35** (hit@1 1.00, no false abstains; R30 and R31 should be "not found" but return weak matches), labels-only 28/35, BM25-only 23/35, dense-only 25/35 (full vs BM25 p = 0.013, vs dense p = 0.008, vs labels p = 0.18). Offline without embeddings, full is 35/35. `--calibrate` finds 35/35 at `AMBER_RAG_MIN_DENSE=0.60` (default 0.40), but that is tuned on these same questions |
+| `rules` | LLM rule extraction vs the expected rule of every measurable clause; invented and code-rejected rules | 6 of 7 expected rules found (missed the 480 V part of 26 24 13 §2.3.C; its 50 kA rule was found); **0 invented**, 0 rejected by the code check, 7/7 clauses with no rule left clean |
+| `grounding` | 7 correct answers and 28 corrupted ones (changed number, flipped comparison, wrong equipment, wrong unit) | All 35 verdicts right (live run). LettuceDetect alone caught 1 of the 21 non-number corruptions, so those are checked by code |
 
 The questions were written by us while building the search, so they are a development set; add unseen questions
 to `eval/rag_cases.yaml` before quoting numbers.

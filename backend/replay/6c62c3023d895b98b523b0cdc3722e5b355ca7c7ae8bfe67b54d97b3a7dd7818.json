@@ -1,0 +1,13 @@
+{
+ "purpose": "extract_rules",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 810,
+  "output_tokens": 31,
+  "latency_ms": 1675
+ },
+ "response": {
+  "rules": [],
+  "unclear": null
+ }
+}

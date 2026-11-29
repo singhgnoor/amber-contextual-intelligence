@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1192,
+  "output_tokens": 390,
+  "latency_ms": 5762
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "We'll take the 35 kA switchboard they have in stock for SB-2 instead of the 50 kA one.",
+    "element_ref": "SB-2",
+    "element_evidence": {
+     "span_id": "S3",
+     "quote": "for SB-2 instead of the 50 kA one"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "substitute",
+    "attribute": "sccr_kA",
+    "from_value": "50 kA",
+    "to_value": "35 kA",
+    "value_evidence": {
+     "span_id": "S3",
+     "quote": "the 35 kA switchboard they have in stock for SB-2"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "We can't lose the energisation date.",
+    "reason_evidence": {
+     "span_id": "S2",
+     "quote": "We can't lose the energisation date."
+    },
+    "decided_by_role": "SITE_MANAGER",
+    "role_evidence": {
+     "span_id": "S3",
+     "quote": "We'll take the 35 kA switchboard"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

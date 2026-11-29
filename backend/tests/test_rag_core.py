@@ -24,7 +24,7 @@ DECISION = Source("2", "Site manager: We'll take the 35 kA switchboard we have i
 # ------------------------------------------------------------------ loader / splitter
 
 def test_loader_keeps_lines_and_skips_bad_files(tmp_path):
-    (tmp_path / "a.md").write_text("line one\r\nline two\nline three\n", encoding="utf-8")
+    (tmp_path / "a.md").write_bytes(b"line one\r\nline two\nline three\n")  # bytes: write_text adds \r on Windows
     (tmp_path / "b.bin").write_bytes(b"\x00\x01")
     (tmp_path / "c.txt").write_bytes(b"")
     docs, report = load_folder(tmp_path, tmp_path)

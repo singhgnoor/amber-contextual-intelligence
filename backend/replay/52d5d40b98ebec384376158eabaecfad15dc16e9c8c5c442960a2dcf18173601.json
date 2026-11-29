@@ -1,0 +1,27 @@
+{
+ "purpose": "extract_rules",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 819,
+  "output_tokens": 79,
+  "latency_ms": 2361
+ },
+ "response": {
+  "rules": [
+   {
+    "applies_types": [
+     "switchboard",
+     "panelboard",
+     "ups"
+    ],
+    "applies_tags": [],
+    "attribute": "front_clearance_m",
+    "op": "gte",
+    "value": 1.2,
+    "unit": "m",
+    "quote": "not less than 1.2 m in front of all switchboards, panelboards and UPS modules"
+   }
+  ],
+  "unclear": null
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "purpose": "extract_rules",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 810,
+  "output_tokens": 152,
+  "latency_ms": 3292
+ },
+ "response": {
+  "rules": [
+   {
+    "applies_types": [
+     "switchboard"
+    ],
+    "applies_tags": [],
+    "attribute": "sccr_kA",
+    "op": "gte",
+    "value": 50.0,
+    "unit": "kA",
+    "quote": "short-circuit current rating of not less than 50 kA symmetrical at 480 V"
+   }
+  ],
+  "unclear": null
+ }
+}

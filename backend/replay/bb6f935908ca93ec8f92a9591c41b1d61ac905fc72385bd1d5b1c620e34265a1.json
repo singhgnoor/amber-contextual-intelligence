@@ -1,0 +1,13 @@
+{
+ "purpose": "extract_rules",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 811,
+  "output_tokens": 93,
+  "latency_ms": 2819
+ },
+ "response": {
+  "rules": [],
+  "unclear": "The 600 V and below rating applies to wire and cable, which are not allowed equipment types."
+ }
+}

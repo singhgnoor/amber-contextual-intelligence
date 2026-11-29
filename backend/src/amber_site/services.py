@@ -240,7 +240,7 @@ def seed_demo_captures(project_id: str | None = None, trigger: str = "seed", inc
         if audio.exists() and timeline_file.exists():
             import json
             r = ingest_capture(kind="audio", media=audio.read_bytes(), filename=audio.name, mime="audio/mp4",
-                               meta={"timeline": json.loads(timeline_file.read_text())}, **common)
+                               meta={"timeline": json.loads(timeline_file.read_text(encoding="utf-8"))}, **common)
         else:
             segs, t = [], 0
             for s in sc["segments"]:

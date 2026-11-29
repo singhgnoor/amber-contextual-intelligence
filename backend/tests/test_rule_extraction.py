@@ -86,15 +86,15 @@ def test_service_writes_nothing_when_the_model_fails(app, tmp_path, monkeypatch)
     dst = tmp_path / "p2"
     shutil.copytree(PROJECTS, dst, ignore=shutil.ignore_patterns("captures", "photos"))
     object.__setattr__(app.settings, "projects_dir", dst)
-    before = (dst / "alpha-l3" / "spec_rules.json").read_text()
+    before = (dst / "alpha-l3" / "spec_rules.json").read_text(encoding="utf-8")
     app.llm = RuleLLM(fail=True)
     with pytest.raises(S.ServiceError, match="nothing was written"):
         S.extract_rules("alpha-l3")
-    assert (dst / "alpha-l3" / "spec_rules.json").read_text() == before
+    assert (dst / "alpha-l3" / "spec_rules.json").read_text(encoding="utf-8") == before
     app.llm = RuleLLM()
     res = S.extract_rules("alpha-l3", dry_run=True)
     assert res["result"]["written"] is None and res["needs_human"]
-    assert (dst / "alpha-l3" / "spec_rules.json").read_text() == before
+    assert (dst / "alpha-l3" / "spec_rules.json").read_text(encoding="utf-8") == before
 
 
 def test_decision_records_the_code_comparison(app):
@@ -117,7 +117,7 @@ def test_reseed_keeps_vectors_of_unchanged_clauses(project):
     ensure_vectors(conn, llm, "alpha-l3")
     n = len(llm.embedded)
     f = folder / "docs" / "specs" / "26-24-16-panelboards.md"
-    f.write_text(f.read_text().replace("door-in-door trims", "hinged trims"))
+    f.write_text(f.read_text(encoding="utf-8").replace("door-in-door trims", "hinged trims"), encoding="utf-8")
     seed_project(conn, folder)
     llm.embedded.clear()
     ensure_vectors(conn, llm, "alpha-l3")

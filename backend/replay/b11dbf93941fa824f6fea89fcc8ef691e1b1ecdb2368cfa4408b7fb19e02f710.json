@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1198,
+  "output_tokens": 321,
+  "latency_ms": 5104
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "The chiller will move two metres east to clear the access path.",
+    "element_ref": "The chiller",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "The chiller moves two metres east"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "two metres east",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "The chiller moves two metres east"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "To clear the access path.",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "to clear the access path"
+    },
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Decided."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

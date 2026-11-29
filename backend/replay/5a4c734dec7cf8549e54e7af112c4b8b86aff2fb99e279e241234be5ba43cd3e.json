@@ -1,0 +1,43 @@
+{
+ "purpose": "extract_photo",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 889,
+  "output_tokens": 205,
+  "latency_ms": 3493
+ },
+ "response": {
+  "doc_kind": "nameplate",
+  "manufacturer": "COOLSTREAM",
+  "manufacturer_evidence": {
+   "span_id": "L1",
+   "quote": "COOLSTREAM (synthetic)"
+  },
+  "element_tag": null,
+  "tag_evidence": null,
+  "fields": [
+   {
+    "attribute": "model_no",
+    "value": "CS-AC1500",
+    "evidence": {
+     "span_id": "L3",
+     "quote": "MODEL CS-AC1500"
+    }
+   },
+   {
+    "attribute": "cooling_kW",
+    "value": "1500 kW",
+    "evidence": {
+     "span_id": "L4",
+     "quote": "COOLING 1500 kW"
+    }
+   }
+  ],
+  "po_number": null,
+  "po_evidence": null,
+  "delivery_note_no": null,
+  "dn_evidence": null,
+  "lines": [],
+  "illegible": []
+ }
+}

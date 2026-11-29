@@ -13,6 +13,9 @@ def _print(obj) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252, which can't print → or ≥
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(prog="amber-site", description="Site decision memory for Amber")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("serve", help="API + dashboard + MCP at /mcp")
