@@ -1,0 +1,15 @@
+{
+  "id": "dc-alpha",
+  "name": "Project Alpha, Data Hall Level 3",
+  "synthetic": true,
+  "note": "All vendors, manufacturers, model numbers, tags and dates are invented for this sample. See README, 'How the sample data was built'.",
+  "plan": { "level": "L3", "width_m": 72, "height_m": 40, "drawing_ref": "A-301 rev C", "floor_height_m": 4.5, "elevation_m": 0 },
+  "geometry_note": "Synthetic wall-height placeholder for the demo. Elevation is relative to the local plan datum.",
+  "files": {
+    "zones": "zones.json",
+    "equipment_schedule": "equipment_schedule.csv",
+    "spec": "spec_clauses.json",
+    "po": "po_lines.csv",
+    "schedule": "schedule.csv"
+  }
+}

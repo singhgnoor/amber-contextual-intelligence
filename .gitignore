@@ -19,5 +19,8 @@ backend/var/
 *.db-wal
 *.db-shm
 
+# Site Maps runtime
+runtime/
+
 # web
 web/node_modules/

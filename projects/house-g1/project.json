@@ -1,0 +1,14 @@
+{
+  "id": "house-g1",
+  "name": "G+1 House, Ground Floor",
+  "synthetic": true,
+  "note": "Synthetic residential sample with a different shape: L-shaped zones, renamed files, reordered columns and no schedule. Used to check the compiler has no built-in answers.",
+  "plan": { "level": "GF", "width_m": 12, "height_m": 15, "drawing_ref": "GF-PLAN-01 rev 2", "floor_height_m": 2.8, "elevation_m": 0 },
+  "geometry_note": "Synthetic wall-height placeholder for the demo. Elevation is relative to the local plan datum.",
+  "files": {
+    "zones": "rooms.json",
+    "equipment_schedule": "fixtures.csv",
+    "spec": "boq_clauses.json",
+    "po": "orders.csv"
+  }
+}

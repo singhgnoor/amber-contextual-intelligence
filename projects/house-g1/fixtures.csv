@@ -1,0 +1,6 @@
+zone_id,tag,category,description,drawing_ref,y_m,x_m
+R-UTILITY,DB-1,distribution_board,Main distribution board 8-way,GF-ELEC-01 rev 1,6.0,11.5
+R-BATH1,GEY-1,water_heater,Storage water heater,GF-PLUMB-01 rev 1,14.5,8.5
+R-KITCHEN,CHM-1,chimney,Kitchen chimney,GF-PLAN-01 rev 2,0.5,10.0
+R-UTILITY,PMP-1,pump,Sump pump 1 HP,GF-PLUMB-01 rev 1,11.0,10.0
+R-TERRACE,SOL-1,solar_heater,Rooftop solar water heater,FF-PLAN-01 rev 1,0,0
