@@ -29,10 +29,14 @@ CREATE TABLE IF NOT EXISTS elements (id TEXT PRIMARY KEY, project_id TEXT NOT NU
     zone_id TEXT, tag TEXT NOT NULL, type TEXT NOT NULL, x REAL, y REAL, manufacturer TEXT, model_no TEXT,
     design TEXT NOT NULL DEFAULT '{}', drawing_ref TEXT, aliases TEXT NOT NULL DEFAULT '[]', citation TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS spec_clauses (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, locator TEXT NOT NULL,
-    title TEXT, text TEXT NOT NULL, citation TEXT NOT NULL);
+    title TEXT, text TEXT NOT NULL, citation TEXT NOT NULL, section TEXT, section_title TEXT, article TEXT,
+    article_title TEXT, label TEXT, level TEXT, parent_locator TEXT, lead_in TEXT, doc TEXT, start_line INTEGER,
+    end_line INTEGER, clause_sha TEXT, rule_status TEXT);
+-- requirements.status: active (checked against its clause, used) | rejected (failed the check) | stale (clause changed)
 CREATE TABLE IF NOT EXISTS requirements (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, clause_id TEXT NOT NULL,
     applies_tags TEXT NOT NULL DEFAULT '[]', applies_types TEXT NOT NULL DEFAULT '[]', attribute TEXT NOT NULL,
-    op TEXT NOT NULL, value TEXT NOT NULL, unit TEXT, scope TEXT NOT NULL DEFAULT 'product');
+    op TEXT NOT NULL, value TEXT NOT NULL, unit TEXT, scope TEXT NOT NULL DEFAULT 'product',
+    status TEXT NOT NULL DEFAULT 'active', quote TEXT, problems TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS order_lines (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, po_number TEXT NOT NULL,
     line_no INTEGER NOT NULL, tag TEXT, vendor TEXT, manufacturer TEXT, model_no TEXT, description TEXT,
     qty REAL, unit TEXT, promised_date TEXT, attributes TEXT NOT NULL DEFAULT '{}', citation TEXT NOT NULL);
@@ -44,9 +48,16 @@ CREATE TABLE IF NOT EXISTS schedule_tasks (id TEXT PRIMARY KEY, project_id TEXT 
 CREATE TABLE IF NOT EXISTS codes (project_id TEXT NOT NULL, code_norm TEXT NOT NULL, kind TEXT NOT NULL,
     ref_id TEXT NOT NULL, raw TEXT NOT NULL, PRIMARY KEY (project_id, code_norm, kind, ref_id));
 CREATE INDEX IF NOT EXISTS codes_lookup ON codes(project_id, code_norm);
+-- chunks: searchable prose only (spec clauses, transcripts). Tables (orders, deliveries, schedule, equipment)
+-- never go here; they are looked up with SQL. `embedding` is float32 bytes of `embedding_model` over the exact
+-- text whose hash is `text_hash`.
 CREATE TABLE IF NOT EXISTS chunks (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, kind TEXT NOT NULL,
-    ref_id TEXT NOT NULL, locator TEXT, text TEXT NOT NULL, embedding BLOB);
+    ref_id TEXT NOT NULL, locator TEXT, text TEXT NOT NULL, embedding BLOB, embedding_model TEXT, text_hash TEXT);
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(text, chunk_id UNINDEXED, project_id UNINDEXED);
+-- labels found in each chunk by the same extractor that reads queries (rag/labels.py)
+CREATE TABLE IF NOT EXISTS chunk_labels (chunk_id TEXT NOT NULL, project_id TEXT NOT NULL, kind TEXT NOT NULL,
+    value TEXT NOT NULL, PRIMARY KEY (chunk_id, kind, value));
+CREATE INDEX IF NOT EXISTS chunk_labels_lookup ON chunk_labels(project_id, kind, value);
 
 -- evidence ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS captures (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, client_capture_id TEXT NOT NULL,
@@ -119,8 +130,30 @@ def connect(path: Path | str) -> sqlite3.Connection:
     return conn
 
 
+# Columns added after the first release; ALTER TABLE brings older databases up to date.
+MIGRATIONS: dict[str, list[tuple[str, str]]] = {
+    "spec_clauses": [("section", "TEXT"), ("section_title", "TEXT"), ("article", "TEXT"), ("article_title", "TEXT"),
+                     ("label", "TEXT"), ("level", "TEXT"), ("parent_locator", "TEXT"), ("lead_in", "TEXT"),
+                     ("doc", "TEXT"), ("start_line", "INTEGER"), ("end_line", "INTEGER"), ("clause_sha", "TEXT"),
+                     ("rule_status", "TEXT")],
+    "requirements": [("status", "TEXT NOT NULL DEFAULT 'active'"), ("quote", "TEXT"),
+                     ("problems", "TEXT NOT NULL DEFAULT '[]'")],
+    "chunks": [("embedding_model", "TEXT"), ("text_hash", "TEXT")],
+}
+
+
+def migrate(conn: sqlite3.Connection) -> None:
+    for table, cols in MIGRATIONS.items():
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        for name, decl in cols:
+            if name not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
+    # tables first (new databases get every column), then the indexes/columns older databases lack
     conn.executescript(SCHEMA)
+    migrate(conn)
 
 
 @contextmanager
@@ -155,7 +188,8 @@ def loads(value: str | None, default: Any = None) -> Any:
 
 
 JSON_COLUMNS = {"meta", "polygon", "aliases", "design", "applies_tags", "applies_types", "value", "attributes",
-                "tags", "meta", "claims", "confidence_breakdown", "citations", "citation", "payload", "output"}
+                "tags", "meta", "claims", "confidence_breakdown", "citations", "citation", "payload", "output", "problems",
+                "lead_in"}
 
 
 def row_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

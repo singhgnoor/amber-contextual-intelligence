@@ -32,6 +32,7 @@ front_clearance_m:
   label: front working clearance
   unit: m
   kind: number
+  scope: installation
   synonyms: [working space, working clearance, clearance, front clearance, access clearance]
 runtime_min:
   label: battery runtime
@@ -52,4 +53,5 @@ location:
   label: location
   unit: null
   kind: location
+  scope: installation
   synonyms: [position, location, place, mounting location]

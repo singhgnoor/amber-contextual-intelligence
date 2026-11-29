@@ -17,9 +17,13 @@ from typing import Any
 
 import yaml
 
-from .db import dumps, tx
+from .db import dumps, next_id, now_iso, tx
 from .normalize import norm_code
-from .vocab import canonical_attribute, canonical_unit
+from .rag.loader import load_folder
+from .rag.rules import check_rule, clause_sha, load_rules
+from .rag.spec_parser import parse_spec
+from .rag.vectors import text_hash
+from .vocab import attributes, canonical_attribute, canonical_unit, scope_for
 
 REFERENCE_TABLES = ("plans", "zones", "elements", "spec_clauses", "requirements", "order_lines",
                     "schedule_tasks", "codes")
@@ -83,13 +87,19 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
         return {"project_id": pid, "seeded": False, "reason": "sources unchanged"}
 
     counts: dict[str, int] = {}
+    result_extra: dict[str, Any] = {}
+    element_types: set[str] = set()
+    element_tags: set[str] = set()
     with tx(conn):
         for table in REFERENCE_TABLES:
             conn.execute(f"DELETE FROM {table} WHERE project_id = ?", (pid,))
         conn.execute("DELETE FROM delivery_lines WHERE project_id = ? AND capture_id IS NULL", (pid,))
         conn.execute("DELETE FROM chunks_fts WHERE project_id = ? AND chunk_id IN "
                      "(SELECT id FROM chunks WHERE project_id = ? AND kind != 'transcript')", (pid, pid))
+        conn.execute("DELETE FROM chunk_labels WHERE project_id = ? AND chunk_id IN "
+                     "(SELECT id FROM chunks WHERE project_id = ? AND kind != 'transcript')", (pid, pid))
         conn.execute("DELETE FROM chunks WHERE project_id = ? AND kind != 'transcript'", (pid,))
+        conn.execute("DELETE FROM flags WHERE project_id = ? AND subject_type = 'spec_clause'", (pid,))
         conn.execute("INSERT INTO projects(id, name, synthetic, meta, source_hash) VALUES (?,?,?,?,?) "
                      "ON CONFLICT(id) DO UPDATE SET name=excluded.name, synthetic=excluded.synthetic, "
                      "meta=excluded.meta, source_hash=excluded.source_hash",
@@ -134,32 +144,15 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
             _add_code(conn, pid, r["tag"], "element", eid)
             if r.get("model_no"):
                 _add_code(conn, pid, r["model_no"], "model", eid)
+            element_types.add(r["type"])
+            element_tags.add(r["tag"])
             n += 1
         counts["elements"] = n
 
-        # spec clauses + requirements
-        clauses = json.loads((root / "spec_clauses.json").read_text(encoding="utf-8-sig"))
-        nreq = 0
-        for c in clauses:
-            cid = f"{pid}:{c['locator']}"
-            cite = _cite("spec", cid, "spec_clauses.json", c["locator"], c["text"])
-            conn.execute("INSERT INTO spec_clauses(id, project_id, locator, title, text, citation) VALUES (?,?,?,?,?,?)",
-                         (cid, pid, c["locator"], c.get("title"), c["text"], dumps(cite)))
-            _add_code(conn, pid, c["locator"], "spec", cid)
-            _add_code(conn, pid, c["locator"].split("§")[0], "spec_section", cid)
-            for i, req in enumerate(c.get("requirements", []), start=1):
-                attr = canonical_attribute(req["attribute"]) or req["attribute"]
-                conn.execute("INSERT INTO requirements(id, project_id, clause_id, applies_tags, applies_types, attribute, op, "
-                             "value, unit, scope) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                             (f"{cid}#{i}", pid, cid, dumps(req.get("applies_tags", [])), dumps(req.get("applies_types", [])),
-                              attr, req["op"], dumps(req["value"]), canonical_unit(req.get("unit")), req.get("scope", "product")))
-                nreq += 1
-            chunk_id = f"{cid}#text"
-            conn.execute("INSERT INTO chunks(id, project_id, kind, ref_id, locator, text) VALUES (?,?,?,?,?,?)",
-                         (chunk_id, pid, "spec", cid, c["locator"], f"{c['locator']} {c.get('title', '')}. {c['text']}"))
-            conn.execute("INSERT INTO chunks_fts(text, chunk_id, project_id) VALUES (?,?,?)",
-                         (f"{c['locator']} {c.get('title', '')}. {c['text']}", chunk_id, pid))
-        counts["spec_clauses"], counts["requirements"] = len(clauses), nreq
+        # spec clauses (split by clause from docs/specs) + rules (spec_rules.json, each checked against its clause)
+        spec = _seed_specs(conn, pid, root, {"types": element_types, "tags": element_tags})
+        counts.update(spec["counts"])
+        result_extra["spec"] = spec["report"]
 
         # order lines
         n = 0
@@ -208,7 +201,90 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
                 n += 1
         counts["schedule_tasks"] = n
 
-    return {"project_id": pid, "seeded": True, "counts": counts}
+    return {"project_id": pid, "seeded": True, "counts": counts, **result_extra}
+
+
+SPEC_DIR = Path("docs") / "specs"
+
+
+def spec_citation(clause_id: str, c: Any, quote: str | None = None) -> dict[str, Any]:
+    lines = f"{c.start_line}" if c.start_line == c.end_line else f"{c.start_line}-{c.end_line}"
+    return {"source_type": "spec", "ref_id": clause_id, "doc": c.doc, "lines": lines, "locator": c.citation_label,
+            "quote": quote or c.text}
+
+
+def _seed_specs(conn: sqlite3.Connection, pid: str, root: Path, known: dict[str, set[str]]) -> dict[str, Any]:
+    """Clauses from every spec file, one row and one search chunk per clause; rules checked by code."""
+    docs, ingest = load_folder(root / SPEC_DIR, root)
+    rules_file = load_rules(root)
+    by_loc = rules_file.by_locator() if rules_file else {}
+    report: dict[str, Any] = {"files": ingest.files_ok, "skipped": ingest.skipped, "issues": [],
+                              "rules_source": rules_file.extracted_by if rules_file else None,
+                              "not_extracted": [], "stale": [], "rejected": []}
+    n_clauses = n_active = 0
+    for src in docs:
+        parsed = parse_spec(src)
+        report["issues"] += parsed.issues
+        for c in parsed.clauses:
+            cid = f"{pid}:{c.locator}"
+            sha = clause_sha(c.text)
+            cite = spec_citation(cid, c)
+            cr = by_loc.get(c.locator)
+            rule_rows: list[tuple[dict[str, Any], str, list[str], Any]] = []
+            if cr is None:
+                rule_status = "not_extracted"
+                report["not_extracted"].append(c.locator)
+            elif cr.clause_sha != sha:
+                rule_status = "stale"
+                report["stale"].append(c.locator)
+                rule_rows = [(r, "stale", ["the clause text changed after these rules were extracted"], None) for r in cr.rules]
+            else:
+                for r in cr.rules:
+                    chk = check_rule(r, c.text, parsed.section_title or "", known["types"], known["tags"])
+                    rule_rows.append((r, "active" if chk.ok else "rejected", chk.problems, chk))
+                ok = sum(1 for _, st, _, _ in rule_rows if st == "active")
+                rule_status = cr.status if ok == len(rule_rows) else ("partial" if ok else "unclear")
+            conn.execute("INSERT INTO spec_clauses(id, project_id, locator, title, text, citation, section, section_title, "
+                         "article, article_title, label, level, parent_locator, lead_in, doc, start_line, end_line, "
+                         "clause_sha, rule_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                         (cid, pid, c.locator, f"{c.section_title.title()}: {c.article_title.title()}", c.text, dumps(cite),
+                          c.section, c.section_title, c.article, c.article_title, c.label, c.level, c.parent_locator,
+                          dumps(c.lead_in), c.doc, c.start_line, c.end_line, sha, rule_status))
+            _add_code(conn, pid, c.locator, "spec", cid)
+            _add_code(conn, pid, c.section, "spec_section", cid)
+            for i, (r, status, problems, chk) in enumerate(rule_rows, start=1):
+                attr = canonical_attribute(r.get("attribute")) or r.get("attribute") or "?"
+                value = chk.value if chk is not None and chk.ok else r.get("value")
+                unit = chk.unit if chk is not None and chk.ok else canonical_unit(r.get("unit"))
+                rid = f"{cid}#{i}"
+                conn.execute("INSERT INTO requirements(id, project_id, clause_id, applies_tags, applies_types, attribute, op, "
+                             "value, unit, scope, status, quote, problems) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                             (rid, pid, cid, dumps(r.get("applies_tags", [])), dumps(r.get("applies_types", [])), attr,
+                              r.get("op") or "?", dumps(value), unit, scope_for(attr) if attr in attributes() else "product",
+                              status, r.get("quote"), dumps(problems)))
+                if status == "active":
+                    n_active += 1
+                    continue
+                if status == "rejected":
+                    report["rejected"].append(f"{rid}: {'; '.join(problems)}")
+                code = "SPEC_RULE_UNCLEAR" if status == "rejected" else "SPEC_RULE_STALE"
+                what = f"{attr} {r.get('op')} {r.get('value')} {r.get('unit') or ''}".strip()
+                msg = (f"{c.citation_label}: extracted rule '{what}' failed the check ({'; '.join(problems)}). It is not used; "
+                       f"check this clause by hand." if status == "rejected" else
+                       f"{c.citation_label} changed after its rules were extracted; rule '{what}' is not used until "
+                       f"extraction runs again.")
+                fid = next_id(conn, "FLG")
+                conn.execute("INSERT INTO flags(id, project_id, code, severity, status, subject_type, subject_id, element_id, "
+                             "message, suggested_action, confidence, needs_human, needs_human_reason, citations, created_at, "
+                             "dedupe_key) VALUES (?,?,?,?, 'open', 'spec_clause', ?, NULL, ?, ?, 1.0, 1, 'low_confidence', ?, ?, ?)",
+                             (fid, pid, code, "warning", cid, msg, "Review the clause and re-run `amber-site extract-rules`.",
+                              dumps([cite]), now_iso(), f"{pid}:{code}:{rid}"))
+            conn.execute("INSERT INTO chunks(id, project_id, kind, ref_id, locator, text, text_hash) VALUES (?,?,?,?,?,?,?)",
+                         (f"{cid}#text", pid, "spec", cid, c.citation_label, c.search_text, text_hash(c.search_text)))
+            conn.execute("INSERT INTO chunks_fts(text, chunk_id, project_id) VALUES (?,?,?)",
+                         (c.search_text, f"{cid}#text", pid))
+            n_clauses += 1
+    return {"counts": {"spec_clauses": n_clauses, "requirements": n_active}, "report": report}
 
 
 def seed_all(conn: sqlite3.Connection, projects_dir: Path, force: bool = False) -> list[dict[str, Any]]:

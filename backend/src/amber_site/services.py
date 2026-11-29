@@ -295,7 +295,7 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
                      "status": "needs_review" if o["needs_human"] else "recorded", "summary": o["summary"],
                      "confidence": o["confidence"], "needs_human": o["needs_human"], "element_id": o["element_id"]})
     for f in open_flags:
-        if f["element_id"] is None:
+        if f["element_id"] is None and f["subject_type"] != "spec_clause":  # document issues aren't places
             pins.append({"type": "flag", "id": f["id"], "x": f["subject_x"], "y": f["subject_y"], "zone_id": f["subject_zone_id"],
                          "status": f["severity"], "summary": f["message"], "confidence": f["confidence"], "needs_human": True,
                          "element_id": None})

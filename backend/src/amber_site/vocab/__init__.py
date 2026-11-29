@@ -90,6 +90,30 @@ def convert(value: float, from_unit: str | None, to_unit: str | None) -> float |
     return None if factor is None else value * factor
 
 
+# Words a document or a person uses for each element type (singular; plurals are matched too).
+TYPE_NAMES: dict[str, list[str]] = {
+    "switchboard": ["switchboard", "switchgear"],
+    "panelboard": ["panelboard", "panel board", "distribution board"],
+    "transfer_switch": ["transfer switch", "automatic transfer switch", "ats"],
+    "ups": ["ups", "ups module", "uninterruptible power supply"],
+    "battery": ["battery", "battery string"],
+    "chiller": ["chiller", "water chiller"],
+    "crah": ["crah", "crah unit", "computer room air handler"],
+    "pdu": ["pdu", "power distribution unit"],
+}
+
+
+def type_pattern(element_type: str) -> re.Pattern:
+    """Word-bounded, case-insensitive, plural-tolerant pattern for an element type's names."""
+    names = TYPE_NAMES.get(element_type, [element_type.replace("_", " ")])
+    alts = "|".join(re.escape(n).replace(r"\ ", r"[\s-]+") for n in sorted(names, key=len, reverse=True))
+    return re.compile(rf"\b(?:{alts})(?:s|es)?\b", re.I)
+
+
+def scope_for(attribute: str) -> str:
+    return attributes().get(attribute, {}).get("scope", "product")
+
+
 def unit_for(attribute: str | None) -> str | None:
     if not attribute:
         return None

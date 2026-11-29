@@ -45,12 +45,19 @@ class Outcome:
 
 # ------------------------------------------------------------------ requirement lookup
 
+def spec_label(locator: str) -> str:
+    """How a clause is cited: 'Spec 26 24 13 §2.3.C'."""
+    return f"Spec {locator}"
+
+
 def requirements_for(conn: sqlite3.Connection, element: dict[str, Any], attribute: str | None = None,
-                     scope: str | None = "product") -> list[dict[str, Any]]:
+                     scope: str | None = "product", status: str = "active") -> list[dict[str, Any]]:
+    """Rules that apply to an element. Only `active` rules (checked against their clause text) are used for
+    verdicts; `rejected` / `stale` ones are looked up only to tell a person a rule exists but is unverified."""
     out = []
     for r in rows(conn, "SELECT r.*, c.locator, c.text AS clause_text, c.citation AS clause_citation "
-                        "FROM requirements r JOIN spec_clauses c ON c.id = r.clause_id WHERE r.project_id = ?",
-                  (element["project_id"],)):
+                        "FROM requirements r JOIN spec_clauses c ON c.id = r.clause_id WHERE r.project_id = ? "
+                        "AND r.status = ?", (element["project_id"], status)):
         applies = (norm_code(element["tag"]) in {norm_code(t) for t in r["applies_tags"]}
                    or element["type"] in r["applies_types"])
         if not applies:
@@ -98,7 +105,7 @@ def check_against_requirements(conn: sqlite3.Connection, element: dict[str, Any]
         if not meets(r["op"], v, r["value"]):
             verdict = "conflict"
             out.flag(conflict_code, "critical",
-                     f"{subject}: {attributes()[attribute]['label']} {v:g} {r['unit'] or ''} breaks {r['locator']}, which "
+                     f"{subject}: {attributes()[attribute]['label']} {v:g} {r['unit'] or ''} breaks {spec_label(r['locator'])}, which "
                      f"requires {req_text(r)}.",
                      [r["clause_citation"], *evidence], "Engineer of record must approve a deviation or reject it.",
                      element["id"])
@@ -173,9 +180,14 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
                                                      conflict_code="DECISION_CONFLICTS_SPEC", subject=f"Decision on {el['tag']}",
                                                      scope=None)
             if out.verdict == "needs_info":
+                unverified = [r for st in ("rejected", "stale") for r in requirements_for(conn, el, attr, scope=None, status=st)]
+                where = "; ".join(sorted({spec_label(r["locator"]) for r in unverified}))
                 out.flag("DECISION_NEEDS_INFO", "warning",
-                         f"No spec requirement found for {attr} on {el['tag']}; can't say whether {val['value']:g} {val['unit'] or ''} is acceptable.",
-                         ev, "Ask the engineer of record.", el["id"])
+                         (f"No verified spec requirement for {attr} on {el['tag']}: {where} has a rule for it that failed its "
+                          f"check, so it isn't used. Can't say whether {val['value']:g} {val['unit'] or ''} is acceptable."
+                          if unverified else
+                          f"No spec requirement found for {attr} on {el['tag']}; can't say whether {val['value']:g} {val['unit'] or ''} is acceptable."),
+                         [*ev, *(r["clause_citation"] for r in unverified)], "Ask the engineer of record.", el["id"])
                 out.reasons.append("needs_info")
             if out.verdict == "conflict":
                 out.approval_required = True
@@ -218,7 +230,7 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
             out.action("drawing_revision", f"Revise {el['drawing_ref']}: {el['tag']} moved to {tz['name']} {tz['code']}",
                        {"sheet": el["drawing_ref"], "element": el["tag"],
                         "from": from_zone and f"{from_zone['name']} {from_zone['code']}", "to": f"{tz['name']} {tz['code']}",
-                        "verify_at_new_location": [f"{r['locator']}: {req_text(r)}" for r in installation]},
+                        "verify_at_new_location": [f"{spec_label(r['locator'])}: {req_text(r)}" for r in installation]},
                        [el["citation"], *ev, *(r["clause_citation"] for r in installation)], "drawing_revision")
             for t in schedule_context(conn, el):
                 if t["zone_id"] and t["zone_id"] != tz["id"]:

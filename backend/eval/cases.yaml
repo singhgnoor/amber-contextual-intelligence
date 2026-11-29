@@ -1,6 +1,6 @@
 # Labelled eval cases. Written by the team as unseen-style inputs: different phrasings, spoken numbers,
 # aliases, unknown tags, ambiguity, non-decisions and Hinglish. Expected values come from the project
-# records (elements.csv, spec_clauses.json, order_lines.csv), never from model output.
+# records (elements.csv, docs/specs/, order_lines.csv), never from model output.
 #
 # Cases with the same `scenario` share one database and run in file order (e.g. a reversal needs the
 # original decision). Every other case gets a fresh database.
