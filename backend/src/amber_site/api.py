@@ -32,7 +32,10 @@ mcp_app = mcp.streamable_http_app(streamable_http_path="/mcp", transport_securit
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
-    await anyio.to_thread.run_sync(S.get_app)  # open DB, seed reference data
+    a = await anyio.to_thread.run_sync(S.get_app)  # open DB, seed reference data
+    if a.settings.grounding == "lettucedetect":  # load the grounding model in the background (~25 s on CPU)
+        import threading
+        threading.Thread(target=a.grounding_checker, name="lettuce-warmup", daemon=True).start()
     async with mcp.session_manager.run():  # the MCP session manager must run inside our lifespan
         yield
 
@@ -157,8 +160,14 @@ async def cost(project_id: str):
 
 
 @app.get("/api/projects/{project_id}/search")
-async def search(project_id: str, q: str):
-    return await _t(S.search, project_id, q)
+async def search(project_id: str, q: str, limit: int = 5):
+    return await _t(S.search, project_id, q, limit)
+
+
+@app.get("/api/projects/{project_id}/spec")
+async def spec(project_id: str, q: str | None = None, clause: str | None = None, element: str | None = None,
+               answer: bool = False, limit: int = 5):
+    return await _t(S.lookup_spec, project_id, q, clause, element, answer, limit)
 
 
 UPLOAD_FORM = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

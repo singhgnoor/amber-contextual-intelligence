@@ -29,7 +29,8 @@ from . import services as S
 INSTRUCTIONS = """Site decision memory for a construction project (Amber, Track 02).
 Use ask_why to learn why an element is where/what it is (with recording timestamps, drawings, spec clauses).
 Use check_spot before work at a location: it returns mismatches and pending approvals.
-Use list_open_flags for what needs attention. Every answer has sources[], confidence and needs_human:
+Use list_open_flags for what needs attention. Use lookup_spec for what the specification requires (clause
+numbers, checked rules). Every answer has sources[], confidence and needs_human:
 when needs_human is true, hand the item to a person instead of acting on it."""
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -117,6 +118,17 @@ def build_mcp() -> MCPServer:
     async def get_spot_history(element: str | None = None, zone: str | None = None, project_id: str | None = None) -> dict[str, Any]:
         """Timeline of every decision and observation for an element or room, including superseded ones."""
         return await _in_thread(S.spot_history, project_id, element, zone)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def lookup_spec(question: str | None = None, clause: str | None = None, element: str | None = None,
+                          answer: bool = False, project_id: str | None = None) -> dict[str, Any]:
+        """What does the project specification say? Give a question ('minimum fault rating for switchboards'),
+        a clause number ('26 24 13 §2.3.C'), an element tag ('SB-2'), or a mix. Returns matching clauses with
+        why each was found (exact clause number, tag, attribute, keyword, meaning), file and lines, the
+        checked rules that apply (e.g. 'sccr_kA ≥ 50 kA, because SB-2 is a switchboard'), and, with
+        answer=true, a short answer checked against those clauses. abstained=true means nothing matched:
+        don't fill the gap."""
+        return await _in_thread(S.lookup_spec, project_id, question, clause, element, answer, trigger="mcp")
 
     @mcp.tool(annotations=READ_ONLY)
     async def list_pending_actions(project_id: str | None = None) -> dict[str, Any]:

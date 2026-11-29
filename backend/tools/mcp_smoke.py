@@ -17,13 +17,17 @@ async def exercise(session: ClientSession) -> None:
     tools = await session.list_tools()
     print("tools:", ", ".join(t.name for t in tools.tools))
     for name, args in [("ask_why", {"element": "DB-3C"}), ("check_spot", {"marker_id": "QR-L3-304"}),
-                       ("list_open_flags", {"severity": "critical"})]:
+                       ("list_open_flags", {"severity": "critical"}),
+                       ("lookup_spec", {"question": "what fault rating does SB-2 need?"})]:
         res = await session.call_tool(name, args)
         data = getattr(res, "structured_content", None) or json.loads(res.content[0].text)
         data = data.get("result", data) if "confidence" not in data else data
         print(f"\n== {name}({args}) -> confidence={data.get('confidence')} needs_human={data.get('needs_human')} "
               f"sources={len(data.get('sources') or [])} cost=${data.get('cost_usd')}")
         r = data.get("result") or {}
+        if name == "lookup_spec":
+            print("  ", [(c["clause"], c["reasons"][:2]) for c in r.get("clauses", [])[:3]], [x["rule"] for x in r.get("rules", [])])
+            continue
         print("  ", (r.get("explanation") or r.get("verdict") or f"{r.get('count')} flags")[:300])
 
 

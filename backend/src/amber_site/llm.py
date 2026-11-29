@@ -34,6 +34,7 @@ T = TypeVar("T", bound=BaseModel)
 
 current_run: ContextVar[str | None] = ContextVar("current_run", default=None)
 current_node: ContextVar[str | None] = ContextVar("current_node", default=None)
+_NO_TEMPERATURE: set[str] = set()  # models that rejected the temperature parameter in this process
 
 
 class LLMUnavailable(RuntimeError):
@@ -148,6 +149,21 @@ class LLM:
                                        indent=1), encoding="utf-8")
         return response
 
+    def _with_temperature(self, model: str, temperature: float, call: Callable[..., Any]) -> Any:
+        """Send `temperature` unless this model rejects it (reasoning models such as gpt-5/gpt-6 do). The first
+        rejection is remembered for the process, so it costs one failed request at most."""
+        if model not in _NO_TEMPERATURE:
+            try:
+                return call(temperature=temperature)
+            except Exception as exc:  # noqa: BLE001 - openai.BadRequestError; checked by message below
+                msg = str(exc).lower()
+                if "temperature" not in msg or not any(w in msg for w in ("unsupported", "not support", "does not support",
+                                                                          "only the default", "invalid")):
+                    raise
+                log.info("%s does not accept temperature; retrying without it", model)
+                _NO_TEMPERATURE.add(model)
+        return call()
+
     # ------------------------------------------------------------------ calls
 
     def structured(self, schema: type[T], *, system: str, user: str, purpose: str, model_role: str = "extract",
@@ -157,12 +173,9 @@ class LLM:
         key = _sha({"k": "structured", "m": model, "s": schema.model_json_schema(), "sys": system, "u": user, "v": variant})
 
         def live():
-            kwargs: dict[str, Any] = {}
-            if not model.startswith(("gpt-5", "o1", "o3", "o4")):
-                kwargs["temperature"] = 0 if variant == "a" else 0.4
-            resp = self.client().chat.completions.parse(
+            resp = self._with_temperature(model, 0 if variant == "a" else 0.4, lambda **kw: self.client().chat.completions.parse(
                 model=model, response_format=schema,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}], **kwargs)
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}], **kw))
             msg = resp.choices[0].message
             if getattr(msg, "refusal", None) or msg.parsed is None:
                 raise LLMUnavailable(f"model refused or returned nothing: {getattr(msg, 'refusal', None)}")
@@ -200,14 +213,11 @@ class LLM:
         def live():
             mime = mimetypes.guess_type(str(image_path))[0] or "image/jpeg"
             b64 = base64.b64encode(Path(image_path).read_bytes()).decode()
-            kwargs: dict[str, Any] = {}
-            if not model.startswith(("gpt-5", "o1", "o3", "o4")):
-                kwargs["temperature"] = 0
-            resp = self.client().chat.completions.create(model=model, messages=[
+            resp = self._with_temperature(model, 0, lambda **kw: self.client().chat.completions.create(model=model, messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": [{"type": "text", "text": prompt},
                                              {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}", "detail": "high"}}]}],
-                **kwargs)
+                **kw))
             return resp.choices[0].message.content or "", \
                 {"model": model, "input_tokens": resp.usage.prompt_tokens, "output_tokens": resp.usage.completion_tokens}
 
@@ -227,5 +237,6 @@ class LLM:
 def build_llm(settings, sink: Callable[[dict[str, Any]], None] | None = None) -> LLM:
     return LLM(mode=settings.llm_mode,
                models={"extract": settings.model_extract, "vision": settings.model_vision, "answer": settings.model_answer,
-                       "transcribe": settings.model_transcribe, "embed": settings.model_embed, "rules": settings.model_rules},
+                       "transcribe": settings.model_transcribe, "embed": settings.model_embed, "rules": settings.model_rules,
+                       "labels": settings.model_labels},
                replay_dir=settings.replay_dir, sink=sink)

@@ -1,4 +1,4 @@
-"""Command line: `amber-site serve | mcp | seed | report | ask | spot | flags | extract-rules`."""
+"""Command line: `amber-site serve | mcp | seed | report | ask | spot | flags | extract-rules | models-check`."""
 
 from __future__ import annotations
 
@@ -33,6 +33,10 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--project")
     f = sub.add_parser("flags", help="Open flags")
     f.add_argument("--project")
+    mc = sub.add_parser("models-check", help="Check each configured model with one tiny live call")
+    mc.add_argument("--audio", help="An audio file to test transcription with")
+    mc.add_argument("--photo", help="A photo to test vision with (default: a sample nameplate)")
+    mc.add_argument("--download", action="store_true", help="Also download and load the LettuceDetect model")
     er = sub.add_parser("extract-rules", help="LLM-extract each spec clause's measurable rule; code checks every rule")
     er.add_argument("--project")
     er.add_argument("--force", action="store_true", help="Re-extract clauses whose text did not change")
@@ -47,6 +51,18 @@ def main(argv: list[str] | None = None) -> None:
         from .mcp_server import run_stdio
         run_stdio()
         return
+    if args.cmd == "models-check":
+        from pathlib import Path
+
+        from .config import get_settings
+        from .models_check import run
+        st = get_settings()
+        photo = Path(args.photo) if args.photo else st.projects_dir / st.default_project / "photos" / "np-sb2-35ka.jpg"
+        rows_ = run(st, audio=Path(args.audio) if args.audio else None, download=args.download, photo=photo)
+        mark = {True: "ok", False: "FAIL", None: "-"}
+        for r in rows_:
+            print(f"{r['role']:<11}{r['model']:<46}listed={mark[r['listed']]:<5} {mark[r['ok']]:<5} {r['note']}")
+        sys.exit(1 if any(r["ok"] is False for r in rows_) else 0)
 
     from . import services as S
     if args.cmd == "seed":

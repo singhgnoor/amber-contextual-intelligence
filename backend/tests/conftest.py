@@ -25,6 +25,7 @@ def app(tmp_path, monkeypatch):
     """A full App on a temp var dir with the scripted LLM."""
     monkeypatch.setenv("AMBER_VAR_DIR", str(tmp_path / "var"))
     monkeypatch.setenv("AMBER_LLM_MODE", "off")
+    monkeypatch.setenv("AMBER_GROUNDING", "off")  # tests inject a StubDetector where they need one
     from amber_site import services
     from amber_site.config import Settings
     from tests.fakes import ScriptedLLM

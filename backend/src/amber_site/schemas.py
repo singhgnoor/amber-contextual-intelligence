@@ -202,3 +202,9 @@ def rules_prompt(section: str, section_title: str, article: str, article_title: 
         ctx += " Parent clause text: " + " / ".join(lead_in)
     return (f"Allowed attributes:\n{attrs}\n\nAllowed equipment types: {types}\n\nContext (not quotable): {ctx}\n\n"
             f"Clause {clause_locator}:\n{clause_text}")
+
+
+SPEC_SYSTEM = """You answer a question about a construction project's specification for someone on site.
+Use only the numbered sources. Every sentence must end with the source numbers it relies on, like [1] or [2][3].
+Quote numbers, units and clause numbers exactly as the sources give them. If the sources do not answer the question,
+say so and set insufficient=true. Never add typical values, other standards or your own judgement."""

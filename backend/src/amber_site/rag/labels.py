@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from ..db import rows
 from ..normalize import norm_code, parse_values, simplify_text, words_to_numbers
@@ -48,12 +48,15 @@ CLAUSE_FULL = re.compile(r"(?<![\d.])(\d{2})\s?(\d{2})\s?(\d{2})(?![\d])"
                           r"(\d{1,2}\.\d{1,2}(?:\.[A-Za-z0-9]{1,3}){0,3})(?![\w]))?", re.I)
 CLAUSE_PARTIAL = re.compile(r"(?:§|\bclause\s+|\bpara(?:graph)?\s+|\barticle\s+)\s*(\d{1,2}\.\d{1,2}(?:\.[A-Za-z0-9]{1,3}){0,3})(?![\w])",
                              re.I)
+ANCHOR_KINDS = ("tag", "type", "attribute", "spec", "article", "clause", "section", "po", "order_line", "delivery", "task",
+                "model")
 _ROOM = re.compile(r"\b(?:room|rm|zone|area)\s*(?:no\.?|number)?\s*(\d{3})\b", re.I)
 
 
 @dataclass
 class Labels:
     found: dict[str, dict[str, str]] = field(default_factory=dict)  # kind -> {value: what was said / how}
+    suggested: set[tuple[str, str]] = field(default_factory=set)  # (kind, value) proposed by a model, not read from text
 
     def add(self, kind: str, value: str, said: str) -> None:
         if value:
@@ -68,8 +71,13 @@ class Labels:
     def rows(self) -> list[tuple[str, str]]:
         return sorted((k, v) for k, vals in self.found.items() for v in vals)
 
-    def summary(self) -> list[dict[str, str]]:
-        return [{"kind": k, "value": v, "said": s} for k, vals in sorted(self.found.items()) for v, s in vals.items()]
+    def summary(self) -> list[dict[str, Any]]:
+        return [{"kind": k, "value": v, "said": s, **({"suggested_by_model": True} if (k, v) in self.suggested else {})}
+                for k, vals in sorted(self.found.items()) for v, s in vals.items()]
+
+    def anchored(self) -> bool:
+        """Does the text name anything exactly (a code, clause, type or attribute)? Rooms and bare values don't count."""
+        return any(self.found.get(k) for k in ANCHOR_KINDS)
 
     def __bool__(self) -> bool:
         return any(self.found.values())
@@ -242,3 +250,47 @@ def store_labels(conn: sqlite3.Connection, project_id: str, chunk_id: str, lab: 
     conn.execute("DELETE FROM chunk_labels WHERE chunk_id = ?", (chunk_id,))
     conn.executemany("INSERT OR IGNORE INTO chunk_labels(chunk_id, project_id, kind, value) VALUES (?,?,?,?)",
                      [(chunk_id, project_id, k, v) for k, v in lab.rows()])
+
+
+SUGGEST_SYSTEM = """A person on a construction site asked a question. From the lists given, pick only the items the
+question clearly refers to. If it does not clearly refer to any item, return empty lists and nothing_fits = true.
+Never pick an item because it is likely or typical; only because the question points at it."""
+
+
+def suggest_labels(conn: sqlite3.Connection, llm: Any, project_id: str, text: str) -> Labels:
+    """Fallback when a question names nothing exactly: a small model picks tags, types, attributes and rooms from
+    the project's closed lists (strict JSON enums, so it can't invent one). Every pick is marked as suggested."""
+    from pydantic import create_model
+
+    from ..schemas import _Strict
+
+    els = rows(conn, "SELECT id, tag, type, aliases FROM elements WHERE project_id = ? ORDER BY tag", (project_id,))
+    zones = rows(conn, "SELECT id, code, name FROM zones WHERE project_id = ? ORDER BY code", (project_id,))
+    tag_of = {e["tag"]: e for e in els}
+    zone_of = {f"{z['name']} {z['code']}": z for z in zones}
+    lit = lambda vals: Literal[tuple(vals)]  # noqa: E731
+    Suggestion = create_model("LabelSuggestion", __base__=_Strict,
+                              tags=(list[lit(tag_of)], ...), types=(list[lit(TYPE_NAMES)], ...),
+                              attributes=(list[lit(attributes())], ...), rooms=(list[lit(zone_of)], ...),
+                              nothing_fits=(bool, ...))
+    listing = ("Equipment: " + "; ".join(f"{e['tag']} ({e['type'].replace('_', ' ')}"
+                                         + (f", also called {', '.join(e['aliases'])}" if e["aliases"] else "") + ")" for e in els)
+               + "\nAttributes: " + "; ".join(f"{a} ({s.get('label')})" for a, s in attributes().items())
+               + "\nRooms: " + "; ".join(zone_of))
+    res = llm.structured(Suggestion, system=SUGGEST_SYSTEM, user=f"{listing}\n\nQuestion: {text}", purpose="suggest_labels",
+                         model_role="labels")
+    lab = Labels()
+    if res.nothing_fits:
+        return lab
+    model = llm.models.get("labels", "model")
+    for t in res.tags:
+        lab.add("tag", tag_of[t]["id"], f"suggested by {model}")
+        lab.add("type", tag_of[t]["type"], f"{t} is a {tag_of[t]['type'].replace('_', ' ')} (suggested by {model})")
+    for t in res.types:
+        lab.add("type", t, f"suggested by {model}")
+    for a in res.attributes:
+        lab.add("attribute", a, f"suggested by {model}")
+    for r in res.rooms:
+        lab.add("zone", zone_of[r]["id"], f"suggested by {model}")
+    lab.suggested = {(k, v) for k, vals in lab.found.items() for v in vals}
+    return lab

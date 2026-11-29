@@ -8,6 +8,7 @@ Every public function returns the same envelope:
 from __future__ import annotations
 
 import hashlib
+import logging
 import mimetypes
 import re
 import threading
@@ -22,8 +23,10 @@ from .llm import LLMUnavailable, build_llm, current_node, current_run
 from .pipeline import Ctx, Pipeline
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
                       zone_at)
-from .schemas import WHY_SYSTEM, WhyAnswer
+from .schemas import WHY_SYSTEM
 from .seed import seed_all, seed_captures
+
+log = logging.getLogger("amber_site.services")
 
 MISMATCH_CODES = {"WRONG_ITEM_AT_LOCATION", "DECISION_CONFLICTS_SPEC", "OBSERVED_SPEC_CONFLICT", "CONTRADICTORY_DECISIONS",
                   "LOCATION_MISMATCH", "SHORT_DELIVERY", "OVER_DELIVERY", "UNMATCHED_DELIVERY_LINE"}
@@ -64,6 +67,23 @@ class App:
 
     def _ctx(self) -> Ctx:
         return Ctx(connect(self.settings.app_db), self.llm, self.settings)
+
+    # grounding check for model-written answers (LettuceDetect loads once per process, ~25 s on CPU)
+    detector: Any = None
+    detector_error: str | None = None
+
+    def grounding_checker(self):
+        from .rag.grounding.checker import GroundingChecker
+        from .rag.grounding.lettuce import LettuceUnavailable, get_detector
+        if self.settings.grounding != "lettucedetect":
+            return GroundingChecker(self.detector, None if self.detector else "turned off (AMBER_GROUNDING=off)")
+        if self.detector is None and self.detector_error is None:
+            try:
+                self.detector = get_detector(self.settings.lettuce_model)
+            except LettuceUnavailable as exc:
+                self.detector_error = str(exc)
+                log.warning("grounding check runs without LettuceDetect: %s", exc)
+        return GroundingChecker(self.detector, self.detector_error)
 
 
 _APP: App | None = None
@@ -372,8 +392,13 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
     drawn_zone = _zone_label(app, el["zone_id"])
     here_zone = _zone_label(app, pos["zone_id"])
     mover = next((d for d in decisions if d["id"] == pos["moved_by"]), None)
+    def _evidence(d: dict[str, Any]) -> list[dict[str, Any]]:
+        """Every recording span a decision quotes (what was said, incl. the value); its other citations (spec,
+        drawing, order) are added once for the element below."""
+        return [c for c in d["citations"] if c.get("source_type") == "span"] or d["citations"][:2]
+
     if mover:
-        sources += mover["citations"][:3]
+        sources += _evidence(mover)
         lines.append(f"{el['tag']} is in {here_zone}, not where {el['drawing_ref']} shows it ({drawn_zone}), because of decision "
                      f"{mover['id']}. {_decision_sentence(app, mover)}")
     else:
@@ -382,7 +407,7 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
     for d in decisions:
         if d is mover:
             continue
-        sources += d["citations"][:2]
+        sources += _evidence(d)
         conflict_text = ("conflicts with the spec and is waiting for a person" if d["verdict"] == "conflict"
                          else "contradicts another decision and is waiting for a person")
         state = {"conflicts": conflict_text,
@@ -401,11 +426,13 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
         lines.append("Waiting for approval: " + "; ".join(f"{a['id']} {a['title']}" for a in pending) + ".")
     explanation = " ".join(lines)
 
-    # optional model-written answer, restricted to the numbered sources
+    # optional model-written answer: may only cite the numbered sources, and is grounding-checked
     run_id, answer = None, None
     if app.llm.available and (decisions or observations):
         run_id = _start_query_run(app, pid, trigger)
-        answer = _model_answer(app, run_id, el, question, explanation, sources)
+        answer = grounded_answer(app, run_id, question or f"Why is {el['tag']} here and like this?", explanation,
+                                 _dedupe_sources(sources + [r["clause_citation"] for r in reqs] + [o["citation"] for o in orders]),
+                                 WHY_SYSTEM, "ask_why")
 
     if mover:
         conf, reason = mover["confidence"], mover["needs_human_reason"] if mover["needs_human"] else None
@@ -420,7 +447,9 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
               "resolved_by": how, "position": {"current": {"x": pos["x"], "y": pos["y"], "zone": here_zone},
                                               "drawn": {"x": el["x"], "y": el["y"], "zone": drawn_zone},
                                               "moved_by": pos["moved_by"]},
-              "explanation": explanation, "explanation_lines": lines, "answer": answer,
+              "explanation": explanation, "explanation_lines": lines,
+              "answer": answer["text"] if answer else None,
+              "answer_check": {k: answer[k] for k in ("status", "notes", "check")} if answer else None,
               "timeline": [{"id": d["id"], "at": d["observed_at"], "status": d["status"], "summary": d["summary"],
                             "confidence": d["confidence"]} for d in decisions],
               "requirements": [{"clause": r["locator"], "rule": f"{r['attribute']} {OP_SYMBOL.get(r['op'], r['op'])} {r['value']} {r['unit'] or ''}".strip(),
@@ -432,6 +461,19 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
     sources += [r["clause_citation"] for r in reqs] + [o["citation"] for o in orders]
     return envelope(app, result, confidence=conf, needs_human=needs, reason=reason, sources=sources, t0=t0,
                     run_ids=[run_id] if run_id else None)
+
+
+def _dedupe_sources(sources: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Same order and identity rule as the envelope, so [n] in an answer is source n of the response."""
+    seen, out = set(), []
+    for s in sources:
+        if not s:
+            continue
+        k = (s.get("source_type"), s.get("ref_id"), s.get("quote"))
+        if k not in seen:
+            seen.add(k)
+            out.append(s)
+    return out
 
 
 def _zone_why(app: App, pid: str, z: dict[str, Any] | None, how: str, t0: float) -> dict[str, Any]:
@@ -457,28 +499,36 @@ def _start_query_run(app: App, pid: str, trigger: str, purpose: str = "ask_why")
     return run_id
 
 
-def _model_answer(app: App, run_id: str, el: dict[str, Any], question: str | None, explanation: str,
-                  sources: list[dict[str, Any]]) -> str | None:
-    numbered = "\n".join(f"[{i}] ({s.get('source_type')} {s.get('locator', '')}) {s.get('quote', '')}"
-                         for i, s in enumerate(sources, start=1))
-    q = question or f"Why is {el['tag']} here and like this?"
-    user = (f"Question: {q}\n\n"
-            f"Facts compiled by the system:\n{explanation}\n\nSources:\n{numbered}")
-    tok_r, tok_n = current_run.set(run_id), current_node.set("ask_why")
+def _source_text(s: dict[str, Any]) -> str:
+    """What a numbered source says, as the grounding check sees it: its citation key and its words."""
+    return f"{s.get('locator') or ''}: {s.get('quote') or ''}".strip(": ")
+
+
+def grounded_answer(app: App, run_id: str | None, question: str, facts: str, sources: list[dict[str, Any]],
+                    system: str, purpose: str) -> dict[str, Any]:
+    """A model-written answer that may only cite the numbered sources, then checked: citations valid, every
+    number and site code present in what it cites, and no LettuceDetect hallucination span. Returns
+    {text, status: verified | flagged | unverified | unavailable, notes, check}. Unverified → text is None and
+    the caller shows its deterministic, code-built explanation instead."""
+    from .rag.grounding.policy import decide, finalize
+    from .rag.grounding.types import Source
+    from .schemas import WhyAnswer
+    numbered = "\n".join(f"[{i}] ({s.get('source_type')}) {_source_text(s)}" for i, s in enumerate(sources, start=1))
+    user = f"Question: {question}\n\nFacts compiled by the system:\n{facts}\n\nSources:\n{numbered}"
+    tok_r, tok_n = current_run.set(run_id), current_node.set(purpose)
     try:
-        a = app.llm.structured(WhyAnswer, system=WHY_SYSTEM, user=user, purpose="ask_why", model_role="answer")
-    except LLMUnavailable:
-        return None
+        a = app.llm.structured(WhyAnswer, system=system, user=user, purpose=purpose, model_role="answer")
+    except LLMUnavailable as exc:
+        return {"text": None, "status": "unavailable", "notes": [str(exc)], "check": None}
     finally:
         current_run.reset(tok_r)
         current_node.reset(tok_n)
-    # every sentence must cite, and only existing sources: otherwise fall back to the deterministic text
-    sentences = [s for s in re.split(r"(?<=[.!?])\s+", a.answer.strip()) if s]
-    cited_ok = all(re.search(r"\[\d+\]", s) for s in sentences)
-    nums = {int(n) for n in re.findall(r"\[(\d+)\]", a.answer)}
-    if a.insufficient or not cited_ok or not nums or max(nums) > len(sources) or min(nums) < 1:
-        return None
-    return a.answer
+    if a.insufficient or not a.answer.strip():
+        return {"text": None, "status": "unverified", "notes": ["the model said the sources don't answer this"], "check": None}
+    srcs = [Source(str(i), _source_text(s), 1.0) for i, s in enumerate(sources, start=1)]
+    ver = app.grounding_checker().check(question, a.answer, srcs)
+    out = finalize(a.answer, ver, decide(ver))
+    return {"text": out.text, "status": out.status, "notes": out.notes, "check": ver.summary()}
 
 
 def check_spot(project_id: str | None = None, x: float | None = None, y: float | None = None, zone: str | None = None,
@@ -682,11 +732,13 @@ def _rag_search(app: App, pid: str, q: str, k: int, trigger: str, kinds: tuple[s
     from .rag.search import PROSE_KINDS, SearchConfig, search as rag_search
     cfg = SearchConfig(k=k, kinds=kinds or PROSE_KINDS, min_dense=app.settings.rag_min_dense,
                        min_dense_with_keywords=app.settings.rag_min_dense_with_keywords, use_dense=app.llm.available)
+    from .rag.labels import suggest_labels
     run_id = _start_query_run(app, pid, trigger, "search") if app.llm.available else None
     conn = connect(app.settings.app_db)
     tok_r, tok_n = current_run.set(run_id), current_node.set("search")
+    suggest = (lambda text: suggest_labels(conn, app.llm, pid, text)) if app.llm.available else None
     try:
-        return rag_search(conn, app.llm, pid, q, cfg), run_id
+        return rag_search(conn, app.llm, pid, q, cfg, suggest=suggest), run_id
     finally:
         current_run.reset(tok_r)
         current_node.reset(tok_n)
@@ -701,7 +753,15 @@ def _search_sources(sr) -> list[dict[str, Any]]:
 
 
 def _search_confidence(sr) -> tuple[float, str | None]:
-    """How much the result can be trusted, from how it was found (not from a model's opinion)."""
+    """How much the result can be trusted, from how it was found (not from a model's opinion). Labels a model
+    suggested (the question named nothing exactly) cap it at 0.5: the person should confirm what was meant."""
+    conf, reason = _search_confidence_raw(sr)
+    if sr.labels.suggested and conf > 0.5:
+        return 0.5, "low_confidence"
+    return conf, reason
+
+
+def _search_confidence_raw(sr) -> tuple[float, str | None]:
     has_records = any(sr.records[k] for k in ("elements", "order_lines", "deliveries", "schedule_tasks", "rules"))
     if sr.abstained:
         return (0.9, None) if has_records else (0.0, "not_found")
@@ -725,6 +785,44 @@ def search(project_id: str | None, q: str, limit: int = 5, trigger: str = "api")
     conf, reason = _search_confidence(sr)
     return envelope(app, sr.as_dict(), confidence=conf, needs_human=reason is not None, reason=reason,
                     sources=_search_sources(sr), t0=t0, run_ids=[run_id] if run_id else None)
+
+
+def lookup_spec(project_id: str | None = None, question: str | None = None, clause: str | None = None,
+                element: str | None = None, answer: bool = False, limit: int = 5, trigger: str = "api") -> dict[str, Any]:
+    """What does the spec say? Give a question, a clause number ('26 24 13 §2.3.C'), an element tag, or any mix.
+    Returns the matching clauses (each with why it was found, its file and lines, and its checked rules), the rules
+    that apply to the element or type asked about, and, if `answer`, a short answer checked against those clauses."""
+    from .schemas import SPEC_SYSTEM
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    q = " ".join(x.strip() for x in (clause, element, question) if x and x.strip())
+    if not q:
+        raise ServiceError("give a question, a clause number or an element")
+    sr, run_id = _rag_search(app, pid, q, limit, trigger, kinds=("spec",))
+    clauses = []
+    for h in sr.hits:
+        c = one(app.conn, "SELECT * FROM spec_clauses WHERE id = ?", (h.ref_id,))
+        reqs = rows(app.conn, "SELECT attribute, op, value, unit, status, quote, problems FROM requirements WHERE clause_id = ?",
+                    (h.ref_id,))
+        clauses.append({"clause": f"Spec {c['locator']}", "title": c["title"], "text": c["text"], "lead_in": c["lead_in"],
+                        "rule_status": c["rule_status"], "rules": reqs, "reasons": h.reasons, "score": round(h.score, 4),
+                        "citation": h.citation})
+    conf, reason = _search_confidence(sr)
+    sources = _dedupe_sources([r["citation"] for r in sr.records["rules"]] + [c["citation"] for c in clauses]
+                              + [e["citation"] for e in sr.records["elements"]])
+    result: dict[str, Any] = {"query": q, "clauses": clauses, "rules": sr.records["rules"], "elements": sr.records["elements"],
+                              "labels": sr.labels.summary(), "channels": sr.channels, "abstained": sr.abstained,
+                              "reason": sr.reason, "answer": None, "answer_check": None}
+    if answer and clauses and app.llm.available:
+        run_id = run_id or _start_query_run(app, pid, trigger, "lookup_spec")
+        facts = "\n".join(f"{r['clause']}: {r['rule']} (applies because {', '.join(r['applies_because'])})"
+                           for r in sr.records["rules"]) or "No checked rule applies directly."
+        a = grounded_answer(app, run_id, question or q, facts, sources, SPEC_SYSTEM, "lookup_spec")
+        result["answer"], result["answer_check"] = a["text"], {k: a[k] for k in ("status", "notes", "check")}
+        if a["status"] != "verified" and conf > 0.6:
+            conf, reason = 0.6, reason or "low_confidence"
+    return envelope(app, result, confidence=conf, needs_human=reason is not None, reason=reason, sources=sources, t0=t0,
+                    run_ids=[run_id] if run_id else None)
 
 
 def _project_dir(app: App, pid: str) -> Path:

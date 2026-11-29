@@ -83,6 +83,7 @@ class ScriptedLLM(LLM):
         self.answer = answer
         self.calls: list[str] = []
         self.embed_enabled = True
+        self.suggestion: dict | None = None
         self.embedded: list[str] = []
 
     @property
@@ -108,7 +109,11 @@ class ScriptedLLM(LLM):
         if schema.__name__ == "WhyAnswer":
             if self.answer is None:
                 raise LLMUnavailable("no scripted answer")
-            return schema.model_validate(self.answer)
+            return schema.model_validate(self.answer(user) if callable(self.answer) else self.answer)
+        if schema.__name__ == "LabelSuggestion":
+            if self.suggestion is None:
+                raise LLMUnavailable("no scripted suggestion")
+            return schema.model_validate(self.suggestion)
         raise LLMUnavailable(f"no script for {schema.__name__}")
 
     def embed(self, texts, *, purpose="embed"):

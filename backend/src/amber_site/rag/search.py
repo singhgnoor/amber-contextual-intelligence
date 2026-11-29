@@ -6,7 +6,9 @@
                 1. labels   exact label overlap, weighted (clause number > tag > attribute > type ...)
                 2. BM25     FTS5 over the chunk text, query words and attribute synonyms as quoted phrases
                 3. dense    FAISS cosine over embeddings (OpenAI), when available
-              fused by reciprocal rank, then
+              scored as  label evidence ls/(ls+4)  +  0.5 × reciprocal-rank fusion of the BM25 and dense ranks,
+              so a clause with exact label evidence (attribute + type + the rule itself) can't be outranked by one
+              that only reads similar; keywords and meaning decide among equals and rescue label-less questions. Then
                 - an exact clause number always ranks first
                 - a clause about another element type, or a transcript about another tag, is pushed down
                 - a hit with no label match, no keyword match and a weak embedding match is dropped
@@ -23,6 +25,7 @@ import logging
 import re
 import sqlite3
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -39,7 +42,9 @@ log = logging.getLogger(__name__)
 
 PROSE_KINDS = ("spec", "transcript")
 RRF_K = 10
-CHANNEL_WEIGHTS = {"labels": 1.0, "bm25": 1.0, "dense": 1.0}
+CHANNEL_WEIGHTS = {"bm25": 1.0, "dense": 1.0}  # text channels, fused by reciprocal rank
+TEXT_WEIGHT = 0.5  # the fused text score adds at most this much
+LABEL_HALF = 4.0  # label evidence ls contributes ls / (ls + LABEL_HALF): 4 -> 0.5, 9 -> 0.69, 2 -> 0.33
 # query label kind -> {chunk label kind: weight}
 LABEL_WEIGHTS: dict[str, dict[str, float]] = {
     "spec": {"spec": 10.0, "xref": 2.0},
@@ -59,6 +64,7 @@ LABEL_WEIGHTS: dict[str, dict[str, float]] = {
 }
 RULE_BONUS = 4.0  # the clause that holds a rule applying to what was asked
 CONFLICT_FACTOR = 0.35
+SUGGESTED_FACTOR = 0.5  # labels a model suggested count half as much as labels read from the text
 STRONG_LABEL_SCORE = 3.0  # a hit with at least this much label evidence is kept regardless of the embedding
 STOPWORDS = {"a", "an", "the", "of", "for", "to", "in", "on", "at", "is", "are", "was", "be", "it", "this", "that", "what",
              "which", "who", "why", "how", "does", "do", "did", "need", "needs", "should", "shall", "must", "with", "and",
@@ -209,7 +215,8 @@ def rules_for_labels(conn: sqlite3.Connection, project_id: str, lab: Labels) -> 
         if not why:
             why = [f"rule on {r['attribute']}"]
         cite = r["clause_citation"] if isinstance(r["clause_citation"], dict) else loads(r["clause_citation"])
-        out.append({"requirement_id": r["id"], "clause_id": r["clause_id"], "clause": f"Spec {r['locator']}",
+        out.append({"suggested_by_model": bool(lab.suggested), "requirement_id": r["id"], "clause_id": r["clause_id"],
+                    "clause": f"Spec {r['locator']}",
                     "rule": _requirement_rule(r), "attribute": r["attribute"], "op": r["op"],
                     "value": loads(r["value"]) if isinstance(r["value"], str) else r["value"], "unit": r["unit"],
                     "scope": r["scope"], "quote": r["quote"], "applies_because": why, "citation": cite})
@@ -266,7 +273,7 @@ def _label_channel(conn: sqlite3.Connection, project_id: str, lab: Labels, kinds
     for qkind, vals in lab.found.items():
         for ckind, w in LABEL_WEIGHTS.get(qkind, {}).items():
             for v in vals:
-                wanted.setdefault((ckind, v), []).append((qkind, w))
+                wanted.setdefault((ckind, v), []).append((qkind, w * (SUGGESTED_FACTOR if (qkind, v) in lab.suggested else 1.0)))
     scores: dict[str, float] = {}
     reasons: dict[str, list[str]] = {}
     if wanted:
@@ -279,7 +286,8 @@ def _label_channel(conn: sqlite3.Connection, project_id: str, lab: Labels, kinds
                             f"WHERE l.project_id = ? AND c.kind IN ({marks}) AND ({cond})", params):
             for qkind, w in wanted[(r["kind"], r["value"])]:
                 scores[r["chunk_id"]] = scores.get(r["chunk_id"], 0.0) + w
-                reasons.setdefault(r["chunk_id"], []).append(_reason(qkind, r["kind"], r["value"], lab.said(qkind, r["value"])))
+                why = _reason(qkind, r["kind"], r["value"], lab.said(qkind, r["value"]))
+                reasons.setdefault(r["chunk_id"], []).append(("suggested: " if (qkind, r["value"]) in lab.suggested else "") + why)
     for c in rows(conn, "SELECT id, ref_id FROM chunks WHERE project_id = ? AND kind = 'spec'", (project_id,)):
         if c["ref_id"] in rule_clauses:
             scores[c["id"]] = scores.get(c["id"], 0.0) + RULE_BONUS
@@ -367,20 +375,40 @@ def _bm25_channel(conn: sqlite3.Connection, project_id: str, query: str, lab: La
 
 # ------------------------------------------------------------------ search
 
-def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg: SearchConfig | None = None) -> SearchResult:
+def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg: SearchConfig | None = None,
+           suggest: Callable[[str], Labels] | None = None) -> SearchResult:
+    """`suggest` (optional) is asked for labels only when the query names nothing exactly; what it returns is
+    marked as suggested, weighs half, and the caller must treat the result as unconfirmed."""
     cfg = cfg or SearchConfig()
     lat: dict[str, float] = {}
+    channels: dict[str, str] = {}
     t = time.perf_counter()
     lab = extract_labels(conn, project_id, query, query=True)
+    lat["labels"] = (time.perf_counter() - t) * 1000
+    if suggest is not None and not lab.anchored():
+        t = time.perf_counter()
+        try:
+            sug = suggest(query)
+        except LLMUnavailable as exc:
+            channels["suggest"] = f"unavailable: {exc}"
+        else:
+            for k, vals in sug.found.items():
+                for v, said in vals.items():
+                    if v not in lab.get(k):
+                        lab.add(k, v, said)
+                        lab.suggested.add((k, v))
+            channels["suggest"] = f"used {len(sug.rows())} suggested label(s)" if sug else "nothing fits"
+        lat["suggest"] = (time.perf_counter() - t) * 1000
+    t = time.perf_counter()
     records = sql_records(conn, project_id, lab)
-    lat["labels_sql"] = (time.perf_counter() - t) * 1000
-    rule_clauses = {r["clause_id"]: r["rule"] for r in records["rules"]}
-    channels: dict[str, str] = {}
+    lat["sql"] = (time.perf_counter() - t) * 1000
+    # the "holds the rule" boost only when the question asks about that rule's attribute
+    rule_clauses = {r["clause_id"]: r["rule"] for r in records["rules"] if r["attribute"] in lab.get("attribute")}
 
     t = time.perf_counter()
     lab_hits = _label_channel(conn, project_id, lab, cfg.kinds, rule_clauses) if cfg.use_labels else {}
     channels["labels"] = "on" if cfg.use_labels else "off"
-    lat["labels"] = (time.perf_counter() - t) * 1000
+    lat["label_channel"] = (time.perf_counter() - t) * 1000
 
     t = time.perf_counter()
     bm25 = _bm25_channel(conn, project_id, query, lab, cfg.kinds) if cfg.use_bm25 else []
@@ -401,12 +429,12 @@ def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg:
     else:
         channels["dense"] = "off"
 
-    # reciprocal rank fusion
-    label_rank = [cid for cid, _ in sorted(lab_hits.items(), key=lambda kv: (-kv[1][0], kv[0]))]
-    fused: dict[str, float] = {}
-    for name, ranked in (("labels", label_rank), ("bm25", bm25), ("dense", [d[0] for d in dense])):
+    # candidates from any channel; text channels fused by reciprocal rank
+    text_rrf: dict[str, float] = {}
+    for name, ranked in (("bm25", bm25), ("dense", [d[0] for d in dense])):
         for r, cid in enumerate(ranked, start=1):
-            fused[cid] = fused.get(cid, 0.0) + CHANNEL_WEIGHTS[name] / (RRF_K + r)
+            text_rrf[cid] = text_rrf.get(cid, 0.0) + CHANNEL_WEIGHTS[name] / (RRF_K + r)
+    fused = {cid: 0.0 for cid in [*lab_hits, *text_rrf]}
     if not fused:
         return SearchResult(query, lab, [], records, channels, True,
                             "no clause or transcript matches the labels, keywords or meaning of the question", lat)
@@ -414,25 +442,27 @@ def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg:
     dense_on = channels.get("dense", "").startswith("on")
     bm25_rank = {cid: r for r, cid in enumerate(bm25, start=1)}
     q_tags, q_types, q_specs = lab.get("tag"), lab.get("type"), lab.get("spec")
-    max_fused = sum(CHANNEL_WEIGHTS.values()) / (RRF_K + 1)
+    max_rrf = sum(CHANNEL_WEIGHTS.values()) / (RRF_K + 1)
     meta = {c["id"]: c for c in rows(conn, f"SELECT id, kind, ref_id, locator, text FROM chunks WHERE id IN "
                                            f"({','.join('?' * len(fused))})", list(fused))}
     words = query_words(query)
     need = min(2, len(words))  # a keyword match counts only if it covers two query words (or the only one)
     hits: list[Hit] = []
     dropped = 0
-    for cid, score in fused.items():
+    for cid in fused:
         c = meta.get(cid)
         if c is None:
             continue
         ls, reasons, ident = lab_hits.get(cid, (0.0, [], {}))
         d = dense_of.get(cid)
-        in_bm25 = cid in bm25_rank and need > 0 and coverage(words, c["text"]) >= need
+        cov = coverage(words, c["text"]) if cid in bm25_rank else 0
+        in_bm25 = need > 0 and cov >= need
+        full_cover = len(words) >= 2 and cov == len(set(map(_stem, words)))  # every content word of the question is there
         if q_specs and ls == 0:  # a clause was asked for by number: unrelated keyword hits are noise
             dropped += 1
             continue
         if dense_on:
-            keep = (ls >= STRONG_LABEL_SCORE or (d is not None and d >= cfg.min_dense)
+            keep = (ls >= STRONG_LABEL_SCORE or full_cover or (d is not None and d >= cfg.min_dense)
                     or ((in_bm25 or ls > 0) and d is not None and d >= cfg.min_dense_with_keywords)
                     or (in_bm25 and ls > 0))
         else:  # no embeddings (offline): labels, or keywords that also match a label; keyword-only is kept but marked
@@ -454,7 +484,7 @@ def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg:
         elif c["kind"] == "transcript" and q_tags and ident.get("tag") and not (ident["tag"] & q_tags):
             factor = CONFLICT_FACTOR
             reasons.append("pushed down: about " + ", ".join(sorted(t.split(":")[-1] for t in ident["tag"])))
-        final = score / max_fused * factor
+        final = (ls / (ls + LABEL_HALF) + TEXT_WEIGHT * text_rrf.get(cid, 0.0) / max_rrf) * factor
         if c["kind"] == "spec" and c["ref_id"] in q_specs:
             final += 1.0  # the clause asked for by number always comes first
         hits.append(Hit(cid, c["kind"], c["ref_id"], c["locator"], c["text"], final, ls, bm25_rank.get(cid), d, reasons))
