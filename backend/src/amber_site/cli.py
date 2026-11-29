@@ -1,4 +1,4 @@
-"""Command line: `amber-site serve | mcp | seed | report | ask | spot | flags`."""
+"""Command line: `amber-site serve | mcp | seed | report | ask | spot | flags | extract-rules`."""
 
 from __future__ import annotations
 
@@ -33,6 +33,10 @@ def main(argv: list[str] | None = None) -> None:
     sp.add_argument("--project")
     f = sub.add_parser("flags", help="Open flags")
     f.add_argument("--project")
+    er = sub.add_parser("extract-rules", help="LLM-extract each spec clause's measurable rule; code checks every rule")
+    er.add_argument("--project")
+    er.add_argument("--force", action="store_true", help="Re-extract clauses whose text did not change")
+    er.add_argument("--dry-run", action="store_true", help="Report only; don't write spec_rules.json")
     args = p.parse_args(argv)
 
     if args.cmd == "serve":
@@ -75,6 +79,12 @@ def main(argv: list[str] | None = None) -> None:
                             zone=None if z.upper().startswith("QR") else z))
     elif args.cmd == "flags":
         _print(S.list_open_flags(args.project))
+    elif args.cmd == "extract-rules":
+        res = S.extract_rules(args.project, force=args.force, dry_run=args.dry_run)
+        _print(res["result"])
+        print(f"cost ${res['cost_usd']:.4f} with {', '.join(res['models']) or 'no model'}", file=sys.stderr)
+        if res["needs_human"]:
+            print("Some clauses need a person: see 'rejected' / 'unclear' above (also flagged as SPEC_RULE_*).", file=sys.stderr)
 
 
 if __name__ == "__main__":

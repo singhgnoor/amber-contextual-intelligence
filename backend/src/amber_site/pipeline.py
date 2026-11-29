@@ -655,7 +655,8 @@ def persist(state: State, ctx: Ctx):
                      c["target_zone"]["id"] if c.get("target_zone") else None, c.get("reason"), c.get("decided_by_role"),
                      cap["captured_at"], c["status"], o["verdict"], c["summary"], subj.get("zone_id"), subj.get("x"),
                      subj.get("y"), subj.get("source"), sc["confidence"],
-                     dumps({**sc["breakdown"], "cleared_fields": c["cleared"], "notes": o["notes"]}),
+                     dumps({**sc["breakdown"], "cleared_fields": c["cleared"], "notes": o["notes"],
+                            "comparisons": o.get("comparisons", [])}),
                      int(sc["needs_human"]), sc["reason"], dumps(cites), run_id, now_iso(), key))
                 made["decisions"].append(did)
                 subject_type, subject_id = "decision", did
@@ -685,7 +686,7 @@ def persist(state: State, ctx: Ctx):
                     "citations, run_id, created_at, dedupe_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (oid, pid, cap["id"], c["kind"], el["id"] if el else None, dumps(claims), summary, subj.get("zone_id"),
                      subj.get("x"), subj.get("y"), subj.get("source"), sc["confidence"],
-                     dumps({**sc["breakdown"], "verdict": o["verdict"], "notes": o["notes"]}), int(sc["needs_human"]),
+                     dumps({**sc["breakdown"], "verdict": o["verdict"], "notes": o["notes"], "comparisons": o.get("comparisons", [])}), int(sc["needs_human"]),
                      sc["reason"], dumps(cites), run_id, now_iso(), key))
                 made["observations"].append(oid)
                 subject_type, subject_id = "observation", oid

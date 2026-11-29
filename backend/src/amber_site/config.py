@@ -39,6 +39,7 @@ class Settings:
     model_vision: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_VISION", "gpt-4.1-mini"))
     model_answer: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_ANSWER", "gpt-4.1-mini"))
     model_transcribe: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_TRANSCRIBE", "whisper-1"))
+    model_rules: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_RULES", os.environ.get("AMBER_MODEL_EXTRACT", "gpt-4.1-mini")))
     model_embed: str = field(default_factory=lambda: os.environ.get("AMBER_MODEL_EMBED", "text-embedding-3-small"))
     default_project: str = field(default_factory=lambda: os.environ.get("AMBER_PROJECT", "alpha-l3"))
     # search: a hit found only by meaning must be at least this similar (cosine); with a keyword match, the lower bar.

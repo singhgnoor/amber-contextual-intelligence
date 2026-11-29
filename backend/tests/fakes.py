@@ -75,7 +75,7 @@ def seed_extraction(prompt: str) -> dict[str, Any]:
 class ScriptedLLM(LLM):
     def __init__(self, sink=None, photo_readings: dict[str, tuple[str, str]] | None = None, photo_extractions=None,
                  tamper=None, answer=None):
-        super().__init__(mode="fake", models={k: "fake-model" for k in ("extract", "vision", "answer", "transcribe", "embed")},
+        super().__init__(mode="fake", models={k: "fake-model" for k in ("extract", "vision", "answer", "transcribe", "embed", "rules")},
                          replay_dir=Path("/nonexistent"), sink=sink)
         self.photo_readings = photo_readings or {}
         self.photo_extractions = photo_extractions or {}

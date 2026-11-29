@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .vocab import attribute_names
+from .vocab import TYPE_NAMES, attribute_names, attributes
 
 AttributeName = Literal[tuple(attribute_names())]  # type: ignore[valid-type]
 
@@ -148,3 +148,57 @@ WHY_SYSTEM = """You explain to someone standing on a construction site why a pie
 Use only the numbered sources. Every sentence must cite at least one source number in brackets. If the sources
 do not explain it, say so and set insufficient=true. Mention open conflicts or pending approvals plainly.
 Never invent names, dates, values or reasons. Roles only, no personal names."""
+
+
+# ------------------------------------------------------------------ spec rules
+
+def rule_attributes() -> list[str]:
+    """Attributes a spec rule can be about: numeric and with a unit (not order quantities)."""
+    return [a for a, s in attributes().items() if s.get("kind") == "number" and s.get("unit")]
+
+
+RuleAttribute = Literal[tuple(rule_attributes())]  # type: ignore[valid-type]
+ElementType = Literal[tuple(TYPE_NAMES)]  # type: ignore[valid-type]
+
+
+class ExtractedRule(_Strict):
+    applies_types: list[ElementType] = Field(description="Equipment types the requirement is about, from the allowed list. "
+                                                         "Use the clause words and the section title; never guess.")
+    applies_tags: list[str] = Field(description="Equipment tags (e.g. 'SB-2') only if the clause names them. Usually empty.")
+    attribute: RuleAttribute = Field(description="Which measurable attribute, from the allowed list.")
+    op: Literal["gte", "lte", "eq"] = Field(description="gte for 'not less than / at least / minimum', lte for "
+                                                         "'not more than / not exceed / maximum', eq for an exact value.")
+    value: float = Field(description="The number exactly as written in the clause.")
+    unit: str = Field(description="The unit exactly as written next to the number (e.g. 'kA', 'm', 'kVA').")
+    quote: str = Field(description="Words copied verbatim from the clause that contain the comparison and the value, "
+                                   "e.g. 'not less than 50 kA'. 3-15 words.")
+
+
+class ClauseRules(_Strict):
+    rules: list[ExtractedRule] = Field(description="One entry per measurable requirement. Empty if there is none.")
+    unclear: str | None = Field(description="If the clause has a measurable requirement that does not fit the allowed "
+                                            "attributes or types, or is ambiguous, say so here in one sentence. Else null.")
+
+
+RULES_SYSTEM = """You read one clause of a construction specification and extract its measurable requirements.
+
+Rules:
+- Only what this clause itself requires. Never use outside knowledge or typical values.
+- attribute must come from the allowed list; if the requirement is about something not in the list
+  (temperature, colour, warranty, material, ...), do not force it: return no rule for it and explain in `unclear`.
+- value and unit exactly as written; quote copied word for word from the clause text (not from the context lines).
+- applies_types: the equipment the requirement is about, from the allowed types, based on the clause and section title.
+- A clause with no number to comply with (submittals, procedures, materials) has no rules: return an empty list
+  and unclear = null.
+"""
+
+
+def rules_prompt(section: str, section_title: str, article: str, article_title: str, lead_in: list[str],
+                 clause_locator: str, clause_text: str) -> str:
+    attrs = "\n".join(f"- {a}: {attributes()[a].get('label')} ({attributes()[a].get('unit')})" for a in rule_attributes())
+    types = ", ".join(TYPE_NAMES)
+    ctx = f"Section {section} {section_title}; article {article} {article_title}."
+    if lead_in:
+        ctx += " Parent clause text: " + " / ".join(lead_in)
+    return (f"Allowed attributes:\n{attrs}\n\nAllowed equipment types: {types}\n\nContext (not quotable): {ctx}\n\n"
+            f"Clause {clause_locator}:\n{clause_text}")

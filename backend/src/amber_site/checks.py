@@ -30,6 +30,9 @@ class Outcome:
     approval_required: bool = False
     reasons: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    # every value-vs-rule comparison code made, in the shape the model's extraction and the spec rule meet:
+    # {element, attribute, from, to, unit, rule: {op, value, unit, source}, result: CONFLICT | OK}
+    comparisons: list[dict[str, Any]] = field(default_factory=list)
 
     def flag(self, code: str, severity: str, message: str, citations: list[dict], suggested: str | None = None,
              element_id: str | None = None) -> None:
@@ -84,13 +87,18 @@ def meets(op: str, actual: float | str, required: Any) -> bool:
 
 
 def req_text(r: dict[str, Any]) -> str:
-    return f"{r['attribute']} {OP_TEXT.get(r['op'], r['op'])} {r['value']}{(' ' + r['unit']) if r['unit'] else ''}"
+    return f"{r['attribute']} {OP_TEXT.get(r['op'], r['op'])} {_fmt(r['value'])}{(' ' + r['unit']) if r['unit'] else ''}"
+
+
+def _fmt(v: Any) -> str:
+    return f"{v:g}" if isinstance(v, (int, float)) else str(v)
 
 
 def check_against_requirements(conn: sqlite3.Connection, element: dict[str, Any], attribute: str, value: float,
                                unit: str | None, out: Outcome, evidence: list[dict], *, conflict_code: str,
-                               subject: str, scope: str | None = "product") -> str:
-    """Compare a value to every applicable requirement. Returns conflict | compliant | needs_info."""
+                               subject: str, scope: str | None = "product", from_value: str | None = None) -> str:
+    """Compare a value to every applicable requirement. Returns conflict | compliant | needs_info.
+    The comparison is plain Python (`meets`), recorded in out.comparisons so it can be shown and explained."""
     reqs = requirements_for(conn, element, attribute, scope=scope)
     if not reqs:
         return "needs_info"
@@ -102,7 +110,16 @@ def check_against_requirements(conn: sqlite3.Connection, element: dict[str, Any]
             verdict = "needs_info" if verdict != "conflict" else verdict
             continue
         out.link("requirement", r["id"], "checked_against")
-        if not meets(r["op"], v, r["value"]):
+        ok = meets(r["op"], v, r["value"])
+        sym = OP_TEXT.get(r["op"], r["op"])
+        out.comparisons.append({
+            "element": element["tag"], "attribute": attribute, "from": from_value, "to": round(v, 6), "unit": r["unit"],
+            "rule": {"op": r["op"], "value": r["value"], "unit": r["unit"], "source": spec_label(r["locator"]),
+                     "requirement_id": r["id"], "quote": r.get("quote")},
+            "result": "OK" if ok else "CONFLICT",
+            "explanation": f"{_fmt(v)} {r['unit'] or ''} {sym} {_fmt(r['value'])} {r['unit'] or ''}? "
+                           f"{'yes' if ok else 'no'} → {'OK' if ok else 'CONFLICT'}".replace("  ", " ")})
+        if not ok:
             verdict = "conflict"
             out.flag(conflict_code, "critical",
                      f"{subject}: {attributes()[attribute]['label']} {v:g} {r['unit'] or ''} breaks {spec_label(r['locator'])}, which "
@@ -178,7 +195,7 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
         else:
             out.verdict = check_against_requirements(conn, el, attr, val["value"], val["unit"], out, ev,
                                                      conflict_code="DECISION_CONFLICTS_SPEC", subject=f"Decision on {el['tag']}",
-                                                     scope=None)
+                                                     scope=None, from_value=cand.get("from_value"))
             if out.verdict == "needs_info":
                 unverified = [r for st in ("rejected", "stale") for r in requirements_for(conn, el, attr, scope=None, status=st)]
                 where = "; ".join(sorted({spec_label(r["locator"]) for r in unverified}))
@@ -194,6 +211,7 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
                 clause = next((c for c in out.citations if c.get("source_type") == "spec"), None)
                 out.action("deviation_request", f"Deviation request: {el['tag']} {attr} → {val['value']:g} {val['unit'] or ''}",
                            {"element": el["tag"], "attribute": attr, "to": val, "clause": clause and clause.get("locator"),
+                            "comparison": [c for c in out.comparisons if c["result"] == "CONFLICT"],
                             "to_role": "ENGINEER_OF_RECORD",
                             "body": f"Site decided to change {el['tag']} {attributes()[attr]['label']} to {val['value']:g} "
                                     f"{val['unit'] or ''}. This conflicts with {clause and clause.get('locator')}. Approve or reject."},

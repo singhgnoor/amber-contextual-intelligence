@@ -169,3 +169,54 @@ def save_rules(project_dir: Path, rf: RulesFile) -> Path:
             "clauses": [asdict(c) for c in sorted(rf.clauses, key=lambda c: c.locator)]}
     p.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return p
+
+
+# ------------------------------------------------------------------ extraction (LLM) → spec_rules.json
+
+def extract_project_rules(conn: Any, llm: Any, project_id: str, project_dir: Path,
+                          force: bool = False) -> tuple[RulesFile, dict[str, Any]]:
+    """Ask the model for the measurable rules of every clause, check each rule by code, and return the new
+    rules file (not yet written). Clauses whose text is unchanged since the last LLM extraction are reused
+    unless `force`. Clauses with no number at all are 'none' without a model call. Any model failure aborts
+    the whole run, so the file on disk is never half-updated."""
+    from ..db import now_iso, rows
+    from ..schemas import RULES_SYSTEM, ClauseRules as ClauseRulesSchema, rules_prompt
+
+    existing = load_rules(project_dir)
+    reuse = existing.by_locator() if existing and existing.extracted_by.get("method") == "llm" and not force else {}
+    types = {r["type"] for r in rows(conn, "SELECT DISTINCT type FROM elements WHERE project_id = ?", (project_id,))}
+    tags = {r["tag"] for r in rows(conn, "SELECT tag FROM elements WHERE project_id = ?", (project_id,))}
+    report: dict[str, Any] = {"model_calls": 0, "reused": 0, "no_number": 0, "rules": 0, "unclear": [], "rejected": []}
+    out: list[ClauseRules] = []
+    for c in rows(conn, "SELECT * FROM spec_clauses WHERE project_id = ? ORDER BY doc, start_line", (project_id,)):
+        sha = clause_sha(c["text"])
+        prev = reuse.get(c["locator"])
+        if prev is not None and prev.clause_sha == sha:
+            out.append(prev)
+            report["reused"] += 1
+            continue
+        if not re.search(r"\d", c["text"]):
+            out.append(ClauseRules(c["locator"], sha, "none", [], "no number in the clause"))
+            report["no_number"] += 1
+            continue
+        res = llm.structured(ClauseRulesSchema, system=RULES_SYSTEM, purpose="extract_rules", model_role="rules",
+                             user=rules_prompt(c["section"], c["section_title"] or "", c["article"], c["article_title"] or "",
+                                               c["lead_in"] or [], c["locator"], c["text"]))
+        report["model_calls"] += 1
+        rules = [r.model_dump() for r in res.rules]
+        problems = []
+        for r in rules:
+            chk = check_rule(r, c["text"], c["section_title"] or "", types, tags)
+            if not chk.ok:
+                problems.append(f"{r['attribute']} {r['op']} {r['value']:g} {r['unit']}: {'; '.join(chk.problems)}")
+        report["rules"] += len(rules) - len(problems)
+        report["rejected"] += [f"{c['locator']}: {p}" for p in problems]
+        if res.unclear:
+            report["unclear"].append(f"{c['locator']}: {res.unclear}")
+        status = "unclear" if res.unclear else ("rules" if rules else "none")
+        note = "; ".join(x for x in [res.unclear, *(f"failed check: {p}" for p in problems)] if x) or None
+        out.append(ClauseRules(c["locator"], sha, status, rules, note))
+    meta = {"method": "llm", "model": llm.models.get("rules"), "extracted_at": now_iso(),
+            "prompt_sha": hashlib.sha256(RULES_SYSTEM.encode()).hexdigest()[:16],
+            "note": "Every rule is re-checked against its clause text by code each time the project is loaded."}
+    return RulesFile(meta, out), report

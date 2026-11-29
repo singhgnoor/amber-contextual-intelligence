@@ -227,5 +227,5 @@ class LLM:
 def build_llm(settings, sink: Callable[[dict[str, Any]], None] | None = None) -> LLM:
     return LLM(mode=settings.llm_mode,
                models={"extract": settings.model_extract, "vision": settings.model_vision, "answer": settings.model_answer,
-                       "transcribe": settings.model_transcribe, "embed": settings.model_embed},
+                       "transcribe": settings.model_transcribe, "embed": settings.model_embed, "rules": settings.model_rules},
                replay_dir=settings.replay_dir, sink=sink)

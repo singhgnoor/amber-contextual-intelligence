@@ -727,6 +727,45 @@ def search(project_id: str | None, q: str, limit: int = 5, trigger: str = "api")
                     sources=_search_sources(sr), t0=t0, run_ids=[run_id] if run_id else None)
 
 
+def _project_dir(app: App, pid: str) -> Path:
+    import yaml
+    for p in sorted(app.settings.projects_dir.glob("*/project.yaml")):
+        if (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("id") == pid:
+            return p.parent
+    raise ServiceError(f"No project folder for '{pid}'", 404)
+
+
+def extract_rules(project_id: str | None = None, force: bool = False, dry_run: bool = False) -> dict[str, Any]:
+    """LLM-extract the measurable rule of each spec clause into spec_rules.json (code checks every rule), then
+    reload the project so the new rules are used. `dry_run` reports without writing."""
+    from .rag.rules import extract_project_rules, save_rules
+    from .seed import seed_project
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    folder = _project_dir(app, pid)
+    if not app.llm.available:
+        raise ServiceError("Rule extraction needs a model: set OPENAI_API_KEY (or AMBER_LLM_MODE=replay with recordings)")
+    run_id = _start_query_run(app, pid, "cli", "extract_rules")
+    conn = connect(app.settings.app_db)
+    tok_r, tok_n = current_run.set(run_id), current_node.set("extract_rules")
+    try:
+        rf, report = extract_project_rules(conn, app.llm, pid, folder, force=force)
+    except LLMUnavailable as exc:
+        raise ServiceError(f"Rule extraction stopped, nothing was written: {exc}", 503) from exc
+    finally:
+        current_run.reset(tok_r)
+        current_node.reset(tok_n)
+        conn.close()
+    result: dict[str, Any] = {"extraction": report, "written": None, "seed": None}
+    if not dry_run:
+        result["written"] = str(save_rules(folder, rf))
+        with app.lock:
+            result["seed"] = seed_project(app.conn, folder, force=True).get("spec")
+    problems = bool(report["rejected"] or report["unclear"])
+    return envelope(app, result, confidence=1.0, needs_human=problems, reason="low_confidence" if problems else None,
+                    sources=[], t0=t0, run_ids=[run_id])
+
+
 def parse_time(value: str | None) -> str | None:
     if not value:
         return None

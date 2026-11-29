@@ -96,6 +96,10 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
     element_types: set[str] = set()
     element_tags: set[str] = set()
     with tx(conn):
+        # keep embeddings of spec chunks whose text doesn't change, so a reload doesn't pay to embed them again
+        kept_vectors = {r[0]: (r[1], r[2], r[3]) for r in conn.execute(
+            "SELECT id, text_hash, embedding, embedding_model FROM chunks WHERE project_id = ? AND kind = 'spec' "
+            "AND embedding IS NOT NULL", (pid,)).fetchall()}
         for table in REFERENCE_TABLES:
             conn.execute(f"DELETE FROM {table} WHERE project_id = ?", (pid,))
         conn.execute("DELETE FROM delivery_lines WHERE project_id = ? AND capture_id IS NULL", (pid,))
@@ -155,7 +159,7 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
         counts["elements"] = n
 
         # spec clauses (split by clause from docs/specs) + rules (spec_rules.json, each checked against its clause)
-        spec = _seed_specs(conn, pid, root, {"types": element_types, "tags": element_tags})
+        spec = _seed_specs(conn, pid, root, {"types": element_types, "tags": element_tags}, kept_vectors)
         counts.update(spec["counts"])
         result_extra["spec"] = spec["report"]
 
@@ -221,14 +225,15 @@ def spec_citation(clause_id: str, c: Any, quote: str | None = None) -> dict[str,
             "quote": quote or c.text}
 
 
-def _seed_specs(conn: sqlite3.Connection, pid: str, root: Path, known: dict[str, set[str]]) -> dict[str, Any]:
+def _seed_specs(conn: sqlite3.Connection, pid: str, root: Path, known: dict[str, set[str]],
+                kept_vectors: dict[str, tuple[str, bytes, str]] | None = None) -> dict[str, Any]:
     """Clauses from every spec file, one row and one search chunk per clause; rules checked by code."""
     docs, ingest = load_folder(root / SPEC_DIR, root)
     rules_file = load_rules(root)
     by_loc = rules_file.by_locator() if rules_file else {}
     report: dict[str, Any] = {"files": ingest.files_ok, "skipped": ingest.skipped, "issues": [],
                               "rules_source": rules_file.extracted_by if rules_file else None,
-                              "not_extracted": [], "stale": [], "rejected": []}
+                              "not_extracted": [], "stale": [], "rejected": [], "unclear": []}
     n_clauses = n_active = 0
     for src in docs:
         parsed = parse_spec(src)
@@ -263,6 +268,8 @@ def _seed_specs(conn: sqlite3.Connection, pid: str, root: Path, known: dict[str,
             for i, (r, status, problems, chk) in enumerate(rule_rows, start=1):
                 attr = canonical_attribute(r.get("attribute")) or r.get("attribute") or "?"
                 value = chk.value if chk is not None and chk.ok else r.get("value")
+                if isinstance(value, float) and value.is_integer():
+                    value = int(value)
                 unit = chk.unit if chk is not None and chk.ok else canonical_unit(r.get("unit"))
                 rid = f"{cid}#{i}"
                 conn.execute("INSERT INTO requirements(id, project_id, clause_id, applies_tags, applies_types, attribute, op, "
@@ -287,8 +294,24 @@ def _seed_specs(conn: sqlite3.Connection, pid: str, root: Path, known: dict[str,
                              "dedupe_key) VALUES (?,?,?,?, 'open', 'spec_clause', ?, NULL, ?, ?, 1.0, 1, 'low_confidence', ?, ?, ?)",
                              (fid, pid, code, "warning", cid, msg, "Review the clause and re-run `amber-site extract-rules`.",
                               dumps([cite]), now_iso(), f"{pid}:{code}:{rid}"))
-            conn.execute("INSERT INTO chunks(id, project_id, kind, ref_id, locator, text, text_hash) VALUES (?,?,?,?,?,?,?)",
-                         (f"{cid}#text", pid, "spec", cid, c.citation_label, c.search_text, text_hash(c.search_text)))
+            if cr is not None and cr.status == "unclear" and cr.clause_sha == sha:
+                report["unclear"].append(f"{c.locator}: {cr.note}")
+                fid = next_id(conn, "FLG")
+                conn.execute("INSERT INTO flags(id, project_id, code, severity, status, subject_type, subject_id, element_id, "
+                             "message, suggested_action, confidence, needs_human, needs_human_reason, citations, created_at, "
+                             "dedupe_key) VALUES (?,?,?,?, 'open', 'spec_clause', ?, NULL, ?, ?, 1.0, 1, 'ambiguous', ?, ?, ?)",
+                             (fid, pid, "SPEC_RULE_UNCLEAR", "warning", cid,
+                              f"{c.citation_label}: the requirement could not be captured as a checkable rule ({cr.note}). "
+                              f"Decisions on it are not checked automatically; check this clause by hand.",
+                              "Review the clause; add the attribute to the vocabulary if it should be checked.",
+                              dumps([cite]), now_iso(), f"{pid}:SPEC_RULE_UNCLEAR:{cid}"))
+            th = text_hash(c.search_text)
+            old_hash, vec, vec_model = (kept_vectors or {}).get(f"{cid}#text", (None, None, None))
+            keep = old_hash == th
+            conn.execute("INSERT INTO chunks(id, project_id, kind, ref_id, locator, text, text_hash, embedding, embedding_model) "
+                         "VALUES (?,?,?,?,?,?,?,?,?)",
+                         (f"{cid}#text", pid, "spec", cid, c.citation_label, c.search_text, th,
+                          vec if keep else None, vec_model if keep else None))
             conn.execute("INSERT INTO chunks_fts(text, chunk_id, project_id) VALUES (?,?,?)",
                          (c.search_text, f"{cid}#text", pid))
             n_clauses += 1
