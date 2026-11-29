@@ -43,7 +43,7 @@ export default function ConnectPhones({ health, project, onClose }) {
     <div className="modal-back" onClick={onClose}>
       <div className="modal" role="dialog" aria-modal="true" aria-label="Connect phones" onClick={(e) => e.stopPropagation()}>
         <div className="card-head"><h2>Connect phones</h2><button className="btn" onClick={onClose}>Close</button></div>
-        <p className="sub">Workers open <b>Eyes of Amber</b>, tap <b>Scan QR</b> and point it here. Without the app, the phone camera opens the same link as a web form.</p>
+        <p className="sub">Workers open <b>Eyes of Amber</b>, tap <b>Scan the portal QR code</b> and point it here. Without the app, the phone camera opens the same link as a web form.</p>
         {svg ? (
           <>
             <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />
