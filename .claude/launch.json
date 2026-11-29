@@ -2,10 +2,16 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "dashboard",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["--directory", "backend", "run", "amber-site", "serve"],
+      "port": 8000
+    },
+    {
       "name": "sitemap",
       "runtimeExecutable": "uv",
-      "runtimeArgs": ["run", "sitemap", "--port", "8000"],
-      "port": 8000
+      "runtimeArgs": ["run", "sitemap"],
+      "port": 8001
     }
   ]
 }

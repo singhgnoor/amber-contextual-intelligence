@@ -3,7 +3,7 @@
 **Kaya AI Grand Challenge, Track 02 (Contextual Intelligence).**
 
 The [Site Maps viewer](README.sitemap.md) provides a separate 2D and 3D view of the versioned
-Ideal map. Its setup guide includes the command for running both viewers side by side.
+Ideal map. It runs on port 8001 (the dashboard keeps 8000), so both can run side by side.
 
 Every site decision is pinned to the spot it is about and linked to the drawing, spec and order it
 changes. So the next person standing in front of a board can ask **"why is this here?"** and get the
