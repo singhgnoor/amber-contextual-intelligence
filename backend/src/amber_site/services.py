@@ -224,6 +224,32 @@ def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None
                     run_ids=[cap["run_id"]] if cap["run_id"] else None)
 
 
+def list_captures(project_id: str | None = None, limit: int = 30) -> dict[str, Any]:
+    """Newest captures first, with what each one produced. Feeds the dashboard's live Feed tab (phones upload,
+    the site manager watches). Reads only: no model calls, safe to poll."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    limit = max(1, min(int(limit), 200))
+    caps = rows(app.conn, "SELECT c.id, c.kind, c.title, c.text, c.mime, c.device_id, c.captured_at, c.received_at, "
+                          "c.uploaded_via, c.status, c.error, c.captured_marker, c.media_path IS NOT NULL AS has_media, "
+                          "z.code AS zone_code, z.name AS zone_name FROM captures c LEFT JOIN zones z ON z.id = c.captured_zone_id "
+                          "WHERE c.project_id = ? ORDER BY c.received_at DESC, c.id DESC LIMIT ?", (pid, limit))
+    for c in caps:
+        c["has_media"] = bool(c["has_media"])
+        c["decisions"] = rows(app.conn, "SELECT id, summary, status, confidence, needs_human FROM decisions "
+                                        "WHERE capture_id = ? ORDER BY id", (c["id"],))
+        c["observations"] = rows(app.conn, "SELECT id, summary, confidence, needs_human FROM observations "
+                                           "WHERE capture_id = ? ORDER BY id", (c["id"],))
+        ids = [d["id"] for d in c["decisions"]] + [o["id"] for o in c["observations"]] + [c["id"]]
+        c["flags"] = rows(app.conn, f"SELECT id, code, severity, message FROM flags WHERE subject_id IN "
+                                    f"({','.join('?' * len(ids))}) ORDER BY id", ids)
+        c["transcript"] = " ".join(s["text"] for s in rows(
+            app.conn, "SELECT text FROM spans WHERE capture_id = ? AND kind = 'transcript' ORDER BY seq", (c["id"],)))
+    total = one(app.conn, "SELECT COUNT(*) AS n FROM captures WHERE project_id = ?", (pid,))["n"]
+    return envelope(app, {"captures": caps, "total": total}, confidence=1.0, needs_human=False, reason=None,
+                    sources=[], t0=t0)
+
+
 def seed_demo_captures(project_id: str | None = None, trigger: str = "seed", include_photos: bool = True) -> list[dict[str, Any]]:
     """Run the scripted seed captures (site walks/calls) through the pipeline. Uses audio when it has been
     generated (tools/make_audio.py), otherwise the script text."""

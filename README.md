@@ -80,10 +80,15 @@ Every tool returns the same envelope: `result`, `confidence`, `confidence_breakd
 `needs_human_reason`, `sources[]`, `run_id`, `cost_usd`, `latency_ms`, `models[]`.
 **There is no approve tool, on purpose:** agents draft actions, people approve them.
 
-### Phone demo
+### Phones on site: Eyes of Amber
 
-Run `cloudflared tunnel --url localhost:8000` and open the HTTPS URL on the phone (`/upload`, or the
-dashboard's Capture tab). The tunnel gets past campus Wi-Fi blocking devices from each other, and HTTPS
+Run `cloudflared tunnel --url localhost:8000`, click **Connect phones** in the dashboard and paste the tunnel
+address there (or set `AMBER_PUBLIC_URL`). Workers scan the QR code with the
+[Eyes of Amber Android app](mobile/README.md) and send photos, voice memos and notes from wherever they are.
+Without the app, the same QR code opens the `/upload` web form. Whatever they send shows up in the dashboard's
+**Feed** tab within a few seconds, and its decisions and flags land on the plan. Build the app with
+`cd mobile; .\gradlew shareApk` and the portal hands it out at `/app.apk`.
+The tunnel gets past campus Wi-Fi blocking devices from each other, and HTTPS
 lets the browser use the camera and mic. Set `AMBER_MCP_ALLOWED_HOSTS` to the tunnel hostname so a remote
 Amber can call `/mcp`. Fallback: put the laptop on the phone's hotspot.
 
@@ -219,6 +224,7 @@ backend/projects/alpha-l3 sample project (drawings, docs/specs, spec_rules.json,
 backend/eval/             labelled cases + scorers (captures, search, rules, grounding)
 backend/tools/            make_audio.py (TTS), make_sample_photos.py, mcp_smoke.py
 web/                      dashboard (React + Leaflet CRS.Simple); dist/ is served by FastAPI
+mobile/                   Eyes of Amber Android app (Kotlin + Compose): scan the portal QR, send photo/voice/note
 docs/                     architecture.md, data-model.md
 ```
 

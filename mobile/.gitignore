@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+# built APKs are handed out by the server (/app.apk), never committed
+dist/
+*.apk
