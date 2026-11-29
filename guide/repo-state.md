@@ -3,12 +3,14 @@
 _Last updated: Nov 30, 2026 · Companion to [build-plan.md](build-plan.md) (rules and judging) and [hackathon_info.md](hackathon_info.md)_
 _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mumbai on Dec 17 for the top 10._
 
-> **Status: the product is built and on `main`. What's left is hardening, the deck, the video and submission.**
-> Checked on Nov 30 (commit `5318a2f`) against the code, the test run, the eval result files and the local
-> seeded database (`backend/var/app.db`, a live seed run from Nov 29, opened read-only). Not checked: a
-> no-key replay run on a fresh clone, and a real voice memo end to end.
-> `build-plan.md` still says "No code yet". Its rules and judging sections are still right, but treat its
-> schedule and status as history.
+> **Status: the product is built and on `main`, and the Maps branch is now merged too. What's left is
+> hardening, the deck, the video and submission.**
+> Re-checked on Nov 30 at commit `1d629a6` (`main`, in sync with `origin/main`, clean tree) against the code,
+> both test suites, the eval result files and the local seeded database (`backend/var/app.db`, last written
+> Nov 29 21:46, i.e. the live seed run; it has not been re-seeded since).
+> Not checked: a no-key replay run on a fresh clone, a real voice memo end to end, and MCP against the seeded DB.
+> `build-plan.md` still says "Planning. No code yet." Its rules and judging sections are still right, but treat
+> its schedule and status as history.
 
 ---
 
@@ -23,14 +25,15 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 | FastAPI + `/upload` form + `/app.apk` | **Done** | `api.py` |
 | MCP server (Streamable HTTP at `/mcp` + stdio), 7 tools | **Done** | `mcp_server.py` |
 | Web dashboard (map, Why, Flags, Approvals, Capture, Feed, Cost, Connect phones QR) | **Done**, built `web/dist/` committed | `web/` |
-| Android app "Eyes of Amber" (photo, voice memo, note + room) | **Done** (debug APK, not yet on GitHub Releases) | `mobile/` |
-| Sample project "Project Alpha, Data Hall Level 3" | **Done**, all synthetic | `backend/projects/alpha-l3/` |
+| Android app "Eyes of Amber" (photo, voice memo, note + room) | **Done**. Debug APK built locally Nov 30 03:25 (`mobile/app/build/outputs/apk/debug/app-debug.apk`, 12.7 MB, git-ignored). **No GitHub Release yet** (`gh release list` is empty) | `mobile/` |
+| **Ideal site map** (Parv): compiler, versioning, 2D + 3D viewer | **Merged Nov 30** (`ac52a2b`). A separate package and server; **not connected to the backend** (section 3.4) | `src/sitemap/`, `projects/`, `README.sitemap.md` |
+| Sample project "Project Alpha, Data Hall Level 3" | **Done**, all synthetic. The Maps copy (`projects/dc-alpha`) **has drifted** from the backend one (section 3.4) | `backend/projects/alpha-l3/` |
 | Replay mode (demo runs without an API key) | 104 recorded responses committed; **a no-key run on a fresh clone hasn't been tested** (Dec 4) | `backend/replay/` |
-| Seeded demo story | Runs, but **the SB-2 reversal isn't linked** and two smaller issues remain (section 3.5) | `backend/var/app.db` |
+| Seeded demo story | Runs, but **the SB-2 reversal isn't linked** and two smaller issues remain (section 3.6) | `backend/var/app.db` |
 | Cost and latency per run | **Measured** on the live eval | README "Models, cost and speed" |
 | Accuracy eval (25 cases) + search/rules/grounding suites | **Run once live** (Nov 29); weak spots in section 4 | `backend/eval/` |
-| Offline tests | **94 passed** on Nov 30 (85 s) | `backend/tests/` |
-| README with setup | **Done**, a few small things are stale (section 4) | `README.md` |
+| Offline tests | Backend **94 passed** (43 s), sitemap **21 passed** (5 s), both on Nov 30 at `1d629a6` | `backend/tests/`, `tests/` |
+| README with setup | **Done**, a few small things are stale (gap 13) | `README.md` |
 | Pitch deck (8–10 slides) | **Not started** | — |
 | Demo video (≤ 5 min) | **Not started** | — |
 | Team names and affiliations in README / Devpost | **Not done** | — |
@@ -41,7 +44,9 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 The Nov 29 version of this doc proposed a plan. Here is how the build turned out differently:
 
 - **Layout.** The plan had `core/`, `pipelines/`, `api/` and `mcp_server/` at the top level. Instead everything
-  is one Python package, `backend/src/amber_site/`, managed by uv (`uv run amber-site …`).
+  is one Python package, `backend/src/amber_site/`, managed by uv (`cd backend`, then `uv run amber-site …`).
+  Since the Maps merge, the **repo root is a second uv project** (`pyproject.toml` name `sitemap`, its own
+  `uv.lock` and `.venv`). Running `uv sync` at the root installs the site map, not the backend.
 - **Sample project.** The plan was a panelboard `MDP-2` and spec 26 24 16. What we built is a data hall
   (Alpha L3, plan sheet A-301 rev C, 72 × 40 m), with **switchboard SB-2** and spec **26 24 13 §2.3.C (≥ 50 kA)**
   as the main conflict. 26 24 16 Panelboards is still in the specs.
@@ -53,6 +58,10 @@ The Nov 29 version of this doc proposed a plan. Here is how the build turned out
 - **Models.** OpenAI as planned: `gpt-6.1-terra` (extraction, vision, rules, answers), `gpt-6-luna`
   (label suggestions from closed lists), `whisper-1`, `text-embedding-3-large`.
 - **No approve tool over MCP, on purpose.** Agents draft actions; only a person approves them in the dashboard.
+- **Ideal vs Current.** `docs/architecture.md` says the build has one map (current state only) and that
+  Ideal-vs-Current is outside it. The Maps merge added a working **Ideal** map as a separate viewer. The
+  **Current** map in its README is marked "next" and does not exist. The README now links to the site map
+  viewer, but `architecture.md` hasn't been updated.
 
 ## 3. What's in the repo now
 
@@ -98,15 +107,52 @@ The Nov 29 version of this doc proposed a plan. Here is how the build turned out
   camera), a voice memo (AAC `.m4a`, Whisper on the server) or a note. Build it with `.\gradlew shareApk`;
   the portal serves it at `/app.apk`.
 
-### 3.4 Measured numbers (live, Nov 29, `backend/eval/results/20261129-194003.*`)
+### 3.4 Ideal site map (`src/sitemap/`, merged from `Maps` on Nov 30)
+
+**What it is.** Parv's branch (Nov 28 – Nov 30, 5 commits) added a separate FastAPI app, about 1,040 lines of
+Python plus a static 2D/3D viewer. It compiles an **Ideal map** (what should be where, to what spec, by when)
+from drawings, specs, POs and the schedule. Each fact cites its source row. Approved amendments are an
+append-only log that produces map v2, v3 and so on. Run it with `uv sync` then `uv run sitemap` at the
+**repo root**. There are no model calls, so it costs $0.
+
+**The merge was clean.** It only adds files: `src/sitemap/`, `tests/test_ideal.py`, `projects/dc-alpha/`,
+`projects/house-g1/`, the root `pyproject.toml` / `uv.lock`, and `README.sitemap.md`. It does **not** delete
+`RAG-assistant/` and doesn't touch `backend/`, `web/` or `mobile/`. (The old worry in the Nov 29 doc came from
+the branch's own history, where it was cut without `RAG-assistant/`; the merge kept it.) The `Maps` branch,
+local and remote, has nothing that isn't in `main`.
+
+**What doesn't fit yet (all checked Nov 30):**
+
+- **No link to the backend.** Nothing in `backend/` calls the site map and nothing in `src/sitemap/` reads
+  `backend/var/app.db`. A decision approved in the dashboard doesn't become an Ideal-map amendment. The two apps
+  are side by side, not one product.
+- **Its sample data is a separate, drifted copy.** `projects/dc-alpha` claims to be the same "Project Alpha,
+  Data Hall Level 3" as `backend/projects/alpha-l3`, but:
+  - **DB-3C is missing**, though it's the element in demo act 1. So are ATS-1, CRAH-B2 and PDU-A2. GEN-1
+    exists only in the Maps copy.
+  - The zone IDs differ (`Z-ELEC-L3` vs `304`).
+  - The SB-2 model number differs (`VLX-SB-3000-50` vs `VLX-SB3000-50`).
+  - The attribute name differs (`rated_kA` vs `sccr_kA`).
+  If both are shown in the video, a sharp judge will notice that the "same" site doesn't match.
+- **Both servers default to port 8000.** `README.sitemap.md` says to run the map on `--port 8001` beside the
+  dashboard. That works, but the demo script has to say so.
+- **The 3D view loads Three.js from cdnjs and jsDelivr.** Without internet (or on campus Wi-Fi that blocks
+  them), 3D is blank. The 2D view works offline.
+- **The docs contradict each other.** `README.md` (line 5) points to the site map; `docs/architecture.md` (line 13) says
+  Ideal-vs-Current isn't part of this build.
+
+### 3.5 Measured numbers (live, Nov 29, `backend/eval/results/20261129-194003.*`)
 
 - **Captures (25 cases):** 15/25 fully correct, decision recall/precision 0.89 / 0.82, field accuracy 0.92,
   flag recall 1.00 with 0 false alarms, **0 invented values**, **1 confidently wrong**, handoff accuracy **0.67**.
 - **Search (35 questions):** 33/35 with everything on (hit@1 1.00). Labels only 28, BM25 only 23, dense only 25.
 - **Rules:** 6 of 7 expected rules found, 0 invented. **Grounding:** all 35 verdicts right.
 - **Cost and speed:** $0.0062 per run on average ($0.15 for all 25), median 10.3 s, p90 15.4 s.
+- No eval has been run since. The only `backend/` changes after it (`c201eb1`) add the capture feed, the
+  public URL and the APK download (`api.py`, `services.py`, `config.py` and a new feed test). The pipeline,
+  checks and confidence code is unchanged, so these numbers still describe `main`.
 
-### 3.5 What the seeded demo actually produced (local DB, live seed run, Nov 29)
+### 3.6 What the seeded demo actually produced (local DB, live seed run, Nov 29)
 
 | Capture | Result | OK for the demo? |
 |---|---|---|
@@ -119,19 +165,25 @@ The Nov 29 version of this doc proposed a plan. Here is how the build turned out
 | Photo, CH-1 | Nameplate CS-AC1500 matches, no flags | Yes |
 | Photo, DN-7734 | First run **crashed** (FLG-0008 `PROCESSING_FAILED`, see gap 2); the retry found PO-1080 PDUs 1 short and drafted a vendor notice | Result yes, but the stale failure flag stays open on the dashboard |
 
-## 4. Known gaps and risks (checked Nov 30)
+## 4. Known gaps and risks (re-checked against the code on Nov 30 at `1d629a6`)
 
-Ordered by how much they matter for judging.
+Ordered by how much they matter for judging. **All of gaps 1–13 are still open.** Nothing since the Nov 29
+evening commits has touched `backend/`; Nov 30 only added the site map and its 3D view, and updated this doc.
 
-1. **The SB-2 reversal isn't linked to the 35 kA decision** (demo act 3, scenario 5 "conflict"). In
-   `checks.py` `_contradictions()`, the query only looks at earlier decisions with the **same** `change_kind`.
-   The call is saved as `substitute` and the reversal as `requirement`, so they never meet. Fix: treat
-   `substitute` and `requirement` on the same attribute as comparable. Add a test, then re-seed.
-2. **A crash hides its own cause.** In `pipeline.py` `node()`, if a step raises something that isn't an
-   `Exception` (for example a cancel or timeout), the `finally` block reads `out` before it is set. Then
-   `UnboundLocalError` replaces the real error and the step isn't logged. That's what happened to DN-7734 in
-   `extract_photo`. Fix: set `out = {}` before the `try`, then find the real cause. Also: a successful retry
-   should close the old `PROCESSING_FAILED` flag.
+1. **The SB-2 reversal isn't linked to the 35 kA decision** (demo act 3, scenario 5 "conflict").
+   `checks.py:309` `_contradictions()` queries earlier decisions with `change_kind = ?`, i.e. the **same**
+   kind. The call is saved as `substitute` and the reversal as `requirement`, so they never meet, although
+   the code right below (line 313) already handles both kinds the same way. Fix: query
+   `change_kind IN ('substitute', 'requirement')` when the new one is either of those (the attribute check at
+   line 314 already keeps it to the same attribute). Add a test, then re-seed.
+2. **A crash hides its own cause.** In `pipeline.py:82–96` `node()`, only `Exception` is caught. If a step
+   raises something else (a cancel, a timeout, `KeyboardInterrupt`), the `finally` block reads `out` and
+   `status` before they are set, so `UnboundLocalError` replaces the real error and the step isn't logged.
+   That's what happened to DN-7734 in `extract_photo`. Fix: set `out, status, err = {}, "error", None` before
+   the `try`, then find the real cause.
+   **Also:** `_invoke()` (`pipeline.py:791–805`) creates a `PROCESSING_FAILED` flag on failure, but nothing
+   closes it when a later run of the same capture succeeds. Close the flag with
+   `dedupe_key = 'PROCESSING_FAILED:<capture_id>'` when status is `done`.
 3. **Handoff accuracy is 0.67** (Trustworthiness). It's wrong in both directions: C01, C10 and C14 hand off when
    they shouldn't; C05, C15 and C22 don't when they should. Fix it in `confidence.py` (caps and thresholds) and
    in the `needs_human_reason` rules, then re-run the eval.
@@ -146,37 +198,48 @@ Ordered by how much they matter for judging.
 7. **The search numbers are on a development set.** We wrote the questions while building the search. Add
    10–15 unseen questions to `eval/rag_cases.yaml` before quoting 33/35. R30 and R31 should answer "not found"
    but return weak matches.
-8. **Track 02 rule risk in the phone app.** `MainViewModel.kt` puts the worker's typed **name** into
-   `device_id` ("Eyes of Amber · <name>"). The rules say don't track real people and use device IDs. Change it
-   to a role picker or a random device ID before the demo.
-9. **Prices partly unverified.** `pricing.yaml` says the Whisper and embedding prices are "from memory". Check
-   them on OpenAI's pricing page before quoting cost.
+8. **Track 02 rule risk in the phone app.** `MainViewModel.kt:223` builds the device label as
+   `"Eyes of Amber · " + workerName` (falling back to the phone model), and `Portal.kt:91` sends it as
+   `device_id`. The rules say don't track real people and use device IDs. Change it to a role picker or a
+   random per-install device ID before the demo.
+9. **Prices partly unverified.** `pricing.yaml` line 3 still says only the GPT-6 rates were confirmed and the
+   others (Whisper $0.006/min, `text-embedding-3-large` $0.13/M) are "from memory". Check them on OpenAI's
+   pricing page before quoting cost.
 10. **The live voice path isn't in the eval.** The eval feeds transcript segments, so Whisper's cost and time
     aren't counted. Run at least one real voice memo from the phone and record its cost and latency.
 11. **Latency is around 10 s per capture.** That's fine for a capture. In the video, cut the waits or say
     they're happening and why (two extraction passes plus grounding).
-12. **No GitHub Release with the APK yet.** The README promises judges can install it. Make a release.
-13. **Small README fixes:** it says 92 tests (it's now 94); add the team section; cite the deadline time zone.
-14. **Unmerged `Maps` branch** (Parv, Nov 28–29): a separate `sitemap` package with an "Ideal site map" (shared
-    data model, compiler, versioning, 2D viewer) and two sample projects (`dc-alpha`, `house-g1`). It branches
-    from before the backend existed, and it deletes `RAG-assistant/`, so merging it as-is would break things.
-    `docs/architecture.md` says Ideal-vs-Current is outside this build. **Decide as a team (section 6).**
-15. **Leftover empty folder** `.claude/worktrees/eyes-of-amber-mobile-d0206b`. Git no longer tracks the
-    worktree (removed Nov 30), but a running process still holds the folder. Delete it after a restart.
+12. **No GitHub Release with the APK yet.** `gh release list` is empty. A debug APK was built locally on
+    Nov 30; attach it to a release (e.g. `v0.1-round1`) and link it from the README, which promises judges
+    can install it.
+13. **Small README fixes:**
+    - `README.md:63` says 92 tests (it's now 94 in `backend/`, plus 21 for the site map).
+    - Add the team section and cite the deadline time zone.
+    - The layout block (around line 220) doesn't list `src/sitemap/`, `projects/` or the root
+      `pyproject.toml`.
+    - Make clear that judges run the main product from `backend/` and the site map from the root.
+    - Update `docs/architecture.md:13`, which still says the Ideal map is out of scope.
+14. **Site map vs backend mismatch** (new, section 3.4). The two halves use different sample data and aren't
+    linked. Minimum fix if the map is shown in the video: bring `projects/dc-alpha` in line with
+    `backend/projects/alpha-l3` (add DB-3C, ATS-1, CRAH-B2, PDU-A2; use the same model numbers and attribute
+    names). Linking approvals to amendments is Round 2 work unless the team decides otherwise (section 6).
+15. **Leftover empty folder** `.claude/worktrees/eyes-of-amber-mobile-d0206b`. Git no longer tracks it
+    (`git worktree list` shows only `main`), but the folder was still on disk on Nov 30. Delete it after a
+    restart.
 
 ## 5. Plan to the deadline
 
 | Day | Do | Done when |
 |---|---|---|
-| **Mon Nov 30** | Gaps 1–2 (the reversal link, the crash wrapper), then 3–6: handoff, C25, the other misses, DB-3C confidence. Re-seed and re-run the live eval | The reversal shows a contradiction flag and a resolve action; handoff ≥ 0.85; 0 confidently wrong; README table updated |
-| **Tue Dec 1** | Gaps 7–10: unseen search questions, the phone app's device ID, verified prices, one live voice memo end to end. Make the APK release | Numbers in the README are honest and current; the APK is on GitHub Releases |
-| **Wed Dec 2** | Pitch deck: problem (house build story), the core loop, the demo acts, why we're not photo-pinning, trust design, numbers, cost and speed, Round 2 | 8–10 slides reviewed by the team |
-| **Thu Dec 3** | Video script + dry run on a fresh seed. Record the TTS audio. **Feature freeze at end of day** | Every act below shows what it says; script times out under 5 min |
-| **Fri Dec 4** | Record and edit the video. Fresh-clone setup test on another machine, with and without a key (replay) | Video ≤ 5 min; a clean clone runs `seed` + `serve` with no fixes |
-| **Sat Dec 5** | README final pass (team, deadline, links to the video and deck). **Submit on Devpost** | Submitted |
+| **Mon Nov 30** | Gaps 1–2 (the reversal link, the crash wrapper + closing stale failure flags), then 3–6: handoff, C25, the other misses, DB-3C confidence. Re-seed and re-run the live eval. **Decide what to do with the site map (section 6.2)** | The reversal shows a contradiction flag and a resolve action; handoff ≥ 0.85; 0 confidently wrong; README table updated |
+| **Tue Dec 1** | Gaps 7–10: unseen search questions, the phone app's device ID, verified prices, one live voice memo end to end. Make the APK release (gap 12). If the map is in the demo, align `dc-alpha` with `alpha-l3` (gap 14) | Numbers in the README are honest and current; the APK is on GitHub Releases |
+| **Wed Dec 2** | Pitch deck: problem (house build story), the core loop, the demo acts, why we're not photo-pinning, trust design, numbers, cost and speed, Round 2 (Ideal vs Current) | 8–10 slides reviewed by the team |
+| **Thu Dec 3** | Video script + dry run on a fresh seed, including MCP in Claude Desktop (act 6). Record the TTS audio. **Feature freeze at end of day** | Every act below shows what it says; script times out under 5 min |
+| **Fri Dec 4** | Record and edit the video. Fresh-clone setup test on another machine, with and without a key (replay), for **both** `backend/` and the root site map | Video ≤ 5 min; a clean clone runs `seed` + `serve` (and `uv run sitemap --port 8001`) with no fixes |
+| **Sat Dec 5** | README + `architecture.md` final pass (team, deadline, links to the video, deck and APK release). **Submit on Devpost** | Submitted |
 | **Sun Dec 6** | Buffer only. Deadline 11:45 PM IST | — |
 
-### Demo story for the video (uses the seeded data; status from section 3.5)
+### Demo story for the video (uses the seeded data; status from section 3.6)
 
 1. **Site walk, Electrical Room 304:** DB-3C moves to Spine Corridor 303 and pins itself there. A drawing
    revision for E-301 and a conduit order change (PO-1085 line 1, 120 → 140 m) are drafted, and schedule task
@@ -194,13 +257,19 @@ Ordered by how much they matter for judging.
 6. **Amber over MCP:** in Claude Desktop, `check_spot` on the Electrical Room, then `ask_why SB-2`, which
    returns the decision trail with the recording timestamps, the spec clause, the order line, the confidence
    and the cost of the run. _Not yet run against the seeded DB; check in the Dec 3 dry run._
+7. **(Optional, about 20 s) The Ideal map:** the site map viewer in 2D/3D, showing the versioned "what should
+   be here" and its PO-vs-spec flags, framed as the start of Ideal vs Current. _Only if gap 14's data fix is
+   done; needs internet for 3D._
 
 ## 6. Open decisions
 
 1. **Team:** names and affiliations for the README and Devpost. Who records the video, who builds the deck?
-2. **The `Maps` branch:** (a) leave it out and mention the Ideal map as Round 2 work, (b) port only its ideas
-   (versioning, the `house-g1` story data) into `backend/`, or (c) merge it properly. **(a) is safest this
-   week.** Parv should agree.
+2. **The site map, now merged.** The Nov 29 question (merge or not) is settled: it's in `main` as a separate
+   package. The new question is how much of it to show:
+   - (a) Leave it out of the video and pitch it as Round 2 (Ideal vs Current).
+   - (b) Show it for about 20 s after aligning its sample data (gap 14). **Recommended.**
+   - (c) Wire approvals in the dashboard to amendments in the map.
+   (c) is real integration work in feature-freeze week and risks the core demo. Parv should agree.
 3. **Prior code:** `RAG-assistant/` (Oct 2026) was ported into `backend/src/amber_site/rag/` and the README
    says so. The Rules page says Round 1 started on Nov 9, but Devpost's schedule shows submissions opening on
    Nov 30. Confirm with the organisers or mentors that disclosed earlier code is fine.
