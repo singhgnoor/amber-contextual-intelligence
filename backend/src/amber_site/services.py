@@ -563,7 +563,8 @@ def grounded_answer(app: App, run_id: str | None, question: str, facts: str, sou
         current_run.reset(tok_r)
         current_node.reset(tok_n)
     if a.insufficient or not a.answer.strip():
-        return {"text": None, "status": "unverified", "notes": ["the model said the sources don't answer this"], "check": None}
+        return {"text": None, "status": "unverified", "notes": ["the model said the sources don't answer this"], "check": None,
+                "insufficient": True}
     srcs = [Source(str(i), _source_text(s), 1.0) for i, s in enumerate(sources, start=1)]
     ver = app.grounding_checker().check(question, a.answer, srcs)
     out = finalize(a.answer, ver, decide(ver))
@@ -872,7 +873,11 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
                            for r in sr.records["rules"]) or "No checked rule applies directly."
         a = grounded_answer(app, run_id, question or q, facts, sources, SPEC_SYSTEM, "lookup_spec")
         result["answer"], result["answer_check"] = a["text"], {k: a[k] for k in ("status", "notes", "check")}
-        if a["status"] != "verified" and conf > 0.6:
+        if a.get("insufficient"):
+            # search returns the nearest clauses, but none of them answers the question: say so plainly
+            result["answer_found"] = False
+            conf, reason = min(conf, 0.3), "not_found"
+        elif a["status"] != "verified" and conf > 0.6:
             conf, reason = 0.6, reason or "low_confidence"
     return envelope(app, result, confidence=conf, needs_human=reason is not None, reason=reason, sources=sources, t0=t0,
                     run_ids=[run_id] if run_id else None)

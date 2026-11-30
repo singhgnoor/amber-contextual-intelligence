@@ -155,3 +155,11 @@ def test_spec_api_route(app):
     r = c.get("/api/projects/alpha-l3/spec", params={"q": "minimum SCCR for panelboards"}).json()
     assert r["result"]["clauses"][0]["clause"] == "Spec 26 24 16 §2.2.B"
     assert r["sources"][0]["locator"] == "Spec 26 24 16 §2.2.B"
+
+
+def test_lookup_spec_says_not_found_when_no_clause_answers(app):
+    app.llm.answer = {"answer": "", "used_sources": [], "insufficient": True}
+    r = S.lookup_spec("alpha-l3", question="what fault rating does SB-2 need?", answer=True)
+    assert r["result"]["clauses"]  # clauses are found, but the model says they don't answer it
+    assert r["result"]["answer"] is None and r["result"]["answer_found"] is False
+    assert r["needs_human"] and r["needs_human_reason"] == "not_found" and r["confidence"] <= 0.3
