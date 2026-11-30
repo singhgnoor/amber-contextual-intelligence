@@ -1,6 +1,9 @@
 # USD prices used to compute cost per run. VERIFY against https://openai.com/api/pricing before
 # submission and update `checked_on`. A model missing here is logged with cost 0 and a warning.
-checked_on: "2026-11-29 (gpt-6.1-terra and gpt-6-luna standard rates confirmed by the team; others from memory)"
+# Verified 2026-11-30 against https://developers.openai.com/api/docs/pricing (standard tier, short context):
+# gpt-6.1-terra $1.00 / $5.00, gpt-6-luna $0.10 / $0.50, text-embedding-3-large $0.13 input, Whisper $0.006/min.
+# The other rows are fallbacks for models the project doesn't use by default and were not re-checked.
+checked_on: "2026-11-30 (every model in the default config checked on OpenAI's pricing page)"
 text_per_1m_tokens:      # input, output (standard tier, uncached)
   gpt-6.1-terra: [1.00, 5.00]
   gpt-6-luna: [0.10, 0.50]
