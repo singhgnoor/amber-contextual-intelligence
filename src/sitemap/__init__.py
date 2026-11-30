@@ -10,6 +10,12 @@ DEFAULT_PORT = 8001
 def main() -> None:
     import argparse
     import os
+    import sys
+
+    if sys.argv[1:2] == ["init"]:
+        from .cli_init import main as init_main
+
+        raise SystemExit(init_main(sys.argv[2:]))
 
     import uvicorn
 

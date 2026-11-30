@@ -98,6 +98,11 @@ select { background: var(--surface); color: var(--ink); border: 1px solid var(--
 .super { color: var(--muted); text-decoration: line-through; font-size: 12px; }
 
 [hidden] { display: none !important; }
+.hdr-link { align-self: center; font-size: 13px; color: var(--accent); text-decoration: none; padding: 5px 2px; }
+.hdr-link:hover { text-decoration: underline; }
+.underlay { opacity: .35; pointer-events: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .underlay { opacity: .45; filter: invert(1) hue-rotate(180deg); } }
+:root[data-theme="dark"] .underlay { opacity: .45; filter: invert(1) hue-rotate(180deg); }
 .view-switch { display: flex; gap: 2px; }
 .view-switch button, .scene-tools button {
   background: var(--surface); color: var(--ink); border: 1px solid var(--line);

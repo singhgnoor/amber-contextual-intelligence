@@ -13,7 +13,8 @@ The product is the difference between them. Both maps share one data model ([src
 
 ```powershell
 uv sync
-uv run sitemap            # http://127.0.0.1:8001
+uv run sitemap            # http://127.0.0.1:8001  (new project: http://127.0.0.1:8001/setup)
+uv run sitemap init <id>  # start a new project from the terminal (see "Starting a new project")
 uv run pytest -q tests
 ```
 
@@ -54,7 +55,8 @@ These rules hold everywhere:
 - **Confidence drops** when the evidence is weaker. One example is a PO that writes `PDU A1` instead of `PDU-A1`. Another is an item drawn outside its own room.
 - **Versions are never edited.** v1 is the baseline. Each approved amendment, which must cite the decision behind it, produces v(N+1). Old versions can be rebuilt from the log. If the source files are edited later, the map shows `SOURCES_CHANGED`, and any amendment that no longer applies is flagged `AMENDMENT_NOT_APPLICABLE` instead of failing. The same amendment ID is rejected if submitted twice.
 - **Geometry is in metres**, origin top-left, y pointing down. The SVG viewBox is the plan frame, and a 3D view can extrude the same polygons.
-- **The code contains no project-specific logic.** File names come from `project.json` and CSV columns are read by name. `house-g1` uses different file names, a different column order, L-shaped rooms and no schedule. It compiles with the same code (see the tests).
+- **The code contains no project-specific logic.** File names come from `project.json` and CSV columns are read by name
+  (a project can map its own header names with `columns` and declare `date_format` for non-ISO dates). `house-g1` uses different file names, a different column order, L-shaped rooms and no schedule. It compiles with the same code (see the tests).
 
 ### Flag codes
 
@@ -75,6 +77,145 @@ These rules hold everywhere:
 | `DUPLICATE_ZONE` / `DUPLICATE_TAG` / `MULTIPLE_PO_LINES` | The same id appears twice; the first is kept |
 | `SPEC_NO_TARGET` / `PROMISE_DATE_MISSING` | A clause applies to nothing drawn / a PO line has no promised date |
 | `AMENDMENT_NOT_APPLICABLE` | An approved change no longer fits the current source files |
+
+## Starting a new project
+
+A site manager sets up a new site map in about two minutes, using only what they already have. There is no new
+form to fill in, no CAD tool to learn and no spreadsheet to retype. **Contextual intelligence should work with the
+site team, not add to their load.** Set up the project, get the workers on their phones, and it's ready.
+
+### What you bring (and nothing else)
+
+| You already have | Needed? | What it gives the map |
+|---|---|---|
+| The plan drawing (PDF, PNG or JPG) | **Yes** | Rooms and equipment positions, traced over the drawing |
+| The PO register export from Amber or your ERP (CSV) | Recommended | Tags to place, plus vendor, model and promised dates. Enables `NOT_ORDERED` and `PO_SPEC_CONFLICT` |
+| The programme export from P6 or MS Project (CSV) | Optional | Need-by dates and `LATE_DELIVERY` |
+| An equipment or tag list from the drawing schedule (CSV) | Optional | Tags that haven't been ordered yet |
+| Spec clauses (JSON, same shape as `projects/dc-alpha/spec_clauses.json`) | Optional | Requirements and `PO_SPEC_CONFLICT` |
+
+Files are **copied byte for byte** and stay the cited source, so a citation on the map opens the row in the site's
+own export. Column headers are matched to the names the compiler reads (`PO Number` → `po_id`, `Tag No` → `tag`,
+`Delivery Date` → `promised_date`, `Start`/`Finish` and so on). The matching uses a fixed table of common export
+names, with exact matches only (ignoring case and punctuation) and no fuzzy guessing. The matches are written to
+`columns` in `project.json`, where anyone can read them. If a required column can't be matched, setup says so, and
+the fix is renaming one header, not reworking a spreadsheet.
+
+**Dates are declared, never guessed.** `03/04/2027` is March in one country and April in another. You pick the layout
+once (ISO, `dd/mm/yyyy`, `mm/dd/yyyy`, `dd-mm-yyyy`, Primavera's `dd-Mon-yy`, or `dd-Mon-yyyy`). Setup then checks
+every date column and lists the rows it can't read. A date that still can't be read becomes a `BAD_RECORD` flag on
+the map, as before.
+
+### Two minutes, five steps
+
+Open `http://127.0.0.1:8001/setup`, or click **New project** in the map header:
+
+1. **Files.** Name the project, type the drawing number and revision from the title block, and add the files. A PDF
+   page is rendered in the browser.
+2. **Scale.** Click both ends of a length you know, such as a dimension line or a grid spacing, and type it in metres.
+   On the sample drawing, two clicks gave 83.6 × 59.1 m against a true 84 × 59.4 m (A3 at 1:200), within 0.5%.
+3. **Rooms.** Click the corners, then click the first corner again (or press Enter) to close the room.
+   **Shift + drag** draws a rectangle. Name each room and, optionally, give its number from the drawing.
+4. **Equipment.** The tags from the PO register, programme and equipment list are already listed. Pick one and click
+   where the drawing shows it; the next tag is picked for you. You can also add a tag that isn't on any list.
+5. **Save.** The Ideal map opens with every check running.
+
+The rules of the rest of the map apply here too:
+
+- **Flag, don't guess.** A pin outside every room keeps a blank zone and is flagged `UNKNOWN_ZONE`. It is never
+  snapped to the nearest room. A tag that was ordered but never placed is flagged `PO_LINE_UNPLACED`.
+- When lists spell a tag differently (`SB 2` on the PO, `SB-2` on the programme), the pin takes the spelling from the
+  equipment list first, then the programme, then the PO. The PO line is flagged `TAG_NORMALISED`.
+- Each traced room gets a printed-marker id (`QR-<PROJECT>-<ROOM>`) that photos can use to locate themselves.
+- You can re-trace as often as you like **until the first change is approved** on the map. After that the baseline
+  is frozen and changes are recorded as amendments, which keeps every past version reproducible.
+
+### From the command line
+
+`uv run sitemap init` does step 1 from a terminal and prints the link for the rest:
+
+```powershell
+uv run sitemap init riverside-l3 --name "Riverside Tower, Level 3" --drawing-ref "A-301 rev C" --level L3 --drawing A-301.pdf --po po_register.csv --schedule programme.csv --date-format dd/mm/yyyy
+```
+
+Every flag except the id is optional; anything left out can be added on the setup page. Setup never overwrites an
+existing project, and it never edits the sample or imported projects (`dc-alpha`, `house-g1`, `alpha-l3`).
+
+To try it, use the synthetic starter files in [samples/new-project](samples/new-project): an A3 plan at 1:200 with a
+10 m dimension line, a PO register with ERP column names and day-first dates, and a one-line programme. Once traced,
+they produce a real finding: SB-2 is promised 23 days after task A-310 needs it.
+
+### What a new project contains
+
+```
+projects/<id>/
+  project.json              name, drawing ref, date format, column matches, scale calibration
+  drawing.pdf               the drawing as received (provenance)
+  underlay.png              the rendered page, shown under the trace and faintly under the 2D map
+  zones.json                traced rooms, in metres
+  equipment_schedule.csv    traced pins, in metres
+  po_<name>.csv             the PO register, byte for byte
+  schedule_<name>.csv       the programme, byte for byte (optional)
+```
+
+Real project data doesn't belong in git. When setting up a real site, point `SITEMAP_PROJECTS` and
+`SITEMAP_RUNTIME` at folders outside the repo.
+
+**Not covered yet:** a project created here exists only in Site Maps. The phone app and the Site Memory dashboard read
+`backend/projects/<id>`, which uses a different layout, and the link currently runs one way, from the backend to the
+site map (`sitemap-import`). The next step is an export from a traced project into `backend/projects/<id>`. Until
+then, workers can't capture against the new site on their phones.
+
+## Why we trace the PDF (and why CAD/BIM import is Phase 2)
+
+We compared three ways to build the map for a new project and chose the simplest one a site manager can actually do.
+
+| | Trace the PDF in the browser **(chosen)** | Import CAD/BIM (DXF, or IFC from Revit) | Build it from site walks (QR scans) |
+|---|---|---|---|
+| What the site manager needs | The PDF they already have | The model file, often held by the design consultant | People on site walking every room |
+| Time to a working map | About 2 minutes per floor | Depends on how clean the model is | Days, and only room-level |
+| Works on every project | Yes, every project has drawings | Only where a model exists and is shared | Yes, but slowly |
+| What we have to build | One page, no new dependencies | `ifcopenshell` or `ezdxf`, plus each firm's layer, symbol and unit conventions | The Current map first |
+| Accuracy | About 0.5% from the scale clicks; positions as good as the drawing | Exact dimensions and real equipment sizes | Room-level only |
+| Demo risk | Low: works with a synthetic PDF | High: we have no real model we may show | High |
+
+**Why the PDF, for now.** Every site has a PDF of the plan, and it's the drawing the superintendent actually works
+from. Tracing it needs nothing installed and nothing from the designers. It also keeps the person in control: they
+confirm every room and every pin. That fits "flag, don't guess" better than a converter that quietly drops what it
+can't read. And for a hackathon, it's the version we can finish, test and demo reliably.
+
+**Why not CAD/BIM import yet.** It's the right answer for large projects, and data centres nearly always have a Revit
+model. It doesn't belong in the first version, for three reasons:
+
+- The model often sits with the design consultant, not the site team. Asking for it is exactly the extra hassle we
+  want to remove.
+- Real CAD files vary widely between firms: layer names, block names, units, and rooms drawn as loose lines instead
+  of closed shapes. A robust importer is a project of its own, and we have no real model we're allowed to demo.
+- It adds heavy dependencies before the core loop (drawing → map → evidence → decision) is proven.
+
+**Why not site walks.** Scanning a room's QR code tells you which room an item is in, not where in it, and every room
+has to be visited first. That suits the Current map (what is actually on site). It complements tracing rather than
+replacing it.
+
+### Phase 2: high-fidelity import from CAD and Revit
+
+The compiler doesn't care where its input files come from. `sitemap-import` already relies on this to turn the
+backend's files into a site map. A CAD/BIM importer is one more adapter: it writes the same `zones.json` and
+`equipment_schedule.csv`, with each fact citing the model object it came from. Everything downstream (flags,
+versions, amendments, 2D, 3D, the Site Memory link) works unchanged.
+
+- **IFC (exported from Revit, ArchiCAD and others)** via `ifcopenshell`:
+  - `IfcSpace` gives zones with their true outlines and room numbers.
+  - Equipment (`IfcDistributionElement` and its subtypes) gives tags, positions, **real dimensions and rotation**.
+    These replace the `geometry_defaults.json` placeholders.
+  - Property sets give ratings such as kVA and kA to check against the spec.
+  - Storeys give real levels and elevations for a multi-level 3D view.
+- **DXF/DWG** via `ezdxf`: closed polylines on a rooms layer become zones, and equipment blocks with a tag attribute
+  become pins. Layer and attribute names are settings, never hard-coded.
+- **Model-assisted tracing:** a vision model suggests room outlines and labels on the PDF, and the person accepts or
+  corrects each one. Nothing reaches the map without that confirmation.
+- **Revisions:** importing a newer drawing revision produces a diff against the current baseline. The diff goes
+  through approval like any other change, so the map is never silently replaced.
 
 ## 3D view
 
@@ -149,6 +290,13 @@ Ideal map in 3D, then approve ACT-0001 and ACT-0005 in the dashboard.
 | POST | `/api/projects/{id}/ideal/amendments` | Approve an amendment and get the new version (409 if it is a duplicate or can't apply; 422 if the body is malformed) |
 | POST | `/api/projects/{id}/citations/resolve` | Return the source text behind a citation |
 | GET | `/api/projects/{id}/site-memory?sync=true` | Link status: connected, last sync, approvals applied or skipped (`sync=true` skips the throttle) |
+| POST | `/api/setup/projects` | Create a project (`name`, `drawing_ref`, optional `id`, `level`, `date_format`); 409 if it exists |
+| GET | `/api/setup/projects/{id}` | Setup state: files, column matches, date checks, tags to place, current trace |
+| PUT | `/api/setup/projects/{id}/files/{kind}?filename=` | Attach a file as the raw body (`drawing`, `underlay`, `po`, `schedule`, `equipment`, `spec`) |
+| DELETE | `/api/setup/projects/{id}/files/{kind}` | Remove an attached file |
+| PUT | `/api/setup/projects/{id}/date-format` | Declare how dates are written in the exports |
+| POST | `/api/setup/projects/{id}/trace` | Save the traced rooms and pins (metres); 422 with a reason if invalid or if a change is already approved |
+| GET | `/api/projects/{id}/files/drawing`, `/api/projects/{id}/files/underlay` | The drawing as received, and its rendered page |
 
 The event log lives in `runtime/<project>/events.jsonl`, which git ignores. Delete it to reset to v1.
 
@@ -166,3 +314,5 @@ All sample data is **synthetic**. It was written by hand for this repo, and no c
 2. Current map: merge observations into item status and location, with confidence that fades as evidence ages
 3. Diff engine: Current vs Ideal, plus a time slider
 4. MCP server wrapping the same functions: `zone_status`, `diff_zone`, `why_is_this_here`, `what_if_move`
+5. Export a traced project into `backend/projects/<id>`, so a site set up in `/setup` is live on the phones and in Site Memory
+6. Phase 2: IFC/DXF import (see "Why we trace the PDF")

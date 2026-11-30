@@ -72,7 +72,10 @@ def parse_attributes(raw: str) -> dict[str, Any]:
     return out
 
 
-def _read_csv(path: Path, source_type: SourceType) -> list[Record]:
+def _read_csv(path: Path, source_type: SourceType, columns: dict[str, str] | None = None) -> list[Record]:
+    """`columns` maps a header in the file to the name the compiler reads (e.g. 'PO Number' -> 'po_id'),
+    so a site's own export stays the cited file, unchanged. It comes from project.json `columns`."""
+    columns = columns or {}
     lines = path.read_text(encoding="utf-8-sig").splitlines()  # utf-8-sig: Excel CSVs start with a BOM
     rows = list(csv.DictReader(lines))
     data_lines = [ln for ln in lines[1:] if ln.strip()]
@@ -81,7 +84,7 @@ def _read_csv(path: Path, source_type: SourceType) -> list[Record]:
         excerpt = data_lines[n - 1] if len(data_lines) == len(rows) else ",".join(row.values())
         records.append(
             Record(
-                data={k.strip(): (v or "").strip() for k, v in row.items() if isinstance(k, str) and k.strip()},
+                data={columns.get(k.strip(), k.strip()): (v or "").strip() for k, v in row.items() if isinstance(k, str) and k.strip()},
                 citation=Citation(source_type=source_type, doc=path.name, locator=f"row {n}", excerpt=excerpt),
             )
         )
@@ -112,6 +115,7 @@ def load_project(root: Path) -> ProjectSources:
     root = Path(root)
     meta = json.loads((root / "project.json").read_text(encoding="utf-8-sig"))
     files: dict[str, str] = meta.get("files", {})
+    columns: dict[str, dict[str, str]] = meta.get("columns", {})
     missing = [k for k in REQUIRED_FILES if k not in files or not (root / files[k]).exists()]
     if missing:
         raise FileNotFoundError(f"{root.name}: required source files missing: {', '.join(missing)}")
@@ -123,8 +127,8 @@ def load_project(root: Path) -> ProjectSources:
             src.hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
 
     src.zones = _read_json_list(root / files["zones"], "zones", "name")
-    src.equipment = _read_csv(root / files["equipment_schedule"], "equipment_schedule")
-    src.po = _read_csv(root / files["po"], "po")
+    src.equipment = _read_csv(root / files["equipment_schedule"], "equipment_schedule", columns.get("equipment_schedule"))
+    src.po = _read_csv(root / files["po"], "po", columns.get("po"))
     geometry_path = root / GEOMETRY_FILE
     if geometry_path.is_file():
         src.hashes[GEOMETRY_FILE] = hashlib.sha256(geometry_path.read_bytes()).hexdigest()
@@ -140,7 +144,7 @@ def load_project(root: Path) -> ProjectSources:
         if key == "spec":
             src.spec = _read_json_list(root / name, "spec", "text")
         else:
-            src.schedule = _read_csv(root / name, "schedule")
+            src.schedule = _read_csv(root / name, "schedule", columns.get("schedule"))
     return src
 
 

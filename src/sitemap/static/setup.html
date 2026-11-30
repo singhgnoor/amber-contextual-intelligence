@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New Site Map</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/setup.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <div class="title">Set up a site map</div>
+        <div class="sub" id="subtitle">Use the drawing and exports you already have. About 2 minutes.</div>
+      </div>
+    </div>
+    <nav class="controls">
+      <ol class="steps" id="steps" aria-label="Setup steps">
+        <li data-step="1">1 · Files</li>
+        <li data-step="2">2 · Scale</li>
+        <li data-step="3">3 · Rooms</li>
+        <li data-step="4">4 · Equipment</li>
+        <li data-step="5">5 · Save</li>
+      </ol>
+      <a class="btn ghost" href="/" id="back">Back to map</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="mapwrap" id="canvaswrap">
+      <svg id="canvas" role="img" aria-label="Drawing being traced"></svg>
+      <div id="empty" class="empty">
+        <p><b>Your drawing appears here.</b></p>
+        <p class="muted">Add the plan drawing on the right (PDF, PNG or JPG). Nothing gets redrawn: you trace over it.</p>
+      </div>
+      <p id="hint" class="hint-bar" role="status" hidden></p>
+      <div class="legend"><span class="hint">Scroll to zoom · drag to pan · click to place</span></div>
+    </section>
+
+    <aside class="panel">
+      <!-- 1 · Files -->
+      <div class="card step" data-step="1">
+        <h2>What you already have</h2>
+        <p class="muted small">No new paperwork. Bring the plan drawing and the PO register export, and the programme if you have it.
+          Files are kept exactly as exported and every fact on the map cites them.</p>
+        <div id="open-existing" class="field" hidden>
+          <label for="existing">Continue a project</label>
+          <select id="existing"></select>
+        </div>
+        <form id="create" autocomplete="off">
+          <div class="field"><label for="f-name">Project name</label>
+            <input id="f-name" required placeholder="Riverside Tower, Level 3"></div>
+          <div class="row2">
+            <div class="field"><label for="f-ref">Drawing no. and revision</label>
+              <input id="f-ref" required placeholder="A-301 rev C"></div>
+            <div class="field"><label for="f-level">Level</label>
+              <input id="f-level" value="L1" placeholder="L3"></div>
+          </div>
+          <div class="field"><label for="f-dates">Dates in your exports look like</label>
+            <select id="f-dates">
+              <option value="iso">2027-02-24</option>
+              <option value="dd/mm/yyyy">24/02/2027 (day first)</option>
+              <option value="mm/dd/yyyy">02/24/2027 (month first)</option>
+              <option value="dd-mm-yyyy">24-02-2027</option>
+              <option value="dd-mon-yy">24-Feb-27 (Primavera)</option>
+              <option value="dd-mon-yyyy">24-Feb-2027</option>
+            </select></div>
+        </form>
+        <div class="files" id="files">
+          <div class="file" data-kind="drawing"><div><b>Plan drawing</b> <span class="req-tag">needed</span><div class="muted small">PDF, PNG or JPG of the floor plan</div></div>
+            <input type="file" accept=".pdf,.png,.jpg,.jpeg"><div class="report"></div></div>
+          <div class="file" data-kind="po"><div><b>PO register</b> <span class="req-tag soft">recommended</span><div class="muted small">CSV export from Amber or your ERP. Its tags become pins to place</div></div>
+            <input type="file" accept=".csv"><div class="report"></div></div>
+          <div class="file" data-kind="schedule"><div><b>Programme</b> <span class="req-tag soft">optional</span><div class="muted small">CSV from P6 or MS Project. Enables late-delivery checks</div></div>
+            <input type="file" accept=".csv"><div class="report"></div></div>
+          <div class="file" data-kind="equipment"><div><b>Equipment list</b> <span class="req-tag soft">optional</span><div class="muted small">CSV of tags from the drawing schedule, for items not yet ordered</div></div>
+            <input type="file" accept=".csv"><div class="report"></div></div>
+        </div>
+        <div class="pdfpage" id="pdfpage" hidden>
+          <label for="f-page">PDF page with the plan</label>
+          <input id="f-page" type="number" min="1" value="1">
+          <span class="muted small" id="pagecount"></span>
+        </div>
+        <p id="err1" class="err" role="alert" hidden></p>
+        <div class="actions"><button class="btn" id="go1" type="button">Create project</button></div>
+      </div>
+
+      <!-- 2 · Scale -->
+      <div class="card step" data-step="2" hidden>
+        <h2>Set the scale</h2>
+        <p class="muted small">Click both ends of a length you know: a dimension line, a grid spacing or a wall. Then type that length.</p>
+        <div class="row2">
+          <div class="field"><label for="f-dist">Distance between the two clicks</label>
+            <div class="unit"><input id="f-dist" type="number" min="0" step="any" placeholder="e.g. 6"><span>m</span></div></div>
+          <div class="field"><label>Points</label><div id="calpts" class="muted small">0 of 2 clicked</div></div>
+        </div>
+        <p id="plansize" class="ok-note" hidden></p>
+        <p id="err2" class="err" role="alert" hidden></p>
+        <div class="actions"><button class="btn ghost" type="button" data-goto="1">Back</button>
+          <button class="btn ghost" type="button" id="recal">Click again</button>
+          <button class="btn" id="go2" type="button" disabled>Use this scale</button></div>
+      </div>
+
+      <!-- 3 · Rooms -->
+      <div class="card step" data-step="3" hidden>
+        <h2>Outline the rooms</h2>
+        <p class="muted small">Click each corner, then click the first corner (or press Enter) to close the room.
+          <b>Shift + drag</b> draws a rectangle in one go. Backspace undoes a corner, Esc cancels.</p>
+        <form id="roomform" class="roomform" hidden autocomplete="off">
+          <div class="row2">
+            <div class="field"><label for="r-name">Room name</label><input id="r-name" required placeholder="Electrical Room"></div>
+            <div class="field"><label for="r-id">Room no.</label><input id="r-id" placeholder="304"></div>
+          </div>
+          <div class="field"><label for="r-kind">Kind</label><select id="r-kind"></select></div>
+          <div class="actions"><button class="btn ghost" type="button" id="r-cancel">Discard</button><button class="btn" type="submit">Add room</button></div>
+        </form>
+        <ul id="rooms" class="list"></ul>
+        <div class="actions"><button class="btn ghost" type="button" data-goto="2">Back</button>
+          <button class="btn" type="button" data-goto="4">Next: equipment</button></div>
+      </div>
+
+      <!-- 4 · Equipment -->
+      <div class="card step" data-step="4" hidden>
+        <h2>Drop the tags</h2>
+        <p class="muted small">Pick a tag, then click where the drawing shows it. The next unplaced tag is picked for you.
+          Click a placed pin to pick it again and move it.</p>
+        <div class="field addtag">
+          <label for="t-new">Tag not on any list</label>
+          <div class="unit"><input id="t-new" placeholder="DB-4A"><button class="btn ghost" id="t-add" type="button">Add</button></div>
+        </div>
+        <div class="tagsummary muted small" id="tagsummary"></div>
+        <ul id="tags" class="list tags"></ul>
+        <div class="actions"><button class="btn ghost" type="button" data-goto="3">Back</button>
+          <button class="btn ghost" type="button" id="t-remove" disabled>Remove pin</button>
+          <button class="btn" type="button" data-goto="5">Next: save</button></div>
+      </div>
+
+      <!-- 5 · Save -->
+      <div class="card step" data-step="5" hidden>
+        <h2>Save the map</h2>
+        <dl class="kv" id="summary"></dl>
+        <p class="muted small">Anything not placed is still on the map's <b>Unplaced</b> list with its reason. It's flagged, never guessed.
+          You can come back here and edit the trace until the first change is approved on the map.</p>
+        <p id="err5" class="err" role="alert" hidden></p>
+        <div class="actions"><button class="btn ghost" type="button" data-goto="4">Back</button>
+          <button class="btn" type="button" id="save">Save and open the map</button></div>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="/static/setup.js"></script>
+</body>
+</html>

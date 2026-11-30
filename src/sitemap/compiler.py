@@ -75,8 +75,12 @@ def _req_text(req: Requirement) -> str:
     return f"{req.attribute} {OP_TEXT[req.op]} {req.value}{(' ' + req.unit) if req.unit else ''}"
 
 
-def _date(raw: str) -> date | None:
-    return date.fromisoformat(raw) if raw else None
+def _date(raw: str, fmt: str | None = None) -> date | None:
+    """ISO dates by default. A project may declare `date_format` (a strptime pattern such as '%d/%m/%Y')
+    for exports that use another layout. It is declared, never guessed: 03/04 is ambiguous."""
+    if not raw:
+        return None
+    return datetime.strptime(raw, fmt).date() if fmt else date.fromisoformat(raw)
 
 
 # ---------------------------------------------------------------- baseline
@@ -168,7 +172,9 @@ def _load_items(src: ProjectSources, b: _Baseline) -> None:
             zone = b.zones.get(d.get("zone_id", ""))
             if zone is None:
                 b.unplaced_tags.add(key)
-                b.unplace(tag, f"Zone '{d.get('zone_id')}' is not on plan {src.meta['plan']['drawing_ref']}, so {tag} cannot be placed.", [cite], "UNKNOWN_ZONE")
+                where = (f"Zone '{d['zone_id']}' is not on plan {src.meta['plan']['drawing_ref']}" if d.get("zone_id")
+                         else f"{tag} has no zone: it is drawn outside every room on plan {src.meta['plan']['drawing_ref']}")
+                b.unplace(tag, f"{where}, so {tag} cannot be placed.", [cite], "UNKNOWN_ZONE")
                 continue
             try:
                 pos = (float(d["x_m"]), float(d["y_m"]))
@@ -261,7 +267,7 @@ def _load_po(src: ProjectSources, b: _Baseline) -> None:
                 model=d.get("model", ""),
                 qty=float(parse_value(d.get("qty", "0") or "0")),
                 unit=d.get("unit", ""),
-                promised_date=_date(d.get("promised_date", "")),
+                promised_date=_date(d.get("promised_date", ""), src.meta.get("date_format")),
                 attributes=parse_attributes(d.get("attributes", "")),
                 match_confidence=CONF_EXACT if exact else CONF_NORMALISED_TAG,
                 citations=[cite],
@@ -273,11 +279,12 @@ def _load_schedule(src: ProjectSources, b: _Baseline) -> None:
     if "schedule" in src.missing_optional:
         b.flag("NO_SCHEDULE", "info", src.meta["id"], "No construction schedule provided; need-by dates and late-delivery checks are skipped.", [src.project_citation])
         return
+    fmt = src.meta.get("date_format")
     for rec in src.schedule:
         with b.guard(rec):
             d, cite = rec.data, rec.citation
             link = ScheduleLink(
-                activity_id=d["activity_id"], name=d["name"], start=_date(d["start"]), finish=_date(d["finish"]), citations=[cite]
+                activity_id=d["activity_id"], name=d["name"], start=_date(d["start"], fmt), finish=_date(d["finish"], fmt), citations=[cite]
             )
             for t in filter(None, (s.strip() for s in d.get("tags", "").split(";"))):
                 item = b.items.get(normalise_tag(t))

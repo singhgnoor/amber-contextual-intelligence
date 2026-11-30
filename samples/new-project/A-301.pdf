@@ -1,0 +1,55 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1190.55 841.89] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 948 >>
+stream
+0.6 w
+60.00 470.08 425.20 311.81 re S
+BT /F1 9 Tf 71.34 753.54 Td (301 DATA HALL A) Tj ET
+541.89 470.08 425.20 311.81 re S
+BT /F1 9 Tf 553.23 753.54 Td (302 DATA HALL B) Tj ET
+485.20 214.96 56.69 566.93 re S
+BT /F1 9 Tf 496.54 753.54 Td (303) Tj ET
+60.00 214.96 283.46 198.43 re S
+BT /F1 9 Tf 71.34 385.04 Td (304 ELECTRICAL) Tj ET
+343.46 214.96 141.73 198.43 re S
+BT /F1 9 Tf 354.80 385.04 Td (305 UPS) Tj ET
+541.89 214.96 425.20 198.43 re S
+BT /F1 9 Tf 553.23 385.04 Td (306 PLANT) Tj ET
+108.19 351.02 17.01 11.34 re S
+BT /F1 7 Tf 108.19 370.87 Td (SB-1) Tj ET
+207.40 351.02 17.01 11.34 re S
+BT /F1 7 Tf 207.40 370.87 Td (SB-2) Tj ET
+391.65 322.68 17.01 11.34 re S
+BT /F1 7 Tf 391.65 342.52 Td (UPS-1) Tj ET
+618.43 322.68 17.01 11.34 re S
+BT /F1 7 Tf 618.43 342.52 Td (CH-1) Tj ET
+60.00 172.44 m 201.73 172.44 l S
+BT /F1 8 Tf 109.61 151.18 Td (10 000) Tj ET
+BT /F1 11 Tf 60.00 101.58 Td (SYNTHETIC SAMPLE  A-301 rev C  LEVEL 3 PLAN  1:200) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000248 00000 n 
+0000001246 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1316
+%%EOF
