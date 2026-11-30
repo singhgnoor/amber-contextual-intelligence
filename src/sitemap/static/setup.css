@@ -1,0 +1,79 @@
+/* Setup page. Colour tokens come from style.css, so light and dark match the map viewer. */
+.steps { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.steps li { padding: 4px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+.steps li.done { color: var(--ok); }
+.steps li.on { background: var(--accent); color: var(--accent-ink); }
+.controls { align-items: center; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--accent); color: var(--accent-ink);
+  border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.ghost { background: var(--surface); color: var(--ink); border-color: var(--line); font-weight: 500; }
+.btn.ghost:hover:not(:disabled) { border-color: var(--accent); }
+.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; min-width: 0; }
+.field label { font-size: 12px; color: var(--muted); }
+.field input, .pdfpage input { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 8px; font: inherit; min-width: 0; width: 100%; }
+.field select { max-width: none; width: 100%; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 120px); gap: 10px; }
+.unit { display: flex; gap: 6px; align-items: center; }
+.unit span { color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+.files { display: flex; flex-direction: column; gap: 8px; }
+.file { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.file .small { margin: 2px 0 0; }
+.file input[type=file] { font-size: 12px; color: var(--muted); max-width: 100%; }
+.file.has { border-color: var(--ok); }
+.req-tag { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); }
+.req-tag.soft { background: var(--soft); color: var(--muted); }
+.report { font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
+.report:empty { display: none; }
+.report .good { color: var(--ok); } .report .warnl { color: var(--warn); }
+.report button { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; }
+.pdfpage { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.pdfpage input { width: 70px; }
+
+.err { color: var(--crit); font-size: 13px; margin: 8px 0 0; }
+.ok-note { color: var(--ok); font-size: 13px; margin: 4px 0 0; }
+
+.list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow-y: auto; }
+.list li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; cursor: pointer; }
+.list li:hover { border-color: var(--accent); }
+.list li.on { border-color: var(--accent); background: var(--soft); }
+.list li .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list li .x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; }
+.list li .x:hover { color: var(--crit); }
+.list .tick { width: 16px; text-align: center; color: var(--muted); }
+.list li.placed .tick { color: var(--ok); }
+.list li.outside .tick { color: var(--warn); }
+.tagsummary { margin-top: 4px; }
+.roomform { border: 1px solid var(--accent); border-radius: 8px; padding: 10px; margin-top: 8px; }
+
+#canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; background: var(--bg); }
+#canvas.panning { cursor: grabbing; }
+#canvas image { image-rendering: auto; }
+.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; pointer-events: none; }
+.empty p { margin: 4px 0; max-width: 360px; }
+.hint-bar { position: absolute; top: 10px; left: 10px; right: 10px; margin: 0; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; font-size: 13px; width: fit-content; max-width: calc(100% - 20px); }
+
+/* Drawing overlay. Sizes are in image pixels scaled by --k (pixels per screen pixel), set by setup.js on zoom. */
+.t-zone { fill: var(--accent); fill-opacity: .14; stroke: var(--accent); stroke-width: calc(var(--k) * 2px); }
+.t-zone.on { fill-opacity: .28; stroke-width: calc(var(--k) * 3.5px); }
+.t-zone.corridor, .t-zone.laydown, .t-zone.exterior, .t-zone.other { fill: var(--info); stroke: var(--info); }
+.t-zlabel { fill: var(--ink); font-size: calc(var(--k) * 13px); font-weight: 650; paint-order: stroke; stroke: var(--surface); stroke-width: calc(var(--k) * 3px); pointer-events: none; }
+.t-draft { fill: var(--accent); fill-opacity: .1; stroke: var(--accent); stroke-width: calc(var(--k) * 2px); stroke-dasharray: calc(var(--k) * 6px) calc(var(--k) * 4px); pointer-events: none; }
+.t-vertex { fill: var(--surface); stroke: var(--accent); stroke-width: calc(var(--k) * 2px); }
+.t-vertex.first { fill: var(--accent); }
+.t-cal { stroke: var(--crit); stroke-width: calc(var(--k) * 2.5px); }
+.t-calpt { fill: var(--crit); stroke: var(--surface); stroke-width: calc(var(--k) * 2px); }
+.t-pin { fill: var(--ok); stroke: var(--surface); stroke-width: calc(var(--k) * 2.5px); cursor: pointer; }
+.t-pin.outside { fill: var(--warn); }
+.t-pin.on { stroke: var(--ink); stroke-width: calc(var(--k) * 3.5px); }
+.t-plabel { fill: var(--ink); font-size: calc(var(--k) * 12px); font-weight: 650; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: calc(var(--k) * 3px); pointer-events: none; }
+.dim .t-zone, .dim .t-zlabel { opacity: .55; }
+
+@media (max-width: 900px) { .steps { display: none; } }

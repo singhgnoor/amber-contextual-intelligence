@@ -96,7 +96,9 @@ def list_projects(projects_dir: Path | None = None) -> list[dict]:
     out = []
     for p in sorted(Path(projects_dir or PROJECTS_DIR).glob("*/project.json")):
         meta = json.loads(p.read_text(encoding="utf-8"))
-        out.append({"id": meta["id"], "name": meta["name"], "synthetic": meta.get("synthetic", False)})
+        setup = meta.get("setup") or {}
+        out.append({"id": meta["id"], "name": meta["name"], "synthetic": meta.get("synthetic", False),
+                    "editable": bool(setup), "traced": bool(setup.get("traced", True))})
     return out
 
 
