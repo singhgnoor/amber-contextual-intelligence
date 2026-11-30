@@ -118,13 +118,13 @@ function renderFiles() {
 const isPdf = () => /\.pdf$/i.test(S.pending.drawing?.name || S.st?.uploads?.drawing || "");
 
 async function attach(kind, file) {
-  await api(`/api/setup/projects/${S.id}/files/${kind}?filename=${encodeURIComponent(file.name)}`, { method: "PUT", body: file });
+  await api(`api/setup/projects/${S.id}/files/${kind}?filename=${encodeURIComponent(file.name)}`, { method: "PUT", body: file });
 }
 async function detach(kind) {
-  try { await api(`/api/setup/projects/${S.id}/files/${kind}`, { method: "DELETE" }); await refresh(); } catch (err) { showErr(1, err); }
+  try { await api(`api/setup/projects/${S.id}/files/${kind}`, { method: "DELETE" }); await refresh(); } catch (err) { showErr(1, err); }
 }
 async function refresh() {
-  S.st = await api(`/api/setup/projects/${S.id}`);
+  S.st = await api(`api/setup/projects/${S.id}`);
   mergeCandidates(S.st.candidates);
   renderFiles();
 }
@@ -159,9 +159,9 @@ async function create() {
   if (!S.pending.drawing) return showErr(1, "Add the plan drawing (PDF, PNG or JPG).");
   $("go1").disabled = true;
   try {
-    const st = await api("/api/setup/projects", json("POST", { name, drawing_ref: ref, level: $("f-level").value, date_format: $("f-dates").value }));
+    const st = await api("api/setup/projects", json("POST", { name, drawing_ref: ref, level: $("f-level").value, date_format: $("f-dates").value }));
     S.id = st.id;
-    history.replaceState(null, "", `/setup?project=${encodeURIComponent(S.id)}`);
+    history.replaceState(null, "", `setup?project=${encodeURIComponent(S.id)}`);
     for (const kind of Object.keys(KIND_LABEL)) if (S.pending[kind]) await attach(kind, S.pending[kind]);
     S.pending = {};
     await uploadUnderlay();
@@ -212,7 +212,7 @@ async function showDrawing(fileOrBlob, name = fileOrBlob.name) {
 async function uploadUnderlay() {
   if (!S.underlayBlob) return;
   const ext = S.underlayBlob.type === "image/jpeg" ? "jpg" : "png";
-  await api(`/api/setup/projects/${S.id}/files/underlay?filename=underlay.${ext}`, { method: "PUT", body: S.underlayBlob });
+  await api(`api/setup/projects/${S.id}/files/underlay?filename=underlay.${ext}`, { method: "PUT", body: S.underlayBlob });
   S.underlayBlob = null;
 }
 function setImage(url) {
@@ -234,7 +234,7 @@ async function changePage() {
   try {
     if (S.pending.drawing) await showDrawing(S.pending.drawing);
     else if (S.id) {
-      const r = await fetch(`/api/projects/${S.id}/files/drawing`);
+      const r = await fetch(`api/projects/${S.id}/files/drawing`);
       await showDrawing(await r.blob(), S.st.uploads.drawing);
       await uploadUnderlay();
       resetTrace("Another page was chosen, so set the scale again.");
@@ -521,16 +521,16 @@ async function save() {
   };
   $("save").disabled = true;
   try {
-    await api(`/api/setup/projects/${S.id}/trace`, json("POST", body));
+    await api(`api/setup/projects/${S.id}/trace`, json("POST", body));
     S.dirty = false;
-    location.href = `/?project=${encodeURIComponent(S.id)}`;
+    location.href = `./?project=${encodeURIComponent(S.id)}`;
   } catch (err) { showErr(5, err); $("save").disabled = false; }
 }
 
 // ------------------------------------------------------------------ open an existing setup project
 async function open(id) {
   S.id = id;
-  try { S.st = await api(`/api/setup/projects/${id}`); } catch (err) { S.id = null; showErr(1, err); return; }
+  try { S.st = await api(`api/setup/projects/${id}`); } catch (err) { S.id = null; showErr(1, err); return; }
   if (!S.st.editable) {
     S.id = null;
     showErr(1, `${S.st.name} is a sample or imported project, so it isn't edited here. Start a new project instead.`);
@@ -543,14 +543,14 @@ async function open(id) {
   S.page = S.st.trace?.calibration?.page || 1;
   $("f-page").value = S.page;
   try {
-    if (S.st.uploads.underlay) await setImage(`/api/projects/${id}/files/underlay?v=${Date.now()}`);
+    if (S.st.uploads.underlay) await setImage(`api/projects/${id}/files/underlay?v=${Date.now()}`);
     else if (S.st.uploads.drawing) {  // created from the CLI: render the drawing once, here
-      const r = await fetch(`/api/projects/${id}/files/drawing`);
+      const r = await fetch(`api/projects/${id}/files/drawing`);
       await showDrawing(await r.blob(), S.st.uploads.drawing);
       await uploadUnderlay();
     }
     if (isPdf() && !S.pageCount) {  // know the page count for the page picker
-      try { const r = await fetch(`/api/projects/${id}/files/drawing`); S.pageCount = (await loadPdf(await r.arrayBuffer())).numPages; } catch { /* picker stays hidden */ }
+      try { const r = await fetch(`api/projects/${id}/files/drawing`); S.pageCount = (await loadPdf(await r.arrayBuffer())).numPages; } catch { /* picker stays hidden */ }
     }
   } catch (err) { showErr(1, err); }
 
@@ -575,7 +575,7 @@ const hasWarnings = () => Object.values(S.st?.checks || {}).some((c) => c.missin
 // ------------------------------------------------------------------ wire up
 async function boot() {
   try {
-    const opts = await api("/api/setup/options");
+    const opts = await api("api/setup/options");
     S.kinds = opts.zone_kinds;
   } catch { /* defaults above */ }
   $("r-kind").replaceChildren(...S.kinds.map((k) => h("option", { value: k }, k)));
@@ -585,7 +585,7 @@ async function boot() {
   $("go1").onclick = () => (S.id ? goto(2) : create());
   $("f-dates").onchange = async (e) => {
     if (!S.id) return;
-    try { S.st = await api(`/api/setup/projects/${S.id}/date-format`, json("PUT", { date_format: e.target.value })); renderFiles(); } catch (err) { showErr(1, err); }
+    try { S.st = await api(`api/setup/projects/${S.id}/date-format`, json("PUT", { date_format: e.target.value })); renderFiles(); } catch (err) { showErr(1, err); }
   };
   $("f-page").onchange = changePage;
   $("f-dist").oninput = renderCal;
@@ -602,10 +602,10 @@ async function boot() {
   document.querySelectorAll("#steps li").forEach((li) => { li.onclick = () => goto(Number(li.dataset.step)); });
 
   try {
-    const projects = (await api("/api/projects")).filter((p) => p.editable);
+    const projects = (await api("api/projects")).filter((p) => p.editable);
     if (projects.length) {
       $("existing").replaceChildren(h("option", { value: "" }, "New project"), ...projects.map((p) => h("option", { value: p.id }, `${p.name} · ${p.id}${p.traced ? "" : " (not traced yet)"}`)));
-      $("existing").onchange = (e) => { if (e.target.value) location.href = `/setup?project=${encodeURIComponent(e.target.value)}`; };
+      $("existing").onchange = (e) => { if (e.target.value) location.href = `setup?project=${encodeURIComponent(e.target.value)}`; };
       $("open-existing").hidden = false;
     }
   } catch { /* list is a convenience */ }

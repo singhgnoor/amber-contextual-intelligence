@@ -59,7 +59,7 @@ function citeChips(citations) {
         e.stopPropagation();
         if (holder.firstChild) { holder.replaceChildren(); return; }
         try {
-          const r = await api(`/api/projects/${projectId}/citations/resolve`, {
+          const r = await api(`api/projects/${projectId}/citations/resolve`, {
             method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(c),
           });
           holder.replaceChildren(r.resolved
@@ -83,7 +83,7 @@ function drawMap() {
 
   // Projects made with /setup keep the traced drawing; show it faintly under the plan (absent for samples).
   if (state.projects?.find((p) => p.id === m.project_id)?.editable) {
-    const img = s("image", { href: `/api/projects/${m.project_id}/files/underlay`, x: 0, y: 0, width: W, height: H,
+    const img = s("image", { href: `api/projects/${m.project_id}/files/underlay`, x: 0, y: 0, width: W, height: H,
       preserveAspectRatio: "none", class: "underlay" });
     img.addEventListener("error", () => img.remove());
     svg.append(img);
@@ -255,7 +255,7 @@ function showMap(map) {
 }
 async function loadMap(version) {
   const request = ++mapRequest;
-  const map = await api(`/api/projects/${state.projectId}/ideal?version=${version}`);
+  const map = await api(`api/projects/${state.projectId}/ideal?version=${version}`);
   if (request === mapRequest) showMap(map);
 }
 // ------------------------------------------------------------------ Site Memory link
@@ -280,11 +280,11 @@ async function poll() {
   const id = state.projectId;
   if (!id || document.hidden) return;
   try {
-    const st = await api(`/api/projects/${id}/site-memory`);
+    const st = await api(`api/projects/${id}/site-memory`);
     if (id !== state.projectId) return;
     showLink(st);
     if (!st.linked) return;
-    const versions = await api(`/api/projects/${id}/ideal/versions`);
+    const versions = await api(`api/projects/${id}/ideal/versions`);
     const shown = $("version").options.length;
     if (id !== state.projectId || versions.length <= shown) return;
     const onLatest = Number($("version").value) === shown;
@@ -301,11 +301,11 @@ async function loadProject(id) {
   state.projectId = id; state.view = null; state.sel = null;
   const editable = state.projects?.find((p) => p.id === id)?.editable;
   $("edit-trace").hidden = !editable;
-  $("edit-trace").href = `/setup?project=${encodeURIComponent(id)}`;
+  $("edit-trace").href = `setup?project=${encodeURIComponent(id)}`;
   $("version").disabled = true;
-  const versions = await api(`/api/projects/${id}/ideal/versions`);
+  const versions = await api(`api/projects/${id}/ideal/versions`);
   if (request !== mapRequest) return;
-  const map = await api(`/api/projects/${id}/ideal`);
+  const map = await api(`api/projects/${id}/ideal`);
   if (request !== mapRequest) return;
   versionOptions(versions);
   $("version").value = map.version;
@@ -337,7 +337,7 @@ async function switchView(to3d) {
     $("view-status").textContent = "Loading 3D view…";
     $("view-status").hidden = false;
     try {
-      const { SiteView3D } = await import("/static/view3d.js");
+      const { SiteView3D } = await import(new URL("static/view3d.js", document.baseURI).href);
       if (request !== viewRequest) return;
       view3d = new SiteView3D($("scene3d"), { select, worst, centroid });
     } catch (err) {
@@ -377,11 +377,11 @@ function enableViewSwitcher() {
 }
 
 (async function init() {
-  const all = await api("/api/projects");
+  const all = await api("api/projects");
   // A project started in /setup has no plan until its drawing is traced; it opens in setup instead.
   const ps = all.filter((p) => p.traced !== false);
   state.projects = all;
-  if (!ps.length) { location.href = "/setup"; return; }
+  if (!ps.length) { location.href = "setup"; return; }
   $("project").replaceChildren(...ps.map((p) => h("option", { value: p.id }, `${p.name} · ${p.id}`)));
   $("project").addEventListener("change", (e) => loadProject(e.target.value));
   $("version").addEventListener("change", (e) => loadMap(e.target.value));
@@ -389,7 +389,7 @@ function enableViewSwitcher() {
   enableViewSwitcher();
   // Deep links from the Site Memory dashboard: ?project=alpha-l3&tag=DB-3C&view=3d
   const q = new URLSearchParams(location.search);
-  if (all.some((p) => p.id === q.get("project") && p.traced === false)) { location.href = `/setup?project=${encodeURIComponent(q.get("project"))}`; return; }
+  if (all.some((p) => p.id === q.get("project") && p.traced === false)) { location.href = `setup?project=${encodeURIComponent(q.get("project"))}`; return; }
   const start = ps.some((p) => p.id === q.get("project")) ? q.get("project") : ps[0].id;
   $("project").value = start;
   await loadProject(start);

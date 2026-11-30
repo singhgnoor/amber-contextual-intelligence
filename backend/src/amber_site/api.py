@@ -12,10 +12,13 @@ import logging
 from pathlib import Path
 from typing import Any
 
+import os
+
 import anyio
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+import httpx
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -286,6 +289,39 @@ async def app_apk():
         raise HTTPException(404, "The Eyes of Amber app hasn't been built on this server yet (see mobile/README.md)")
     return FileResponse(a.settings.apk_path, media_type="application/vnd.android.package-archive",
                         filename="eyes-of-amber.apk")
+
+
+# The Ideal site map (`uv run sitemap`, port 8001) is served through this app at /map/, so one tunnel
+# (cloudflared --url localhost:8000) carries both. Override the target with SITEMAP_URL.
+SITEMAP_URL = os.environ.get("SITEMAP_URL", "http://127.0.0.1:8001").rstrip("/")
+_HOP = {"connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade", "proxy-authorization",
+        "proxy-authenticate", "host", "content-length", "content-encoding"}
+
+
+@app.get("/map", include_in_schema=False)
+async def map_root(request: Request):
+    return RedirectResponse(f"/map/{'?' + request.url.query if request.url.query else ''}", status_code=307)
+
+
+@app.api_route("/map/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD"], include_in_schema=False)
+async def map_proxy(path: str, request: Request):
+    url = f"{SITEMAP_URL}/{path}" + (f"?{request.url.query}" if request.url.query else "")
+    headers = {k: v for k, v in request.headers.items() if k.lower() not in _HOP}
+    try:
+        async with httpx.AsyncClient(timeout=120) as client:
+            r = await client.request(request.method, url, headers=headers, content=await request.body())
+    except httpx.HTTPError as exc:
+        return HTMLResponse(f"<!doctype html><meta charset=utf-8><body style='font:16px system-ui;padding:24px'>"
+                            f"<h1>Ideal map is not running</h1><p>Couldn't reach the site map at <code>{SITEMAP_URL}</code> "
+                            f"({exc.__class__.__name__}). Start it with <code>uv run sitemap</code> at the repo root.</p>",
+                            status_code=502)
+    out = {k: v for k, v in r.headers.items() if k.lower() not in _HOP}
+    if loc := out.get("location"):
+        if loc.startswith(SITEMAP_URL):
+            loc = loc[len(SITEMAP_URL):] or "/"
+        if loc.startswith("/") and not loc.startswith("/map/"):
+            out["location"] = "/map" + loc
+    return Response(content=r.content, status_code=r.status_code, headers=out)
 
 
 if WEB_DIST.is_dir() and (WEB_DIST / "index.html").exists():
