@@ -38,10 +38,11 @@ def _tokens(text: str) -> list[str]:
 
 
 def find_codes(conn: sqlite3.Connection, project_id: str, text: str, kinds: tuple[str, ...]) -> list[dict[str, Any]]:
-    """Codes mentioned in free text. Joins up to 3 adjacent tokens so 'DB 3C', 'DB-3C' and 'S B 2' all hit."""
+    """Codes mentioned in free text. Joins up to 6 adjacent tokens so 'DB 3C', 'DB-3C', 'S B 2' and a tag spelled
+    out letter by letter by speech recognition ('D B three C', 'C R A H B two') all hit."""
     toks = _tokens(text)
     grams: dict[str, str] = {}
-    for n in (3, 2, 1):
+    for n in (6, 5, 4, 3, 2, 1):
         for i in range(len(toks) - n + 1):
             joined = norm_code("".join(toks[i:i + n]))
             if len(joined) >= 2 and not joined.isdigit():

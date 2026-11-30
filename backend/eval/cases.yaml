@@ -117,7 +117,9 @@
     {role: SITE_ENGINEER, text: "PDU-B1 gets the 400 amp input version, confirmed with procurement."}]}
   expect:
     decisions:
-      - {element: PDU-B1, change_kind: substitute, attribute: rated_current_A, to_value: 400, unit: A, verdict: needs_info}
+      # "gets the 400 amp version" reads fairly as either; both kinds go through the same spec check (checks.py),
+      # so the verdict, flag and handoff below are what's scored, as in C04
+      - {element: PDU-B1, change_kind: substitute, alt_change_kinds: [requirement], attribute: rated_current_A, to_value: 400, unit: A, verdict: needs_info}
     flags_include: [DECISION_NEEDS_INFO]
     flags_exclude: [DECISION_CONFLICTS_SPEC]
     needs_human: true

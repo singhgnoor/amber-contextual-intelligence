@@ -141,7 +141,7 @@ def _next_word(tokens: list[str], i: int) -> str | None:
 
 # ------------------------------------------------------------------ values with units
 
-_UNIT_PATTERN = (r"k\s?v\s?a|kva|k\s?w|kw|mw|k\s?a\b|ka\b|kay\b|kilo\s?amps?|amps?\b|amperes?|a\b|kv\b|volts?|v\b|"
+_UNIT_PATTERN = (r"kilo\s?watts?|k\s?v\s?a|kva|k\s?w|kw|mw|k\s?a\b|ka\b|kay\b|kilo\s?amps?|amps?\b|amperes?|a\b|kv\b|volts?|v\b|"
                  r"millimet(?:re|er)s?|mm\b|cm\b|met(?:re|er)s?|mtrs?|m\b|feet|foot|ft\b|minutes?|mins?\b|each\b|ea\b|nos?\b|pcs\b|units?\b")
 _VALUE_RE = re.compile(rf"(?<![\w.])(\d+(?:\.\d+)?)\s*({_UNIT_PATTERN})?", re.IGNORECASE)
 

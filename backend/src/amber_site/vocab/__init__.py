@@ -15,7 +15,7 @@ UNIT_ALIASES = {
     "ka": "kA", "kiloamp": "kA", "kiloamps": "kA", "kilo amp": "kA", "kilo amps": "kA", "k a": "kA", "kay": "kA",
     "a": "A", "amp": "A", "amps": "A", "ampere": "A", "amperes": "A",
     "v": "V", "volt": "V", "volts": "V", "kv": "kV",
-    "kva": "kVA", "va": "VA", "kw": "kW", "w": "W", "mw": "MW",
+    "kva": "kVA", "va": "VA", "kw": "kW", "kilowatt": "kW", "kilowatts": "kW", "kilo watt": "kW", "kilo watts": "kW", "w": "W", "mw": "MW",
     "m": "m", "metre": "m", "metres": "m", "meter": "m", "meters": "m", "mtr": "m", "mtrs": "m",
     "mm": "mm", "millimetre": "mm", "millimetres": "mm", "millimeter": "mm", "millimeters": "mm",
     "cm": "cm", "ft": "ft", "foot": "ft", "feet": "ft",

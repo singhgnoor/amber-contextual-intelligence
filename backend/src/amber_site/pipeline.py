@@ -307,7 +307,10 @@ def ground_decisions(state: State, ctx: Ctx):
         reason_ok = check("reason", "reason_evidence")
         role_ok = check("decided_by_role", "role_evidence")
         to_parsed = None
-        if d.get("to_value"):
+        # a move's destination is target_zone_ref; a to_value with no number in it ('the spine corridor, by the riser
+        # door') is the model restating the target, not a value, so it is neither checked nor counted against the move
+        move_text = d["change_kind"] == "move" and d.get("to_value") and parse_value(d["to_value"], None) is None
+        if d.get("to_value") and not move_text:
             filled += 1
             unit_hint = unit or (unit_for(attr) if attr else None)
             g, pv = ground_value(d["to_value"], d.get("value_evidence"), spans, unit_hint)
@@ -317,6 +320,13 @@ def ground_decisions(state: State, ctx: Ctx):
                 cites.append(span_citation(spans[g.span_id], cap, g.quote))
             else:
                 cleared.append({"field": "to_value", "value": d["to_value"], "why": g.reason})
+        # a product change with a verified value but no attribute: the unit heard in the recording names the
+        # attribute when exactly one attribute uses it ('1600 kilowatt' -> cooling_kW). Otherwise it stays null.
+        if not attr and d["change_kind"] in {"substitute", "requirement"} and to_parsed and to_parsed["unit"]:
+            by_unit = [k for k, a in attributes().items() if a.get("kind") == "number" and a.get("unit") == to_parsed["unit"]]
+            if len(by_unit) == 1:
+                attr = by_unit[0]
+                unit = unit_for(attr)
         # a quote's speaker label backs the role even if the model only named the role
         if not role_ok and cites:
             first = next((c for c in cites if c.get("speaker_role")), None)
@@ -602,6 +612,10 @@ def score_node(state: State, ctx: Ctx):
                      "agreement": c.get("agreement"), "location": LOC_SCORE.get(c["captured"].get("source") or "none", 0.0)}
             if "illegible" in o["reasons"]:
                 gates.append(("unreadable_critical_field", 0.5, "illegible"))
+        # the site disagrees with the records (wrong unit, spec conflict, 'here' but drawn elsewhere, short
+        # delivery): a confident reading of a mismatch is still a mismatch, so a person always sees it
+        if any(f["code"] in C.MISMATCH_CODES for f in o["flags"]) and "mismatch" not in o["reasons"]:
+            o["reasons"].append("mismatch")
         s = score(ScoreInput(comps, gates, o["approval_required"], list(o["reasons"])), thr)
         c["score"] = s.__dict__
         if c["type"] == "decision":

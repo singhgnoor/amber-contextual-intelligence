@@ -1,0 +1,84 @@
+"""Who decides: confident readings of a mismatch still go to a person, and well evidenced decisions aren't held
+back by fields that don't apply to them (gaps 3, 5 and 6 in guide/repo-state.md)."""
+
+from __future__ import annotations
+
+from amber_site import services as S
+from amber_site.resolve import resolve_element
+from tests.fakes import decision, ev
+from tests.test_photos import NAMEPLATE_WRONG, _setup, px
+
+
+def _text(app, text, zone, cid, *decisions):
+    app.llm.tamper = lambda data, variant: {"decisions": [dict(d) for d in decisions]}
+    return S.ingest_capture(project_id="alpha-l3", kind="text", text=text, zone_code=zone, client_capture_id=cid)
+
+
+def test_move_target_restated_as_to_value_does_not_cap_confidence(app):
+    # the model often repeats the destination in to_value; that's not a value, so it mustn't count as a missing one
+    said = "Move ATS-1 to the UPS room, the cable route is shorter. Agreed with the site manager."
+    r = _text(app, said, "304", "move-text-value", decision(
+        summary="Move ATS-1 to the UPS room.", element_ref="ATS-1", element_evidence=ev("S1", "Move ATS-1"),
+        change_kind="move", attribute="location", to_value="the UPS room", value_evidence=ev("S1", "to the UPS room"),
+        target_zone_ref="the UPS room", target_evidence=ev("S1", "to the UPS room"),
+        reason="the cable route is shorter", reason_evidence=ev("S1", "the cable route is shorter")))
+    d = r["result"]["decisions"][0]
+    assert d["target_zone_id"] == "alpha-l3:Z305"
+    gates = [g["gate"] for g in d["confidence_breakdown"]["gates"]]
+    assert "key_field_not_in_recording" not in gates and d["confidence_breakdown"]["cleared_fields"] == []
+    assert d["confidence"] >= 0.85
+
+
+def test_numeric_move_value_that_wasnt_said_still_caps(app):
+    r = _text(app, "Shift DB-3C along the wall, it clashes with the tray.", "304", "move-bad-number", decision(
+        summary="Shift DB-3C 500 mm.", element_ref="DB-3C", element_evidence=ev("S1", "Shift DB-3C"),
+        change_kind="move", attribute="location", to_value="500 mm", value_evidence=ev("S1", "Shift DB-3C along the wall")))
+    d = r["result"]["decisions"][0]
+    assert "key_field_not_in_recording" in [g["gate"] for g in d["confidence_breakdown"]["gates"]]
+    assert d["confidence"] <= 0.5 and d["needs_human"]
+
+
+def test_unit_heard_names_a_missing_attribute(app):
+    said = "For CH-2 we're taking the 1600 kilowatt Coolstream unit instead, same footprint. Agreed with the client."
+    r = _text(app, said, "307", "attr-from-unit", decision(
+        summary="CH-2 becomes the 1600 kW Coolstream unit.", element_ref="CH-2", element_evidence=ev("S1", "For CH-2"),
+        change_kind="substitute", attribute=None, to_value="1600", value_evidence=ev("S1", "the 1600 kilowatt Coolstream unit")))
+    d = r["result"]["decisions"][0]
+    assert d["attribute"] == "cooling_kW" and d["verdict"] == "compliant"
+    assert "DECISION_NEEDS_INFO" not in {f["code"] for f in r["result"]["flags"]}
+
+
+def test_unit_shared_by_no_attribute_stays_unknown(app):
+    r = _text(app, "PDU-B1 goes to the 400 unit version, confirmed.", "302", "attr-unknown", decision(
+        summary="PDU-B1 400 version.", element_ref="PDU-B1", element_evidence=ev("S1", "PDU-B1"),
+        change_kind="substitute", attribute=None, to_value="400", value_evidence=ev("S1", "the 400 unit version")))
+    d = r["result"]["decisions"][0]
+    assert d["attribute"] is None and d["verdict"] == "needs_info" and d["needs_human"]
+
+
+def test_spelled_out_tags_resolve(conn):
+    for said in ("D B three C", "D-B-3-C", "DB three C", "DB-3C"):
+        m = resolve_element(conn, "alpha-l3", f"Move {said} to the spine corridor")
+        assert m.record and m.record["tag"] == "DB-3C", said
+    m = resolve_element(conn, "alpha-l3", "C R A H B two")
+    assert m.record and m.record["tag"] == "CRAH-B2"
+
+
+def test_confident_wrong_unit_goes_to_a_person(app):
+    _setup(app, "IMG-CRAH", NAMEPLATE_WRONG, px("nameplate", fields=[
+        {"attribute": "model_no", "value": "BL-CR120", "evidence": ev("L2", "MODEL BL-CR120")},
+        {"attribute": "cooling_kW", "value": "120 kW", "evidence": ev("L3", "COOLING 120 kW")}]))
+    r = S.ingest_capture(project_id="alpha-l3", kind="photo", media=b"IMG-CRAH", filename="np.jpg", zone_code="301", x=2.4, y=4.3)
+    obs = r["result"]["observations"][0]
+    assert obs["confidence"] >= 0.85  # the reading itself is clear
+    assert obs["needs_human"] and r["needs_human"] and obs["needs_human_reason"] == "mismatch"
+
+
+def test_here_but_drawn_elsewhere_goes_to_a_person(app):
+    r = _text(app, "This DB-3C right here moves 300 mm to the left, final.", "302", "here-elsewhere", decision(
+        summary="DB-3C here moves 300 mm left.", element_ref="DB-3C", element_evidence=ev("S1", "This DB-3C right here"),
+        refers_to_here=True, change_kind="move", attribute="location", to_value="300 mm",
+        value_evidence=ev("S1", "moves 300 mm to the left")))
+    d = r["result"]["decisions"][0]
+    assert "LOCATION_MISMATCH" in {f["code"] for f in r["result"]["flags"]}
+    assert d["needs_human"] and d["status"] == "needs_review"

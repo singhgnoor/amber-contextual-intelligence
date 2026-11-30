@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .checks import MISMATCH_CODES
 from .config import Settings, get_settings
 from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
 from .llm import LLMUnavailable, build_llm, current_node, current_run
@@ -28,9 +29,6 @@ from .schemas import WHY_SYSTEM
 from .seed import seed_all, seed_captures
 
 log = logging.getLogger("amber_site.services")
-
-MISMATCH_CODES = {"WRONG_ITEM_AT_LOCATION", "DECISION_CONFLICTS_SPEC", "OBSERVED_SPEC_CONFLICT", "CONTRADICTORY_DECISIONS",
-                  "LOCATION_MISMATCH", "SHORT_DELIVERY", "OVER_DELIVERY", "UNMATCHED_DELIVERY_LINE"}
 SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
 OP_SYMBOL = {"gte": "≥", "lte": "≤", "eq": "=", "in": "in"}
 
