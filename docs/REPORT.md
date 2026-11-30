@@ -1,0 +1,666 @@
+# Site Memory for Amber: Technical Report
+
+**Kaya AI Grand Challenge 2026 · Track 02, Contextual Intelligence**<br>
+Repository: `singhgnoor/amber-contextual-intelligence` · Report state: 2026-11-30, `main`
+
+> [!NOTE]
+> This report is the complete reference for the project: what we built, why each decision was taken, which file and
+> line does what, how we measured it, and how to reproduce every number. The [README](../README.md) is the short
+> version. Line numbers refer to `main` at the time of writing. Every link opens the exact file.
+
+## Contents
+
+1. [Summary](#1-summary)
+2. [The problem and the user](#2-the-problem-and-the-user)
+3. [System overview](#3-system-overview)
+4. [One capture, end to end](#4-one-capture-end-to-end)
+5. [The capture pipeline, node by node](#5-the-capture-pipeline-node-by-node)
+6. [Grounding: how we stop invented values](#6-grounding-how-we-stop-invented-values)
+7. [Checks, flags, confidence and handoff](#7-checks-flags-confidence-and-handoff)
+8. [Actions, approvals and the outbox for Amber](#8-actions-approvals-and-the-outbox-for-amber)
+9. [Search over site data, built for labels](#9-search-over-site-data-built-for-labels)
+10. [Interfaces: MCP, API, dashboard, phones, Site Maps](#10-interfaces-mcp-api-dashboard-phones-site-maps)
+11. [Evaluation](#11-evaluation)
+12. [Models, cost and latency](#12-models-cost-and-latency)
+13. [Reliability and operations](#13-reliability-and-operations)
+14. [Reproducing everything](#14-reproducing-everything)
+15. [Design decisions and alternatives we rejected](#15-design-decisions-and-alternatives-we-rejected)
+16. [Limitations and roadmap](#16-limitations-and-roadmap)
+17. [Appendix: file index](#17-appendix-file-index)
+
+---
+
+## 1. Summary
+
+Amber, Kaya's AI agent, knows every PO, delivery and schedule, but it can't see the job site, where decisions are
+made out loud and rarely reach the drawings. **Site Memory** turns voice memos, photos and text from site into cited
+**decisions** and **observations**. It pins each one to its spot and checks it against the spec, orders, deliveries,
+site store and schedule. It drafts follow-ups for a person to approve and raises what an off-site role must know. All
+of it is exposed to Amber as an **MCP server**.
+
+Measured live: **28/30** eval cases fully correct, **0** confidently wrong, **0** invented values, handoff accuracy
+**1.00**, **$0.0063** and **13.5 s** median per capture. Tests: 131 backend + 65 site map, all passing offline
+(re-run 2026-11-30).
+
+Three rules shape every component:
+
+1. **The LLM extracts, code decides.** Models turn speech and pixels into candidate fields. Python compares values,
+   matches records and issues verdicts.
+2. **Never state a field we can't trace to evidence.** Every extracted field must quote its source, and code re-checks
+   the numbers and codes against the real text.
+3. **Flag, don't guess.** Unknown, ambiguous, vague or unreadable inputs become flags and questions for a person,
+   never defaults.
+
+## 2. The problem and the user
+
+**The user** is the superintendent or site manager, along with the site engineers, MEP coordinators and workers who
+report to them. The **consumer** is Amber: its mail agent, its bid leveler and Client Connect.
+
+**The failure we target.** On a walk, someone decides *"move DB-3C to the spine corridor, the cable tray clashes."*
+Nobody revises drawing E-301. Weeks later the next trade installs from the drawing. The cost is rework, schedule slip
+and disputes over who decided what. The same pattern hits substitutions (*"use the 35 kA board we have in stock"*,
+when the spec requires 50 kA), deliveries that arrive short, wrong units installed, and items needed on site that were
+never ordered.
+
+**What the user needs tomorrow morning:** to send a decision in seconds from the spot, without a form (the **Eyes of
+Amber** app or `/upload`); to ask any spot *"why is this here?"* and get the recording timestamp, drawing row, spec
+clause and order line behind the answer; to see every conflict with its evidence, most severe first; to approve
+drafted follow-ups in one place, knowing nothing goes out on its own; and to have the right off-site role hear about
+it through Amber, without the site team writing emails.
+
+**Our sample site** is `alpha-l3`, a synthetic data-centre level: 11 rooms, 16 drawn elements, 7 spec sections in
+CSI format, POs, delivery notes, a work schedule and a site store, plus five scripted voice captures and four rendered
+photos ([PROVENANCE.md](../backend/projects/alpha-l3/PROVENANCE.md)). The voices are text-to-speech, one per role.
+Vendors and model numbers are invented and marked *(synthetic)*.
+
+## 3. System overview
+
+```mermaid
+flowchart LR
+  subgraph Site
+    APP[Eyes of Amber<br/>Android app]
+    WEB[/upload web form/]
+    DASHC[Dashboard<br/>Capture tab]
+  end
+  subgraph Backend["backend/ · one process · port 8000"]
+    API[FastAPI<br/>api.py]
+    MCP[MCP server<br/>/mcp · mcp_server.py]
+    SVC[services.py<br/>one service layer]
+    PIPE[LangGraph pipeline<br/>pipeline.py]
+    RAG[Label-first search<br/>rag/]
+    DB[(SQLite app.db<br/>WAL)]
+    CP[(checkpoints.db)]
+  end
+  subgraph Amber
+    AG[Mail agent · bid leveler<br/>Client Connect]
+  end
+  SM[Site Maps · port 8001<br/>Ideal map 2D/3D]
+  OAI[OpenAI models]
+  LD[LettuceDetect<br/>local CPU]
+
+  APP & WEB & DASHC -->|POST /captures| API
+  API --> SVC
+  MCP --> SVC
+  SVC --> PIPE --> DB
+  PIPE --- CP
+  SVC --> RAG --> DB
+  PIPE & RAG --> OAI
+  SVC --> LD
+  AG <-->|MCP tools · signed webhook| MCP
+  SM -->|polls approvals + photos, read only| API
+```
+
+**One process, one service layer.** FastAPI ([api.py](../backend/src/amber_site/api.py)) and the MCP server
+([mcp_server.py](../backend/src/amber_site/mcp_server.py)) are thin wrappers over the same functions in
+[services.py](../backend/src/amber_site/services.py). The MCP streamable-HTTP app is mounted inside the FastAPI
+process ([api.py:34](../backend/src/amber_site/api.py#L34), [api.py:51](../backend/src/amber_site/api.py#L51)), so
+only one long-running process writes to the database. The stdio MCP server (`amber-site mcp`, for Claude Desktop) is
+the only second process.
+
+**Storage.** A single SQLite file in WAL mode with `busy_timeout=5000` and short write transactions
+([db.py:149](../backend/src/amber_site/db.py#L149), `tx()` at [db.py:193](../backend/src/amber_site/db.py#L193)).
+IDs are readable prefixes (`DEC-0007`, `FLG-0012`, `ACT-0001`), allocated in the same transaction as the row
+([db.py:206](../backend/src/amber_site/db.py#L206)). LangGraph checkpoints live in a separate file so they never
+compete with app writes.
+
+**Two apps.** The product is `backend/`. The Site Maps viewer (`src/sitemap/`, port 8001) is a separate uv project
+that compiles the versioned **Ideal map** and reads Site Memory's REST API without writing to it
+([§10.4](#104-site-maps-ideal-map-3d-and-photos-on-walls)).
+
+## 4. One capture, end to end
+
+This trace follows the first scripted walk,
+[01-walk-electrical-room.yaml](../backend/projects/alpha-l3/captures/01-walk-electrical-room.yaml): six transcript
+segments from a site engineer and an MEP coordinator in Electrical Room 304.
+
+1. **Intake.** [services.ingest_capture](../backend/src/amber_site/services.py#L146) validates the input, hashes the
+   media, and returns the existing capture if this `client_capture_id` was seen before. It then resolves *where the person
+   was* (QR marker first, then the room picker, then a tap on the plan, in
+   [resolve.capture_location](../backend/src/amber_site/resolve.py#L138)) and starts the pipeline.
+2. **Two independent extractions.** [extract_decisions](../backend/src/amber_site/pipeline.py#L231) calls the model
+   twice with different system prompts (`variant="a"` and `"b"`) under a strict JSON schema. Each field comes back with
+   evidence: `{span_id, quote}`.
+3. **Grounding.** [ground_decisions](../backend/src/amber_site/pipeline.py#L274) keeps a field only if its quote is
+   found in the transcript and, for values, the number is in the *real* segment text. *"about twenty metres"* parses
+   to 20 m and is found. A destination like *"one metre north"* is recognised as a move within the room, not a place on
+   the plan ([pipeline.py:605](../backend/src/amber_site/pipeline.py#L605)).
+4. **Resolution.** `DB-3C` matches the `codes` table exactly. *"spine corridor"* resolves to room 303 by name. The
+   decision is pinned at the **subject** (the corridor), not where the phone was.
+5. **Checks** (pure Python). The move collides with riser fire-stopping planned at the same door on the same days (task
+   A-315), so it raises `MOVE_TARGET_CONFLICT` and cites the spec's coordination clause. Schedule task A-312 still plans
+   DB-3C in room 304, so it raises `SCHEDULE_ZONE_STALE`. The conduit change becomes an order-line delta, checked
+   against inventory.
+6. **Score.** Confidence is computed from evidence ([§7.3](#73-confidence-from-evidence)). The move scores high, but it
+   is a conflict, so it goes to a person with reason `target_conflict`.
+7. **Persist.** The pipeline saves decisions, flags, links and **draft** actions (`ACT-0001` revise E-301,
+   `ACT-0002` change PO-1085 line 1 from 120 to 140 m) and creates **raises** according to
+   [routing.yaml](../backend/projects/alpha-l3/routing.yaml).
+8. **Later.** `ask_why("DB-3C")` assembles the trail with sources. Approving `ACT-0001` in the dashboard releases the
+   held raise to Amber and, in Site Maps, produces a new Ideal map version with DB-3C in the corridor.
+
+This exact flow was reproduced from an empty database with no API key ([§14.2](#142-verify-the-numbers)).
+
+## 5. The capture pipeline, node by node
+
+The graph is built in [pipeline.build_graph](../backend/src/amber_site/pipeline.py#L800). A conditional edge after
+`intake` routes audio, text and photos ([pipeline.py:809](../backend/src/amber_site/pipeline.py#L809)), and both
+branches meet at `score → persist`.
+
+```mermaid
+flowchart LR
+  I[intake] -->|audio| T[transcribe]
+  I -->|text| ST[segment_text]
+  I -->|photo| RP[read_photo<br/>2 readings]
+  T --> ED[extract_decisions<br/>2 passes]
+  ST --> ED
+  ED --> GD[ground_decisions] --> RD[resolve_decisions] --> CD[check_decisions] --> SC[score]
+  RP --> EP[extract_photo] --> GP[ground_photo] --> CPH[check_photo] --> SC
+  SC --> PS[persist]
+```
+
+| Node | Code | What it does, and why |
+|---|---|---|
+| `intake` · `segment_text` | [pipeline.py:191](../backend/src/amber_site/pipeline.py#L191) · [:218](../backend/src/amber_site/pipeline.py#L218) | Load the capture and its location. Text, or scripted segments with roles, take the same path as speech |
+| `transcribe` | [pipeline.py:204](../backend/src/amber_site/pipeline.py#L204) | ffmpeg (bundled) to 16 kHz mono ([to_wav16k](../backend/src/amber_site/pipeline.py#L170)), then `whisper-1` `verbose_json`. **Segments with timestamps** become `spans`, which is what makes a citation like *"01:12 in the recording"* possible |
+| `extract_decisions` | [pipeline.py:231](../backend/src/amber_site/pipeline.py#L231) | Two structured calls with different prompts (schema in [schemas.py](../backend/src/amber_site/schemas.py)). Agreement between independent passes is evidence that doesn't rely on the model rating itself |
+| `ground_decisions` | [pipeline.py:274](../backend/src/amber_site/pipeline.py#L274) | Checks every field's quote and value, records `cleared` fields with a reason, and computes `grounding` and [`agreement`](../backend/src/amber_site/pipeline.py#L256) ([§6](#6-grounding-how-we-stop-invented-values)) |
+| `resolve_decisions` | [pipeline.py:361](../backend/src/amber_site/pipeline.py#L361) | Resolves element, room and order line, and the subject location. Raises `LOCATION_MISMATCH` only for "here" references. Drops confirmations that change nothing ([_confirms_current](../backend/src/amber_site/pipeline.py#L422)) |
+| `check_decisions` | [pipeline.py:447](../backend/src/amber_site/pipeline.py#L447) → [check_decision](../backend/src/amber_site/checks.py#L152) | Spec, contradictions, move target, schedule, orders, inventory and install checks, in pure Python |
+| `read_photo` · `extract_photo` | [pipeline.py:475](../backend/src/amber_site/pipeline.py#L475) · [:495](../backend/src/amber_site/pipeline.py#L495) | **Two independent verbatim readings**, then structured fields that must quote the first reading. Transcription is kept apart from interpretation |
+| `ground_photo` | [pipeline.py:508](../backend/src/amber_site/pipeline.py#L508) | The value must be printed in the cited line, and critical values must also be in the second reading ([appears_in_reading](../backend/src/amber_site/grounding.py#L91)). Otherwise: "retake photo" |
+| `check_photo` | [pipeline.py:567](../backend/src/amber_site/pipeline.py#L567) → [check_nameplate](../backend/src/amber_site/checks.py#L581), [check_delivery_note](../backend/src/amber_site/checks.py#L682) | Wrong item at location, observed spec conflict, short/over/unmatched delivery lines |
+| `score` · `persist` | [pipeline.py:610](../backend/src/amber_site/pipeline.py#L610) · [:690](../backend/src/amber_site/pipeline.py#L690) | Confidence and handoff ([§7.3](#73-confidence-from-evidence)), then decisions, flags (`dedupe_key`), links, draft actions (`idem_key`) and raises, all safe to repeat |
+
+**Every node is logged.** The [`@node` decorator](../backend/src/amber_site/pipeline.py#L77) writes a `run_steps` row
+with status, latency, an output summary and the error, and it tags every model call made inside with the run and node
+(context variables `current_run` / `current_node`). That is how cost per run becomes a single query.
+
+**Every node is resumable.** [Pipeline](../backend/src/amber_site/pipeline.py#L820) compiles the graph with a
+`SqliteSaver` checkpointer, keyed by `thread_id = run_id`. `resume(run_id)` continues from the last finished node.
+When a run fails, it is marked `failed` and a `PROCESSING_FAILED` flag is opened. A later successful run of the same
+capture resolves that flag automatically ([pipeline.py:861](../backend/src/amber_site/pipeline.py#L861)).
+
+## 6. Grounding: how we stop invented values
+
+Invented values are the most heavily penalised failure in the challenge, so grounding sits at three layers.
+
+### 6.1 Speech and text: quote + value
+
+[grounding.py](../backend/src/amber_site/grounding.py):
+
+- **[quote_score](../backend/src/amber_site/grounding.py#L32):** both strings are simplified (case, punctuation, spoken
+  numbers), then checked for an exact substring or a `rapidfuzz.partial_ratio`. The threshold is `QUOTE_MIN = 90`.
+- **[ground_evidence](../backend/src/amber_site/grounding.py#L41):** the quote must be in the cited span. If the model
+  pointed at the wrong segment but the words are real, the citation is *re-pointed* to the segment that contains them.
+- **[ground_value](../backend/src/amber_site/grounding.py#L61):** the decisive check. A fuzzy quote match would accept
+  "35 kA" against a recording that says "25 kA", so the **number must be parsed out of the real segment text** and
+  equal the claimed value after unit conversion (1200 mm = 1.2 m). On failure, the reason names what was actually said:
+  *"value 35 kA is not in the recording (it says: 25 kA)"*.
+- **Codes** (`DB-3C`, *"S B two"*) must literally occur in the source after normalisation
+  ([code_in_text](../backend/src/amber_site/grounding.py#L110)). That check is applied in
+  [pipeline.py:293](../backend/src/amber_site/pipeline.py#L293).
+
+A field that fails is **cleared** (set to `null`) and listed in `confidence_breakdown.cleared_fields` with its reason.
+If a key field is cleared, confidence is capped at 0.5 ([§7.3](#73-confidence-from-evidence)).
+
+### 6.2 Photos: two readings
+
+A photo is read verbatim twice, independently. Extraction must quote the first reading. The quoted value must appear
+character for character in that line ([pipeline.py:524](../backend/src/amber_site/pipeline.py#L524)). Critical values
+(model number, ratings, quantities) must also appear in the second reading. If they don't, the observation gets the
+gate `unreadable_critical_field` (cap 0.5, reason `illegible`) and a `retake_photo` action.
+
+### 6.3 Model-written prose: checked before it's shown
+
+`ask_why` and `lookup_spec(answer=true)` can produce a model-written answer that may only cite numbered sources
+([services.grounded_answer](../backend/src/amber_site/services.py#L546)). Before it is shown, the
+[checker](../backend/src/amber_site/rag/grounding/checker.py) verifies:
+
+1. **Citation integrity:** every `[n]` exists, and mis-cited sentences are corrected or flagged.
+2. **Literals** ([literals.py](../backend/src/amber_site/rag/grounding/literals.py)): every number, unit, comparison
+   word, equipment type and site code must be present in the cited source.
+3. **LettuceDetect** ([lettuce.py](../backend/src/amber_site/rag/grounding/lettuce.py)): a ModernBERT token
+   classifier that marks unsupported spans, running locally on CPU.
+
+[policy.decide](../backend/src/amber_site/rag/grounding/policy.py) maps the result to accept, flag or remove. Without the
+detector, an answer can be at best *flagged*, never *verified*. When an answer is removed, **the code-built explanation
+is shown instead**. There is no retry loop that could talk the model into passing. LettuceDetect alone misses most non-number
+corruptions, which is why the literal checks exist ([§11.2](#112-retrieval-rules-and-grounding-suites)).
+
+## 7. Checks, flags, confidence and handoff
+
+### 7.1 Resolution: linking records across systems
+
+[resolve.resolve_element](../backend/src/amber_site/resolve.py#L65) tries, in order:
+
+1. **Exact code** through the `codes` table. `code_norm` is uppercase with every non-alphanumeric character removed,
+   so `DB-3C`, `db 3c` and *"D B three C"* (after words-to-numbers) all match. If one tag matches, the method is
+   `exact` (1.0), or `normalized` (0.95) when the literal spelling differs. More than one match gives `ambiguous` (0.4)
+   and lists the candidates.
+2. **Model number** spoken instead of a tag gives `model` (0.8).
+3. **Aliases and type names** (*"the transfer switch"*), with `token_set_ratio ≥ ALIAS_MIN`. If several are within
+   2 points of the best, the result is ambiguous.
+
+Rooms, materials and order lines resolve the same way ([resolve_zone](../backend/src/amber_site/resolve.py#L101),
+[resolve_material](../backend/src/amber_site/resolve.py#L197)). Why not let the model pick? Because a wrong link is
+a confidently wrong answer, and ambiguity is information the site needs.
+
+### 7.2 Checks and flag codes
+
+[checks.py](../backend/src/amber_site/checks.py) holds every verdict in plain Python. A rule is compared with
+[meets(op, actual, required)](../backend/src/amber_site/checks.py#L84), using rules from `requirements` (seeded from
+the code-checked `spec_rules.json`, [§9.4](#94-spec-rules-extracted-by-the-llm-checked-by-code)).
+
+| Group | Flags and when they fire |
+|---|---|
+| Spec and records | `DECISION_CONFLICTS_SPEC` / `OBSERVED_SPEC_CONFLICT`: a decided or photographed value breaks a checked rule (35 kA vs ≥ 50 kA). `CONTRADICTORY_DECISIONS`: a newer decision reverses an open one ([_contradictions](../backend/src/amber_site/checks.py#L541)). `WRONG_ITEM_AT_LOCATION`: the nameplate differs from what is drawn and ordered there |
+| Moves | `MOVE_TARGET_CONFLICT`: something is already planned in the target room on overlapping dates ([move_target_conflicts](../backend/src/amber_site/checks.py#L348)). `SCHEDULE_ZONE_STALE`: a task still plans the item in its old room. `MOVE_POSITION_APPROX`: a direction but no exact position. `LOCATION_MISMATCH`: "this one here", while the named item is elsewhere |
+| Deliveries and stock | `SHORT_DELIVERY` / `OVER_DELIVERY` / `UNMATCHED_DELIVERY_LINE`: a delivery note vs its PO lines. `NOT_IN_INVENTORY` / `INSUFFICIENT_STOCK` / `STOCK_AVAILABLE`: an install or quantity change vs the ledger ([_check_install](../backend/src/amber_site/checks.py#L446)) |
+| Flag, don't guess | `UNLINKED`, `AMBIGUOUS_REFERENCE`, `VAGUE_DECISION`, `DECISION_NEEDS_INFO` (each with a `clarify` action), `ILLEGIBLE`, `UNPLACED`, `PROCESSING_FAILED`, and `SPEC_RULE_UNCLEAR` / `SPEC_RULE_STALE` (a rule failed the code check, or its clause changed) |
+
+Codes in `MISMATCH_CODES` ([checks.py:26](../backend/src/amber_site/checks.py#L26)) **always** send the item to a
+person, however confident the reading. A confident reading of a mismatch is still a mismatch.
+
+### 7.3 Confidence from evidence
+
+[confidence.score](../backend/src/amber_site/confidence.py#L42) takes a weighted mean of five components, then
+applies hard caps:
+
+| Component | Weight | Values |
+|---|---|---|
+| `id_match` | 0.30 | exact 1.0 · normalised 0.95 · alias/model 0.8 · ambiguous 0.4 · none 0 ([method_score](../backend/src/amber_site/confidence.py#L66)) |
+| `grounding` | 0.25 | Share of filled fields whose quote (and value) verified |
+| `agreement` | 0.20 | Field agreement between the two extraction passes or the two photo readings |
+| `completeness` | 0.15 | Required fields present for this change kind ([REQUIRED](../backend/src/amber_site/pipeline.py#L598)) |
+| `location` | 0.10 | Element named 1.0 · room named 0.85 · tap 0.8 · picker 0.7 · capture spot 0.6 ([LOC_SCORE](../backend/src/amber_site/pipeline.py#L602)) |
+
+Components that don't apply are left out and the weights renormalised. **Gates** cap the score whatever the mean says
+([pipeline.py:633](../backend/src/amber_site/pipeline.py#L633)):
+
+| Gate | Cap | Reason |
+|---|---|---|
+| Key field (element, value, material) not in the recording | 0.50 | `needs_info` |
+| Ambiguous reference | 0.45 | `ambiguous` |
+| Install item unclear / size or quantity missing | 0.50 | `needs_info` |
+| Vague instruction with nothing linked | 0.30 | `needs_info` |
+| Not a final decision (*"maybe we should…"*) | 0.60 | `low_confidence` |
+| Unreadable critical photo field | 0.50 | `illegible` |
+
+Below the confirm threshold of **0.85** an item is `needs_review`. **`needs_human_reason`** is chosen by priority
+([REASON_PRIORITY](../backend/src/amber_site/confidence.py#L21)) and separates *"not sure"* (`illegible`, `ambiguous`,
+`needs_info`, `low_confidence`) from *"sure, but this needs sign-off"* (`approval_required`, `target_conflict`,
+`contradiction`, `mismatch`). The full breakdown (components, weights, mean, gates applied, threshold) is returned
+with every answer, so Amber can see *why* a number is what it is. In the eval, every matched decision in every
+confidence bucket was correct (calibration table in [§11](#11-evaluation)).
+
+## 8. Actions, approvals and the outbox for Amber
+
+### 8.1 Drafts, not a paused graph
+
+The pipeline **ends** by saving draft actions: `drawing_revision`, `order_change`, `procurement_request`,
+`vendor_notice`, `deviation_request`, `resolve_contradiction`, `retake_photo`, `clarify`. Approval is a plain
+endpoint, [services.decide_action](../backend/src/amber_site/services.py#L673):
+
+- The role must be a role label such as `ENGINEER_OF_RECORD`, never a personal name (regex-checked).
+- Approving the same action twice returns the stored outcome (`already_decided: true`). A conflicting second decision
+  is refused with 409.
+- **It is not an MCP tool.** Agents can draft actions but can't approve them.
+
+### 8.2 Raises: routed by role, delivered by Amber
+
+Site Memory doesn't send mail. When the context shows something an off-site person must know, it creates a
+**raise** ([raises.py](../backend/src/amber_site/raises.py)): a code-built message, a structured payload, citations
+and confidence, addressed to a **role** by [routing.yaml](../backend/projects/alpha-l3/routing.yaml) (role mailboxes
+on `example.com`, never names).
+
+**Lifecycle.** An action that commits (an order change, procurement, a vendor notice, a drawing revision) starts as
+`held`. A heads-up or a request for a decision starts as `queued`. When a person approves the action, `held` becomes
+`queued`. Amber then moves it to `picked_up` (`acknowledge_raise`) and to `closed` (`close_raise delivered`), or
+back to `queued` if delivery failed. A raise also closes when its source flag or action is settled, or when the action
+is rejected.
+
+- [create](../backend/src/amber_site/raises.py#L221) and [sync_raises](../backend/src/amber_site/raises.py#L303)
+  keep raises in step with their sources. A raise closes by itself when its flag or action is settled, and approving
+  an action moves its held raise to `queued`.
+- Amber uses `list_raises`, `acknowledge_raise` and `close_raise` over MCP. All three are safe to repeat, and
+  `close_raise` never settles the underlying flag or action.
+- Optional push: [deliver_webhooks](../backend/src/amber_site/services.py#L1096) POSTs queued raises to
+  `AMBER_RAISE_WEBHOOK_URL`, signed with `X-Amber-Signature: sha256=<HMAC-SHA256>`, with three tries per raise.
+
+### 8.3 Inventory and change impact
+
+- **Inventory ledger** ([inventory.ledger](../backend/src/amber_site/inventory.py#L138)), worked out on every call
+  from order lines + delivery lines + approved order changes + the site store − reservations. Nothing is cached, so
+  nothing goes stale.
+- **"We have to install X"** ([check_need](../backend/src/amber_site/inventory.py#L229)). The item is identified from
+  a closed vocabulary ([identify_item](../backend/src/amber_site/inventory.py#L50)). Stock that covers the need gives
+  `STOCK_AVAILABLE` and the item is issued from the store. An item that isn't covered gets a procurement request with
+  the quantity, a needed-by date from the schedule ([needed_by_in_zone](../backend/src/amber_site/inventory.py#L307))
+  and similar items we do have. **An unclear item, size or quantity gets a `clarify` question, never a request.**
+  In the eval, *"that AC thing"* drew no procurement request (false actions: 0).
+- **Change impact** ([services.change_impact](../backend/src/amber_site/services.py#L1058)) is a dry run of a move. It
+  shows what is already planned in the target room and which tasks would go stale, and it saves nothing.
+
+## 9. Search over site data, built for labels
+
+Site questions are full of labels: `SB-2`, `VLX-SB3000-50`, `PO-1042`, `26 24 13 §2.3.C`, *"fault rating"*, *"35 kA"*.
+Embeddings blur exactly these (SB-1 and SB-2 embed almost the same), so search works label-first. The code is in
+[backend/src/amber_site/rag/](../backend/src/amber_site/rag/). Its loader, FAISS index, LettuceDetect checker and eval
+metrics were ported from our earlier `RAG-assistant/` project (Oct 2026), which is kept unchanged in the repo.
+
+### 9.1 Specs split by clause, tables never indexed
+
+[spec_parser.parse_spec](../backend/src/amber_site/rag/spec_parser.py#L96) parses CSI-format sections
+(`SECTION 26 24 13` → `PART 2` → `2.3` → `C.` → `1.` → `a.`, regexes at
+[spec_parser.py:30](../backend/src/amber_site/rag/spec_parser.py#L30)). Each numbered unit becomes **one chunk**
+with its file and line range, and its searchable text carries the section/article path and its parents' lead-in.
+Duplicate clause numbers are an error. Results cite as **Spec 26 24 13 §2.3.C**. Purchase orders, deliveries, the
+equipment list and the schedule are answered with **SQL** and cited by key (*PO-1042 line 1*, *DN-7701 line 2*,
+*Schedule task A-310*). Chunking a table loses its rows.
+
+### 9.2 One label extractor for documents and questions
+
+[labels.extract_labels](../backend/src/amber_site/rag/labels.py#L131) reads every chunk at load time (stored in
+`chunk_labels`) and every question with the same code. It finds tags, including spoken ones, model numbers, aliases,
+equipment types, attributes (*"fault rating"* → `sccr_kA`, longest synonym wins), values in base units, clause numbers
+(full, compact `262413 2.3.C`, partial `§2.2.B`), POs, deliveries, tasks and rooms. When a question names nothing
+exactly, `gpt-6-luna` picks labels from the project's **closed lists**, so it can't invent one
+([suggest_labels](../backend/src/amber_site/rag/labels.py#L273)). Suggested labels count half
+(`SUGGESTED_FACTOR = 0.5`) and cap the result's confidence at 0.5.
+
+### 9.3 Ranking
+
+[search.search](../backend/src/amber_site/rag/search.py#L381) combines four channels: labels, SQL records, BM25
+(SQLite FTS5 with the porter stemmer) and FAISS `IndexFlatIP` over normalised `text-embedding-3-large` vectors. For
+each candidate chunk:
+
+```
+final = ( ls / (ls + 4)  +  0.5 · RRF(bm25, dense) / max_RRF ) · factor   (+1.0 if it is the clause asked for by number)
+RRF   = Σ_channels 1 / (10 + rank)
+```
+
+- `ls` is the label evidence score. `LABEL_HALF = 4`, so 4 points give 0.5 and 9 give 0.69
+  ([search.py:43-68](../backend/src/amber_site/rag/search.py#L43)).
+- A keyword hit counts only if the chunk covers at least two of the question's content words (or the only one).
+- A chunk is **kept** only with strong label evidence (≥ 3), full keyword coverage, or meaning similarity above the
+  calibrated floor (`AMBER_RAG_MIN_DENSE = 0.40`, or 0.25 with a keyword match).
+- **Pushed down** (`× 0.35`): a clause about another equipment type, or a transcript about another tag.
+- With nothing left, the result is **not found**, and every returned hit says *why* it was returned.
+- Embeddings are stored per chunk with the model name and a text hash, so only new text is embedded
+  ([vectors.py](../backend/src/amber_site/rag/vectors.py)). Without embeddings, labels and BM25 still answer, and say so.
+
+### 9.4 Spec rules: extracted by the LLM, checked by code
+
+`amber-site extract-rules` asks the model for each clause's measurable rule `{attribute, op, value, unit, quote,
+applies_types, applies_tags}`. [rules.check_rule](../backend/src/amber_site/rag/rules.py#L75) then requires:
+
+- the attribute is in the vocabulary and numeric
+- the quote is verbatim in the clause
+- the value and unit are in the quote, after conversion
+- the comparison words around the value match the op (*"not less than"* → `gte`, regexes at
+  [rules.py:33](../backend/src/amber_site/rag/rules.py#L33))
+- every equipment type or tag it applies to exists on the project **and** is named in the clause or section title
+
+A rule that fails is stored as `rejected` (flag `SPEC_RULE_UNCLEAR`). A rule whose clause text hash changed becomes
+`stale` (`SPEC_RULE_STALE`). Neither is ever used for a verdict. The checked rules are committed in
+[spec_rules.json](../backend/projects/alpha-l3/spec_rules.json), so the demo needs no extraction call.
+
+## 10. Interfaces: MCP, API, dashboard, phones, Site Maps
+
+### 10.1 MCP server
+
+[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L98) registers 12 tools: `ask_why`, `check_spot`,
+`list_open_flags`, `get_spot_history`, `lookup_spec`, `list_pending_actions`, `list_raises`, `acknowledge_raise`,
+`close_raise`, `check_inventory`, `check_change_impact`, `log_site_observation`. Each one runs its service function in
+a worker thread and returns the **envelope** ([services.envelope](../backend/src/amber_site/services.py#L116)):
+
+```json
+{ "result": {...}, "confidence": 0.95, "confidence_breakdown": {...}, "needs_human": true,
+  "needs_human_reason": "target_conflict", "sources": [{"source_type": "capture", "ref_id": "...",
+  "locator": "Site walk, Electrical Room 304 @ 00:41", "quote": "..."}], "run_id": "RUN-0012",
+  "cost_usd": 0.0037, "latency_ms": 1350, "models": ["gpt-6.1-terra"] }
+```
+
+Transport security ([_security](../backend/src/amber_site/mcp_server.py#L45)) keeps DNS-rebinding protection on and
+allows only localhost, plus the tunnel host given in `AMBER_MCP_ALLOWED_HOSTS`. `log_site_observation` accepts text,
+a file path, a URL or base64 media.
+
+### 10.2 REST API and dashboard
+
+The same functions are served under `/api/*` (OpenAPI at `/docs`). `GET /upload` serves the phone web form
+([api.py:280](../backend/src/amber_site/api.py#L280)) and `GET /app.apk` serves the Android build. The dashboard is React +
+react-leaflet with `CRS.Simple`, so the plan is drawn in metres, not on a world map
+([PlanMap.jsx:17](../web/src/components/PlanMap.jsx#L17)). Its built `web/dist/` is committed, so Node isn't needed. It has
+eight tabs: **Why?** (tap an element or a spot), **Feed** (phone captures, polled every 5 s), **Flags**, **Approvals**
+(decide as a role), **Raised**, **Inventory**, **Capture** and **Cost**.
+
+### 10.3 Eyes of Amber: phones on site
+
+The Android app is written in Kotlin + Jetpack Compose ([mobile/](../mobile/README.md)). The worker scans the
+dashboard's **Connect phones** QR code once, picks a room, and sends photos (taken with the phone's own camera app, so
+the app needs no camera permission), voice memos (AAC, recorded in the app; the microphone permission is requested only
+on first use) or notes. [MainViewModel.sendAll](../mobile/app/src/main/java/com/amber/eyes/MainViewModel.kt#L215)
+uploads drafts one by one. Each draft keeps its `client_capture_id`, so a retry never creates a duplicate, and unsent
+photos and memos survive an app restart ([restoreDrafts](../mobile/app/src/main/java/com/amber/eyes/MainViewModel.kt#L256)).
+The sender is a random per-install `device_id` and never a name.
+[Portal.kt](../mobile/app/src/main/java/com/amber/eyes/Portal.kt) handles link parsing, health checks, rooms and
+multipart upload. A cloudflared quick tunnel gives HTTPS (which the camera and mic need in the browser) and gets past
+campus Wi-Fi blocking devices from each other. The fallback is the phone's hotspot. A debug APK is attached to the
+GitHub release `v0.1-round1`.
+
+### 10.4 Site Maps: Ideal map, 3D and photos on walls
+
+A separate package at the repo root ([README.sitemap.md](../README.sitemap.md)) holds the **Ideal map**: what should
+be where, to what spec and by when.
+
+- **Compiler** ([compiler.compile_baseline](../src/sitemap/compiler.py#L304)) joins zones, the equipment schedule,
+  spec clauses, PO lines and schedule by normalised tag. [derive_flags](../src/sitemap/compiler.py#L354) checks the
+  joined records against each other (`PO_SPEC_CONFLICT`, `LATE_DELIVERY`, `NOT_ORDERED`, `POSITION_OUTSIDE_ZONE`…).
+  Every fact carries a citation (file, row, excerpt) that `POST /citations/resolve` turns back into source text. One
+  bad row becomes `BAD_RECORD` and never breaks the map. The compiler holds no project-specific logic: `house-g1`, with
+  different file names, column orders and L-shaped rooms, compiles with the same code.
+- **Versions are never edited.** v1 is the baseline, and each approved amendment, citing its decision, produces
+  v(N+1) in an append-only event log ([store.py](../src/sitemap/store.py),
+  [apply_amendment](../src/sitemap/compiler.py#L317)).
+- **Linked to Site Memory, one way, read only.** [site_memory.sync](../src/sitemap/site_memory.py#L112) polls the
+  dashboard's approvals at most every 3 s and [translates](../src/sitemap/site_memory.py#L70) them: an approved
+  `drawing_revision` becomes `move_item`, and an approved `deviation_request` or `resolve_contradiction` becomes
+  `set_requirement`. The amendment id is the action id, so a replay never applies it twice.
+  `projects/alpha-l3` is generated from the backend sample by `uv run sitemap-import`
+  ([from_backend.py](../src/sitemap/from_backend.py)), and a test fails if the two drift apart.
+- **3D view** (Three.js): rooms are extruded to floor height, and equipment boxes use real or *assumed* (marked `*`)
+  dimensions. There are modes for orbit, top-down, **Present** and **Download PNG**. Moved items animate between versions.
+- **Photos on walls** ([photos.py](../src/sitemap/photos.py)). Captures from Site Memory are proxied same-origin and
+  shown as cards on the wall they show. A pinned photo sits where a person put it. An unpinned one goes on the nearest
+  wall of the room it was taken in and is marked **assumed wall**. A photo with no room is listed, not drawn. The frame
+  is red or amber when the photo was flagged and green when it was read cleanly, and a camera marks where it was taken
+  when a tap position was recorded. Pins are validated against real walls ([check_pin](../src/sitemap/photos.py#L56)),
+  stored in `runtime/<project>/photo_pins.json`, and never change the Ideal map.
+- **New site in about 2 minutes** ([setup.py](../src/sitemap/setup.py), `/setup`). Upload the PDF plan and the PO
+  register / programme exports. Set the scale with two clicks (83.6 × 59.1 m measured against a true 84 × 59.4 m, within
+  0.5%). Trace rooms, then click each tag where the drawing shows it. Column headers are matched exactly from a fixed
+  table, and date formats are *declared*, never guessed.
+
+## 11. Evaluation
+
+All suites live in [backend/eval/](../backend/eval/). Results are committed with timestamps in `eval/results/`.
+
+### 11.1 Capture suite (30 labelled cases)
+
+[run_eval.py](../backend/eval/run_eval.py) runs each case in [cases.yaml](../backend/eval/cases.yaml) through the
+real pipeline on a fresh database. It scores decisions (matched on element and change kind), fields, links, flags
+(recall and false alarms), drafted actions that **must** or **must not** exist, handoff, *confidently wrong* (a
+decision that is wrong but not sent to a person), *invented values* (independently re-checked against the source text)
+and calibration.
+
+**Final live run** ([20261130-155716.md](../backend/eval/results/20261130-155716.md), `gpt-6.1-terra`):
+
+| Metric | Value | Metric | Value |
+|---|---|---|---|
+| Cases fully correct | **28 / 30** | Flag recall / false-alarm flags | 0.913 / 0 |
+| Decision recall / precision | 0.955 / 0.962 | Action recall / false actions | 0.833 / 0 |
+| Field accuracy (matched decisions) | 1.00 | Handoff accuracy | **1.00** |
+| Confidently wrong | **0** | Invented values | **0** |
+| Cost per case (avg) / total | $0.00634 / $0.19 | Latency median / p90 | 13.5 s / 24.4 s |
+
+Calibration: matched decisions were 100% correct in every confidence bucket (n = 2, 3, 18).
+
+**The two misses.** *C17* (a meeting with several decisions) left out `MOVE_POSITION_APPROX` for a move given only as
+"north". The bare-direction rule was fixed after this run, and the case passes live on its own (commit `5adf330`).
+*C30* (a Hinglish *"socket"* install) was left too vague to match inventory, so nothing was ordered and a person was
+asked. That outcome is safe, but it isn't the expected procurement request.
+
+**How we got here.** The numbers went from 15/25 (Nov 29, 1 confidently wrong, handoff 0.67) to 20/30 (handoff 0.76)
+to 28/30. Each step came from a rule, not a prompt tweak:
+
+- Any item carrying a mismatch flag now always goes to a person.
+- A move's destination restated as a "value" no longer caps it at 0.5.
+- A confirmation that changes nothing isn't recorded as a decision (`_confirms_current`).
+- Tags spelled letter by letter resolve.
+- The unit heard (*"1600 kilowatt"*) names a missing attribute when exactly one attribute uses that unit.
+
+### 11.2 Retrieval, rules and grounding suites
+
+`uv run python eval/run_eval.py --suite rag|rules|grounding`:
+
+| Suite | What | Result |
+|---|---|---|
+| `rag` | 35 development questions + **15 held-out questions written afterwards and never tuned on**, each run under full / labels-only / BM25-only / dense-only | Full: **33/35 dev, 12/15 held-out** (held-out hit@1 0.92) ([20261130-154456-rag.md](../backend/eval/results/20261130-154456-rag.md)). For questions the spec doesn't cover, `lookup_spec` with an answer returns `not_found` (4/4 live) |
+| `rules` | LLM rule extraction vs the expected rule of every measurable clause | 6 of 7 expected rules found (missed the 480 V half of §2.3.C), **0 invented**, 0 rejected, 7/7 clauses with no rule left clean |
+| `grounding` | 7 correct answers + 28 corrupted ones (changed number, flipped comparison, wrong equipment, wrong unit) | **35/35 verdicts right**. LettuceDetect alone caught 1/21 non-number corruptions, so the literal checks carry those |
+
+We report held-out numbers next to development numbers, and new held-out cases are added rather than changing search
+to pass existing ones.
+
+## 12. Models, cost and latency
+
+Models: `whisper-1` (speech, `verbose_json` timestamps); `gpt-6.1-terra` (both extraction passes, both photo readings,
+rule extraction, "why" answers, all with a strict JSON schema); `gpt-6-luna` (closed-list labels, the cheap job);
+`text-embedding-3-large` (stored per chunk); LettuceDetect `KRLabsOrg/lettucedect-base-modernbert-en-v1` (local CPU,
+about 600 MB, downloaded once).
+
+The models are set in `.env` ([config.py](../backend/src/amber_site/config.py)). Models that reject `temperature` are
+detected on the first call and called without it from then on
+([llm.py:152](../backend/src/amber_site/llm.py#L152)). Every call goes through
+[LLM._log](../backend/src/amber_site/llm.py#L112) into `model_calls` (tokens, audio seconds, cost from
+[pricing.yaml](../backend/src/amber_site/pricing.yaml), checked against OpenAI's pricing page on 2026-11-30, latency,
+run, node). Per input kind on the 30-case run:
+
+| Input | Cases | Avg cost | Median latency |
+|---|---|---|---|
+| Voice note (transcript segments) | 12 | $0.0063 | 13.5 s |
+| Text message | 8 | $0.0054 | 13.9 s |
+| Photo (nameplate / delivery note) | 4 | $0.0055 | 10.9 s |
+| Scripted site walk / call | 5 | $0.0090 | 22.0 s |
+| "Why is this here?" | 1 | $0.0037 | 13.5 s |
+
+The eval feeds voice as timestamped segments, so Whisper (about $0.006 per audio minute) isn't included.
+`uv run amber-site report` and the dashboard's Cost tab show cost and latency per run.
+
+## 13. Reliability and operations
+
+- **Idempotency everywhere.** Captures have `client_capture_id`, defaulting to a hash of the content. Actions have
+  `idem_key` (UNIQUE), flags have `dedupe_key` and raises have their own keys, so phones can retry freely and approvals
+  can be clicked twice.
+- **Crash recovery.** Checkpoints are kept per node, and failed runs become `PROCESSING_FAILED` flags that resolve on
+  a later successful run. Logging can never break a run ([llm.py:122](../backend/src/amber_site/llm.py#L122)).
+- **Model outages.** Network errors, quota and refusals become `LLMUnavailable`, never an answer
+  ([llm.py:142](../backend/src/amber_site/llm.py#L142)). The second extraction pass and the second photo reading are
+  optional. Without them, agreement is *unknown*, not 1.0.
+- **Record and replay.** With `AMBER_RECORD=1`, every live response is saved under `backend/replay/`, keyed by a hash
+  of the request ([LLM._replay](../backend/src/amber_site/llm.py#L125)). With no key, `AMBER_LLM_MODE` defaults to
+  `replay`, and recorded usage is re-logged with `cached=true` so a replayed run still reports what the live run cost.
+  `off` disables model calls entirely.
+- **Privacy by design.** Only roles and device IDs are stored, never names, and role mailboxes use `example.com`.
+
+## 14. Reproducing everything
+
+### 14.1 Run the product
+
+Follow the [README quick start](../README.md#quick-start): `uv sync`, then `uv run amber-site seed --captures`, then
+`uv run amber-site serve` in `backend/`. `uv sync` picks CPU-only torch automatically. Without a key, the seed and the
+dashboard run on the recorded responses in `backend/replay/`. To start over, run `seed --captures --reset`, which
+deletes `var/` first.
+
+### 14.2 Verify the numbers
+
+| Check | Command (in `backend/`) | Expected |
+|---|---|---|
+| Unit and integration tests | `uv run pytest -q` | 131 passed |
+| Site map tests (repo root) | `uv run pytest -q tests` | 65 passed |
+| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 12 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA` |
+| Capture eval (live) | `uv run python eval/run_eval.py` | Writes `eval/results/<ts>.md` |
+| Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
+
+**What we verified for this report (2026-11-30):** both test suites passed (131 and 65). A fresh database seeded
+**with no API key** reproduced the demo records (7 decisions, 13 flags, 11 draft actions, 12 raises). The MCP smoke
+test passed against it. The screenshots in `docs/img/` were taken from that database.
+
+Site Maps, phones, Claude Desktop and the sample-media tools are covered in the [README](../README.md#quick-start),
+[README.sitemap.md](../README.sitemap.md) and [mobile/README.md](../mobile/README.md).
+
+## 15. Design decisions and alternatives we rejected
+
+| Decision | Alternative | Why we chose ours |
+|---|---|---|
+| **Code decides verdicts** | Ask the LLM "does this comply?" | A comparison like 35 ≥ 50 must be right every time and explainable. Models are used only where language is the problem |
+| **Quote + re-parse grounding** | Trust structured output · self-reported confidence | Structured output guarantees shape, not truth. Re-parsing the number from the source is what catches 25 → 35 |
+| **Two extraction passes and two photo readings** | One pass + self-confidence | Independent agreement is evidence. A model rating itself is not |
+| **Drafts + plain approve endpoint** | LangGraph `interrupt()` paused graphs | Approvals can come days later from another device. A paused graph per decision is fragile, and a plain endpoint is idempotent and agent-proof |
+| **SQLite, one writer process** | Postgres · a vector DB | Zero setup for judges, one file to inspect, transactional IDs. FAISS rebuilds in memory from stored vectors in milliseconds at site scale |
+| **Label-first hybrid search; tables via SQL** | Embedding-only RAG with 800-character chunks | Site questions hinge on exact codes that embeddings blur. Clause chunks cite precisely, and table rows must never be split |
+| **LLM-extracted, code-checked spec rules** | Hand-written rules · trusting extracted rules | Scales to new specs without writing rules by hand, and a rule is used only when its quote, value, unit, comparison and scope are proven in the clause text |
+| **Raise to roles, Amber delivers** | Send email ourselves | Amber owns the channels (mail, bid leveler, Client Connect). We provide cited, structured, idempotent notices, and holding anything that commits until a person approves is the trust boundary |
+| **Trace the PDF for a new site** | CAD/BIM import · site walks | Every site has the PDF and the superintendent already works from it. It takes 2 minutes with nothing installed. IFC/DXF import is a Phase 2 adapter onto the same compiler inputs |
+
+## 16. Limitations and roadmap
+
+**Known limitations.** The live **voice path** (Whisper on a phone recording) works in the app, but it isn't in the
+eval, which uses transcript segments, so its accuracy hasn't been measured. Hinglish install requests like C30 can end
+up as `clarify` instead of a procurement request (safe, but slower). Rule extraction missed half of one compound clause
+(the 480 V part; the 50 kA part was found). A site created in Site Maps `/setup` doesn't export to
+`backend/projects/<id>` yet, so phones can't capture against it. All data is synthetic, because we had no real project
+we could show.
+
+**Roadmap (Round 2).**
+(1) **Current map vs Ideal map:** observations merged into item status and location, with confidence that fades as
+evidence ages, plus a diff engine with a time slider.
+(2) Export from setup into the backend, so a traced site is live on phones at once.
+(3) Lead-time forecasts given as ranges, from delivery history (`LATE_DELIVERY` today is a single date comparison).
+(4) IFC/DXF import as another compiler adapter, with vision-assisted tracing that a person confirms.
+(5) A measured live voice eval and more held-out retrieval questions.
+
+## 17. Appendix: file index
+
+| Area | Files (lines) |
+|---|---|
+| Pipeline and verdicts | [pipeline.py](../backend/src/amber_site/pipeline.py) (882) · [checks.py](../backend/src/amber_site/checks.py) (789) · [grounding.py](../backend/src/amber_site/grounding.py) (113) · [confidence.py](../backend/src/amber_site/confidence.py) (68) · [resolve.py](../backend/src/amber_site/resolve.py) (217) · [normalize.py](../backend/src/amber_site/normalize.py) (194) · [schemas.py](../backend/src/amber_site/schemas.py) (220) |
+| Services and interfaces | [services.py](../backend/src/amber_site/services.py) (1137) · [mcp_server.py](../backend/src/amber_site/mcp_server.py) (212) · [api.py](../backend/src/amber_site/api.py) (342) · [cli.py](../backend/src/amber_site/cli.py) (110) |
+| Outbox and stock | [raises.py](../backend/src/amber_site/raises.py) (421) · [inventory.py](../backend/src/amber_site/inventory.py) (315) |
+| Storage, models, setup | [db.py](../backend/src/amber_site/db.py) (253; 26 tables + an FTS5 index) · [llm.py](../backend/src/amber_site/llm.py) (242) · [seed.py](../backend/src/amber_site/seed.py) (354) · [config.py](../backend/src/amber_site/config.py) (85) |
+| Search | [rag/search.py](../backend/src/amber_site/rag/search.py) (525) · [labels.py](../backend/src/amber_site/rag/labels.py) (309) · [rules.py](../backend/src/amber_site/rag/rules.py) (222) · [spec_parser.py](../backend/src/amber_site/rag/spec_parser.py) (195) · [grounding/](../backend/src/amber_site/rag/grounding/) (776) |
+| Evaluation | [backend/eval/](../backend/eval/) (841) · [results/](../backend/eval/results/) |
+| Dashboard · phones | [web/src/](../web/src/) (1,225, React) · [mobile/…/eyes/](../mobile/app/src/main/java/com/amber/eyes/) (892, Kotlin) |
+| Site Maps | [src/sitemap/](../src/sitemap/) (2,266): compiler, store, Site Memory sync, photos, setup, API |
+
+**Team** (Student division): **Gurnoor Singh**, B.Tech CSE, IIT Ropar · **Parv Singla**, B.Tech AI, IIT Ropar
