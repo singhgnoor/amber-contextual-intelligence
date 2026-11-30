@@ -129,13 +129,18 @@ def run_rag(calibrate: bool = False, only: set[str] | None = None) -> dict[str, 
             per_config[name] = rows
             out["configs"][name] = {"summary": _summary(rows), "results": rows}
         full = per_config["full"]
+        # held-out cases were written after the search was tuned; report them apart so the dev numbers aren't quoted alone
+        out["split"] = {name: _summary(rs) for name, rs in
+                        (("dev", [r for r in full if "held_out" not in r["tags"]]),
+                         ("held_out", [r for r in full if "held_out" in r["tags"]])) if rs}
         out["full_vs"] = {}
         for name in (n for n in ("labels_only", "bm25_only", "dense_only") if n in per_config):
             a = [int(not r["errors"]) for r in full]
             b = [int(not r["errors"]) for r in per_config[name]]
             out["full_vs"][name] = mcnemar_exact(a, b)
         if calibrate:
-            out["calibration"] = _calibrate(conn, llm, cases, search, SearchConfig)
+            out["calibration"] = _calibrate(conn, llm, [c for c in cases if "held_out" not in c.get("tags", [])],
+                                            search, SearchConfig)
     finally:
         conn.close()
         shutil.rmtree(tmp, ignore_errors=True)
@@ -178,6 +183,12 @@ def rag_markdown(res: dict[str, Any]) -> str:
                      f"{f(s['abstain_on_unanswerable'])} | {s['false_abstain']} | {f(s['records'])} | {f(s['rules'])} |")
     for name, why in (res.get("skipped") or {}).items():
         lines.append(f"| {name} | skipped: {why} | | | | | | | |")
+    if res.get("split"):
+        lines += ["", "Full config, development cases vs held-out cases (written after tuning, never tuned on):", "",
+                  "| Set | fully correct | hit@1 | hit@3 | abstains when it should |", "|---|---|---|---|---|"]
+        for name, s in res["split"].items():
+            lines.append(f"| {name} | {s['fully_correct']}/{s['cases']} | {f(s['hit@1'])} | {f(s['hit@3'])} | "
+                         f"{f(s['abstain_on_unanswerable'])} |")
     lines += ["", "Full vs single channel (exact McNemar on fully-correct cases):", ""]
     for name, t in res["full_vs"].items():
         lines.append(f"- full vs {name}: full-only wins {t['n10']}, {name}-only wins {t['n01']}, p = {t['p_value']}")

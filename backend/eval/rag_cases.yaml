@@ -54,3 +54,24 @@
    tags: [table, tag]}
 - {id: R34, q: "DN-7701", gold: [], records: {deliveries: ["DN-7701 line 1", "DN-7701 line 2"]}, tags: [table]}
 - {id: R35, q: "task A-310", gold: [], records: {schedule_tasks: ["Schedule task A-310"]}, tags: [table]}
+
+# ---- held out (added Nov 30, after the search was built and tuned). Written from the spec text only, in wording
+# not used above, and never used to tune the search: calibration skips them and they're reported on their own
+# ("held_out" in the summary). Don't change the search to make these pass; add new held-out cases instead.
+- {id: H01, q: "is a copper bus required in the switchboards?", gold: ["Spec 26 24 13 §2.2.B"], top: true, tags: [held_out, type, prose]}
+- {id: H02, q: "can we use solid wire or must conductors be stranded", gold: ["Spec 26 05 19 §2.1.B"], tags: [held_out, prose]}
+- {id: H03, q: "how do conductors get labelled at their ends", gold: ["Spec 26 05 19 §3.1.A"], tags: [held_out, prose]}
+- {id: H04, q: "what kind of fans do the CRAH units need", gold: ["Spec 23 81 23 §2.4.B"], top: true, tags: [held_out, type, prose]}
+- {id: H05, q: "do the chillers sit on vibration isolators", gold: ["Spec 23 64 26 §3.1.A"], tags: [held_out, type, prose]}
+- {id: H06, q: "who carries out the UPS startup", gold: ["Spec 26 33 53 §3.1.B"], top: true, tags: [held_out, type, prose]}
+- {id: H07, q: "does the UPS have to run in double conversion", gold: ["Spec 26 33 53 §2.1.B"], top: true, tags: [held_out, type, prose]}
+- {id: H08, q: "minimum fault rating for the lighting panels", gold: ["Spec 26 24 16 §2.2.B"], tags: [held_out, synonym]}
+- {id: H09, q: "can we keep material stored in front of the electrical equipment", gold: ["Spec 26 05 00 §3.4.B", "Spec 26 05 00 §3.4.D"],
+   tags: [held_out, prose]}
+- {id: H10, q: "if a board is relocated, where must that be shown", gold: ["Spec 26 05 00 §1.2.B"], tags: [held_out, prose]}
+- {id: H11, q: "what test is done on each switchboard bus section", gold: ["Spec 26 24 13 §3.2.A"], top: true, tags: [held_out, type, prose]}
+- {id: H12, q: "can the panelboards come from a different maker than the switchboards", gold: ["Spec 26 24 16 §2.1.A", "Spec 26 24 13 §2.1.A"],
+   tags: [held_out, type, prose]}
+- {id: H13, q: "minimum cooling of CRAH-B2 in kW", gold: ["Spec 23 81 23 §2.4.A"], tags: [held_out, tag, unit]}
+- {id: H14, q: "what is the noise limit for the standby generators", gold: [], abstain: true, tags: [held_out, unanswerable]}
+- {id: H15, q: "required paint finish for the cable tray", gold: [], abstain: true, tags: [held_out, unanswerable, keyword-trap]}
