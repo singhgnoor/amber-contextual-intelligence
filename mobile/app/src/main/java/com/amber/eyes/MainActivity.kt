@@ -194,12 +194,6 @@ private fun ConnectScreen(vm: MainViewModel, scan: ((String?, String?) -> Unit) 
         Muted("Send site photos, voice memos and notes to the site manager.", size = 16)
         Spacer(Modifier.height(8.dp))
 
-        OutlinedTextField(
-            value = vm.workerName, onValueChange = { vm.workerName = it }, singleLine = true,
-            label = { Text("Your name") }, placeholder = { Text("So the site manager knows who sent it") },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
-        )
         Button(
             onClick = {
                 scanError = null
@@ -258,7 +252,7 @@ private fun CaptureScreen(vm: MainViewModel) {
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text("Eyes of Amber", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Muted(
-                    listOf(vm.hostLabel, vm.workerName.trim()).filter { it.isNotEmpty() }.joinToString(" · "),
+                    listOf(vm.hostLabel, vm.deviceId).filter { it.isNotEmpty() }.joinToString(" · "),
                     size = 12,
                 )
             }

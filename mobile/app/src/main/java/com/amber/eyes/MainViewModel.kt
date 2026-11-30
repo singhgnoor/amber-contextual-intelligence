@@ -47,7 +47,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var project by mutableStateOf(prefs.getString("project", null) ?: "alpha-l3")
         private set
     var linkInput by mutableStateOf(prefs.getString("base", "") ?: "")
-    var workerName by mutableStateOf(prefs.getString("worker", "") ?: "")
+
+    // Track 02 rule: captures carry a device ID, never a person's name. A random ID is made once per install;
+    // a name saved by an older version of the app is deleted.
+    val deviceId: String = prefs.getString("device_id", null) ?: ("EOA-" + UUID.randomUUID().toString().take(8).uppercase())
+        .also { prefs.edit().putString("device_id", it).remove("worker").apply() }
     var connecting by mutableStateOf(false)
         private set
     var connectError by mutableStateOf<String?>(null)
@@ -97,8 +101,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val p = addr.project ?: serverProject ?: "alpha-l3"
                     p to client.zones(p)
                 }
-                prefs.edit().putString("base", addr.base).putString("project", proj)
-                    .putString("worker", workerName.trim()).apply()
+                prefs.edit().putString("base", addr.base).putString("project", proj).apply()
                 if (proj != project || zs.none { it.code == zoneCode }) setZone("")
                 project = proj
                 base = addr.base
@@ -220,13 +223,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         notice = null
         viewModelScope.launch {
             val client = PortalClient(b)
-            val device = "Eyes of Amber · " + (workerName.trim().ifEmpty { Build.MODEL ?: "phone" })
             for (d in drafts.toList()) {
                 update(d.id) { it.copy(sending = true, error = null) }
                 try {
                     val msg = withContext(Dispatchers.IO) {
                         client.upload(
-                            project = project, kind = d.kind.api, clientId = d.id, deviceId = device,
+                            project = project, kind = d.kind.api, clientId = d.id, deviceId = deviceId,
                             capturedAt = d.capturedAt, zoneCode = zoneCode.ifBlank { null }, text = d.text,
                             file = d.file, mime = when (d.kind) { Kind.PHOTO -> "image/jpeg"; Kind.AUDIO -> "audio/mp4"; else -> null },
                         )

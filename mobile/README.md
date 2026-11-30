@@ -29,7 +29,7 @@ dashboard (same computer) <── polls /api/projects/{id}/captures every 5 s
    (`<portal>/app.apk`) and also works as a web form without the app. To install the APK, the phone has to
    allow its browser to "install unknown apps". Play Protect may warn about it, because it is debug-signed and
    doesn't come from the Play Store.
-3. In the app: type your name, tap **Scan the portal QR code**, point it at the same QR code. Pick a room, then
+3. In the app: tap **Scan the portal QR code**, point it at the same QR code. Pick a room, then
    take a photo, record a voice memo or type a note, and tap **Send**.
 
 What the app does:
@@ -41,7 +41,8 @@ What the app does:
 - **Failed sends:** an item that fails stays on the phone with the reason; tap **Send** again to retry. Each
   item keeps its `client_capture_id`, so a retry never makes a duplicate on the server. Photos and voice memos
   that weren't sent are still there after the app is closed. Typed notes are only kept while the app is open.
-- **Who sent it:** your name goes in `device_id` (`Eyes of Amber · Ravi`), and the Feed tab shows it.
+- **Who sent it:** a random device ID made once per install (`EOA-1A2B3C4D`, shown in the app's header) goes in
+  `device_id`, and the Feed tab shows it. The app never asks for a name (Track 02: device IDs, not people).
 - **Permissions:** the app asks for the microphone, and only when you first record. It has no camera
   permission: it uses Google's code scanner and the camera app instead.
 
