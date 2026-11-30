@@ -1,0 +1,44 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 378,
+  "latency_ms": 7016
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Install 2 socket outlets, 16 amp wale, near the rack in Hall B.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "socket outlets lagane padenge, 16 amp wale",
+    "material_evidence": {
+     "span_id": "S1",
+     "quote": "socket outlets lagane padenge, 16 amp wale"
+    },
+    "refers_to_here": false,
+    "change_kind": "install",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "2",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "rack ke paas 2 socket outlets"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Final hai."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

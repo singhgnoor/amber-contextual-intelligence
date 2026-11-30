@@ -32,7 +32,8 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 | Seeded demo story | Runs, but **the SB-2 reversal isn't linked** and two smaller issues remain (section 3.6) | `backend/var/app.db` |
 | Cost and latency per run | **Measured** on the live eval | README "Models, cost and speed" |
 | Accuracy eval (25 cases) + search/rules/grounding suites | **Run once live** (Nov 29); weak spots in section 4 | `backend/eval/` |
-| Offline tests | Backend **94 passed** (43 s), sitemap **21 passed** (5 s), both on Nov 30 at `1d629a6` | `backend/tests/`, `tests/` |
+| Offline tests | Backend **120 passed**, site map **52 passed** (Nov 30, after the raises/inventory work) | `backend/tests/`, `tests/` |
+| Raising to Amber: outbox, inventory, change impact, installs | **Done Nov 30** (section 4b); live eval 20/30 (22/30 re-scored), installs 5/5, 0 false actions | `raises.py`, `inventory.py`, `eval/results/20261130-130359.md` |
 | README with setup | **Done**, a few small things are stale (gap 13) | `README.md` |
 | Pitch deck (8–10 slides) | **Not started** | — |
 | Demo video (≤ 5 min) | **Not started** | — |
@@ -172,13 +173,15 @@ local and remote, has nothing that isn't in `main`.
 Ordered by how much they matter for judging. **All of gaps 1–13 are still open.** Nothing since the Nov 29
 evening commits has touched `backend/`; Nov 30 only added the site map and its 3D view, and updated this doc.
 
-1. **The SB-2 reversal isn't linked to the 35 kA decision** (demo act 3, scenario 5 "conflict").
+1. ✅ **Fixed Nov 30** (`_contradictions` now compares `substitute` and `requirement` on the same attribute; tests in
+   `test_raises_inventory.py`). Original note: **The SB-2 reversal isn't linked to the 35 kA decision** (demo act 3, scenario 5 "conflict").
    `checks.py:309` `_contradictions()` queries earlier decisions with `change_kind = ?`, i.e. the **same**
    kind. The call is saved as `substitute` and the reversal as `requirement`, so they never meet, although
    the code right below (line 313) already handles both kinds the same way. Fix: query
    `change_kind IN ('substitute', 'requirement')` when the new one is either of those (the attribute check at
    line 314 already keeps it to the same attribute). Add a test, then re-seed.
-2. **A crash hides its own cause.** In `pipeline.py:82–96` `node()`, only `Exception` is caught. If a step
+2. ✅ **Fixed Nov 30** (the node wrapper initialises before `try` and logs any `BaseException` as itself; a later successful
+   run resolves the capture's `PROCESSING_FAILED` flag). Original note: **A crash hides its own cause.** In `pipeline.py:82–96` `node()`, only `Exception` is caught. If a step
    raises something else (a cancel, a timeout, `KeyboardInterrupt`), the `finally` block reads `out` and
    `status` before they are set, so `UnboundLocalError` replaces the real error and the step isn't logged.
    That's what happened to DN-7734 in `extract_photo`. Fix: set `out, status, err = {}, "error", None` before
@@ -229,6 +232,20 @@ evening commits has touched `backend/`; Nov 30 only added the site map and its 3
     (`git worktree list` shows only `main`), but the folder was still on disk on Nov 30. Delete it after a
     restart.
 
+## 4b. Added Nov 30: raising things to Amber (see [integration-plan.md](integration-plan.md))
+
+- **Outbox (`raises`)**, routed by role from `routing.yaml`: heads-ups and decision requests go out at once, anything
+  that commits is held until approved. MCP grows from 7 to 12 tools (`list_raises`, `acknowledge_raise`, `close_raise`,
+  `check_inventory`, `check_change_impact`); dashboard gets **Raised** and **Inventory** tabs and a "Raise to…" button.
+- **Inventory ledger** + site store (`stock.csv`); `install` decisions ("we have to install X here") draft a
+  procurement request only for a known item with a size and quantity.
+- **Move-target check**: new synthetic task **A-315** (riser fire-stopping, Spine Corridor 303, 27 Jan–6 Feb) makes the
+  DB-3C move a `MOVE_TARGET_CONFLICT`. **Demo act 1 changes:** DB-3C now stays as drawn (needs review) until a person
+  approves the E-301 revision, and the MEP coordinator gets a heads-up. C01/C02 expectations changed for that reason
+  (new data, not a handoff fix; gap 3 is still open).
+- New scripted capture **05** (Battery Room 306: a 32 A isolator not in inventory + cable tray from the store) and eval
+  cases C26–C30. The extraction prompt changed, so the replay recordings were re-recorded.
+
 ## 5. Plan to the deadline
 
 | Day | Do | Done when |
@@ -243,14 +260,16 @@ evening commits has touched `backend/`; Nov 30 only added the site map and its 3
 
 ### Demo story for the video (uses the seeded data; status from section 3.6)
 
-1. **Site walk, Electrical Room 304:** DB-3C moves to Spine Corridor 303 and pins itself there. A drawing
+1. **Site walk, Electrical Room 304 (changed Nov 30):** the move of DB-3C to Spine Corridor 303 runs into riser
+   fire-stopping planned there the same days (A-315): `MOVE_TARGET_CONFLICT`, a heads-up to the MEP coordinator, and
+   DB-3C stays as drawn until a person approves the E-301 revision (then it pins in 303). Old text: DB-3C moves to Spine Corridor 303 and pins itself there. A drawing
    revision for E-301 and a conduit order change (PO-1085 line 1, 120 → 140 m) are drafted, and schedule task
    A-312 is flagged as stale. _Works; the move's 0.5 confidence needs looking at (gap 6)._
 2. **Phone call:** SB-2 swapped to 35 kA to save the date. Python finds 35 < 50 kA against 26 24 13 §2.3.C,
    the pin turns red, and a deviation request and an install hold are drafted, not sent. _Works._
 3. **Site walk, the consultant reverses it:** keep SB-2 at 50 kA. Both decisions are kept, flagged as
    contradicting, and a person picks which stands; approving marks the 35 kA one superseded.
-   _**Broken today** (gap 1): the reversal is saved but not linked._
+   _Fixed Nov 30 (gap 1): the reversal is linked, flagged as contradicting, with a resolve action._
 4. **Photo:** the SB-2 nameplate reads VLX-SB3000-35. It doesn't match the order or the spec, it's linked to
    the 35 kA decision as evidence, and an install hold is drafted. _Works._ (CRAH-A1's wrong model and
    DN-7734's short PDUs are backups for this act.)

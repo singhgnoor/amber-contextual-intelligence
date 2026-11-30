@@ -6,12 +6,15 @@ citations. Nothing here calls a model. A missing requirement is `needs_info`, ne
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from typing import Any
 
 from .db import loads, one, rows
 from .geometry import distance
+from .inventory import (check_need, clauses_for_item, ledger_row_for_order_line, needed_by_in_zone, strip_count,
+                        summary_line)
 from .normalize import compare_codes, norm_code, parse_value
 from .resolve import element_position, find_codes, get_element, nearest_elements, order_lines_for_element
 from .vocab import attributes, convert, unit_for
@@ -148,6 +151,10 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
     ev = cand.get("evidence_citations", [])
     kind = cand["change_kind"]
 
+    if kind == "install":
+        _check_install(conn, cand, out)
+        return out
+
     if el is None and cand.get("order_line") is None:
         if cand.get("element_match_method") == "ambiguous":
             names = ", ".join(c["tag"] for c in cand.get("element_candidates", []))
@@ -257,6 +264,18 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
                              f"{from_zone['name'] if from_zone else 'its drawn room'}; it now goes to {tz['name']}.",
                              [t["citation"], *ev], "Update the task location.", el["id"])
                     out.link("schedule_task", t["id"], "affects")
+            findings = move_target_conflicts(conn, el, tz, exclude_capture=cand.get("capture_id"),
+                                             on_date=cand.get("observed_at"))
+            coord = coordination_clauses(conn, el["project_id"])
+            for f in findings:
+                out.flag("MOVE_TARGET_CONFLICT", "warning", f"Moving {el['tag']} to {tz['name']} {tz['code']}: {f['message']}",
+                         [*f["citations"], *coord, *ev], "Check with the MEP coordinator and the planner before setting out. "
+                         "Nothing is changed; a person decides.", el["id"])
+                if f.get("link"):
+                    out.link(*f["link"], "clashes_with")
+            if findings:
+                out.citations.extend(coord)
+                out.reasons.append("target_conflict")
 
     elif kind == "quantity":
         ol = cand.get("order_line")
@@ -277,10 +296,7 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
             else:
                 new_total = (ol["qty"] or 0) + qty if cand.get("is_delta") else qty
                 out.verdict = "n/a"
-                out.action("order_change", f"Change {ol['po_number']} line {ol['line_no']}: {ol['qty']:g} → {new_total:g} {ol['unit']}",
-                           {"po_number": ol["po_number"], "line_no": ol["line_no"], "description": ol["description"],
-                            "from_qty": ol["qty"], "to_qty": new_total, "unit": ol["unit"], "vendor": ol["vendor"]},
-                           [ol["citation"], *ev], "order_change")
+                _quantity_with_inventory(conn, cand, ol, new_total, out, ev)
     else:
         out.verdict = "n/a"
 
@@ -302,13 +318,232 @@ def _order_and_schedule_context(conn: sqlite3.Connection, el: dict[str, Any], ou
             out.citations.append(tasks[0]["citation"])
 
 
+# ------------------------------------------------------------------ change impact: what's already planned there
+
+def _short_side(zone: dict[str, Any]) -> float | None:
+    poly = zone.get("polygon") or []
+    if isinstance(poly, str):
+        poly = loads(poly, [])
+    if len(poly) < 3:
+        return None
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    return min(max(xs) - min(xs), max(ys) - min(ys))
+
+
+def coordination_clauses(conn: sqlite3.Connection, pid: str) -> list[dict[str, Any]]:
+    """The project's own spec clauses that require coordinating equipment locations with other services, cited
+    with a move-target conflict. Found by their words; none found means none cited."""
+    pat = re.compile(r"\bcoordinat\w*\b[^.]{0,40}\blocation|\bworking spaces?\b[^.]{0,30}\bfree\b", re.I)
+    out = []
+    for c in rows(conn, "SELECT text, citation FROM spec_clauses WHERE project_id = ? ORDER BY doc, start_line", (pid,)):
+        if pat.search(c["text"]):
+            out.append(c["citation"] if isinstance(c["citation"], dict) else loads(c["citation"]))
+    return out[:2]
+
+
+def move_target_conflicts(conn: sqlite3.Connection, el: dict[str, Any], tz: dict[str, Any], *,
+                          exclude_capture: str | None = None, on_date: str | None = None) -> list[dict[str, Any]]:
+    """What is already planned in the room an element is being moved to. Plain lookups, room level:
+      - schedule tasks planned there that overlap the element's own install window (two trades, one place)
+      - other open decisions that move a different element into the same room
+      - equipment already placed there, when the room is a corridor (no spare wall to assume)
+      - an installation clearance the room is too narrow to give
+    Each finding cites both sides. Nothing here changes the decision; it tells a person before set-out."""
+    pid = el["project_id"]
+    where = f"{tz['name']} {tz['code']}"
+    findings: list[dict[str, Any]] = []
+    own = [t for t in schedule_context(conn, el) if t["start"]]
+    # the element's install window is its first task (setting it); later ones (energising) aren't work at the wall
+    window = (own[0]["start"], own[0]["finish"] or own[0]["start"]) if own else None
+    own_ids = {t["id"] for t in own}
+    for t in rows(conn, "SELECT * FROM schedule_tasks WHERE project_id = ? AND zone_id = ? ORDER BY start", (pid, tz["id"])):
+        if t["id"] in own_ids or not t["start"]:
+            continue
+        end = t["finish"] or t["start"]
+        if window and t["start"] <= window[1] and end >= window[0]:
+            findings.append({"kind": "schedule", "ref": t["code"], "link": ("schedule_task", t["id"]),
+                             "message": f"schedule task {t['code']} ({t['name']}) is planned there {t['start']} to {end}, "
+                                        f"the same days {el['tag']} is to be set ({own[0]['code']}, {window[0]} to {window[1]}).",
+                             "citations": [t["citation"], own[0]["citation"]]})
+        elif not window and (not on_date or end >= on_date[:10]):
+            findings.append({"kind": "schedule", "ref": t["code"], "link": ("schedule_task", t["id"]),
+                             "message": f"schedule task {t['code']} ({t['name']}) is planned there {t['start']} to {end}.",
+                             "citations": [t["citation"]]})
+    sql = ("SELECT * FROM decisions WHERE project_id = ? AND change_kind = 'move' AND target_zone_id = ? AND element_id IS NOT NULL "
+           "AND element_id != ? AND status NOT IN ('rejected', 'superseded')")
+    params: list[Any] = [pid, tz["id"], el["id"]]
+    if exclude_capture:
+        sql += " AND capture_id != ?"
+        params.append(exclude_capture)
+    for d in rows(conn, sql + " ORDER BY observed_at", params):
+        other = get_element(conn, d["element_id"])
+        findings.append({"kind": "decision", "ref": d["id"], "link": ("decision", d["id"]),
+                         "message": f"{d['id']} already moves {other['tag'] if other else 'another element'} there "
+                                    f"({d['summary']}).", "citations": d["citations"][:2]})
+    if (tz.get("kind") or "") == "corridor":
+        for e in rows(conn, "SELECT * FROM elements WHERE project_id = ? AND id != ?", (pid, el["id"])):
+            if element_position(conn, e)["zone_id"] == tz["id"]:
+                findings.append({"kind": "element", "ref": e["tag"], "link": ("element", e["id"]),
+                                 "message": f"{e['tag']} ({e['type'].replace('_', ' ')}) is already planned in that corridor.",
+                                 "citations": [e["citation"]]})
+    side = _short_side(tz)
+    for r in requirements_for(conn, el, "front_clearance_m", scope="installation"):
+        need = convert(float(r["value"]), r["unit"], "m")
+        if side is not None and need is not None and side < need - 1e-9:
+            findings.append({"kind": "clearance", "ref": r["locator"], "link": ("requirement", r["id"]),
+                             "message": f"the room is {side:g} m across, less than the {need:g} m working space "
+                                        f"{spec_label(r['locator'])} requires in front of {el['tag']}.",
+                             "citations": [r["clause_citation"]]})
+    return findings
+
+
+# ------------------------------------------------------------------ inventory: quantities and installs
+
+def _quantity_with_inventory(conn: sqlite3.Connection, cand: dict[str, Any], ol: dict[str, Any], new_total: float,
+                             out: Outcome, ev: list[dict]) -> None:
+    """A quantity change on an order line. More needed: can the site store cover it? If so, draw from stock
+    instead of changing the order; if not, change the order and say how short we are."""
+    row = ledger_row_for_order_line(conn, cand["project_id"], ol)
+    more = new_total - (ol["qty"] or 0)
+    unit = ol["unit"] or ""
+    inv = {"summary": summary_line(row) if row else None, "free": row["free"] if row else 0.0, "need": more}
+    stock_cites = [s["citation"] for s in (row or {}).get("stock", [])]
+    if more > 1e-9 and row and row["free"] >= more - 1e-9:
+        take = [{"stock_item_id": s["stock_item_id"], "description": s["description"], "qty": min(s["free"], more),
+                 "unit": unit, "where": s["where"], "citation": s["citation"]} for s in row["stock"] if s["free"] > 0]
+        left, parts = more, []
+        for t in take:
+            q = min(left, t["qty"])
+            if q > 1e-9:
+                parts.append({**t, "qty": q})
+                left -= q
+        out.flag("STOCK_AVAILABLE", "info",
+                 f"{ol['description']}: the extra {more:g} {unit} can come from the site store ({inv['summary']}). "
+                 f"No order change is needed.", [*stock_cites, ol["citation"], *ev], "Issue it from the store.")
+        out.action("issue_from_stock", f"Issue {more:g} {unit} {ol['description']} from the site store",
+                   {"item": ol["description"], "model_no": ol["model_no"], "qty": more, "unit": unit, "from_stock": parts,
+                    "instead_of": f"{ol['po_number']} line {ol['line_no']} change"},
+                   [*stock_cites, *ev], "issue_from_stock")
+        return
+    if more > 1e-9:
+        short = more - (row["free"] if row else 0.0)
+        out.flag("INSUFFICIENT_STOCK", "warning",
+                 f"{ol['description']}: {more:g} {unit} more needed. {inv['summary'] or 'No stock recorded'}. "
+                 f"At least {short:g} {unit} has to be ordered; the drafted change to {ol['po_number']} line "
+                 f"{ol['line_no']} asks for the {more:g} {unit} decided.",
+                 [ol["citation"], *stock_cites, *ev], "Approve the order change so procurement can act on it.")
+        inv["short"] = short
+    out.action("order_change", f"Change {ol['po_number']} line {ol['line_no']}: {ol['qty']:g} → {new_total:g} {ol['unit']}",
+               {"po_number": ol["po_number"], "line_no": ol["line_no"], "description": ol["description"],
+                "from_qty": ol["qty"], "to_qty": new_total, "unit": ol["unit"], "vendor": ol["vendor"], "inventory": inv},
+               [ol["citation"], *ev], "order_change")
+
+
+def _check_install(conn: sqlite3.Connection, cand: dict[str, Any], out: Outcome) -> None:
+    """'We have to install an X here.' A drawn element: is it delivered? Anything else: identify the item from a
+    closed vocabulary, then cover it from stock, or raise a procurement request. Unclear item, size or quantity
+    -> a clarify action, never a request."""
+    pid, ev, el = cand["project_id"], cand.get("evidence_citations", []), cand.get("element")
+    subj = cand.get("subject") or {}
+    zone = one(conn, "SELECT id, code, name FROM zones WHERE id = ?", (subj.get("zone_id"),)) if subj.get("zone_id") else None
+    where = f"{zone['name']} {zone['code']}" if zone else "an unplaced spot"
+    if el is not None:
+        out.link("element", el["id"], "affects", cand.get("element_match_method", "exact"), cand.get("element_match_score", 1.0))
+        out.citations.append(el["citation"])
+        for ol in order_lines_for_element(conn, el):
+            got = one(conn, "SELECT COALESCE(SUM(qty_received), 0) AS q FROM delivery_lines WHERE project_id = ? AND po_number = ? "
+                            "AND line_no = ?", (pid, ol["po_number"], ol["line_no"]))["q"]
+            out.notes.append(f"{ol['po_number']} line {ol['line_no']}: {got:g} of {ol['qty']:g} {ol['unit'] or ''} received.")
+        _order_and_schedule_context(conn, el, out)
+        out.verdict = "n/a"
+        return
+    item_text = cand.get("material_ref")
+    if not item_text:
+        out.verdict = "needs_info"
+        out.flag("VAGUE_DECISION", "warning", "Something has to be installed, but the recording doesn't say what.", ev,
+                 "Ask the speaker what exactly must be installed.")
+        out.action("clarify", "What has to be installed here?", {"question": "Which item, what size or rating, how many?",
+                                                                 "said": cand.get("summary")}, ev, "clarify")
+        out.reasons.append("needs_info")
+        return
+    val = cand.get("to_parsed")
+    need = check_need(conn, pid, item_text, val["value"] if val else None, val["unit"] if val else None)
+    cand["inventory"] = need
+    st = need["status"]
+    if st == "unclear_item":
+        out.verdict = "needs_info"
+        out.flag("UNLINKED", "warning", f"'{item_text}' isn't an item type we know. Nothing is checked against inventory "
+                                        "and nothing is ordered.", ev, "Ask what exactly must be installed.")
+        out.action("clarify", f"What is '{item_text}'?", {"question": f"What item is '{item_text}' (type, size or rating)?",
+                                                          "said": cand.get("summary")}, ev, "clarify")
+        out.reasons.append("unlinked")
+        return
+    if st in {"needs_size", "needs_quantity"}:
+        out.verdict = "needs_info"
+        opts = [o["description"] for o in need.get("options", [])]
+        msg = need["message"] + (f" We have: {'; '.join(opts)}. Not assumed." if opts else "")
+        out.flag("DECISION_NEEDS_INFO", "warning", msg, [*ev, *need.get("citations", [])],
+                 "Confirm the size/rating and quantity with the speaker.")
+        out.action("clarify", f"Which {need['item_label']}, and how many?",
+                   {"question": f"What size or rating of {need['item_label']}, and how many?", "options": opts,
+                    "said": cand.get("summary")}, ev, "clarify")
+        out.reasons.append("needs_info")
+        return
+    out.verdict = "n/a"
+    q, unit, label = need["qty"], need["unit"], need["item_label"]
+    item = re.sub(r"\s+", " ", strip_count(item_text)).strip()
+    for o in need["matches"]:
+        out.link("inventory_item", o["key"], "needs")
+    stock_cites = [p["citation"] for p in need.get("from_stock", [])]
+    out.citations.extend(need.get("citations", [])[:3])
+    task = needed_by_in_zone(conn, pid, zone["id"] if zone else None, cand.get("observed_at"))
+    clauses = clauses_for_item(conn, pid, need["item_type"])
+    if need.get("from_stock"):
+        took = sum(p["qty"] for p in need["from_stock"])
+        out.action("issue_from_stock", f"Issue {took:g} {unit} {item} from the site store for {where}",
+                   {"item": item, "item_type": need["item_type"], "qty": took, "unit": unit, "from_stock": need["from_stock"],
+                    "where": where, "zone_id": zone["id"] if zone else None}, [*stock_cites, *ev], "issue_from_stock")
+    if st == "in_stock":
+        out.flag("STOCK_AVAILABLE", "info", f"{q:g} {unit} × {item} for {where} can come from the site store "
+                                            f"({'; '.join(o['summary'] for o in need['matches'])}). Nothing to order.",
+                 [*stock_cites, *ev], "Issue it from the store.")
+        return
+    short = need["short"]
+    if st == "insufficient":
+        have = "; ".join(o["summary"] for o in need["matches"])
+        out.flag("INSUFFICIENT_STOCK", "warning", f"{q:g} {unit} × {item} needed in {where}. We have: {have}. "
+                                                  f"{short:g} {unit} short.", [*need.get("citations", []), *ev],
+                 "Approve the procurement request so the bid leveler can source the rest.")
+        status_text = f"{have}; {short:g} {unit} short"
+    else:
+        near = [f"{o['description']} ({o['summary']})" for o in need["near"]]
+        out.flag("NOT_IN_INVENTORY", "warning", f"{q:g} {unit} × {item} needed in {where} isn't on any order or in the site "
+                                                f"store." + (f" Similar items we do have, not assumed to fit: {'; '.join(near)}."
+                                                             if near else ""),
+                 [*ev, *need.get("citations", [])], "Approve the procurement request so the bid leveler can source it.")
+        status_text = "not on any order or in the site store"
+    out.approval_required = True
+    out.action("procurement_request", f"Procurement request: {short:g} {unit} × {item} for {where}",
+               {"item": item, "item_type": need["item_type"], "item_label": label, "qty": q, "short": short, "unit": unit,
+                "where": where, "zone_id": zone["id"] if zone else None,
+                "needed_by": {"task": task["code"], "name": task["name"], "start": task["start"]} if task else None,
+                "check_against": [f"{c['clause']}: {c['text'][:120]}" for c in clauses],
+                "near": [f"{o['description']} ({o['summary']})" for o in need["near"]],
+                "inventory_status_text": status_text, "decision_summary": cand.get("summary")},
+               [*ev, *(c["citation"] for c in clauses), *([task["citation"]] if task else []), *need.get("citations", [])[:3]],
+               "procurement_request")
+
+
 def _contradictions(conn: sqlite3.Connection, cand: dict[str, Any], out: Outcome) -> None:
     el = cand.get("element")
     if el is None:
         return
-    prior = rows(conn, "SELECT * FROM decisions WHERE element_id = ? AND change_kind = ? AND status NOT IN "
-                       "('rejected', 'superseded') AND capture_id != ? ORDER BY observed_at",
-                 (el["id"], cand["change_kind"], cand["capture_id"]))
+    # A substitution ("take the 35 kA unit") and a requirement ("keep it at 50 kA") about the same attribute
+    # are the same question, so they're compared with each other; the attribute check below keeps it narrow.
+    kinds = ["substitute", "requirement"] if cand["change_kind"] in {"substitute", "requirement"} else [cand["change_kind"]]
+    prior = rows(conn, f"SELECT * FROM decisions WHERE element_id = ? AND change_kind IN ({','.join('?' * len(kinds))}) "
+                       "AND status NOT IN ('rejected', 'superseded') AND capture_id != ? ORDER BY observed_at",
+                 (el["id"], *kinds, cand["capture_id"]))
     for p in prior:
         if cand["change_kind"] in {"substitute", "requirement"}:
             if p["attribute"] != cand.get("attribute") or cand.get("to_parsed") is None:
@@ -462,6 +697,13 @@ def check_delivery_note(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outco
         if line.get("po_line_ref") and po_lines:
             group = [ol for ol in po_lines if str(ol["line_no"]) == str(line["po_line_ref"]).strip()]
             method, score = "line_ref", 0.9
+            # a delivery note numbers its own items ('Item 1'); when several lines of the PO carry this model, that number
+            # can't tell them apart, so the delivery is allocated across all of them in line order instead
+            if group and line.get("model_no"):
+                same = [ol for ol in po_lines
+                        if compare_codes(line["model_no"], ol["model_no"]).method in {"exact", "normalized", "ocr"}]
+                if len(same) > 1 and group[0] in same:
+                    group, method = same, "model"
         if not group and line.get("model_no"):
             best = 0.0
             for ol in pool:

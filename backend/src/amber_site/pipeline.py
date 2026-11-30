@@ -28,10 +28,12 @@ from . import checks as C
 from .confidence import ScoreInput, method_score, score
 from .db import dumps, next_id, now_iso, one, rows, tx
 from .grounding import appears_in_reading, code_in_text, ground_evidence, ground_value
+from .inventory import identify_item, strip_count
 from .llm import LLM, LLMUnavailable, current_node, current_run
 from .normalize import norm_code, parse_value, simplify_text
 from .rag.labels import extract_labels, store_labels
 from .rag.vectors import text_hash
+from .raises import raise_for_candidate, sync_raises
 from .resolve import (element_position, get_element, nearest_elements, resolve_element, resolve_material,
                       resolve_zone, zone_point)
 from .schemas import (EXTRACT_SYSTEM, EXTRACT_SYSTEM_B, PHOTO_EXTRACT_SYSTEM, SECOND_READING_PROMPT, VERBATIM_PROMPT,
@@ -79,11 +81,15 @@ def node(name: str):
             ctx = _ctx(state)
             tok_run, tok_node = current_run.set(state["run_id"]), current_node.set(name)
             t0, started = time.perf_counter(), now_iso()
+            # set before the try: a BaseException (cancel, timeout, KeyboardInterrupt) must still be logged as
+            # itself, not replaced by an UnboundLocalError from the finally block
+            out: dict[str, Any] = {}
+            status, err = "error", None
             try:
                 out = fn(state, ctx) or {}
-                status, err = "ok", None
+                status = "ok"
                 return out
-            except Exception as exc:
+            except BaseException as exc:
                 status, err, out = "error", f"{type(exc).__name__}: {exc}", {}
                 raise
             finally:
@@ -319,6 +325,7 @@ def ground_decisions(state: State, ctx: Ctx):
         uniq = {c["ref_id"] + (c["quote"] or ""): c for c in cites}
         cands.append({
             "type": "decision", "idx": i, "capture_id": cap["id"], "project_id": cap["project_id"],
+            "observed_at": cap["captured_at"],
             "summary": d["summary"], "change_kind": d["change_kind"], "attribute": attr,
             "element_ref": d.get("element_ref") if element_ok else None,
             "element_ref_raw": d.get("element_ref"),
@@ -350,7 +357,10 @@ def resolve_decisions(state: State, ctx: Ctx):
         raw = c.get("element_ref_raw") or ""
         c["vague"] = bool(raw and not em.ok and (VAGUE_WORDS.search(raw) or len(raw.split()) <= 2 and not re.search(r"\d", raw))) \
             if em else not c.get("material_ref")
-        if c["element"] is None and c.get("material_ref"):
+        # an install names a new item, not an order line: it is matched against the whole inventory in checks
+        found = identify_item(strip_count(c["material_ref"])) if c["change_kind"] == "install" and c.get("material_ref") else None
+        c["item_type"] = found[0] if found else None
+        if c["element"] is None and c.get("material_ref") and c["change_kind"] != "install":
             mm = resolve_material(conn, pid, c["material_ref"])
             c["order_line"] = mm.record
             c["order_match_method"], c["order_match_score"] = mm.method, mm.score
@@ -546,6 +556,7 @@ def check_photo(state: State, ctx: Ctx):
 # ------------------------------------------------------------------ scoring + persistence
 
 REQUIRED = {"move": ["element_or_material", "target_zone"], "substitute": ["element_or_material", "attribute", "to_value"],
+            "install": ["item", "to_value"],
             "requirement": ["element_or_material", "attribute", "to_value"], "quantity": ["element_or_material", "to_value"],
             "other": ["element_or_material"]}
 LOC_SCORE = {"element_ref": 1.0, "zone_ref": 0.85, "qr": 1.0, "tap": 0.8, "picker": 0.7, "capture": 0.6, "none": 0.0}
@@ -561,19 +572,26 @@ def score_node(state: State, ctx: Ctx):
         if c["type"] == "decision":
             have = {"element_or_material": bool(c.get("element") or c.get("order_line")),
                     "target_zone": bool(c.get("target_zone")), "attribute": bool(c.get("attribute")),
-                    "to_value": c.get("to_parsed") is not None}
+                    "to_value": c.get("to_parsed") is not None,
+                    "item": bool(c.get("item_type") or c.get("element"))}
             req = REQUIRED.get(c["change_kind"], ["element_or_material"])
             if c["change_kind"] == "move" and not c.get("target_zone_ref_raw"):
                 req = ["element_or_material"]  # relative move within the room
             completeness = sum(have[r] for r in req) / len(req)
+            inv = c.get("inventory") or {}
             id_match = method_score(c["element_match_method"]) if c.get("element") else (
                 c.get("order_match_score", 0.0) if c.get("order_line") else (0.4 if c["element_match_method"] == "ambiguous" else 0.0))
+            if c["change_kind"] == "install" and not c.get("element"):
+                # a named item type from the closed vocabulary; 0.95 when it also matched an inventory line exactly
+                id_match = 0.95 if inv.get("matches") else (0.8 if c.get("item_type") else 0.0)
             comps = {"id_match": id_match, "grounding": c["grounding"], "completeness": completeness,
                      "agreement": c.get("agreement"), "location": LOC_SCORE.get(c["subject"]["source"], 0.0)}
             if any(x["field"] in {"element_ref", "to_value", "material_ref"} for x in c["cleared"]):
                 gates.append(("key_field_not_in_recording", 0.5, "needs_info"))
             if c["element_match_method"] == "ambiguous":
                 gates.append(("ambiguous_reference", 0.45, "ambiguous"))
+            if c["change_kind"] == "install" and inv.get("status") in {"unclear_item", "needs_size", "needs_quantity"}:
+                gates.append(("install_item_unclear", 0.5, "needs_info"))
             if c.get("vague") and not c.get("element") and not c.get("order_line"):
                 gates.append(("vague_instruction", 0.3, "needs_info"))
             if not c.get("is_final", True):
@@ -698,7 +716,7 @@ def persist(state: State, ctx: Ctx):
                                      (f"{pid}:{cap['id']}/{ol['po_number']}/{ol['line_no']}", pid, c.get("delivery_note_no") or cap["id"],
                                       ol["po_number"], ol["line_no"], ln.get("model_no"), ln.get("description"),
                                       al["qty"], ol["unit"], cap["captured_at"], cap["id"], dumps(ln["citations"][0])))
-            flag_ids = []
+            flag_ids, action_ids = [], []
             for f in o["flags"]:
                 fid = _insert_flag(conn, pid, f, c, subject_type, subject_id, run_id, sc, cites)
                 if fid:
@@ -715,6 +733,9 @@ def persist(state: State, ctx: Ctx):
                               flag_ids[0] if flag_ids else None, el["id"] if el else None, dumps(a["payload"]),
                               dumps([x for x in a["citations"] if x]), run_id, now_iso()))
                 made["actions"].append(aid)
+                action_ids.append(aid)
+            # what a person outside the site should hear about goes to the outbox in the same transaction
+            made.setdefault("raises", []).extend(raise_for_candidate(conn, pid, flag_ids, action_ids, run_id))
             for lk in o["links"]:
                 conn.execute("INSERT OR IGNORE INTO links(project_id, from_type, from_id, to_type, to_id, relation, method, score) "
                              "VALUES (?,?,?,?,?,?,?,?)", (pid, subject_type, subject_id, lk["to_type"], lk["to_id"], lk["relation"],
@@ -722,6 +743,7 @@ def persist(state: State, ctx: Ctx):
             conn.execute("INSERT OR IGNORE INTO links(project_id, from_type, from_id, to_type, to_id, relation, method, score) "
                          "VALUES (?,?,?,?,?,?,?,?)", (pid, subject_type, subject_id, "capture", cap["id"], "evidenced_by", "exact", 1.0))
         conn.execute("UPDATE captures SET status = 'processed', error = NULL WHERE id = ?", (cap["id"],))
+        sync_raises(conn, pid)
     return {"result": made}
 
 
@@ -789,6 +811,11 @@ class Pipeline:
         run = one(ctx.conn, "SELECT capture_id, project_id FROM runs WHERE id = ?", (run_id,))
         with tx(ctx.conn):
             ctx.conn.execute("UPDATE runs SET status = ?, finished_at = ?, error = ? WHERE id = ?", (status, now_iso(), err, run_id))
+            if status == "done":
+                # a later successful run settles the failure flag an earlier run of the same capture left open
+                ctx.conn.execute("UPDATE flags SET status = 'resolved' WHERE dedupe_key = ? AND status = 'open'",
+                                 (f"PROCESSING_FAILED:{run['capture_id']}",))
+                sync_raises(ctx.conn, run["project_id"])
             if status == "failed":
                 ctx.conn.execute("UPDATE captures SET status = 'failed', error = ? WHERE id = ?", (err, run["capture_id"]))
                 key = f"PROCESSING_FAILED:{run['capture_id']}"

@@ -1,6 +1,10 @@
 # Raising things to Amber: plan
 
-_Drafted Nov 30, 2026. Companion to [repo-state.md](repo-state.md). Status: **proposal, nothing built**._
+_Drafted Nov 30, 2026. Companion to [repo-state.md](repo-state.md). Status: **built on Nov 30, tiers A and B** (tier C, the
+geometric what-if through the site map, is still Round 2). Code: `backend/src/amber_site/raises.py`, `inventory.py`, the
+move and install checks in `checks.py`, tests in `backend/tests/test_raises_inventory.py`. Differences from this plan:
+INSUFFICIENT_STOCK is raised as a heads-up too, a quantity the site store covers drafts `issue_from_stock` instead of an
+order change, and deviation requests go to the engineer at once (approving one in the portal **is** the engineer's answer)._
 
 ## 1. What we're adding, in one line
 

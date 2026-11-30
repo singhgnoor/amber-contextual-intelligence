@@ -1,0 +1,44 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1367,
+  "output_tokens": 272,
+  "latency_ms": 4774
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "UPS-2 will be replaced with the six hundred kVA unit from the other job.",
+    "element_ref": "UPS-2",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "UPS-2 will be the six hundred kVA unit"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "substitute",
+    "attribute": "rated_kVA",
+    "from_value": null,
+    "to_value": "six hundred kVA",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "the six hundred kVA unit from the other job"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SITE_MANAGER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "I've okayed it"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

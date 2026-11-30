@@ -1,0 +1,5 @@
+model_no,description,qty,unit,zone,attributes,note
+EMT-25,EMT conduit 25 mm,8,m,308,,Offcuts returned from the L2 rough-in
+CT-300,Cable tray 300 mm,6,m,308,,Two 3 m lengths left over from L2
+,Isolator 63 A 3-pole lockable,2,ea,308,rated_current_A=63,Spares from the L2 mechanical package
+,Cable gland 20 mm,40,ea,308,,Box of 40

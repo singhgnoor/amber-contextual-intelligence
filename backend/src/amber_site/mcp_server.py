@@ -31,7 +31,12 @@ Use ask_why to learn why an element is where/what it is (with recording timestam
 Use check_spot before work at a location: it returns mismatches and pending approvals.
 Use list_open_flags for what needs attention. Use lookup_spec for what the specification requires (clause
 numbers, checked rules). Every answer has sources[], confidence and needs_human:
-when needs_human is true, hand the item to a person instead of acting on it."""
+when needs_human is true, hand the item to a person instead of acting on it.
+Raises are what this memory wants a person to hear about (procurement requests for the bid leveler, deviation
+requests for the engineer, heads-ups on conflicts). Poll list_raises(status="queued"), deliver each one through
+your own channel (mail, bid leveler, Client Connect) to its to_role / to_address, then call acknowledge_raise and,
+once delivered, close_raise. Never deliver a held or closed raise. Use check_inventory before ordering and
+check_change_impact before moving equipment: both are read-only."""
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 MAX_MEDIA = 25 * 1024 * 1024
@@ -135,6 +140,48 @@ def build_mcp() -> MCPServer:
         """Drafted next actions waiting for a person (deviation requests, drawing revisions, order changes,
         holds). Agents can read these but cannot approve them."""
         return await _in_thread(S.list_actions, project_id, "draft")
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def list_raises(status: Literal["queued", "held", "picked_up", "closed", "open"] | None = "queued",
+                          to_role: str | None = None, since: str | None = None,
+                          kind: Literal["heads_up", "request", "notice"] | None = None,
+                          project_id: str | None = None) -> dict[str, Any]:
+        """The outbox: things site memory raises to a person, by role. Each raise has to_role (e.g.
+        PROCUREMENT_LEAD = the bid leveler), to_address (a role mailbox), subject, a code-built body, a
+        structured payload (item, qty, unit, needed-by date, spec clauses, PO line...), citations and confidence.
+        status queued = ready to deliver; held = waiting for a person's approval (don't deliver); open = held +
+        queued + picked_up. since = ISO time of the last poll."""
+        return await _in_thread(S.list_raises, project_id, status, to_role, since, kind)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def acknowledge_raise(raise_id: str, picked_up_by: str, external_ref: str | None = None) -> dict[str, Any]:
+        """Mark a queued raise as picked up by your agent or channel (picked_up_by, e.g. 'amber-mail-agent'),
+        with your own reference (mail id, bid request id). Safe to repeat. Refused for held or closed raises."""
+        return await _in_thread(S.acknowledge_raise, raise_id, picked_up_by, external_ref)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def close_raise(raise_id: str, outcome: Literal["delivered", "failed"], by: str,
+                          note: str | None = None) -> dict[str, Any]:
+        """Report delivery of a raise: delivered closes it; failed puts it back in the queue. This never
+        approves or resolves the flag or action behind the raise; people do that in the portal."""
+        return await _in_thread(S.close_raise, raise_id, outcome, by, note)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def check_inventory(item: str | None = None, tag: str | None = None, po: str | None = None,
+                              qty: float | None = None, unit: str | None = None,
+                              project_id: str | None = None) -> dict[str, Any]:
+        """What we have: ordered, received, allocated and free in the site store, per item. Filter by item
+        ('25 mm conduit'), element tag or PO. Give item + qty (+ unit) to ask whether a need can be covered:
+        need.status is in_stock, insufficient, not_in_inventory, or needs_size / needs_quantity / unclear_item
+        (then ask a person; don't order)."""
+        return await _in_thread(S.inventory, project_id, item, tag, po, qty, unit)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def check_change_impact(element: str, target_zone: str, project_id: str | None = None) -> dict[str, Any]:
+        """Dry run before moving equipment: what is already planned in the target room (overlapping schedule
+        tasks, other moves into it, equipment in a corridor, clearance it can't give), which schedule tasks
+        would go stale and which installation rules to re-check there. Saves nothing."""
+        return await _in_thread(S.change_impact, project_id, element, target_zone)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def log_site_observation(text: str | None = None, kind: Literal["text", "audio", "photo"] | None = None,

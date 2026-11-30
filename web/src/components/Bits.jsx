@@ -6,6 +6,8 @@ const STATUS = {
   needs_review: ["Needs review", "warn"], rejected: ["Rejected", "muted"], superseded: ["Superseded", "muted"],
   critical: ["Critical", "crit"], warning: ["Warning", "warn"], info: ["Info", "info"], draft: ["Waiting", "warn"],
   as_drawn: ["As drawn", "muted"], decided: ["Decided", "info"], conflict: ["Conflict", "crit"],
+  raise_held: ["Held for approval", "warn"], raise_queued: ["Queued for Amber", "info"], raise_picked_up: ["Picked up", "ok"],
+  raise_closed: ["Closed", "muted"],
 };
 
 export function Chip({ status, children }) {

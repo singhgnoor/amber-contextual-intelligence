@@ -1,0 +1,49 @@
+{
+ "purpose": "extract_photo",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 946,
+  "output_tokens": 504,
+  "latency_ms": 7838
+ },
+ "response": {
+  "doc_kind": "delivery_note",
+  "manufacturer": null,
+  "manufacturer_evidence": null,
+  "element_tag": null,
+  "tag_evidence": null,
+  "fields": [
+   {
+    "attribute": "location",
+    "value": "Project Alpha L3, Loading Bay",
+    "evidence": {
+     "span_id": "L5",
+     "quote": "Deliver to: Project Alpha L3, Loading Bay"
+    }
+   }
+  ],
+  "po_number": "PO-1080",
+  "po_evidence": {
+   "span_id": "L4",
+   "quote": "PO: PO-1080  Date: 2027-01-27"
+  },
+  "delivery_note_no": "DN-7734",
+  "dn_evidence": {
+   "span_id": "L3",
+   "quote": "DELIVERY NOTE  DN-7734"
+  },
+  "lines": [
+   {
+    "description": "PDU 300 kVA",
+    "model_no": "GW-PDU300",
+    "qty": "2",
+    "po_line_ref": "1",
+    "evidence": {
+     "span_id": "L7",
+     "quote": "1  GW-PDU300  PDU 300 kVA  2"
+    }
+   }
+  ],
+  "illegible": []
+ }
+}

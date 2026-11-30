@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 889,
-  "output_tokens": 205,
-  "latency_ms": 3493
+  "output_tokens": 221,
+  "latency_ms": 3864
  },
  "response": {
   "doc_kind": "nameplate",

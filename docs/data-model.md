@@ -19,6 +19,7 @@ and in the demo.
 | `order_lines` | po_number, line_no, tag, vendor, manufacturer, model_no, qty, unit, promised_date, attributes |
 | `deliveries` / `delivery_lines` | note_no, po_number, received_at / line_no, model_no, qty_received |
 | `schedule_tasks` | code, name, zone_id, tags, start, finish |
+| `stock_items` | model_no, description, item_type (from `vocab/items.yaml`), qty, unit, zone_id, note: the site store (`stock.csv`), free stock not tied to an order line |
 | `codes` | code_norm, kind, ref_id: exact lookup for tags, PO numbers, clause numbers, model numbers, zone codes |
 | `chunks` (+ `chunks_fts`, porter-stemmed) | searchable prose only: one per spec clause, one per transcript line; embedding + embedding_model + text_hash. Tables never go here |
 | `chunk_labels` | chunk_id, kind (`tag`, `type`, `attribute`, `value`, `spec`, `article`, `clause`, `section`, `xref`, `po`, `order_line`, `delivery`, `task`, `zone`, `model`), value |
@@ -38,10 +39,12 @@ Every reference row stores a `citation` that points at its source file and row, 
 
 | Table | Key fields |
 |---|---|
-| `decisions` | element_id, element_ref (as said), change_kind (`move`, `substitute`, `quantity`, `requirement`, `other`), attribute, from_value, to_value, unit, reason, decided_by_role, observed_at, status (`recorded` = confident and consistent, `needs_review` = uncertain, `conflicts` = breaks spec or contradicts another decision, `approved`, `rejected`, `superseded`), verdict, supersedes_id |
+| `decisions` | element_id, element_ref (as said), change_kind (`move`, `substitute`, `quantity`, `requirement`, `install`, `other`), attribute, from_value, to_value, unit, reason, decided_by_role, observed_at, status (`recorded` = confident and consistent, `needs_review` = uncertain, `conflicts` = breaks spec or contradicts another decision, `approved`, `rejected`, `superseded`), verdict, supersedes_id |
 | `observations` | kind (`nameplate`, `delivery_note`, `label`), element_id, claims `[{attribute, value, unit, raw, quote, span_id, verified, agreed}]` |
 | `flags` | code, severity, status, subject_type/id, element_id, message, suggested_action, `dedupe_key` |
 | `actions` | type, decision_id, flag_id, title, payload, status (`draft`, `approved`, `rejected`), decided_by_role, `idem_key` |
+| `raises` | the outbox for Amber: kind (`heads_up`, `request`, `notice`), source_type/id (exactly one flag or action), to_role, to_address, cc_roles, urgency, dispatch (`on_create`, `on_approve`), subject, body, payload, status (`held`, `queued`, `picked_up`, `closed`), picked_up_by, external_ref, closed_reason (`source_resolved`, `source_rejected`, `superseded`, `done_by_amber`), webhook_state, `dedupe_key` |
+| `raise_events` | raise_id, at, event (`raised`, `held`, `queued`, `picked_up`, `delivery_failed`, `closed`, `webhook_sent`…), actor, note |
 | `links` | from_type/id → to_type/id, relation, method (`exact`, `normalized`, `fuzzy`, `alias`, `human`), score |
 
 **Trust fields:** `confidence`, `confidence_breakdown` (JSON), `needs_human`, `needs_human_reason`,
@@ -98,3 +101,28 @@ made, e.g. `{"element": "SB-2", "attribute": "sccr_kA", "from": "50 kA", "to": 3
 | `PROCESSING_FAILED` | A capture could not be processed (e.g. model unavailable) |
 | `SPEC_RULE_UNCLEAR` | A spec clause's extracted rule failed its check, or its requirement can't be expressed as a checkable rule; it is not used |
 | `SPEC_RULE_STALE` | A spec clause changed after its rules were extracted; its rules are not used until extraction runs again |
+| `MOVE_TARGET_CONFLICT` | A move's target room already has something planned: a schedule task on the same days, another open move into it, equipment in a corridor, or less room than the working clearance |
+| `INSUFFICIENT_STOCK` | More of an item is needed than the orders and the site store can cover; says how short |
+| `NOT_IN_INVENTORY` | A needed item (known type, size and quantity said) isn't on any order or in the site store |
+| `STOCK_AVAILABLE` | A need can be covered from the site store; an `issue_from_stock` action is drafted instead of an order |
+
+## Action types
+
+`deviation_request`, `hold_install`, `drawing_revision`, `order_change`, `resolve_contradiction`, `clarify`,
+`retake_photo`, `vendor_notice`, `procurement_request` (an item to source, with qty, needed-by date, spec clauses to
+meet and similar items we have), `issue_from_stock` (reserves site-store stock; rejecting it gives it back).
+
+## Raises (outbox for Amber)
+
+A raise is the outbound half of one flag or action, routed by `backend/projects/<id>/routing.yaml` to a role (never
+a person) and its role mailbox. Requests for a decision and heads-ups are `queued` at once; anything that commits is
+`held` until a person approves its action, then `queued`. Amber reads `queued` raises over MCP (`list_raises`),
+calls `acknowledge_raise` (`picked_up`) and `close_raise` (`delivered` closes it, `failed` re-queues it). A raise
+closes on its own when its source flag resolves or its action is decided or superseded (`sync_raises`).
+
+## Inventory ledger (computed, not stored)
+
+Per item (model number, else description + unit): `ordered` (latest approved `order_change`, else the order line),
+`received` (delivery lines), `allocated` (each order line is for a planned element or run), `in_stock` and
+`reserved` (site store minus `issue_from_stock`), `free`, `needed_by` (earliest schedule task) and a status
+(`late_for_need`, `awaiting_delivery`, `received`, `site_stock`).

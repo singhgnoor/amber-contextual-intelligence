@@ -1,0 +1,12 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1359,
+  "output_tokens": 172,
+  "latency_ms": 3970
+ },
+ "response": {
+  "decisions": []
+ }
+}

@@ -8,6 +8,8 @@ import CapturePanel from "./components/CapturePanel.jsx";
 import CostPanel from "./components/CostPanel.jsx";
 import FeedPanel from "./components/FeedPanel.jsx";
 import ConnectPhones from "./components/ConnectPhones.jsx";
+import RaisedPanel from "./components/RaisedPanel.jsx";
+import InventoryPanel from "./components/InventoryPanel.jsx";
 
 const FEED_POLL_MS = 5000;
 
@@ -27,6 +29,7 @@ export default function App() {
   const [map, setMap] = useState(null);
   const [flags, setFlags] = useState([]);
   const [actions, setActions] = useState([]);
+  const [raises, setRaises] = useState([]);
   const [tab, setTab] = useState("why");
   const [target, setTarget] = useState(null);
   const [pickMode, setPickMode] = useState(false);
@@ -39,8 +42,10 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      const [m, f, a] = await Promise.all([api.map(PROJECT), api.flags(PROJECT), api.actions(PROJECT)]);
-      setMap(m.result); setFlags(f.result.flags); setActions(a.result.actions); setVersion((v) => v + 1); setErr(null);
+      const [m, f, a, r] = await Promise.all([api.map(PROJECT), api.flags(PROJECT), api.actions(PROJECT),
+                                              api.raises(PROJECT, { limit: 300 })]);
+      setMap(m.result); setFlags(f.result.flags); setActions(a.result.actions); setRaises(r.result.raises);
+      setVersion((v) => v + 1); setErr(null);
     } catch (e) { setErr(e.message); }
   }, []);
 
@@ -67,6 +72,12 @@ export default function App() {
   }, [refresh]);
 
   const elementsById = useMemo(() => Object.fromEntries((map?.elements || []).map((e) => [e.id, e])), [map]);
+  const raisesBySource = useMemo(() => {
+    const out = {};
+    raises.forEach((r) => { (out[r.source_id] ||= []).push(r); });
+    return out;
+  }, [raises]);
+  const openRaises = raises.filter((r) => r.status !== "closed").length;
   const [selectedZone, setSelectedZone] = useState(null);
 
   const onElement = (e) => { if (pickMode) return; setSelectedZone(null); setTarget({ element: e.tag }); setTab("why"); };
@@ -75,6 +86,10 @@ export default function App() {
     setTarget({ x: +pt[0].toFixed(2), y: +pt[1].toFixed(2) }); setTab("why");
     const z = map.zones.find((zz) => inside(pt, zz.polygon));
     setSelectedZone(z ? z.id : null);
+  };
+  const onRaise = (r) => {
+    if (r.element_id && elementsById[r.element_id]) setTarget({ element: elementsById[r.element_id].tag });
+    setTab(r.source_type === "flag" ? "flags" : "approvals");
   };
   const onFlag = (f) => {
     if (f.element_id && elementsById[f.element_id]) setTarget({ element: elementsById[f.element_id].tag });
@@ -98,6 +113,7 @@ export default function App() {
         <span className={`stat ${map.counts.critical ? "crit" : ""}`}><b>{map.counts.critical}</b> critical</span>
         <span className="stat warn hide-sm"><b>{map.counts.open_flags}</b> open flags</span>
         <span className="stat"><b>{map.counts.pending_actions}</b> awaiting approval</span>
+        <span className="stat hide-sm" title="Raised to a person: queued for Amber to deliver / held until approved"><b>{map.counts.raises_queued}</b> queued for Amber{map.counts.raises_held ? ` · ${map.counts.raises_held} held` : ""}</span>
         <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="Planned state of the site in 2D/3D. Approvals here update it.">Ideal map</a>
         <button className="btn" onClick={() => setConnectOpen(true)}>Connect phones</button>
         {health && <span className="mode" title={JSON.stringify(health.models)}>models: {health.llm_mode}{health.llm_available ? "" : " (offline)"}</span>}
@@ -113,6 +129,7 @@ export default function App() {
             <span><i className="dot" style={{ background: "var(--warn)" }} /> needs review</span>
             <span><i className="dot" style={{ background: "var(--crit)" }} /> conflict</span>
             <span><i className="dot hollow" /> drawn position (moved)</span>
+            <span><i className="dot ring" /> raised to a person</span>
           </div>
           {map.unplaced.length > 0 && (
             <div className="tray"><b>Unplaced ({map.unplaced.length})</b>
@@ -122,7 +139,8 @@ export default function App() {
         </div>
         <aside className="panel">
           <nav className="tabs" role="tablist">
-            {[["why", "Why?"], ["feed", "Feed"], ["flags", "Flags", flags.length], ["approvals", "Approvals", actions.length], ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
+            {[["why", "Why?"], ["feed", "Feed"], ["flags", "Flags", flags.length], ["approvals", "Approvals", actions.length],
+              ["raised", "Raised", openRaises], ["inventory", "Inventory"], ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
               <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                 {label}{n ? <span className="count">{n}</span> : null}
               </button>
@@ -131,8 +149,10 @@ export default function App() {
           <div className="panel-body">
             {tab === "why" && <WhyPanel project={PROJECT} target={target} version={version} />}
             {tab === "feed" && <FeedPanel captures={feed?.captures} total={feed?.total} onConnect={() => setConnectOpen(true)} />}
-            {tab === "flags" && <FlagsPanel flags={flags} elementsById={elementsById} onFocus={onFlag} />}
-            {tab === "approvals" && <ApprovalsPanel actions={actions} onChanged={refresh} />}
+            {tab === "flags" && <FlagsPanel flags={flags} elementsById={elementsById} onFocus={onFlag} raisesBySource={raisesBySource} onChanged={refresh} />}
+            {tab === "approvals" && <ApprovalsPanel actions={actions} onChanged={refresh} raisesBySource={raisesBySource} />}
+            {tab === "raised" && <RaisedPanel raises={raises} onFocus={onRaise} />}
+            {tab === "inventory" && <InventoryPanel project={PROJECT} version={version} />}
             {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={picked} pickMode={pickMode}
                                                 setPickMode={setPickMode} onDone={refresh} />}
             {tab === "cost" && <CostPanel project={PROJECT} version={version} />}

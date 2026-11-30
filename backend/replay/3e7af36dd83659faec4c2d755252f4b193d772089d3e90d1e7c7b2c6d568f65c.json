@@ -1,0 +1,44 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1243,
+  "output_tokens": 371,
+  "latency_ms": 6407
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Fit two 63 amp isolators by the chiller control panel, agreed.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "63 amp isolators",
+    "material_evidence": {
+     "span_id": "S1",
+     "quote": "63 amp isolators"
+    },
+    "refers_to_here": false,
+    "change_kind": "install",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "two",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "two 63 amp isolators"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SPEAKER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Fit two 63 amp isolators by the chiller control panel, agreed."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

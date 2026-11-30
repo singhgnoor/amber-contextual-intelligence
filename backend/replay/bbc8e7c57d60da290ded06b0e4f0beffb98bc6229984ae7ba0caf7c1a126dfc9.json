@@ -1,0 +1,44 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1253,
+  "output_tokens": 524,
+  "latency_ms": 8692
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Hall B mein rack ke paas 2 socket outlets lagane padenge, 16 amp wale.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "16 amp socket outlets",
+    "material_evidence": {
+     "span_id": "S1",
+     "quote": "2 socket outlets lagane padenge, 16 amp wale."
+    },
+    "refers_to_here": false,
+    "change_kind": "install",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "2",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "2 socket outlets lagane padenge, 16 amp wale."
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Final hai."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

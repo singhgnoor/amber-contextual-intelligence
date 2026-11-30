@@ -17,6 +17,7 @@ This document records the decisions we agreed on. The data model is in [data-mod
 | Retrieval | **Label-first hybrid search** (`amber_site/rag/`): exact site labels, BM25 (FTS5, porter) and FAISS embeddings. Specs are split **by clause**; tables (orders, deliveries, schedule, equipment) are **never indexed**, only queried with SQL. Ported from `RAG-assistant/` (loader, FAISS index, LettuceDetect check, eval metrics), which stays untouched. |
 | Spec rules | **Extracted by the LLM, checked by code** (`amber-site extract-rules` → `spec_rules.json`). Only rules that pass the check are used for verdicts. |
 | Prose answers | **Grounding-checked** before they are shown: citation integrity, literal numbers/units/comparisons/types/codes, LettuceDetect spans. Failing answers fall back to the code-built explanation. |
+| Raising to Amber (added Nov 30) | **An outbox, not a sender.** Flags and actions that someone off site must hear about become `raises`, routed by role (`routing.yaml`). Amber's agents deliver them (MCP `list_raises` / `acknowledge_raise` / `close_raise`, or a signed webhook). Anything that commits stays `held` until a person approves its action; a raise closes when its source is settled. Inventory (orders + deliveries + approved changes + site store) is computed per call, and a procurement request is only drafted for a known item with a size and quantity. |
 | Ownership | Shared. No split by component. |
 | Code location | `backend/` (Python package `amber_site`). `RAG-assistant/` and the `Maps` branch are untouched. |
 

@@ -1,0 +1,112 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1416,
+  "output_tokens": 836,
+  "latency_ms": 10689
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "CRAH-A2 will move one metre north to clear the PDU row.",
+    "element_ref": "CRAH-A2",
+    "element_evidence": {
+     "span_id": "S2",
+     "quote": "CRAH-A2 moves one metre north"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "one metre north",
+    "value_evidence": {
+     "span_id": "S2",
+     "quote": "moves one metre north"
+    },
+    "is_delta": false,
+    "target_zone_ref": "one metre north",
+    "target_evidence": {
+     "span_id": "S2",
+     "quote": "moves one metre north"
+    },
+    "reason": "to clear the PDU row",
+    "reason_evidence": {
+     "span_id": "S2",
+     "quote": "to clear the PDU row"
+    },
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S2",
+     "quote": "CRAH-A2 moves one metre north"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   },
+   {
+    "summary": "Add fifteen metres of 300 mm cable tray for the Hall A run.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "300 mm cable tray",
+    "material_evidence": {
+     "span_id": "S3",
+     "quote": "the 300 mm cable tray"
+    },
+    "refers_to_here": false,
+    "change_kind": "quantity",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "fifteen metres",
+    "value_evidence": {
+     "span_id": "S3",
+     "quote": "Add fifteen metres of the 300 mm cable tray"
+    },
+    "is_delta": true,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "MEP_COORDINATOR",
+    "role_evidence": {
+     "span_id": "S3",
+     "quote": "Add fifteen metres of the 300 mm cable tray"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   },
+   {
+    "summary": "PDU-A2 will stay where it is.",
+    "element_ref": "PDU-A2",
+    "element_evidence": {
+     "span_id": "S4",
+     "quote": "PDU-A2 stays exactly where it is"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "other",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "where it is",
+    "value_evidence": {
+     "span_id": "S4",
+     "quote": "stays exactly where it is"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S4",
+     "quote": "PDU-A2 stays exactly where it is"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

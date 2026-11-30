@@ -4,7 +4,7 @@
   "model": "gpt-6.1-terra",
   "input_tokens": 1009,
   "output_tokens": 53,
-  "latency_ms": 2324
+  "latency_ms": 2027
  },
  "response": "VOLTLINE (synthetic)\nSAMPLE RENDER - NOT A REAL PRODUCT\nTYPE VLX-SB3000-35\nRATED 3000 A 480 V\nSCCR 35 kA\nSERIAL VL-22190"
 }

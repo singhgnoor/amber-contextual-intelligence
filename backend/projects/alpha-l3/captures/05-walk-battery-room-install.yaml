@@ -1,0 +1,13 @@
+# Scripted site walk. TTS input for the synthetic-voice audio and the reference transcript for the eval.
+# Roles only, never names. Two things to install: an isolator that isn't on any order or in the site store
+# (-> procurement request for the bid leveler) and cable tray the site store already holds (-> issue from stock).
+client_capture_id: seed-05-walk-battery-room-install
+title: Site walk, Battery Room 306
+captured_at: "2026-12-04T11:20:00+05:30"
+device_id: DEV-TAB-07
+location: {marker_id: QR-L3-306}
+segments:
+  - {role: MEP_COORDINATOR, text: "We're in the battery room, 306. The ventilation design added a hydrogen exhaust fan on this wall."}
+  - {role: SITE_ENGINEER, text: "Then we have to install an AC supply for the fan here: one 32 amp isolator next to the door."}
+  - {role: MEP_COORDINATOR, text: "Agreed. We also need three metres of the 300 mm cable tray to carry the cable across."}
+  - {role: SITE_ENGINEER, text: "Fine, both go on today's list."}

@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1659,
-  "output_tokens": 129,
-  "latency_ms": 2811
+  "output_tokens": 223,
+  "latency_ms": 5095
  },
- "response": "GRIDWAY ELECTRICALS (synthetic)\nSAMPLE RENDER - NOT A REAL DOCUMENT\nDELIVERY NOTE DN-7734\nPO: PO-1080 Date: 2027-01-27\nDeliver to: Project Alpha L3, Loading Bay\nItem Model Description Qty\n1 GW-PDU300 PDU 300 kVA 2\nReceived by (role): STORES_LEAD\nSignature: __________"
+ "response": "GRIDWAY ELECTRICALS (synthetic)\nSAMPLE RENDER - NOT A REAL DOCUMENT\nDELIVERY NOTE DN-7734\nPO: PO-1080 Date: 2027-01-27\nDeliver to: Project Alpha L3, Loading Bay\nItem Model Description Qty\n1 GW-PDU300 PDU 300 kVA 2\nReceived by (role): STORES_LEAD\nSignature:"
 }

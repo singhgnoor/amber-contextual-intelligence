@@ -1,0 +1,50 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1367,
+  "output_tokens": 388,
+  "latency_ms": 6549
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Move the transfer switch to the UPS room because the electrical room is too tight.",
+    "element_ref": "the transfer switch",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "put the transfer switch in the UPS room instead"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "the UPS room",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "in the UPS room instead"
+    },
+    "is_delta": false,
+    "target_zone_ref": "the UPS room",
+    "target_evidence": {
+     "span_id": "S1",
+     "quote": "in the UPS room instead"
+    },
+    "reason": "the electrical room is too tight",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "the electrical room is too tight"
+    },
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "We'll put the transfer switch in the UPS room instead"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

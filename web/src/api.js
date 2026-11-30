@@ -39,6 +39,14 @@ export const api = {
   cost: (p) => call(`/api/projects/${p}/cost`),
   run: (id) => call(`/api/runs/${id}`),
   mediaUrl: (captureId) => `/api/captures/${captureId}/media`,
+  raises: (p, params = {}) => call(`/api/projects/${p}/raises?${q(params)}`),
+  raiseFlag: (flagId, toRole, role, note) =>
+    call(`/api/flags/${flagId}/raise`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to_role: toRole, role, note }),
+    }),
+  inventory: (p, params = {}) => call(`/api/projects/${p}/inventory?${q(params)}`),
 };
 
 // Plan frame is metres, origin top-left, y down. Leaflet CRS.Simple has y up. Convert here only.

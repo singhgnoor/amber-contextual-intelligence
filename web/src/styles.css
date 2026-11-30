@@ -167,3 +167,26 @@ table.cost th { color: var(--muted); font-weight: 600; font-size: .76rem; }
 }
 
 .source .doc { margin-left: 6px; font-size: 0.85em; opacity: 0.6; font-family: ui-monospace, monospace; }
+
+/* raises (outbox for Amber) and inventory */
+.btn.small { padding: 4px 9px; font-size: .8rem; }
+.btn.on { background: var(--soft); border-color: var(--accent); }
+.filters { margin-bottom: 10px; }
+.sub-n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+h3 .addr { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.card.raise.critical { border-left: 3px solid var(--crit); }
+.card.raise.normal { border-left: 3px solid var(--info); }
+.card.raise.fyi { border-left: 3px solid var(--line); }
+pre.body { white-space: pre-wrap; font: .82rem/1.45 var(--mono); background: var(--soft); border-radius: 8px; padding: 10px; margin: 6px 0 0; color: var(--ink); overflow-wrap: anywhere; }
+ul.events { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.linkish { border: 0; background: none; padding: 0; color: var(--accent); font-size: .82rem; font-weight: 600; }
+.callout.info { border-color: var(--info); }
+.raised-note { margin: 6px 0 0; display: flex; gap: 6px; align-items: center; }
+.raise-form { margin-top: 6px; }
+.card.ask b { font-size: .9rem; }
+.check { font-size: .86rem; color: var(--muted); margin: 4px 0 10px; }
+.check input { width: auto; }
+.nums { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.nums small { display: block; font-weight: 500; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+.leaflet-interactive.el.raised { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 3 2; }
+.dot.ring { background: transparent; border: 2px dashed var(--accent); }

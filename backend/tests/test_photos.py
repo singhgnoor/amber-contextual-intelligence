@@ -79,6 +79,17 @@ def test_short_delivery_across_same_model_lines(app):
     assert any(a["type"] == "vendor_notice" for a in r["result"]["actions"])
 
 
+def test_note_item_number_isnt_a_po_line_when_lines_share_the_model(app):
+    """Live run, Nov 30: the model copied the note's own 'Item 1' into po_line_ref. PO-1080 has three PDU lines with
+    the same model, so that number can't pick one; the delivery is allocated across them and comes out short."""
+    _setup(app, "IMG-DN", DN, px("delivery_note", po=("PO-1080", ("L3", "PO: PO-1080")), dn=("DN-7734", ("L2", "DELIVERY NOTE DN-7734")),
+                                 lines=[{"description": "PDU 300 kVA", "model_no": "GW-PDU300", "qty": "2", "po_line_ref": "1",
+                                         "evidence": ev("L4", "GW-PDU300 PDU 300 kVA QTY 2")}]))
+    r = S.ingest_capture(project_id="alpha-l3", kind="photo", media=b"IMG-DN", filename="dn.jpg", marker_id="QR-L3-308")
+    codes = {f["code"] for f in r["result"]["flags"]}
+    assert "SHORT_DELIVERY" in codes and "OVER_DELIVERY" not in codes
+
+
 def test_unreadable_photo(app):
     r = S.ingest_capture(project_id="alpha-l3", kind="photo", media=b"IMG-NOTHING", filename="x.jpg", zone_code="301")
     assert r["needs_human"] and any(f["code"] == "ILLEGIBLE" for f in r["result"]["flags"])

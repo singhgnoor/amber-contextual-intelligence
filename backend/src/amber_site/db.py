@@ -102,6 +102,33 @@ CREATE TABLE IF NOT EXISTS links (project_id TEXT NOT NULL, from_type TEXT NOT N
     PRIMARY KEY (from_type, from_id, to_type, to_id, relation));
 CREATE INDEX IF NOT EXISTS links_to ON links(to_type, to_id);
 
+-- site store: free stock on site that isn't tied to an order line (reference data, stock.csv)
+CREATE TABLE IF NOT EXISTS stock_items (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, model_no TEXT,
+    description TEXT NOT NULL, item_type TEXT, qty REAL NOT NULL, unit TEXT, zone_id TEXT,
+    attributes TEXT NOT NULL DEFAULT '{}', note TEXT, citation TEXT NOT NULL);
+
+-- outbox: what contextual intelligence raises to a role, for Amber (its mail agent, bid leveler, Client Connect)
+-- to deliver. One source per raise (a flag or an action); its lifecycle follows the source.
+-- status: held (waiting for a person to approve the source action) | queued (Amber may pick it up)
+--         | picked_up (Amber acknowledged it) | closed
+-- dispatch: on_create (heads-up or a request for a decision: out at once) | on_approve (commits: only after approval)
+CREATE TABLE IF NOT EXISTS raises (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, kind TEXT NOT NULL,
+    source_type TEXT NOT NULL, source_id TEXT NOT NULL, source_code TEXT, decision_id TEXT, element_id TEXT,
+    to_role TEXT NOT NULL, to_address TEXT, cc_roles TEXT NOT NULL DEFAULT '[]', cc_addresses TEXT NOT NULL DEFAULT '[]',
+    channel_hint TEXT NOT NULL DEFAULT 'mail', urgency TEXT NOT NULL, dispatch TEXT NOT NULL,
+    subject TEXT NOT NULL, body TEXT NOT NULL, payload TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL, raised_by TEXT NOT NULL DEFAULT 'SYSTEM', picked_up_by TEXT, picked_up_at TEXT,
+    external_ref TEXT, closed_reason TEXT, closed_at TEXT, close_note TEXT,
+    webhook_state TEXT NOT NULL DEFAULT 'off', webhook_attempts INTEGER NOT NULL DEFAULT 0,
+    subject_zone_id TEXT, confidence REAL NOT NULL, confidence_breakdown TEXT NOT NULL DEFAULT '{}',
+    needs_human INTEGER NOT NULL, needs_human_reason TEXT, citations TEXT NOT NULL, run_id TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, dedupe_key TEXT NOT NULL UNIQUE);
+CREATE INDEX IF NOT EXISTS raises_status ON raises(project_id, status);
+CREATE INDEX IF NOT EXISTS raises_source ON raises(source_type, source_id);
+CREATE TABLE IF NOT EXISTS raise_events (id INTEGER PRIMARY KEY AUTOINCREMENT, raise_id TEXT NOT NULL, at TEXT NOT NULL,
+    event TEXT NOT NULL, actor TEXT NOT NULL, note TEXT);
+CREATE INDEX IF NOT EXISTS raise_events_raise ON raise_events(raise_id, id);
+
 -- run log --------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, project_id TEXT, capture_id TEXT, trigger TEXT NOT NULL,
     status TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, error TEXT);
@@ -195,7 +222,7 @@ def loads(value: str | None, default: Any = None) -> Any:
 
 JSON_COLUMNS = {"meta", "polygon", "aliases", "design", "applies_tags", "applies_types", "value", "attributes",
                 "tags", "meta", "claims", "confidence_breakdown", "citations", "citation", "payload", "output", "problems",
-                "lead_in"}
+                "lead_in", "cc_roles", "cc_addresses"}
 
 
 def row_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

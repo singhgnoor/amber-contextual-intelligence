@@ -10,6 +10,7 @@ function ClickCatcher({ onClick }) {
 
 export default function PlanMap({ data, selectedTag, selectedZone, picked, pickMode, onElement, onPoint }) {
   const { plan, zones, elements, pins } = data;
+  const raised = useMemo(() => new Set(data.raised_elements || []), [data]);
   const bounds = useMemo(() => L.latLngBounds([[-plan.height_m - 2, -2], [2, plan.width_m + 2]]), [plan]);
 
   return (
@@ -47,8 +48,8 @@ export default function PlanMap({ data, selectedTag, selectedZone, picked, pickM
         </CircleMarker>
       ))}
       {elements.filter((e) => e.x != null).map((e) => (
-        <CircleMarker key={`${e.id}-${e.status}-${selectedTag === e.tag}`} center={toLatLng([e.x, e.y])} radius={selectedTag === e.tag ? 9 : 7}
-                      className={`el el-${e.status} ${selectedTag === e.tag ? "selected" : ""}`}
+        <CircleMarker key={`${e.id}-${e.status}-${selectedTag === e.tag}-${raised.has(e.id)}`} center={toLatLng([e.x, e.y])} radius={selectedTag === e.tag ? 9 : 7}
+                      className={`el el-${e.status} ${selectedTag === e.tag ? "selected" : ""} ${raised.has(e.id) ? "raised" : ""}`}
                       eventHandlers={{ click: (ev) => { L.DomEvent.stopPropagation(ev); onElement(e); } }}>
           <Tooltip permanent interactive direction="right" offset={[8, 0]} className="el-label">{e.tag}</Tooltip>
         </CircleMarker>

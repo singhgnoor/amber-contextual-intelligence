@@ -1,0 +1,41 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1236,
+  "output_tokens": 380,
+  "latency_ms": 7262
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Just put in that AC thing over here.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "that AC thing",
+    "material_evidence": {
+     "span_id": "S1",
+     "quote": "that AC thing"
+    },
+    "refers_to_here": true,
+    "change_kind": "install",
+    "attribute": null,
+    "from_value": null,
+    "to_value": null,
+    "value_evidence": null,
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SPEAKER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Just put in that AC thing over here."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

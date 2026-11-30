@@ -27,7 +27,7 @@ class Evidence(_Strict):
 
 # ------------------------------------------------------------------ speech / text
 
-ChangeKind = Literal["move", "substitute", "quantity", "requirement", "other"]
+ChangeKind = Literal["move", "substitute", "quantity", "requirement", "install", "other"]
 
 
 class ExtractedDecision(_Strict):
@@ -35,15 +35,21 @@ class ExtractedDecision(_Strict):
     element_ref: str | None = Field(description="The equipment the decision is about, exactly as said (e.g. 'DB-3C', "
                                                 "'the transfer switch', 'that thing'). Null for bulk materials.")
     element_evidence: Evidence | None
-    material_ref: str | None = Field(description="For bulk materials (conduit, cable tray, cable), the material as said.")
+    material_ref: str | None = Field(description="For bulk materials (conduit, cable tray, cable), or for a new item to "
+                                                 "install that has no equipment tag (an isolator, a socket, a fan), the "
+                                                 "item as said, with its size or rating if said (e.g. '32 amp isolator'). "
+                                                 "Leave out how many.")
     material_evidence: Evidence | None
     refers_to_here: bool = Field(description="True only if the speaker points at the spot they are standing at "
                                              "('this panel here', 'right here', 'yahan wala').")
     change_kind: ChangeKind = Field(description="move = relocate; substitute = different product/rating; "
-                                                "quantity = more/less material; requirement = change a spec value; other.")
+                                                "quantity = more/less of a material already being ordered; requirement = "
+                                                "change a spec value; install = a new item has to be installed or added "
+                                                "that isn't on the drawings (e.g. an isolator for a new fan); other.")
     attribute: AttributeName | None = Field(description="Which attribute changes, from the allowed list. Null if none fits.")
     from_value: str | None = Field(description="Old value with unit as said, e.g. '50 kA'. Null if not said.")
-    to_value: str | None = Field(description="New value with unit as said, e.g. '35 kA' or '20 m'. Null if not said.")
+    to_value: str | None = Field(description="New value with unit as said, e.g. '35 kA' or '20 m'. For install: how "
+                                             "many or how much, as said (e.g. 'one', 'three metres'). Null if not said.")
     value_evidence: Evidence | None = Field(description="Quote containing to_value.")
     is_delta: bool = Field(description="True if to_value is an amount to add/remove ('20 m more'), not a new total.")
     target_zone_ref: str | None = Field(description="For moves: where it goes, as said (e.g. 'the spine corridor').")
@@ -67,6 +73,9 @@ Rules:
 - Extract only decisions or agreed changes about equipment, materials, locations or specs. Skip greetings,
   status updates and questions. One record per distinct decision. Return an empty list if there are none.
 - Copy references exactly as spoken. Do NOT correct, complete or invent tags, model numbers, values or rooms.
+- A new item that must be installed or added (not a tagged piece of equipment) is change_kind install: put the
+  item and its size/rating in material_ref, how many in to_value with attribute quantity. Never invent a size,
+  rating or quantity that wasn't said.
   If something is vague ("that thing", "a bit to the left"), keep it vague and leave unknown fields null.
 - Every non-null field must have evidence: the segment id and a short verbatim quote from that segment.
 - `attribute` must be one of the allowed names or null.
@@ -76,7 +85,8 @@ Rules:
 EXTRACT_SYSTEM_B = """You are auditing a site recording for decisions that change what gets built or ordered.
 List each decision separately. Use only words that are actually in the transcript; never fill gaps.
 For each field you fill, cite the segment id and quote the exact words. Unknown means null.
-Attributes must come from the allowed list. Roles come from the speaker labels; never names."""
+Attributes must come from the allowed list. Roles come from the speaker labels; never names.
+A new untagged item that has to be installed is change_kind install (item and size in material_ref, how many in to_value)."""
 
 
 def transcript_prompt(segments: list[dict], context: str) -> str:

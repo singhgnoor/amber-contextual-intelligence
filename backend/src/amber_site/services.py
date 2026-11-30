@@ -21,6 +21,7 @@ from .config import Settings, get_settings
 from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
 from .llm import LLMUnavailable, build_llm, current_node, current_run
 from .pipeline import Ctx, Pipeline
+from . import raises as R
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
                       zone_at)
 from .schemas import WHY_SYSTEM
@@ -190,6 +191,7 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
 
 def _process(app: App, capture_id: str, trigger: str, t0: float, duplicate: bool = False) -> dict[str, Any]:
     run = app.pipeline.run(capture_id, trigger=trigger)
+    kick_webhooks(app)
     return capture_result(capture_id, duplicate=duplicate, t0=t0, run=run)
 
 
@@ -211,6 +213,9 @@ def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None
                    [*derived_ids, *([f["id"] for f in flags] or ["-"])]) if derived_ids else []
     spans = rows(app.conn, "SELECT id, kind, seq, text, t_start_ms, t_end_ms, speaker_role FROM spans WHERE capture_id = ? ORDER BY kind, seq",
                  (capture_id,))
+    src_ids = [f["id"] for f in flags] + [a["id"] for a in actions]
+    raised = rows(app.conn, f"SELECT id, kind, source_type, source_id, to_role, status, urgency, subject FROM raises WHERE source_id IN "
+                            f"({','.join('?' * len(src_ids))}) ORDER BY id", src_ids) if src_ids else []
     items = decisions + observations
     conf = min((i["confidence"] for i in items), default=0.0)
     needs = any(i["needs_human"] for i in items) or cap["status"] == "failed" or not items
@@ -219,7 +224,7 @@ def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None
     sources = [s for i in items for s in i["citations"]]
     cap.pop("media_path", None)
     result = {"capture": cap, "duplicate": duplicate, "decisions": decisions, "observations": observations,
-              "flags": flags, "actions": actions, "spans": spans, "run": run}
+              "flags": flags, "actions": actions, "raises": raised, "spans": spans, "run": run}
     return envelope(app, result, confidence=conf, needs_human=needs, reason=reason, sources=sources, t0=t0,
                     run_ids=[cap["run_id"]] if cap["run_id"] else None)
 
@@ -351,7 +356,14 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
               "zones": zones, "elements": elements, "pins": placed, "unplaced": unplaced,
               "counts": {"open_flags": len(open_flags), "critical": sum(f["severity"] == "critical" for f in open_flags),
                          "pending_actions": one(app.conn, "SELECT COUNT(*) AS n FROM actions WHERE project_id = ? AND status = 'draft'",
-                                                (pid,))["n"]}}
+                                                (pid,))["n"],
+                         "raises_queued": one(app.conn, "SELECT COUNT(*) AS n FROM raises WHERE project_id = ? AND status = 'queued'",
+                                              (pid,))["n"],
+                         "raises_held": one(app.conn, "SELECT COUNT(*) AS n FROM raises WHERE project_id = ? AND status = 'held'",
+                                            (pid,))["n"]},
+              "raised_elements": [r["element_id"] for r in rows(
+                  app.conn, "SELECT DISTINCT element_id FROM raises WHERE project_id = ? AND status IN ('held', 'queued', 'picked_up') "
+                            "AND element_id IS NOT NULL", (pid,))]}
     return envelope(app, result, confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0)
 
 
@@ -483,7 +495,9 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
               "orders": [{"po": o["po_number"], "line": o["line_no"], "model_no": o["model_no"], "promised": o["promised_date"]}
                          for o in orders],
               "schedule": [{"task": t["code"], "name": t["name"], "start": t["start"]} for t in tasks],
-              "open_flags": flags, "actions": actions}
+              "open_flags": flags, "actions": actions,
+              "raises": rows(app.conn, "SELECT id, kind, to_role, status, subject, picked_up_by, external_ref FROM raises "
+                                       "WHERE element_id = ? ORDER BY id", (el["id"],))}
     sources += [r["clause_citation"] for r in reqs] + [o["citation"] for o in orders]
     return envelope(app, result, confidence=conf, needs_human=needs, reason=reason, sources=sources, t0=t0,
                     run_ids=[run_id] if run_id else None)
@@ -677,9 +691,13 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
         app.conn.execute("UPDATE actions SET status = ?, decided_by_role = ?, decided_at = ?, note = ? WHERE id = ?",
                          (new_status, role, now_iso(), note, action_id))
         _apply_decision(app, act, new_status)
+        changed = R.sync_raises(app.conn, act["project_id"])  # held -> queued on approve; closes what this settled
+    kick_webhooks(app)
     act = one(app.conn, "SELECT * FROM actions WHERE id = ?", (action_id,))
-    return envelope(app, {"action": act, "already_decided": False}, confidence=1.0, needs_human=False, reason=None,
-                    sources=act["citations"], t0=t0)
+    raised = rows(app.conn, f"SELECT id, to_role, status, closed_reason, subject FROM raises WHERE id IN ({','.join('?' * len(changed))})",
+                  changed) if changed else []
+    return envelope(app, {"action": act, "already_decided": False, "raises_changed": raised}, confidence=1.0, needs_human=False,
+                    reason=None, sources=act["citations"], t0=t0)
 
 
 def _apply_decision(app: App, act: dict[str, Any], status: str) -> None:
@@ -907,3 +925,209 @@ def parse_time(value: str | None) -> str | None:
         return datetime.fromisoformat(value.replace("Z", "+00:00")).isoformat()
     except ValueError as exc:
         raise ServiceError(f"captured_at must be ISO 8601, got {value!r}") from exc
+
+
+# ------------------------------------------------------------------ raises (outbox for Amber) and inventory
+
+def _raise_error(exc: R.RaiseError) -> ServiceError:
+    return ServiceError(str(exc), exc.status)
+
+
+def list_raises(project_id: str | None = None, status: str | None = None, to_role: str | None = None,
+                since: str | None = None, kind: str | None = None, limit: int = 100) -> dict[str, Any]:
+    """The outbox. status: held | queued | picked_up | closed | open (= held, queued, picked_up). Amber polls
+    status=queued, delivers each raise, then calls acknowledge_raise and close_raise."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    sql, params = "SELECT * FROM raises WHERE project_id = ?", [pid]
+    if status == "open":
+        sql += " AND status IN ('held', 'queued', 'picked_up')"
+    elif status:
+        if status not in {"held", "queued", "picked_up", "closed"}:
+            raise ServiceError("status must be held, queued, picked_up, closed or open")
+        sql += " AND status = ?"
+        params.append(status)
+    if to_role:
+        sql += " AND (to_role = ? OR cc_roles LIKE ?)"
+        params += [to_role, '%"' + to_role + '"%']
+    if kind:
+        sql += " AND kind = ?"
+        params.append(kind)
+    if since:
+        sql += " AND updated_at >= ?"
+        params.append(parse_time(since))
+    items = [R.view(app.conn, r) for r in rows(app.conn, sql + " ORDER BY id DESC LIMIT ?", [*params, max(1, min(int(limit), 500))])]
+    counts = {r["status"]: r["n"] for r in rows(app.conn, "SELECT status, COUNT(*) AS n FROM raises WHERE project_id = ? GROUP BY status",
+                                                 (pid,))}
+    held = [r for r in items if r["status"] == "held"]
+    return envelope(app, {"raises": items, "count": len(items), "counts": counts},
+                    confidence=min([r["confidence"] for r in items] or [1.0]), needs_human=bool(held),
+                    reason="approval_required" if held else None, sources=[c for r in items for c in r["citations"][:1]], t0=t0)
+
+
+def get_raise(raise_id: str) -> dict[str, Any]:
+    app, t0 = get_app(), time.perf_counter()
+    try:
+        r = R.view(app.conn, R.get(app.conn, raise_id))
+    except R.RaiseError as exc:
+        raise _raise_error(exc) from exc
+    return envelope(app, r, confidence=r["confidence"], needs_human=bool(r["needs_human"]), reason=r["needs_human_reason"],
+                    sources=r["citations"], t0=t0, breakdown=r["confidence_breakdown"])
+
+
+def acknowledge_raise(raise_id: str, picked_up_by: str, external_ref: str | None = None) -> dict[str, Any]:
+    """Amber has picked a queued raise up (e.g. its mail agent drafted the mail). Safe to repeat."""
+    app, t0 = get_app(), time.perf_counter()
+    try:
+        with app.lock, tx(app.conn):
+            r, already = R.acknowledge(app.conn, raise_id, picked_up_by, external_ref)
+    except R.RaiseError as exc:
+        raise _raise_error(exc) from exc
+    r = R.view(app.conn, r)
+    return envelope(app, {"raise": r, "already_acknowledged": already}, confidence=r["confidence"], needs_human=False,
+                    reason=None, sources=r["citations"], t0=t0)
+
+
+def close_raise(raise_id: str, outcome: str, by: str, note: str | None = None) -> dict[str, Any]:
+    """Amber reports delivery: delivered closes it, failed puts it back in the queue. The flag or action behind
+    it is not touched; only a person settles those in the portal."""
+    app, t0 = get_app(), time.perf_counter()
+    try:
+        with app.lock, tx(app.conn):
+            r, already = R.close_by_agent(app.conn, raise_id, outcome, by, note)
+    except R.RaiseError as exc:
+        raise _raise_error(exc) from exc
+    kick_webhooks(app)
+    r = R.view(app.conn, r)
+    return envelope(app, {"raise": r, "already_closed": already}, confidence=r["confidence"], needs_human=False, reason=None,
+                    sources=r["citations"], t0=t0)
+
+
+def raise_flag(flag_id: str, to_role: str, by_role: str, note: str | None = None, cc_roles: list[str] | None = None) -> dict[str, Any]:
+    """A person raises an open flag to a role from the portal (a heads-up; it goes out at once)."""
+    app, t0 = get_app(), time.perf_counter()
+    f = one(app.conn, "SELECT project_id FROM flags WHERE id = ?", (flag_id,))
+    if f is None:
+        raise ServiceError(f"Unknown flag {flag_id}", 404)
+    try:
+        with app.lock, tx(app.conn):
+            rid = R.manual(app.conn, f["project_id"], flag_id, to_role, by_role, note, cc_roles)
+    except R.RaiseError as exc:
+        raise _raise_error(exc) from exc
+    kick_webhooks(app)
+    r = R.view(app.conn, R.get(app.conn, rid))
+    return envelope(app, {"raise": r}, confidence=r["confidence"], needs_human=False, reason=None, sources=r["citations"], t0=t0)
+
+
+def inventory(project_id: str | None = None, item: str | None = None, tag: str | None = None, po: str | None = None,
+              qty: float | None = None, unit: str | None = None) -> dict[str, Any]:
+    """Inventory ledger: ordered, received, spoken for, free in the site store. Filter by an item ('25 mm conduit'),
+    an element tag or a PO. With item + qty it also answers "can we cover this?" the way a site capture would."""
+    from rapidfuzz import fuzz
+
+    from .inventory import check_need, ledger, strip_count
+    from .normalize import norm_code, simplify_text
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    items = ledger(app.conn, pid)
+    if tag:
+        items = [r for r in items if norm_code(tag) in {norm_code(t) for t in r["tags"]}]
+    if po:
+        items = [r for r in items if any(norm_code(ln["po_number"]) == norm_code(po) for ln in r["lines"])]
+    need = None
+    if item:
+        q = simplify_text(strip_count(item))
+        items = [r for r in items if fuzz.token_set_ratio(q, simplify_text(f"{r['description']} {r['model_no'] or ''}")) >= 80]
+        if qty is not None:
+            need = check_need(app.conn, pid, item, qty, unit)
+    sources = [c for r in items for c in r["citations"][:2]] + (need or {}).get("citations", [])
+    late = [r for r in items if r["status"] == "late_for_need"]
+    reason = None
+    if need and need["status"] in {"unclear_item", "needs_size", "needs_quantity"}:
+        reason = "needs_info"
+    elif late:
+        reason = "late_for_need"
+    return envelope(app, {"items": items, "count": len(items), "need": need}, confidence=1.0 if not reason else 0.7,
+                    needs_human=reason is not None, reason=reason, sources=sources, t0=t0)
+
+
+def change_impact(project_id: str | None = None, element: str | None = None, target_zone: str | None = None) -> dict[str, Any]:
+    """Dry run of moving an element to a room, before anyone decides: what's already planned there, which
+    schedule tasks go stale, which installation rules to re-check. Nothing is saved."""
+    from .checks import (coordination_clauses, move_target_conflicts, req_text, requirements_for, schedule_context,
+                         spec_label)
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    if not element or not target_zone:
+        raise ServiceError("give an element (tag) and a target_zone (room code or name)")
+    el, _, _ = _resolve_target(app, pid, element, None, None, None, None)
+    m = resolve_zone(app.conn, pid, target_zone)
+    if m.record is None:
+        raise ServiceError(m.reason or f"No room matches '{target_zone}'. Not guessing.", 409 if m.method == "ambiguous" else 404)
+    tz = m.record
+    findings = move_target_conflicts(app.conn, el, tz, on_date=now_iso())
+    pos = element_position(app.conn, el)
+    stale = [{"task": t["code"], "name": t["name"], "start": t["start"], "citation": t["citation"]}
+             for t in schedule_context(app.conn, el) if t["zone_id"] and t["zone_id"] != tz["id"]]
+    recheck = [{"clause": spec_label(r["locator"]), "rule": req_text(r), "citation": r["clause_citation"]}
+               for r in requirements_for(app.conn, el, scope="installation")]
+    coord = coordination_clauses(app.conn, pid) if findings else []
+    result = {"element": el["tag"], "from": _zone_label(app, pos["zone_id"]), "to": f"{tz['name']} {tz['code']}",
+              "verdict": "conflicts" if findings else "clear",
+              "conflicts": [{k: f[k] for k in ("kind", "ref", "message", "citations")} for f in findings],
+              "schedule_tasks_to_update": stale, "rules_to_recheck_there": recheck,
+              "would_draft": [f"drawing revision of {el['drawing_ref']}"] + [f"update schedule task {t['task']}" for t in stale],
+              "saved": False}
+    sources = [tz["citation"], el["citation"], *(c for f in findings for c in f["citations"]), *coord,
+               *(t["citation"] for t in stale), *(r["citation"] for r in recheck)]
+    return envelope(app, result, confidence=0.95 if m.method in {"exact", "normalized", "code"} else 0.85,
+                    needs_human=bool(findings), reason="target_conflict" if findings else None, sources=sources, t0=t0)
+
+
+# ------------------------------------------------------------------ webhook push (optional; polling is the default)
+
+_WEBHOOK_LOCK = threading.Lock()
+
+
+def deliver_webhooks(app: App | None = None) -> dict[str, int]:
+    """POST every queued raise whose webhook is pending to AMBER_RAISE_WEBHOOK_URL, signed with HMAC-SHA256 over the
+    body (header X-Amber-Signature: sha256=<hex>) when AMBER_RAISE_WEBHOOK_SECRET is set. Three tries per raise."""
+    import hmac
+    import json
+
+    import httpx
+    app = app or get_app()
+    url, secret = app.settings.raise_webhook_url, app.settings.raise_webhook_secret
+    sent = failed = 0
+    if not url:
+        return {"sent": 0, "failed": 0}
+    with _WEBHOOK_LOCK:
+        conn = connect(app.settings.app_db)
+        try:
+            for r in rows(conn, "SELECT * FROM raises WHERE status = 'queued' AND webhook_state = 'pending' ORDER BY id"):
+                body = json.dumps({"event": "raise.queued", "raise": R.view(conn, r)}, ensure_ascii=False, default=str).encode()
+                headers = {"Content-Type": "application/json", "X-Amber-Raise-Id": r["id"]}
+                if secret:
+                    headers["X-Amber-Signature"] = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+                try:
+                    resp = httpx.post(url, content=body, headers=headers, timeout=5.0)
+                    ok, note = resp.is_success, f"HTTP {resp.status_code}"
+                except httpx.HTTPError as exc:
+                    ok, note = False, f"{type(exc).__name__}: {exc}"
+                with tx(conn):
+                    attempts = r["webhook_attempts"] + 1
+                    state = "sent" if ok else ("failed" if attempts >= 3 else "pending")
+                    conn.execute("UPDATE raises SET webhook_state = ?, webhook_attempts = ?, updated_at = ? WHERE id = ?",
+                                 (state, attempts, now_iso(), r["id"]))
+                    conn.execute("INSERT INTO raise_events(raise_id, at, event, actor, note) VALUES (?,?,?,?,?)",
+                                 (r["id"], now_iso(), "webhook_sent" if ok else "webhook_failed", "SYSTEM", note))
+                sent += ok
+                failed += not ok
+        finally:
+            conn.close()
+    return {"sent": sent, "failed": failed}
+
+
+def kick_webhooks(app: App) -> None:
+    if app.settings.raise_webhook_url:
+        threading.Thread(target=deliver_webhooks, args=(app,), name="raise-webhooks", daemon=True).start()

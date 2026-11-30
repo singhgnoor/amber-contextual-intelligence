@@ -1,0 +1,85 @@
+import React, { useEffect, useState } from "react";
+import { api } from "../api.js";
+import { Sources } from "./Bits.jsx";
+
+const STATUS = { late_for_need: ["Late for the schedule", "crit"], awaiting_delivery: ["Awaiting delivery", "warn"],
+  received: ["Received", "ok"], site_stock: ["Site store", "info"] };
+const NEED = { in_stock: ["Covered by the site store", "ok"], insufficient: ["Not enough", "warn"],
+  not_in_inventory: ["Not in inventory", "crit"], needs_size: ["Say the size or rating", "muted"],
+  needs_quantity: ["Say how many", "muted"], unclear_item: ["Unknown item", "muted"] };
+const n = (v) => (v == null ? "–" : Number.isInteger(v) ? v : +v.toFixed(2));
+
+export default function InventoryPanel({ project, version }) {
+  const [items, setItems] = useState(null);
+  const [err, setErr] = useState(null);
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [ask, setAsk] = useState({ item: "", qty: "", unit: "" });
+  const [need, setNeed] = useState(null);
+
+  useEffect(() => {
+    api.inventory(project).then((r) => { setItems(r.result.items); setErr(null); }).catch((e) => setErr(e.message));
+  }, [project, version]);
+
+  const check = async (e) => {
+    e.preventDefault();
+    if (!ask.item.trim() || !ask.qty) return;
+    try { setNeed((await api.inventory(project, { item: ask.item, qty: ask.qty, unit: ask.unit })).result.need); }
+    catch (e2) { setNeed({ status: "error", message: e2.message }); }
+  };
+
+  if (err) return <p className="err">{err}</p>;
+  if (!items) return <p className="sub">Loading inventory…</p>;
+  const issue = (r) => r.status === "late_for_need" || r.reserved > 0 || r.pending_to != null || (r.lines.length && r.outstanding > 0);
+  const shown = onlyIssues ? items.filter(issue) : items;
+
+  return (
+    <div>
+      <p className="sub">Ordered, received, spoken for and free in the site store. Worked out from the orders, delivery notes,
+        approved order changes and the store list every time, never typed in.</p>
+      <form className="card ask" onSubmit={check}>
+        <b>Can we cover a need?</b>
+        <div className="row" style={{ marginTop: 6 }}>
+          <input placeholder="Item, e.g. 32 amp isolator" value={ask.item} onChange={(e) => setAsk({ ...ask, item: e.target.value })} style={{ flex: "1 1 160px" }} />
+          <input placeholder="Qty" inputMode="decimal" value={ask.qty} onChange={(e) => setAsk({ ...ask, qty: e.target.value })} style={{ width: 64 }} />
+          <input placeholder="Unit" value={ask.unit} onChange={(e) => setAsk({ ...ask, unit: e.target.value })} style={{ width: 64 }} />
+          <button className="btn">Check</button>
+        </div>
+        {need && (
+          <div style={{ marginTop: 8 }}>
+            {NEED[need.status] && <span className={`chip ${NEED[need.status][1]}`}>{NEED[need.status][0]}</span>}
+            <p>{need.message || (need.status === "in_stock" ? `${n(need.qty)} ${need.unit} free: ${need.matches.map((m) => m.summary).join("; ")}`
+              : need.status === "insufficient" ? `${n(need.short)} ${need.unit} short. ${need.matches.map((m) => m.summary).join("; ")}`
+              : `Nothing like it on order or in the store.${need.near?.length ? ` Similar: ${need.near.map((m) => m.description).join("; ")} (not assumed to fit).` : ""}`)}</p>
+          </div>
+        )}
+      </form>
+      <label className="row check"><input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> Only items that need attention</label>
+      {shown.map((r) => <Item key={r.key} r={r} />)}
+    </div>
+  );
+}
+
+function Item({ r }) {
+  const [label, tone] = STATUS[r.status] || [r.status, "muted"];
+  const u = r.unit || "";
+  return (
+    <div className="card inv">
+      <div className="card-head">
+        <span className="card-title">{r.description}{r.model_no ? <span className="mono sub"> {r.model_no}</span> : null}</span>
+        <span className={`chip ${tone}`}>{label}</span>
+      </div>
+      <div className="nums">
+        {r.lines.length > 0 && <span><small>ordered</small>{n(r.ordered)} {u}{r.ordered !== r.ordered_original ? <small> (was {n(r.ordered_original)})</small> : null}</span>}
+        {r.lines.length > 0 && <span><small>received</small>{n(r.received)} {u}</span>}
+        <span><small>store free</small>{n(r.free_stock)} {u}</span>
+        {r.reserved > 0 && <span><small>reserved</small>{n(r.reserved)} {u}</span>}
+      </div>
+      {r.pending_to != null && <p className="sub">An order change of {r.pending_to > 0 ? "+" : ""}{n(r.pending_to)} {u} is waiting for approval.</p>}
+      {r.tags.length > 0 && <p className="sub">For {r.tags.join(", ")}{r.needed_by ? ` · needed by ${r.needed_by.start} (${r.needed_by.task})` : ""}</p>}
+      {r.lines.filter((l) => l.late_for_need).map((l) => (
+        <p key={l.order_line_id} className="callout crit">{l.po_number} line {l.line_no} is promised {l.promised_date}, after {r.needed_by?.task} starts on {r.needed_by?.start}.</p>
+      ))}
+      <details className="breakdown"><summary>Sources ({r.citations.length})</summary><Sources sources={r.citations} /></details>
+    </div>
+  );
+}

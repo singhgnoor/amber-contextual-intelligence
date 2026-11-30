@@ -102,6 +102,10 @@ def match_decision(app: S.App, exp: dict[str, Any], produced: list[dict[str, Any
             if link:
                 return d
             continue
+        if "material_contains" in exp:  # an install of an untagged item: match on what was said
+            if d["element_id"] is None and exp["material_contains"].lower() in (d.get("element_ref") or "").lower():
+                return d
+            continue
         want = exp.get("element")
         if want is None and d["element_id"] is None:
             return d
@@ -177,7 +181,8 @@ def score_case(app: S.App, case: dict[str, Any], res: dict[str, Any]) -> dict[st
             exp_total += 1
         if d is None:
             if not e.get("optional"):
-                out["errors"].append(f"missing decision {e.get('element') or e.get('order_line')} {e['change_kind']}")
+                out["errors"].append(f"missing decision {e.get('element') or e.get('order_line') or e.get('material_contains')} "
+                                     f"{e['change_kind']}")
             continue
         matched_ids.add(d["id"])
         exp_found += 0 if e.get("optional") else 1
@@ -217,6 +222,19 @@ def score_case(app: S.App, case: dict[str, Any], res: dict[str, Any]) -> dict[st
             out["errors"].append(f"missing flag {f}")
     for f in out["false_alarms"]:
         out["errors"].append(f"unwanted flag {f}")
+    # drafted actions: e.g. a procurement request must exist for a known item that's missing, and must NOT exist
+    # when the item, size or quantity is unclear (a false request to the bid leveler is a trust failure)
+    acts = {a["type"] for a in r.get("actions", [])}
+    out["actions"] = sorted(acts)
+    for t in exp.get("actions_include", []):
+        out["action_expected"] = out.get("action_expected", 0) + 1
+        if t in acts:
+            out["action_hits"] = out.get("action_hits", 0) + 1
+        else:
+            out["errors"].append(f"missing action {t}")
+    out["false_actions"] = [t for t in exp.get("actions_exclude", []) if t in acts]
+    for t in out["false_actions"]:
+        out["errors"].append(f"unwanted action {t}")
     if "needs_human" in exp:
         out["handoff_ok"] = bool(res["needs_human"]) == exp["needs_human"]
         if not out["handoff_ok"]:
@@ -256,6 +274,8 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
         "decision_recall": ratio(found, exp_total), "decision_precision": ratio(produced - unexpected, produced),
         "field_accuracy": ratio(sum(fields), len(fields)), "flag_recall": ratio(flag_hit, flag_exp),
         "false_alarm_flags": sum(len(r.get("false_alarms", [])) for r in results),
+        "action_recall": ratio(sum(r.get("action_hits", 0) for r in results), sum(r.get("action_expected", 0) for r in results)),
+        "false_actions": sum(len(r.get("false_actions", [])) for r in results),
         "handoff_accuracy": ratio(sum(handoff), len(handoff)),
         "confidently_wrong": sum(len(r.get("confidently_wrong", [])) for r in results),
         "invented_values": sum(len(r.get("invented", [])) for r in results),

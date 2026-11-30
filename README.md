@@ -22,6 +22,7 @@ capture (voice, photo, text + where you are)
   → resolve: tags, rooms, order lines (exact codes, aliases; ambiguity is reported, never guessed)
   → check: spec requirements, contradictions, drawings, orders, deliveries (plain Python)
   → score confidence from evidence → pin on the plan → draft actions for a person to approve
+  → raise what someone off site must hear about (by role) to an outbox Amber delivers from
 ```
 
 ## Run it
@@ -60,8 +61,8 @@ uv run amber-site extract-rules      # LLM-extract each spec clause's measurable
 Without a key, `AMBER_LLM_MODE=replay` serves recorded model responses for the seeded demo (record them once
 with `AMBER_RECORD=1`). New inputs then return `needs_human` instead of a guess.
 
-Tests run offline with a scripted model: `uv run pytest -q` (92 tests; the one that needs the real LettuceDetect
-model is skipped until it has been downloaded).
+Tests run offline with a scripted model: `uv run pytest -q` in `backend/` (120 tests; the one that needs the real
+LettuceDetect model is skipped until it has been downloaded) and `uv run pytest -q tests` at the root (52, site map).
 
 ### Use it from Amber / Claude Desktop (MCP)
 
@@ -78,10 +79,36 @@ model is skipped until it has been downloaded).
 | `lookup_spec(question \| clause \| element, answer?)` | Matching spec clauses with why each was found, file and lines, the checked rules that apply ("sccr_kA ≥ 50 kA, because SB-2 is a switchboard"), optionally a checked answer |
 | `list_pending_actions()` | Drafted actions waiting for a person |
 | `log_site_observation(text \| media_url \| file_path, location)` | Runs a capture through the pipeline |
+| `list_raises(status?, to_role?, since?)` | The outbox: what site memory raises to a role (bid leveler, engineer, MEP coordinator), with a code-built message, structured payload and sources |
+| `acknowledge_raise(raise_id, picked_up_by, external_ref?)` | Amber has picked a queued raise up (safe to repeat; refused for held or closed raises) |
+| `close_raise(raise_id, delivered \| failed, by)` | Amber reports delivery; `failed` puts it back in the queue. Never settles the flag or action behind it |
+| `check_inventory(item? \| tag? \| po?, qty?, unit?)` | Ordered / received / free in the site store; with a quantity, whether a need can be covered |
+| `check_change_impact(element, target_zone)` | Dry run of a move: what's already planned in the target room, which schedule tasks go stale. Saves nothing |
 
 Every tool returns the same envelope: `result`, `confidence`, `confidence_breakdown`, `needs_human`,
 `needs_human_reason`, `sources[]`, `run_id`, `cost_usd`, `latency_ms`, `models[]`.
 **There is no approve tool, on purpose:** agents draft actions, people approve them.
+
+### Raising things to Amber (outbox, inventory, change impact)
+
+Site memory doesn't send mail and isn't the bid leveler. When the context shows something a person off site must
+know, it **raises** it: a cited notice to a **role** (routed by `backend/projects/<id>/routing.yaml` to role
+mailboxes, never names), which Amber's mail agent, bid leveler or Client Connect picks up over MCP or by webhook.
+
+- **"Move this there" when something is already planned there.** Moving DB-3C into Spine Corridor 303 collides
+  with riser fire-stopping planned at the riser door on the same days (task A-315). `MOVE_TARGET_CONFLICT` cites
+  both sides and the spec's coordination clause, the move waits for a person, and a heads-up goes to the MEP
+  coordinator (cc the site engineer who decided it and the planner).
+- **"We have to install X here" when we don't have X.** An inventory ledger (orders, delivery notes, approved order
+  changes and the site store, worked out on every call) answers it. A 32 A isolator for a new battery-room fan is
+  on no order and not in the store, so a procurement request (quantity, needed-by date from the schedule, similar
+  items we do have) is drafted for the bid leveler. Cable tray the store already holds is issued from stock instead.
+  An unclear item ("that AC thing") or a missing size or quantity gets a question, **never** a procurement request.
+- **Trust rules.** Anything that commits (order change, procurement, vendor notice, drawing revision) is **held**
+  until a person approves it in the portal; heads-ups and requests for a decision go out at once and say so. Every
+  raise carries citations and confidence, and closes on its own when its flag or action is settled.
+- Optional push: set `AMBER_RAISE_WEBHOOK_URL` (+ `AMBER_RAISE_WEBHOOK_SECRET` for an HMAC-SHA256 signature).
+  REST: `GET /api/projects/{id}/raises`, `POST /api/raises/{id}/ack|close`, `GET .../inventory`, `GET .../impact`.
 
 ### Phones on site: Eyes of Amber
 
@@ -177,28 +204,37 @@ The eval feeds voice notes as timestamped transcript segments, so Whisper's cost
 
 ## Accuracy
 
-`uv run python eval/run_eval.py` runs 25 labelled cases ([backend/eval/cases.yaml](backend/eval/cases.yaml)):
+`uv run python eval/run_eval.py` runs 30 labelled cases ([backend/eval/cases.yaml](backend/eval/cases.yaml)):
 moves, spec conflicts, a reversal, wrong-item and short-delivery photos, vague and ambiguous instructions,
-non-decisions, spoken numbers, mm vs m, Hinglish, a multi-decision meeting. It reports decision
-recall/precision, field and link accuracy, flag recall, false alarms, handoff accuracy, **confidently-wrong
-count**, **invented values** (independently re-checked) and calibration by confidence bucket.
+non-decisions, spoken numbers, mm vs m, Hinglish, a multi-decision meeting, and (since Nov 30) installs: an item
+not in inventory, one the site store covers, a vague item and a missing rating. It reports decision
+recall/precision, field and link accuracy, flag recall, false alarms, **drafted actions that must or must not
+exist** (a procurement request for an unclear item counts as a false action), handoff accuracy,
+**confidently-wrong count**, **invented values** (independently re-checked) and calibration by confidence bucket.
 
-First live run (2026-11-29, `gpt-6.1-terra`, `eval/results/20261129-194003.md`):
+Live run after the raises/inventory work (2026-11-30, `gpt-6.1-terra`, `eval/results/20261130-130359.md`):
 
 | Metric | Result |
 |---|---|
-| Cases fully correct | **15 / 25** |
-| Decision recall / precision | 0.89 / 0.82 |
+| Cases fully correct | **20 / 30** live; 22 / 30 with two fixes made after the run, re-scored on the same recorded model responses (C04: the reversal labelled `requirement` is now accepted, since the code treats it like `substitute`; C24: a delivery note's own item number is no longer read as the PO line; re-score in `eval/results/20261130-131830.md`) |
+| Install cases C26–C30 | **5 / 5** |
+| Drafted actions: recall / false (e.g. a procurement request for "that AC thing") | **1.00 / 0** |
+| Decision recall / precision | 0.86 / 0.89 |
 | Field accuracy (matched decisions) | 0.92 |
-| Flag recall / false-alarm flags | **1.00 / 0** |
+| Flag recall / false-alarm flags | 0.91 / 1 (the C24 over-delivery, fixed above) |
 | Invented values | **0** |
-| Confidently wrong | **1** (C25: a confirmation that changes nothing was stored as a decision at confidence 1.0) |
-| Handoff accuracy (`needs_human` as labelled) | 0.67 |
-| Calibration: accuracy at confidence 0.85–1.00 / 0.50–0.85 / < 0.50 | 0.91 (n=11) / 1.00 (n=5) / 1.00 (n=2) |
+| Confidently wrong | **0** |
+| Handoff accuracy (`needs_human` as labelled) | 0.76 |
+| Cost / speed | $0.0063 per case, median 11.1 s, p90 19.0 s |
 
-Known misses: handoff is wrong in both directions (C01, C10, C14 hand off when they shouldn't; C05, C15, C22
-don't when they should), C11/C19/C21/C25 produce an unexpected or mis-typed decision, and C10's compliant
-substitution gets `needs_info` instead of `compliant`.
+C01 and C02 now expect a handoff because the sample data gained a planned task in the corridor DB-3C moves to
+(A-315), so that part of the handoff number is new data, not a fix. Misses that are the same as on Nov 29: handoff
+in C05, C14, C15, C22; C10's compliant substitution gets `needs_info`; C11 and C21 produce an unexpected or
+mis-typed decision. New this run: in C17 the model gave "north" as a target room, so a relative move came out
+`UNPLACED` (sent for review) instead of `MOVE_POSITION_APPROX`.
+
+Nov 29 run on the 25 original cases, for comparison (`eval/results/20261129-194003.md`): 15 / 25 fully correct,
+recall / precision 0.89 / 0.82, flag recall 1.00, 0 invented values, 1 confidently wrong, handoff 0.67.
 
 `uv run python eval/run_eval.py --suite rag|rules|grounding` scores the retrieval layer:
 
@@ -220,10 +256,12 @@ Voices are synthetic (text-to-speech, one voice per role); photos are rendered s
 
 ```
 backend/src/amber_site/   pipeline.py (LangGraph), grounding.py, resolve.py, checks.py, confidence.py,
-                          llm.py (OpenAI + cost log + replay), services.py, api.py, mcp_server.py, cli.py
+                          llm.py (OpenAI + cost log + replay), services.py, api.py, mcp_server.py, cli.py,
+                          raises.py (outbox for Amber), inventory.py (ledger + "can we cover this?")
 backend/src/amber_site/rag/  loader.py, spec_parser.py (clauses), labels.py, search.py (labels + BM25 + FAISS),
                           vectors.py, rules.py (extraction + code checks), grounding/ (LettuceDetect checker)
-backend/projects/alpha-l3 sample project (drawings, docs/specs, spec_rules.json, orders, schedule, scripts, photos)
+backend/projects/alpha-l3 sample project (drawings, docs/specs, spec_rules.json, orders, schedule, site store,
+                          routing.yaml, scripts, photos)
 backend/eval/             labelled cases + scorers (captures, search, rules, grounding)
 backend/tools/            make_audio.py (TTS), make_sample_photos.py, mcp_smoke.py
 web/                      dashboard (React + Leaflet CRS.Simple); dist/ is served by FastAPI

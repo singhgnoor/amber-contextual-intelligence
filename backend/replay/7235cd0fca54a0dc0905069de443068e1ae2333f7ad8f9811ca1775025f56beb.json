@@ -1,0 +1,44 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1364,
+  "output_tokens": 317,
+  "latency_ms": 5414
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Order 30 more metres of EMT 25 mm conduit.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "EMT 25 mm conduit",
+    "material_evidence": {
+     "span_id": "S1",
+     "quote": "the EMT 25 mm conduit"
+    },
+    "refers_to_here": false,
+    "change_kind": "quantity",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "30 more metres",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "Order 30 more metres of the EMT 25 mm conduit"
+    },
+    "is_delta": true,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SPEAKER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Order 30 more metres"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

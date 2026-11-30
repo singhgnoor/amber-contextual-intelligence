@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1309,
+  "output_tokens": 702,
+  "latency_ms": 11985
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Keep SB-2 at 50 kA and wait for the original unit.",
+    "element_ref": "SB-2",
+    "element_evidence": {
+     "span_id": "S2",
+     "quote": "Keep SB-2 at 50 kA"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "substitute",
+    "attribute": "sccr_kA",
+    "from_value": "35 kA",
+    "to_value": "50 kA",
+    "value_evidence": {
+     "span_id": "S2",
+     "quote": "Keep SB-2 at 50 kA"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "the fault level at this board is above 40 kA",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "the fault level at this board is above 40 kA"
+    },
+    "decided_by_role": "CONSULTANT_ELEC",
+    "role_evidence": {
+     "span_id": "S2",
+     "quote": "Keep SB-2 at 50 kA and wait for the original unit."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

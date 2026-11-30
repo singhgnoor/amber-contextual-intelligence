@@ -57,6 +57,10 @@ class Settings:
     public_url: str = field(default_factory=lambda: os.environ.get("AMBER_PUBLIC_URL", "").strip().rstrip("/"))
     # Built Eyes of Amber APK, offered to workers at /app.apk (see mobile/README.md)
     apk_path: Path = field(default_factory=lambda: _path("AMBER_APK_PATH", BACKEND_DIR.parent / "mobile" / "dist" / "eyes-of-amber.apk"))
+    # Optional push of queued raises to Amber (polling list_raises over MCP is the default). The secret signs each
+    # POST body with HMAC-SHA256 (header X-Amber-Signature: sha256=<hex>).
+    raise_webhook_url: str = field(default_factory=lambda: os.environ.get("AMBER_RAISE_WEBHOOK_URL", "").strip())
+    raise_webhook_secret: str = field(default_factory=lambda: os.environ.get("AMBER_RAISE_WEBHOOK_SECRET", "").strip())
     confirm_threshold: float = 0.85
     review_threshold: float = 0.60
 

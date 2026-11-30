@@ -19,7 +19,7 @@ from typing import Any
 WEIGHTS = {"id_match": 0.30, "grounding": 0.25, "completeness": 0.15, "agreement": 0.20, "location": 0.10}
 
 REASON_PRIORITY = ["illegible", "ambiguous", "unlinked", "unplaced", "needs_info", "low_confidence", "contradiction",
-                   "approval_required"]
+                   "target_conflict", "approval_required"]
 
 
 @dataclass

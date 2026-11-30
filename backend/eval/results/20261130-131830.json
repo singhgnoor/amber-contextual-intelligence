@@ -1,0 +1,213 @@
+{
+ "meta": {
+  "started": "20261130-131830",
+  "llm_mode": "replay",
+  "models": {
+   "extract": "gpt-6.1-terra",
+   "vision": "gpt-6.1-terra",
+   "answer": "gpt-6.1-terra",
+   "transcribe": "whisper-1",
+   "embed": "text-embedding-3-large",
+   "rules": "gpt-6.1-terra",
+   "labels": "gpt-6-luna"
+  }
+ },
+ "summary": {
+  "cases": 4,
+  "cases_fully_correct": 3,
+  "decision_recall": 1.0,
+  "decision_precision": 1.0,
+  "field_accuracy": 1.0,
+  "flag_recall": 1.0,
+  "false_alarm_flags": 0,
+  "action_recall": null,
+  "false_actions": 0,
+  "handoff_accuracy": 0.75,
+  "confidently_wrong": 0,
+  "invented_values": 0,
+  "calibration": {
+   "0.00-0.50": {
+    "n": 0,
+    "accuracy": null
+   },
+   "0.50-0.85": {
+    "n": 1,
+    "accuracy": 1.0
+   },
+   "0.85-1.00": {
+    "n": 1,
+    "accuracy": 1.0
+   }
+  },
+  "cost_usd_total": 0.02878,
+  "cost_usd_per_case_avg": 0.00719,
+  "latency_ms_median": 93,
+  "latency_ms_p90": 103
+ },
+ "results": [
+  {
+   "id": "C03",
+   "title": "SB-2 substitution 50 \u2192 35 kA (seed script 02)",
+   "errors": [],
+   "cost_usd": 0.006365,
+   "latency_ms": 103,
+   "confidence": 1.0,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:SB-2",
+     "change_kind": "substitute",
+     "attribute": "sccr_kA",
+     "to_value": "35 kA",
+     "target_zone_id": null,
+     "verdict": "conflict",
+     "status": "conflicts",
+     "confidence": 1.0,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "DECISION_CONFLICTS_SPEC"
+   ],
+   "calibration": [
+    {
+     "confidence": 1.0,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.attribute": true,
+    "DEC-0001.to_value": true,
+    "DEC-0001.verdict": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "deviation_request",
+    "hold_install"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C04",
+   "title": "Consultant reverses SB-2 (seed script 03)",
+   "errors": [],
+   "cost_usd": 0.008437,
+   "latency_ms": 63,
+   "confidence": 0.8,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0002",
+     "element_id": "alpha-l3:SB-2",
+     "change_kind": "requirement",
+     "attribute": "sccr_kA",
+     "to_value": "50 kA",
+     "target_zone_id": null,
+     "verdict": "compliant",
+     "status": "conflicts",
+     "confidence": 0.8,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "CONTRADICTORY_DECISIONS"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.8,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0002.attribute": true,
+    "DEC-0002.to_value": true,
+    "DEC-0002.verdict": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "resolve_contradiction"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C05",
+   "title": "35 kA nameplate photographed at SB-2",
+   "errors": [
+    "needs_human False (expected True)"
+   ],
+   "cost_usd": 0.005355,
+   "latency_ms": 84,
+   "confidence": 0.91,
+   "needs_human": false,
+   "produced": [],
+   "flags": [
+    "OBSERVED_SPEC_CONFLICT",
+    "WRONG_ITEM_AT_LOCATION"
+   ],
+   "decisions_expected": 0,
+   "decisions_found": 0,
+   "decisions_produced": 0,
+   "decisions_unexpected": 0,
+   "fields": {
+    "observation.element": true
+   },
+   "flag_hits": 2,
+   "flag_expected": 2,
+   "false_alarms": [],
+   "actions": [
+    "hold_install"
+   ],
+   "false_actions": [],
+   "handoff_ok": false,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C24",
+   "title": "Short delivery note",
+   "errors": [],
+   "cost_usd": 0.008619,
+   "latency_ms": 103,
+   "confidence": 0.7,
+   "needs_human": true,
+   "produced": [],
+   "flags": [
+    "SHORT_DELIVERY"
+   ],
+   "decisions_expected": 0,
+   "decisions_found": 0,
+   "decisions_produced": 0,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "vendor_notice"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  }
+ ]
+}

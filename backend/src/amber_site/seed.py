@@ -27,7 +27,7 @@ from .rag.vectors import text_hash
 from .vocab import attributes, canonical_attribute, canonical_unit, scope_for
 
 REFERENCE_TABLES = ("plans", "zones", "elements", "spec_clauses", "requirements", "order_lines",
-                    "schedule_tasks", "codes")
+                    "schedule_tasks", "codes", "stock_items")
 
 
 def _cite(source_type: str, ref_id: str, doc: str, locator: str, quote: str, row: int | None = None) -> dict[str, Any]:
@@ -91,6 +91,9 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
     if existing and existing[0] == digest and not force:
         return {"project_id": pid, "seeded": False, "reason": "sources unchanged"}
 
+    # who gets raised what (role mailboxes only); kept with the project so raises can be routed in code
+    if (root / "routing.yaml").exists():
+        meta["routing"] = yaml.safe_load((root / "routing.yaml").read_text(encoding="utf-8")) or {}
     counts: dict[str, int] = {}
     result_extra: dict[str, Any] = {}
     element_types: set[str] = set()
@@ -209,6 +212,24 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
                 _add_code(conn, pid, r["code"], "task", tid)
                 n += 1
         counts["schedule_tasks"] = n
+
+        # site store: free stock that isn't tied to an order line
+        n = 0
+        if (root / "stock.csv").exists():
+            from .inventory import identify_item
+            for row_no, r, line in _csv(root / "stock.csv"):
+                sid = f"{pid}:STK-{row_no}"
+                cite = _cite("stock_item", sid, "stock.csv", f"Site store row {row_no} ({r['description']})", line, row_no)
+                item = identify_item(f"{r['description']} {r.get('model_no') or ''}")
+                conn.execute("INSERT INTO stock_items(id, project_id, model_no, description, item_type, qty, unit, zone_id, "
+                             "attributes, note, citation) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                             (sid, pid, r.get("model_no") or None, r["description"], item[0] if item else None,
+                              float(r["qty"]), canonical_unit(r.get("unit")), zone_ids.get(r.get("zone", "")),
+                              dumps(parse_attrs(r.get("attributes", ""))), r.get("note") or None, dumps(cite)))
+                if r.get("model_no"):
+                    _add_code(conn, pid, r["model_no"], "stock", sid)
+                n += 1
+        counts["stock_items"] = n
 
         # labels for every searchable chunk, now that all codes, rooms and clauses are loaded
         counts["labelled_chunks"] = label_all_chunks(conn, pid)

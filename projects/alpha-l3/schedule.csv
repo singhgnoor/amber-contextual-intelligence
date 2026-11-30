@@ -2,6 +2,7 @@ activity_id,name,zone_id,tags,start,finish
 A-305,Cable tray and conduit rough-in L3,304,,2026-12-21,2027-01-08
 A-310,Set switchboards,304,SB-1;SB-2,2027-02-01,2027-02-12
 A-312,Set panelboard and ATS,304,DB-3C;ATS-1,2027-02-01,2027-02-05
+A-315,Riser fire-stopping and sprinkler valve set at the riser door,303,,2027-01-27,2027-02-06
 A-320,Set UPS modules,305,UPS-1;UPS-2,2027-02-15,2027-02-26
 A-321,Install battery string,306,BAT-1,2027-02-20,2027-03-05
 A-330,Set chillers,307,CH-1;CH-2,2027-01-25,2027-02-05

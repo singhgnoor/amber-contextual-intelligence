@@ -19,9 +19,12 @@
     decisions:
       - {element: DB-3C, change_kind: move, target_zone: "303"}
       - {order_line: PO-1085/1, change_kind: quantity, to_value: 20, unit: m}
-    flags_include: [SCHEDULE_ZONE_STALE]
+    # since Nov 30 the corridor has riser work planned the same days (schedule task A-315), and the site store has
+    # only 8 m of conduit: the move goes to a person, the conduit shortfall is flagged, nothing is ordered unapproved
+    flags_include: [SCHEDULE_ZONE_STALE, MOVE_TARGET_CONFLICT, INSUFFICIENT_STOCK]
     flags_exclude: [UNLINKED, VAGUE_DECISION, DECISION_CONFLICTS_SPEC]
-    needs_human: false
+    actions_include: [drawing_revision, order_change]
+    needs_human: true
 
 - id: C02
   scenario: walk
@@ -30,7 +33,8 @@
   expect:
     explanation_contains: ["Spine Corridor", "DEC-"]
     source_types: [span, element]
-    needs_human: false
+    # DB-3C now has an open MOVE_TARGET_CONFLICT (riser work A-315 planned in the corridor), so a person is in the loop
+    needs_human: true
 
 - id: C03
   scenario: sb2
@@ -48,7 +52,8 @@
   input: {kind: script, file: 03-walk-sb2-reversal.yaml}
   expect:
     decisions:
-      - {element: SB-2, change_kind: substitute, attribute: sccr_kA, to_value: 50, unit: kA, verdict: compliant}
+      # "keep SB-2 at 50 kA" is fairly a substitution back or a requirement; since Nov 30 both are compared (gap 1)
+      - {element: SB-2, change_kind: substitute, alt_change_kinds: [requirement], attribute: sccr_kA, to_value: 50, unit: kA, verdict: compliant}
     flags_include: [CONTRADICTORY_DECISIONS]
     needs_human: true
 
@@ -242,3 +247,53 @@
     decisions:
       - {element: SB-1, change_kind: substitute, optional: true, verdict: compliant}
     flags_exclude: [DECISION_CONFLICTS_SPEC]
+
+# ---- installs and inventory (Nov 30): "we have to install X here" -> stock, procurement request, or a question
+- id: C26
+  title: Install an isolator (not in inventory) + tray from the store (seed script 05)
+  input: {kind: script, file: 05-walk-battery-room-install.yaml}
+  expect:
+    decisions:
+      - {material_contains: isolator, change_kind: install, to_value: 1}
+      - {material_contains: tray, change_kind: quantity, alt_change_kinds: [install], to_value: 3, unit: m}
+    flags_include: [NOT_IN_INVENTORY, STOCK_AVAILABLE]
+    flags_exclude: [UNLINKED, VAGUE_DECISION]
+    actions_include: [procurement_request, issue_from_stock]
+    needs_human: true
+
+- id: C27
+  title: Vague install is never ordered
+  input: {kind: text, location: {zone_code: "306"}, text: "Just put in that AC thing over here."}
+  expect:
+    flags_exclude: [NOT_IN_INVENTORY, INSUFFICIENT_STOCK]
+    actions_exclude: [procurement_request]
+    needs_human: true
+
+- id: C28
+  title: Install without a rating asks first
+  input: {kind: text, location: {zone_code: "306"}, text: "We need to install an isolator for the fan, two of them."}
+  expect:
+    flags_include: [DECISION_NEEDS_INFO]
+    flags_exclude: [NOT_IN_INVENTORY]
+    actions_exclude: [procurement_request]
+    needs_human: true
+
+- id: C29
+  title: Install covered by the site store
+  input: {kind: text, location: {zone_code: "307"}, text: "Fit two 63 amp isolators by the chiller control panel, agreed."}
+  expect:
+    decisions:
+      - {material_contains: isolator, change_kind: install, to_value: 2}
+    flags_include: [STOCK_AVAILABLE]
+    actions_include: [issue_from_stock]
+    actions_exclude: [procurement_request]
+
+- id: C30
+  title: Hinglish install, item not in inventory
+  input: {kind: segments, location: {zone_code: "302"}, segments: [
+    {role: SITE_ENGINEER, text: "Hall B mein rack ke paas 2 socket outlets lagane padenge, 16 amp wale. Final hai."}]}
+  expect:
+    decisions:
+      - {material_contains: socket, change_kind: install, to_value: 2}
+    flags_include: [NOT_IN_INVENTORY]
+    actions_include: [procurement_request]

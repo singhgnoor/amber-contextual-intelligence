@@ -1,0 +1,81 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1446,
+  "output_tokens": 792,
+  "latency_ms": 11912
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Install one 32 amp isolator next to the door for the fan's AC supply.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "32 amp isolator",
+    "material_evidence": {
+     "span_id": "S2",
+     "quote": "one 32 amp isolator next to the door"
+    },
+    "refers_to_here": true,
+    "change_kind": "install",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "one",
+    "value_evidence": {
+     "span_id": "S2",
+     "quote": "one 32 amp isolator next to the door"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "AC supply for the fan",
+    "reason_evidence": {
+     "span_id": "S2",
+     "quote": "install an AC supply for the fan here"
+    },
+    "decided_by_role": "MEP_COORDINATOR",
+    "role_evidence": {
+     "span_id": "S3",
+     "quote": "Agreed."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   },
+   {
+    "summary": "Add three metres of 300 mm cable tray to carry the cable across.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "300 mm cable tray",
+    "material_evidence": {
+     "span_id": "S3",
+     "quote": "three metres of the 300 mm cable tray"
+    },
+    "refers_to_here": false,
+    "change_kind": "install",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "three metres",
+    "value_evidence": {
+     "span_id": "S3",
+     "quote": "three metres of the 300 mm cable tray"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "To carry the cable across",
+    "reason_evidence": {
+     "span_id": "S3",
+     "quote": "to carry the cable across"
+    },
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S4",
+     "quote": "Fine, both go on today's list."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

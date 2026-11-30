@@ -8,11 +8,12 @@ def _seed(app):
 
 def test_seed_walk_records_move_and_order_change(app):
     out = _seed(app)
-    assert [o["status"] for o in out][:4] == ["processed"] * 4
+    assert [o["status"] for o in out][:5] == ["processed"] * 5
     move = one(app.conn, "SELECT * FROM decisions WHERE element_ref = 'DB-3C'")
-    assert move["change_kind"] == "move" and move["status"] == "recorded"
+    # well evidenced, but the corridor already has riser work planned the same days (A-315): a person decides
+    assert move["change_kind"] == "move" and move["status"] == "needs_review"
     assert move["target_zone_id"] == "alpha-l3:Z303" and move["subject_zone_id"] == "alpha-l3:Z303"
-    assert move["confidence"] >= 0.85 and not move["needs_human"]
+    assert move["confidence"] >= 0.85 and move["needs_human"] and move["needs_human_reason"] == "target_conflict"
     assert any(c.get("t_start_ms") is not None and "DB-3C" in c["quote"] for c in move["citations"])
     acts = {a["type"]: a for a in rows(app.conn, "SELECT * FROM actions WHERE decision_id = ?", (move["id"],))}
     assert "drawing_revision" in acts and acts["drawing_revision"]["payload"]["sheet"] == "E-301 rev B"
@@ -97,7 +98,7 @@ def test_run_log_and_cost(app):
     assert nodes[:2] == ["intake", "segment_text"] and nodes[-1] == "persist"
     assert {c["purpose"] for c in info["model_calls"]} == {"extract_decisions", "extract_decisions_check"}
     summary = S.cost_summary("alpha-l3")["result"]
-    assert summary["by_kind"]["text"]["runs"] == 4
+    assert summary["by_kind"]["text"]["runs"] == 5
 
 
 def test_misquoted_number_in_quote_too_is_caught(app):

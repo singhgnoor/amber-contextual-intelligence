@@ -62,6 +62,37 @@ def seed_extraction(prompt: str) -> dict[str, Any]:
                      reason_evidence=ev("S1", "the fault level at this board is above 40 kA"),
                      decided_by_role="CONSULTANT_ELEC", role_evidence=ev("S2", "Keep SB-2 at 50 kA"), reverses_previous=True),
         ]}
+    if "32 amp isolator" in prompt:
+        return {"decisions": [
+            decision(summary="Install an AC supply for the new exhaust fan: one 32 A isolator next to the battery room door.",
+                     material_ref="32 amp isolator", material_evidence=ev("S2", "one 32 amp isolator next to the door"),
+                     refers_to_here=True, change_kind="install", attribute="quantity", to_value="one",
+                     value_evidence=ev("S2", "one 32 amp isolator"), reason="new hydrogen exhaust fan on this wall",
+                     reason_evidence=ev("S1", "added a hydrogen exhaust fan on this wall"),
+                     decided_by_role="SITE_ENGINEER", role_evidence=ev("S2", "we have to install an AC supply")),
+            decision(summary="Three more metres of the 300 mm cable tray to carry the fan cable across.",
+                     material_ref="300 mm cable tray", material_evidence=ev("S3", "the 300 mm cable tray"),
+                     change_kind="quantity", attribute="quantity", to_value="three metres",
+                     value_evidence=ev("S3", "three metres of the 300 mm cable tray"), is_delta=True,
+                     decided_by_role="MEP_COORDINATOR", role_evidence=ev("S3", "We also need three metres")),
+        ]}
+    if "that AC thing" in prompt:
+        return {"decisions": [
+            decision(summary="Put in an AC thing here.", material_ref="that AC thing",
+                     material_evidence=ev("S1", "put in that AC thing over here"), refers_to_here=True, change_kind="install",
+                     decided_by_role="FOREMAN_ELEC", role_evidence=ev("S1", "put in that AC thing"))]}
+    if "install an isolator for the fan" in prompt:
+        return {"decisions": [
+            decision(summary="Install an isolator for the fan.", material_ref="isolator",
+                     material_evidence=ev("S1", "install an isolator for the fan"), refers_to_here=True, change_kind="install",
+                     attribute="quantity", to_value="two", value_evidence=ev("S1", "two of them"),
+                     decided_by_role="SITE_ENGINEER", role_evidence=ev("S1", "install an isolator"))]}
+    if "two 63 amp isolators" in prompt:
+        return {"decisions": [
+            decision(summary="Fit two 63 A isolators for the chiller controls.", material_ref="63 amp isolators",
+                     material_evidence=ev("S1", "two 63 amp isolators"), refers_to_here=True, change_kind="install",
+                     attribute="quantity", to_value="two", value_evidence=ev("S1", "Fit two 63 amp isolators"),
+                     decided_by_role="SITE_ENGINEER", role_evidence=ev("S1", "Fit two 63 amp isolators"))]}
     if "Shift that thing" in prompt:
         return {"decisions": [
             decision(summary="Shift something a bit to the left because it blocks the aisle.", element_ref="that thing",

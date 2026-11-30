@@ -1,0 +1,84 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1511,
+  "output_tokens": 709,
+  "latency_ms": 12713
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Move DB-3C to the spine corridor wall next to the riser door.",
+    "element_ref": "DB-3C",
+    "element_evidence": {
+     "span_id": "S4",
+     "quote": "move DB-3C out to the spine corridor"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "the spine corridor, on the wall next to the riser door",
+    "value_evidence": {
+     "span_id": "S4",
+     "quote": "the spine corridor, on the wall next to the riser door"
+    },
+    "is_delta": false,
+    "target_zone_ref": "the spine corridor, on the wall next to the riser door",
+    "target_evidence": {
+     "span_id": "S4",
+     "quote": "the spine corridor, on the wall next to the riser door"
+    },
+    "reason": "The current location conflicts with the required working space.",
+    "reason_evidence": {
+     "span_id": "S3",
+     "quote": "we also lose the 1.2 metre working space in front of it"
+    },
+    "decided_by_role": "MEP_COORDINATOR",
+    "role_evidence": {
+     "span_id": "S5",
+     "quote": "Agreed. That keeps the tray straight and the clearance clear."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   },
+   {
+    "summary": "Add about twenty metres more of 25 mm conduit for the extra run to the corridor.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "25 mm conduit",
+    "material_evidence": {
+     "span_id": "S6",
+     "quote": "twenty metres more of the 25 mm conduit"
+    },
+    "refers_to_here": false,
+    "change_kind": "quantity",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "about twenty metres more",
+    "value_evidence": {
+     "span_id": "S6",
+     "quote": "about twenty metres more of the 25 mm conduit"
+    },
+    "is_delta": true,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "The extra run to the corridor.",
+    "reason_evidence": {
+     "span_id": "S6",
+     "quote": "for the extra run to the corridor"
+    },
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S6",
+     "quote": "We'll need about twenty metres more"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

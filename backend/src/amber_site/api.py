@@ -2,6 +2,7 @@
 
 Routes are thin wrappers over services.py. The Android app and the web upload form both use
 POST /api/projects/{id}/captures (multipart). Approvals are POST /api/actions/{id}/approve|reject.
+The outbox for Amber is GET /api/projects/{id}/raises (+ /api/raises/{id}/ack|close, also over MCP).
 """
 
 from __future__ import annotations
@@ -158,6 +159,61 @@ async def approve(action_id: str, body: Decide):
 @app.post("/api/actions/{action_id}/reject")
 async def reject(action_id: str, body: Decide):
     return await _t(S.decide_action, action_id, "reject", body.role, body.note)
+
+
+@app.get("/api/projects/{project_id}/raises")
+async def raises(project_id: str, status: str | None = None, to_role: str | None = None, since: str | None = None,
+                 kind: str | None = None, limit: int = 100):
+    return await _t(S.list_raises, project_id, status or None, to_role or None, since or None, kind or None, limit)
+
+
+@app.get("/api/raises/{raise_id}")
+async def get_raise(raise_id: str):
+    return await _t(S.get_raise, raise_id)
+
+
+class Ack(BaseModel):
+    picked_up_by: str
+    external_ref: str | None = None
+
+
+class CloseRaise(BaseModel):
+    outcome: str
+    by: str
+    note: str | None = None
+
+
+class RaiseFlag(BaseModel):
+    to_role: str
+    role: str
+    note: str | None = None
+    cc_roles: list[str] | None = None
+
+
+@app.post("/api/raises/{raise_id}/ack")
+async def ack_raise(raise_id: str, body: Ack):
+    return await _t(S.acknowledge_raise, raise_id, body.picked_up_by, body.external_ref)
+
+
+@app.post("/api/raises/{raise_id}/close")
+async def close_raise(raise_id: str, body: CloseRaise):
+    return await _t(S.close_raise, raise_id, body.outcome, body.by, body.note)
+
+
+@app.post("/api/flags/{flag_id}/raise")
+async def raise_flag(flag_id: str, body: RaiseFlag):
+    return await _t(S.raise_flag, flag_id, body.to_role, body.role, body.note, body.cc_roles)
+
+
+@app.get("/api/projects/{project_id}/inventory")
+async def inventory(project_id: str, item: str | None = None, tag: str | None = None, po: str | None = None,
+                    qty: float | None = None, unit: str | None = None):
+    return await _t(S.inventory, project_id, item or None, tag or None, po or None, qty, unit or None)
+
+
+@app.get("/api/projects/{project_id}/impact")
+async def impact(project_id: str, element: str, zone: str):
+    return await _t(S.change_impact, project_id, element, zone)
 
 
 @app.get("/api/runs/{run_id}")

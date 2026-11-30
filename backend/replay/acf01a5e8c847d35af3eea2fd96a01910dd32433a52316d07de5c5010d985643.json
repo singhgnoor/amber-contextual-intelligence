@@ -4,7 +4,7 @@
   "model": "gpt-6.1-terra",
   "input_tokens": 1009,
   "output_tokens": 52,
-  "latency_ms": 1765
+  "latency_ms": 2197
  },
  "response": "COOLSTREAM (synthetic)\nSAMPLE RENDER - NOT A REAL PRODUCT\nMODEL CS-AC1500\nCOOLING 1500 kW\nREFRIG. R-1234ze\nSERIAL CS-0042"
 }
