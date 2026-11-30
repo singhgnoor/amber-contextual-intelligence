@@ -1,10 +1,10 @@
 import React from "react";
-import { api } from "../api.js";
+import { api, idealMapUrl } from "../api.js";
 import { Chip } from "./Bits.jsx";
 
 // Live list of what phones (Eyes of Amber app, /upload form) and the dashboard have sent, newest first.
 // App.jsx polls the list; this only renders it.
-export default function FeedPanel({ captures, total, onConnect }) {
+export default function FeedPanel({ project, captures, total, onConnect }) {
   if (!captures) return <div className="empty"><p>Loading…</p></div>;
   if (!captures.length) {
     return (
@@ -18,7 +18,7 @@ export default function FeedPanel({ captures, total, onConnect }) {
   return (
     <div>
       <p className="sub">Newest first · updates by itself · {total} total</p>
-      {captures.map((c) => <FeedItem key={c.id} c={c} />)}
+      {captures.map((c) => <FeedItem key={c.id} c={c} project={project} />)}
     </div>
   );
 }
@@ -39,7 +39,7 @@ function when(iso) {
     : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-function FeedItem({ c }) {
+function FeedItem({ c, project }) {
   const items = [...c.decisions, ...c.observations];
   const review = items.some((i) => i.needs_human) || c.flags.length > 0;
   const status = c.status === "processed"
@@ -58,6 +58,10 @@ function FeedItem({ c }) {
         <a href={api.mediaUrl(c.id)} target="_blank" rel="noreferrer">
           <img className="feed-photo" src={api.mediaUrl(c.id)} alt={`Photo ${c.id}`} loading="lazy" />
         </a>
+      )}
+      {c.kind === "photo" && c.has_media && (
+        <p className="sub"><a href={idealMapUrl(project, null, c.client_capture_id || c.id)} target="ideal-map" rel="noopener"
+          title="See this photo on its wall in the 3D site map, and pin or crop it there">View on 3D map</a></p>
       )}
       {c.kind === "audio" && c.has_media && <audio className="feed-audio" controls preload="none" src={api.mediaUrl(c.id)} />}
       {c.kind === "text" && c.text && <p className="feed-text">“{c.text}”</p>}

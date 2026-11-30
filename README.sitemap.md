@@ -280,6 +280,26 @@ new Ideal-map versions here.
 Demo order: start the dashboard (`uv run amber-site serve` in `backend/`), then `uv run sitemap` here. Open the
 Ideal map in 3D, then approve ACT-0001 and ACT-0005 in the dashboard.
 
+## Site photos on walls (3D)
+
+Photos taken with the Eyes of Amber app, the `/upload` form or the dashboard show up on the 3D map as cropped
+cards on the wall they show. You can see that someone photographed it, and from where.
+
+- **Where they come from.** The site map reads the dashboard's captures feed (same `SITE_MEMORY_URL` link,
+  read only) and proxies each image through `api/projects/{id}/photos/{capture}/image`. Images are same-origin,
+  so they work behind the dashboard's `/map/` route and **Download PNG** still works. With Site Memory offline,
+  photos disappear and pins are kept.
+- **Placement.** A pinned photo sits exactly where a person put it. An unpinned photo goes on the nearest wall
+  of the room it was taken in, marked `*` and **assumed wall**. A photo with no room recorded is listed under
+  **Site photos** and not drawn. Walls exist only when the plan has `floor_height_m`.
+- **Pin and crop.** Select a photo (a card, the list, or **View on 3D map** in the dashboard Feed). Choose
+  **Pin to a wall**, then click a wall. Choose **Crop**, drag a box over the part that matters, and save it.
+- **Frame colour.** The card's frame is red or amber when Amber flagged something in the photo, and green when
+  it read the photo with no flags. When a tap position was recorded, a camera at eye height marks where the
+  photo was taken, with a dashed line to the card.
+- **Storage.** Pins live in `runtime/<project>/photo_pins.json`, keyed by the capture's `client_capture_id`, so
+  they survive a re-seed. They are display context only: they never change the Ideal map or its versions.
+
 ## API
 
 | Method | Path | |
@@ -297,6 +317,10 @@ Ideal map in 3D, then approve ACT-0001 and ACT-0005 in the dashboard.
 | PUT | `/api/setup/projects/{id}/date-format` | Declare how dates are written in the exports |
 | POST | `/api/setup/projects/{id}/trace` | Save the traced rooms and pins (metres); 422 with a reason if invalid or if a change is already approved |
 | GET | `/api/projects/{id}/files/drawing`, `/api/projects/{id}/files/underlay` | The drawing as received, and its rendered page |
+| GET | `/api/projects/{id}/photos` | Site photos from Site Memory (newest first) and their wall pins; `connected: false` when offline |
+| GET | `/api/projects/{id}/photos/{capture_id}/image` | The photo's image, proxied from Site Memory (404 if it isn't this project's photo) |
+| PUT | `/api/projects/{id}/photos/{key}/pin` | Pin a photo: `zone_id`, `wall` (edge index), `along_m`, `height_m`, optional `width_m`, `crop` `[x, y, w, h]` as fractions; 422 if it isn't on a real wall |
+| DELETE | `/api/projects/{id}/photos/{key}/pin` | Remove a pin |
 
 The event log lives in `runtime/<project>/events.jsonl`, which git ignores. Delete it to reset to v1.
 

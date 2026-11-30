@@ -39,6 +39,40 @@ function wallFaces(polygon, height) {
   return geometry;
 }
 
+function insidePolygon([x, y], polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i], [xj, yj] = polygon[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Unit normal of each wall (edge i -> i+1) pointing into the room, in plan coordinates.
+function inwardNormals(polygon) {
+  return polygon.map(([x, y], i) => {
+    const [nx, ny] = polygon[(i + 1) % polygon.length];
+    const length = Math.hypot(nx - x, ny - y) || 1;
+    const normal = [-(ny - y) / length, (nx - x) / length];
+    const probe = [(x + nx) / 2 + normal[0] * 0.05, (y + ny) / 2 + normal[1] * 0.05];
+    return insidePolygon(probe, polygon) ? normal : [-normal[0], -normal[1]];
+  });
+}
+
+const CARD_M = 1.2; // longest side of a photo card when the pin doesn't set a width
+const images = new Map(); // image URL -> Promise<HTMLImageElement>, kept across rebuilds
+function loadImage(url) {
+  if (!images.has(url)) {
+    images.set(url, new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => { images.delete(url); reject(new Error(`Could not load ${url}`)); };
+      img.src = new URL(url, document.baseURI).href;
+    }));
+  }
+  return images.get(url);
+}
+
 function disposeGroup(group) {
   group.traverse((object) => {
     object.geometry?.dispose();
@@ -80,6 +114,9 @@ export class SiteView3D {
     this.motion = matchMedia("(prefers-reduced-motion: reduce)");
     this.explode = 0;
     this.active = false;
+    this.photoData = { photos: [], pins: {} };
+    this.pinning = null;
+    this.photoBuild = 0;
     this.bindPicking(canvas);
     new ResizeObserver(() => { if (this.active && this.map) this.resize(); }).observe(container);
     // Rebuild in the new palette when the OS (or a data-theme attribute) switches light/dark.
@@ -142,11 +179,15 @@ export class SiteView3D {
     this.halos = [];
     this.itemHits = [];
     this.zoneHits = [];
+    this.wallHits = [];
     const level = this.levelAt(this.datum);
     this.buildGrid(level, width, depth);
     for (const zone of map.zones) this.buildZone(level, zone, wallHeight);
     for (const item of map.items) this.buildItem(level, item);
     this.buildScale(level, width, depth);
+    this.photoGroup = new THREE.Group();
+    level.add(this.photoGroup);
+    this.buildPhotos();
     this.setExplode(newProject ? 0 : this.explode);
     if (newProject) this.reset();
     else this.resize();
@@ -182,8 +223,10 @@ export class SiteView3D {
     if (wallHeight != null) {
       const walls = new THREE.Mesh(wallFaces(polygon, wallHeight), new THREE.MeshBasicMaterial({
         color: new THREE.Color(color).lerp(new THREE.Color(this.c.wall), 0.55),
-        side: THREE.DoubleSide, transparent: true, opacity: 0.18, depthWrite: false,
+        side: THREE.DoubleSide, transparent: true, opacity: this.pinning ? 0.4 : 0.18, depthWrite: false,
       }));
+      walls.userData.wall = { zone: zone.id, polygon, normals: inwardNormals(polygon) };
+      this.wallHits.push(walls);
       const wallEdges = [];
       for (let i = 0; i < polygon.length; i++) {
         const [x, z] = polygon[i], [nx, nz] = polygon[(i + 1) % polygon.length];
@@ -327,7 +370,12 @@ export class SiteView3D {
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
         1 - ((event.clientY - rect.top) / rect.height) * 2,
       ), this.camera);
-      const [hit] = this.raycaster.intersectObjects(this.itemHits, false);
+      if (this.pinning) {
+        const spot = this.pickWall();
+        if (spot) this.hooks.pinPlaced(this.pinning.key, spot);
+        return;
+      }
+      const [hit] = this.raycaster.intersectObjects([...this.photoHits, ...this.itemHits], false);
       const zone = hit ? null : this.raycaster.intersectObjects(this.zoneHits, false)[0];
       this.hooks.select((hit ?? zone)?.object.userData.selection ?? null);
     });
@@ -337,8 +385,19 @@ export class SiteView3D {
     this.selected = sel;
     for (const [tag, item] of this.items) item.selection.visible = sel?.tag === tag;
     for (const [id, outline] of this.zones) outline.material.color.set(sel?.zone === id ? this.c.accent : this.c.edge);
+    for (const [key, card] of this.photoCards ?? []) card.frame.material.color.set(sel?.photo === key ? this.c.accent : card.color);
     if (!fly) return;
     this.flight = null;
+    const card = this.photoCards?.get(sel?.photo);
+    if (card) {
+      // Swing round to look at the photo from inside its room, slightly from above.
+      const target = card.group.getWorldPosition(new THREE.Vector3());
+      const zoom = Math.max(1, Math.min(14, this.span / (CARD_M * 4)));
+      const offset = this.camera.position.clone().sub(this.controls.target);
+      this.flight = { start: performance.now(), target, zoom, from: this.controls.target.clone(), fromZoom: this.camera.zoom,
+        fromDirection: offset.clone().normalize(), direction: card.facing, distance: offset.length() };
+      return;
+    }
     const item = this.items.get(sel?.tag);
     if (!item) return;
     const target = item.group.getWorldPosition(new THREE.Vector3());
@@ -348,6 +407,168 @@ export class SiteView3D {
       start: performance.now(), target, zoom,
       from: this.controls.target.clone(), fromZoom: this.camera.zoom,
     };
+  }
+
+  // ------------------------------------------------------------------ site photos on walls
+  // A photo shows as a cropped card on a wall. Pinned photos sit where a person put them; others go on the
+  // nearest wall of the room they were taken in (marked "*", assumed). No room recorded: not shown.
+
+  setPhotos(data) {
+    this.photoData = data;
+    if (!this.map) return;
+    this.buildPhotos();
+    this.select(this.selected, false);
+  }
+
+  placement(photo) {
+    const wallHeight = this.map.plan.floor_height_m;
+    if (wallHeight == null) return null;
+    const pin = this.photoData.pins?.[photo.key];
+    const pinned = pin && this.map.zones.find((z) => z.id === pin.zone_id);
+    if (pinned && pin.wall < pinned.polygon.length) return { ...pin, polygon: pinned.polygon, assumed: false };
+    const zone = this.map.zones.find((z) => z.id === photo.zone_id);
+    if (!zone) return null;
+    const from = photo.position ?? this.hooks.centroid(zone.polygon);
+    const polygon = zone.polygon;
+    let best = null;
+    polygon.forEach(([ax, ay], i) => {
+      const [bx, by] = polygon[(i + 1) % polygon.length];
+      const length = Math.hypot(bx - ax, by - ay);
+      if (!length) return;
+      const t = Math.max(0, Math.min(length, ((from[0] - ax) * (bx - ax) + (from[1] - ay) * (by - ay)) / length));
+      const d = Math.hypot(ax + (bx - ax) * t / length - from[0], ay + (by - ay) * t / length - from[1]);
+      if (!best || d < best.d) best = { d, wall: i, along: t };
+    });
+    if (!best) return null;
+    return { zone_id: zone.id, wall: best.wall, along_m: best.along, height_m: Math.min(1.5, wallHeight * 0.6),
+      width_m: null, crop: [0, 0, 1, 1], polygon, assumed: true };
+  }
+
+  buildPhotos() {
+    const build = ++this.photoBuild;
+    disposeGroup(this.photoGroup);
+    this.labels = this.labels.filter((label) => !label.userData.photo);
+    this.photoHits = [];
+    this.photoCards = new Map();
+    for (const photo of this.photoData.photos ?? []) {
+      const place = this.placement(photo);
+      if (place) this.buildCard(photo, place, build);
+    }
+  }
+
+  buildCard(photo, place, build) {
+    const { polygon, wall } = place;
+    const [ax, ay] = polygon[wall], [bx, by] = polygon[(wall + 1) % polygon.length];
+    const length = Math.hypot(bx - ax, by - ay) || 1;
+    const [dx, dy] = [(bx - ax) / length, (by - ay) / length];
+    const [nx, ny] = inwardNormals(polygon)[wall];
+    const wallHeight = this.map.plan.floor_height_m;
+    const severity = { critical: "crit", warning: "warn" }[photo.severity] ?? (photo.findings.length ? "ok" : null);
+    const color = severity ? this.c.item[severity] : this.c.muted;
+    const selection = { photo: photo.key };
+
+    const group = new THREE.Group();
+    group.rotation.y = Math.atan2(nx, ny); // the card's front (+Z) faces into the room
+    const frame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    const picture = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: this.c.surface }));
+    picture.position.z = 0.006;
+    frame.userData.selection = picture.userData.selection = selection;
+    const label = this.label(photo.title + (place.assumed ? " *" : ""), this.c.ink, this.c.labelBg, 11);
+    label.userData.photo = true;
+    label.userData.selection = selection;
+    group.add(frame, picture, label);
+    this.photoGroup.add(group);
+    this.photoHits.push(frame, picture, label);
+
+    // "Taken from here": a small camera at eye height where the person stood, looking at the card.
+    let camera = null;
+    if (photo.position) {
+      const [px, py] = photo.position, eye = Math.min(1.5, wallHeight * 0.9);
+      const lens = new THREE.ConeGeometry(this.u * 0.28, this.u * 0.55, 4, 1, true);
+      lens.rotateX(-Math.PI / 2);
+      lens.translate(0, 0, this.u * 0.275);
+      camera = new THREE.Mesh(lens, new THREE.MeshBasicMaterial({ color: this.c.accent, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+      camera.position.set(px, eye, py);
+      camera.userData.selection = selection;
+      this.photoGroup.add(camera, lines([px, 0, py, px, eye, py], this.c.accent, 0.5));
+      this.photoHits.push(camera);
+    }
+
+    const card = { group, frame, color, sight: null, facing: new THREE.Vector3(nx, 0.6, ny).normalize() };
+    this.photoCards.set(photo.key, card);
+    const layout = (width, height) => {
+      // Keep the card on its wall: inside the wall's length and between floor and ceiling.
+      const along = length > width ? Math.max(width / 2, Math.min(length - width / 2, place.along_m)) : length / 2;
+      const y = wallHeight > height + 0.1
+        ? Math.max(height / 2 + 0.05, Math.min(wallHeight - height / 2 - 0.05, place.height_m)) : wallHeight / 2;
+      group.position.set(ax + dx * along + nx * 0.03, y, ay + dy * along + ny * 0.03);
+      frame.scale.set(width + 0.08, height + 0.08, 1);
+      picture.scale.set(width, height, 1);
+      label.position.y = height / 2 + 0.25;
+      if (camera) {
+        camera.lookAt(this.photoGroup.localToWorld(group.position.clone()));
+        if (card.sight) { this.photoGroup.remove(card.sight); card.sight.geometry.dispose(); card.sight.material.dispose(); }
+        card.sight = new THREE.Line(new THREE.BufferGeometry().setFromPoints([camera.position, group.position]),
+          new THREE.LineDashedMaterial({ color: this.c.accent, dashSize: this.u * 0.25, gapSize: this.u * 0.18, transparent: true, opacity: 0.7 }));
+        card.sight.computeLineDistances();
+        this.photoGroup.add(card.sight);
+      }
+    };
+    const fallback = place.width_m ?? CARD_M;
+    layout(fallback, fallback * 0.75);
+
+    loadImage(photo.image).then((img) => {
+      if (build !== this.photoBuild) return; // the scene was rebuilt while the photo loaded
+      const [cx, cy, cw, ch] = place.crop;
+      const sw = Math.max(1, cw * img.naturalWidth), sh = Math.max(1, ch * img.naturalHeight);
+      const scale = Math.min(1, 1024 / Math.max(sw, sh));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(sw * scale));
+      canvas.height = Math.max(1, Math.round(sh * scale));
+      canvas.getContext("2d").drawImage(img, cx * img.naturalWidth, cy * img.naturalHeight, sw, sh, 0, 0, canvas.width, canvas.height);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      picture.material.dispose();
+      picture.material = new THREE.MeshBasicMaterial({ map });
+      const aspect = sw / sh;
+      const width = place.width_m ?? (aspect >= 1 ? CARD_M : CARD_M * aspect);
+      layout(width, width / aspect);
+    }).catch((err) => console.warn(err.message));
+  }
+
+  // Pin mode: the next click on a wall places `photo` there (reported through hooks.pinPlaced).
+  startPin(photo) {
+    this.pinning = photo;
+    for (const wall of this.wallHits) wall.material.opacity = 0.4;
+    this.renderer.domElement.style.cursor = "crosshair";
+  }
+
+  stopPin() {
+    this.pinning = null;
+    for (const wall of this.wallHits ?? []) wall.material.opacity = 0.18;
+    this.renderer.domElement.style.cursor = "";
+  }
+
+  // The wall under the pointer whose room side faces the camera, so a click goes "through" the near wall
+  // to the far wall you can see into (coincident walls of two rooms face opposite ways, so one wins).
+  // Walls overlap in a zoomed-out view, so a wall of the room the photo was taken in wins over others.
+  pickWall() {
+    const direction = this.raycaster.ray.direction;
+    const facing = this.raycaster.intersectObjects(this.wallHits, false).filter((h) => {
+      const [nx, ny] = h.object.userData.wall.normals[Math.floor(h.faceIndex / 2)];
+      return nx * direction.x + ny * direction.z < 0;
+    });
+    const hit = facing.find((h) => h.object.userData.wall.zone === this.pinning?.zone_id) ?? facing[0];
+    if (!hit) return null;
+    const { zone, polygon } = hit.object.userData.wall;
+    const wall = Math.floor(hit.faceIndex / 2);
+    const local = hit.object.worldToLocal(hit.point.clone());
+    const [ax, ay] = polygon[wall], [bx, by] = polygon[(wall + 1) % polygon.length];
+    const length = Math.hypot(bx - ax, by - ay);
+    const along = Math.max(0, Math.min(length, ((local.x - ax) * (bx - ax) + (local.z - ay) * (by - ay)) / length));
+    const height = Math.max(0, Math.min(this.map.plan.floor_height_m, local.y));
+    const down = (v) => Math.floor(v * 100) / 100; // never round past the wall's end or top
+    return { zone_id: zone, wall, along_m: down(along), height_m: down(height) };
   }
 
   replay(previous) {
@@ -410,7 +631,10 @@ export class SiteView3D {
       const f = this.flight;
       const t = this.motion.matches ? 1 : Math.min((now - f.start) / 650, 1);
       const next = new THREE.Vector3().lerpVectors(f.from, f.target, ease(Math.max(0, t)));
-      this.camera.position.add(next.clone().sub(this.controls.target));
+      if (f.direction) {
+        const direction = f.fromDirection.clone().lerp(f.direction, ease(Math.max(0, t))).normalize();
+        this.camera.position.copy(next).addScaledVector(direction, f.distance);
+      } else this.camera.position.add(next.clone().sub(this.controls.target));
       this.controls.target.copy(next);
       this.camera.zoom = THREE.MathUtils.lerp(f.fromZoom, f.zoom, ease(Math.max(0, t)));
       this.camera.updateProjectionMatrix();

@@ -148,7 +148,7 @@ export default function App() {
           </nav>
           <div className="panel-body">
             {tab === "why" && <WhyPanel project={PROJECT} target={target} version={version} />}
-            {tab === "feed" && <FeedPanel captures={feed?.captures} total={feed?.total} onConnect={() => setConnectOpen(true)} />}
+            {tab === "feed" && <FeedPanel project={PROJECT} captures={feed?.captures} total={feed?.total} onConnect={() => setConnectOpen(true)} />}
             {tab === "flags" && <FlagsPanel flags={flags} elementsById={elementsById} onFocus={onFlag} raisesBySource={raisesBySource} onChanged={refresh} />}
             {tab === "approvals" && <ApprovalsPanel actions={actions} onChanged={refresh} raisesBySource={raisesBySource} />}
             {tab === "raised" && <RaisedPanel raises={raises} onFocus={onRaise} />}
