@@ -1,112 +1,106 @@
-# Architecture (locked Nov 29, 2026)
+# Architecture
 
-> **Product in one line:** every site decision is pinned to the spot it is about and linked to the
-> drawing, spec and order it changes, so the next person standing there can ask *"why is this here?"*
-> and get an answer with sources.
+**Every site decision is pinned to the spot it is about and linked to the drawing, spec and order it changes. The next
+person standing there can ask *"why is this here?"* and get an answer with sources.**
 
-This document records the decisions we agreed on. The data model is in [data-model.md](data-model.md).
-
-## Decisions
-
-| Topic | Decision |
-|---|---|
-| Map model | **Current state only.** One map of the site as it is now, built from drawings plus every captured decision and observation. Since Nov 30 a separate **Ideal** map (the versioned design intent: 2D and 3D, its own app on port 8001, see [README.sitemap.md](../README.sitemap.md)) sits next to it; its sample project is generated from the backend's. Comparing Ideal with Current is Round 2 work. |
-| Storage | **SQLite**, one file (`var/app.db`), WAL mode, `busy_timeout=5000`, short write transactions. LangGraph checkpoints go in their own file (`var/checkpoints.db`). |
-| Approvals | **No paused graph.** The pipeline ends by saving a *draft* `Action`. Approving or rejecting is a plain endpoint, and calling it twice is safe (`idem_key` + status check). Agents can draft actions but can't approve them. |
-| Model provider | **OpenAI** (one API key). Model names live in config, and every call is logged with tokens, cost and latency. Defaults: `gpt-6.1-terra` for extraction, vision, rules and answers; `gpt-6-luna` for closed-list label suggestions; `text-embedding-3-large`. |
-| Retrieval | **Label-first hybrid search** (`amber_site/rag/`): exact site labels, BM25 (FTS5, porter) and FAISS embeddings. Specs are split **by clause**; tables (orders, deliveries, schedule, equipment) are **never indexed**, only queried with SQL. Ported from `RAG-assistant/` (loader, FAISS index, LettuceDetect check, eval metrics), which stays untouched. |
-| Spec rules | **Extracted by the LLM, checked by code** (`amber-site extract-rules` → `spec_rules.json`). Only rules that pass the check are used for verdicts. |
-| Prose answers | **Grounding-checked** before they are shown: citation integrity, literal numbers/units/comparisons/types/codes, LettuceDetect spans. Failing answers fall back to the code-built explanation. |
-| Raising to Amber (added Nov 30) | **An outbox, not a sender.** Flags and actions that someone off site must hear about become `raises`, routed by role (`routing.yaml`). Amber's agents deliver them (MCP `list_raises` / `acknowledge_raise` / `close_raise`, or a signed webhook). Anything that commits stays `held` until a person approves its action; a raise closes when its source is settled. Inventory (orders + deliveries + approved changes + site store) is computed per call, and a procurement request is only drafted for a known item with a size and quantity. |
-| Ownership | Shared. No split by component. |
-| Code location | `backend/` (Python package `amber_site`). `RAG-assistant/` and the `Maps` branch are untouched. |
+This page records the architecture decisions we took and why. It's the short version: the
+[technical report](REPORT.md) walks through the code line by line, and the schema is in [data-model.md](data-model.md).
 
 ## System shape
 
-```
-Android capture app ─┐                         ┌─► Web dashboard (map, why?, flags, approvals)
-Web upload form ─────┼─► POST /captures ─┐     │
-MCP log_site_obs ────┘                    ▼     │
-                    ┌──────────── LangGraph pipeline ─────────────┐
-                    │ intake ─► transcribe | read_photo | text      │
-                    │   ─► extract (2 passes) ─► ground ─► resolve  │
-                    │   ─► check (pure Python) ─► score ─► persist  │
-                    └───────────────────────────────────────────────┘
-                                          │
-                                 SQLite (app.db)  ◄── services ──► FastAPI /api/*  and  MCP (/mcp, stdio)
+```mermaid
+flowchart LR
+  APP[Eyes of Amber app] & WEB[/upload form/] & MCPIN[MCP log_site_observation] -->|POST /captures| PIPE
+  subgraph Backend["backend/ · one process · port 8000"]
+    PIPE[LangGraph pipeline<br/>extract ×2 → ground → resolve → check → score → persist]
+    SVC[services.py]
+    DB[(SQLite app.db)]
+    PIPE --> DB
+    SVC --> DB
+  end
+  SVC --> API[FastAPI /api/* + dashboard]
+  SVC --> MCP[MCP /mcp · stdio]
+  MCP <--> AMBER[Amber agents]
+  API --> SM[Site Maps · port 8001<br/>read only]
 ```
 
-FastAPI and MCP are thin layers over the **same `services` module**. The MCP streamable-HTTP app
-runs inside the FastAPI process, so only one long-running process writes to the database. The stdio
-MCP server (for Claude Desktop) is the only second process, and its tools are read-mostly.
+FastAPI and MCP are thin layers over the **same service layer**
+([services.py](../backend/src/amber_site/services.py)). The MCP streamable-HTTP app is mounted inside the FastAPI
+process, so only one long-running process writes to the database. The stdio MCP server (for Claude Desktop) is the
+only second process.
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| **Verdicts** | The LLM extracts and code decides ([checks.py](../backend/src/amber_site/checks.py)) | *35 kA ≥ 50 kA?* must be right every time and explainable |
+| **Storage** | SQLite, one file (`var/app.db`): WAL mode, `busy_timeout=5000`, short write transactions. LangGraph checkpoints live in their own `var/checkpoints.db` | Zero setup, one file to inspect, and a crashed run resumes from its last finished node |
+| **Approvals** | No paused graph. The pipeline ends by saving a **draft** action, and approve/reject is a plain endpoint that is safe to call twice. There is no approve tool over MCP | Approvals can come days later from another device. Agents draft actions and people approve them |
+| **Models** | OpenAI with one key. `gpt-6.1-terra` for extraction, vision, rules and answers; `gpt-6-luna` for closed-list labels; `text-embedding-3-large`; `whisper-1`. Every call is logged with tokens, cost and latency | Simple setup. Model names live in `.env`, and cost per run is a single query |
+| **Retrieval** | Label-first hybrid search ([rag/](../backend/src/amber_site/rag/)): exact site labels, BM25 (FTS5, porter) and FAISS. Specs are split **by clause**, and tables are **never indexed**, only queried with SQL | Site questions hinge on codes (`SB-2`, `§2.3.C`, `PO-1042`) that embeddings blur |
+| **Spec rules** | Extracted by the LLM, **checked by code** (`amber-site extract-rules` → `spec_rules.json`). Only rules that pass are used | Scales to new specs without hand-written rules, and nothing unproven reaches a verdict |
+| **Prose answers** | Grounding-checked before they're shown: citation integrity, literal numbers/units/comparisons/types/codes, and LettuceDetect spans. A failing answer falls back to the code-built explanation | Never show a sentence the sources don't support |
+| **Raising to Amber** | An **outbox, not a sender**. What an off-site role must know becomes a raise, routed by role ([routing.yaml](../backend/projects/alpha-l3/routing.yaml)) and delivered by Amber over MCP or a signed webhook. Anything that commits stays `held` until a person approves it | Amber owns the channels. We supply cited, idempotent notices |
+| **Inventory** | Worked out on every call from orders, deliveries, approved changes and the site store. A procurement request is drafted only for a known item with a size and a quantity | No stale cache, and no orders placed on a guess |
+| **Maps** | Site Memory holds the **current** state. A separate **Ideal map** app (2D/3D, versioned, port 8001, [README.sitemap.md](../README.sitemap.md)) reads its approvals one way | Design intent and site reality stay apart. Comparing them is Round 2 work |
+| **Code location** | `backend/` (package `amber_site`), `web/`, `mobile/`, and Site Maps in `src/sitemap/`. `RAG-assistant/` is kept unchanged for reference | Each app runs and tests on its own |
 
 ## Core rules
 
-1. **The LLM extracts, code decides.** Models turn speech and photos into candidate fields. Python
-   compares values, matches records and decides verdicts.
-2. **Never state a field we can't trace to evidence.** Every extracted field must quote a transcript
-   segment or a verbatim photo reading. Code verifies the quote (fuzzy, after cleanup) and parses the
-   value back out of it. A field that fails either check is cleared and flagged.
-3. **Flag, don't guess.** No element match means `UNLINKED`. No location means `UNPLACED`. An
-   unreadable value means a `retake_photo` action. A missing requirement gives the verdict `needs_info`,
-   never `compliant`.
+1. **The LLM extracts, code decides.** Models turn speech and photos into candidate fields. Python compares values,
+   matches records and decides verdicts.
+2. **Never state a field we can't trace to evidence.** Every field must quote a transcript segment or a verbatim photo
+   reading. Code verifies the quote and parses the value back out of the real text. A field that fails is cleared and
+   flagged.
+3. **Flag, don't guess.** No element match gives `UNLINKED`, no location gives `UNPLACED`, an unreadable value gives
+   `retake_photo`, and a missing requirement gives `needs_info`, never `compliant`.
 4. **Every derived row carries `citations[]`, `confidence`, `confidence_breakdown` and `needs_human`.**
-   `needs_human_reason` separates *"not sure"* (`low_confidence`, `ambiguous`, `illegible`) from
-   *"sure, but this needs sign-off"* (`approval_required`).
-5. **Repeating any request is safe.** Captures carry `client_capture_id`, actions carry `idem_key`, and
-   flags carry `dedupe_key`.
-6. **Cost per run is just a query.** `model_calls` rows are tied to a `run_id`.
+   `needs_human_reason` separates *"not sure"* (`low_confidence`, `ambiguous`, `illegible`) from *"sure, but this needs
+   sign-off"* (`approval_required`).
+5. **Repeating any request is safe.** Captures carry `client_capture_id`, actions `idem_key` and flags `dedupe_key`.
+6. **Cost per run is just a query.** Every `model_calls` row is tied to a `run_id`.
 
-## Location: where you are vs what it's about
+## Where you are vs what it's about
 
-- `captured_*`: where the person was (QR marker, then room picker, then a tap on the plan).
-- `subject_*`: what the decision is about. Order: element tag in speech, then room name in speech,
-  then the capture location (only if nothing was named), else the unplaced tray.
-- Pins are shown at `subject_*`. `LOCATION_MISMATCH` is raised only when the speech points at the
-  current spot ("this panel here") and the named element or room is somewhere else.
+| Field | Meaning |
+|---|---|
+| `captured_*` | Where the person was: QR marker, then room picker, then a tap on the plan |
+| `subject_*` | What the decision is about: an element named in speech, then a room named in speech, then the capture location (only if nothing was named), otherwise the unplaced tray |
 
-## Exact-code lookup and search
+Pins are shown at `subject_*`. `LOCATION_MISMATCH` fires only when the speech points at the current spot (*"this panel
+here"*) and the named element or room is somewhere else.
 
-FTS5 splits `DB-2`, `2.3.C` and `26 24 13` into loose tokens, so exact codes go through a `codes` table
-(`code_norm` = uppercase with every non-alphanumeric character removed). Queries get the same cleanup.
+## Search, in order
 
-Search (`rag/search.py`) runs in this order:
+FTS5 splits `DB-2`, `2.3.C` and `26 24 13` into loose tokens, so exact codes go through a `codes` table (`code_norm` =
+uppercase with every non-alphanumeric character removed). Questions get the same cleanup.
 
-1. **Labels** (`rag/labels.py`): the same extractor reads every chunk at load time (stored in `chunk_labels`)
-   and every question: tags, model numbers, aliases (questions only), equipment types, attributes (longest
-   synonym wins), values in base units, clause numbers (full, article, partial), POs, deliveries, tasks, rooms.
-2. **SQL records** for the codes in the question, and the active rules that apply to the tags/types asked about.
-3. **Prose ranking** over clause and transcript chunks: label evidence `ls/(ls+4)` plus `0.5 ×` the reciprocal-
-   rank fusion of BM25 (only chunks covering the question's words) and FAISS cosine. Exact clause numbers are
-   pinned first, other equipment types and other tags are pushed down, weak matches are dropped, and an empty
-   result is reported as "not found".
+1. **Labels** ([labels.py](../backend/src/amber_site/rag/labels.py)): one extractor reads every chunk at load time and
+   every question. It finds tags, model numbers, aliases, equipment types, attributes, values in base units, clause
+   numbers, POs, deliveries, tasks and rooms.
+2. **SQL records** for the codes in the question, plus the active rules that apply to the tags and types asked about.
+3. **Prose ranking** over clause and transcript chunks: label evidence `ls/(ls+4)` plus `0.5 ×` the reciprocal-rank
+   fusion of BM25 and FAISS cosine. Exact clause numbers come first, other equipment types and tags are pushed down,
+   weak matches are dropped, and an empty result is reported as **not found**.
 
-Embeddings are stored per chunk in SQLite with the model name and a text hash, so only new or changed text is
-embedded; the FAISS `IndexFlatIP` (cosine on normalised vectors) is rebuilt in memory from them. Nothing is
-unpickled. When embeddings are unavailable, labels and BM25 still answer and the response says so.
+Embeddings are stored per chunk in SQLite with the model name and a text hash, so only new text is embedded. The
+FAISS `IndexFlatIP` is rebuilt in memory, and nothing is unpickled. Without embeddings, labels and BM25 still answer
+and the response says so.
 
-## Specs: split by clause, rules checked by code
+## Specs, speech and photos
 
-`docs/specs/*.md` are numbered sections (`SECTION 26 24 13`, `PART 2`, `2.3`, `C.`, `1.`, `a.`).
-`rag/spec_parser.py` turns each numbered unit into one clause with its file and line range; its searchable text
-carries its section/article path and its parents' lead-in. Duplicate clause numbers are an error.
-`spec_rules.json` holds one rule set per clause with the clause text's hash. On load, each rule is checked
-against the clause (quote present, value + unit in the quote, comparison words match the op, equipment type
-named); failures become `rejected` (flag `SPEC_RULE_UNCLEAR`), changed clauses `stale` (flag `SPEC_RULE_STALE`),
-and neither is used for verdicts.
+- **Specs:** [spec_parser.py](../backend/src/amber_site/rag/spec_parser.py) turns each numbered CSI unit
+  (`SECTION 26 24 13` → `PART 2` → `2.3` → `C.`) into one clause with its file and line range. `spec_rules.json` holds
+  one rule set per clause, with the clause text's hash. A rule that fails the check becomes `rejected`
+  (`SPEC_RULE_UNCLEAR`), a changed clause makes its rules `stale` (`SPEC_RULE_STALE`), and neither is ever used.
+- **Audio:** ffmpeg (bundled through `imageio-ffmpeg`) converts to 16 kHz mono, then `whisper-1` `verbose_json` gives
+  segment timestamps. Scripted meetings are built from per-role TTS clips, so the speaker labels are known.
+- **Photos:** (1) a verbatim reading of every visible piece of text, then (2) extraction that must quote it. Critical
+  fields (model number, ratings, quantities) must also agree with a second, independent reading. If they don't, the
+  result is `needs_human` with "retake photo".
 
-## Speech and photos
+## Phones on site
 
-- **Audio:** converted to 16 kHz mono with ffmpeg (bundled by `imageio-ffmpeg`, so no system install),
-  then sent to `whisper-1` with `verbose_json` to get segment timestamps. Meeting recordings are built
-  from separate per-role TTS clips, so speaker labels are known without diarization.
-- **Photos:** two separate steps. (1) A verbatim reading that writes down every visible piece of text,
-  with no interpretation. (2) Extraction, which must quote that reading. Critical fields (model number,
-  ratings, quantities) need a second independent reading to agree, or the result is `needs_human` with
-  "retake photo".
-
-## Network for the phone demo
-
-A cloudflared quick tunnel (`cloudflared tunnel --url localhost:8000`) is the default. It gives HTTPS,
-gets past campus Wi-Fi blocking devices from each other, and avoids Android's block on plain HTTP. The
-fallback is the phone's hotspot. Test this on Day 1.
+A cloudflared quick tunnel (`cloudflared tunnel --url localhost:8000`) gives HTTPS (which the camera and mic need) and
+gets past campus Wi-Fi blocking devices from each other. The fallback is the phone's hotspot. See
+[mobile/README.md](../mobile/README.md).
