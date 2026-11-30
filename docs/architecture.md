@@ -10,7 +10,7 @@ This document records the decisions we agreed on. The data model is in [data-mod
 
 | Topic | Decision |
 |---|---|
-| Map model | **Current state only.** One map of the site as it is now, built from drawings plus every captured decision and observation. (An Ideal-vs-Current map is a separate discussion and isn't part of this build.) |
+| Map model | **Current state only.** One map of the site as it is now, built from drawings plus every captured decision and observation. Since Nov 30 a separate **Ideal** map (the versioned design intent: 2D and 3D, its own app on port 8001, see [README.sitemap.md](../README.sitemap.md)) sits next to it; its sample project is generated from the backend's. Comparing Ideal with Current is Round 2 work. |
 | Storage | **SQLite**, one file (`var/app.db`), WAL mode, `busy_timeout=5000`, short write transactions. LangGraph checkpoints go in their own file (`var/checkpoints.db`). |
 | Approvals | **No paused graph.** The pipeline ends by saving a *draft* `Action`. Approving or rejecting is a plain endpoint, and calling it twice is safe (`idem_key` + status check). Agents can draft actions but can't approve them. |
 | Model provider | **OpenAI** (one API key). Model names live in config, and every call is logged with tokens, cost and latency. Defaults: `gpt-6.1-terra` for extraction, vision, rules and answers; `gpt-6-luna` for closed-list label suggestions; `text-embedding-3-large`. |

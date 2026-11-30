@@ -1,6 +1,6 @@
 # Kaya Hack — Repo State & Plan to Submission
 
-_Last updated: Nov 30, 2026 · Companion to [build-plan.md](build-plan.md) (rules and judging) and [hackathon_info.md](hackathon_info.md)_
+_Last updated: Nov 30, 2026 (evening, after the gap fixes) · Companion to [build-plan.md](build-plan.md) (rules and judging) and [hackathon_info.md](hackathon_info.md)_
 _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mumbai on Dec 17 for the top 10._
 
 > **Status: the product is built and on `main`, and the Maps branch is now merged too. What's left is
@@ -25,16 +25,16 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 | FastAPI + `/upload` form + `/app.apk` | **Done** | `api.py` |
 | MCP server (Streamable HTTP at `/mcp` + stdio), 7 tools | **Done** | `mcp_server.py` |
 | Web dashboard (map, Why, Flags, Approvals, Capture, Feed, Cost, Connect phones QR) | **Done**, built `web/dist/` committed | `web/` |
-| Android app "Eyes of Amber" (photo, voice memo, note + room) | **Done**. Debug APK built locally Nov 30 03:25 (`mobile/app/build/outputs/apk/debug/app-debug.apk`, 12.7 MB, git-ignored). **No GitHub Release yet** (`gh release list` is empty) | `mobile/` |
-| **Ideal site map** (Parv): compiler, versioning, 2D + 3D viewer | **Merged Nov 30** (`ac52a2b`). A separate package and server; **not connected to the backend** (section 3.4) | `src/sitemap/`, `projects/`, `README.sitemap.md` |
-| Sample project "Project Alpha, Data Hall Level 3" | **Done**, all synthetic. The Maps copy (`projects/dc-alpha`) **has drifted** from the backend one (section 3.4) | `backend/projects/alpha-l3/` |
+| Android app "Eyes of Amber" (photo, voice memo, note + room) | **Done**. Sends a random per-install device ID, never a name (gap 8). Debug APK attached to GitHub release `v0.1-round1` (private repo: judges need access or the repo made public) | `mobile/` |
+| **Ideal site map** (Parv): compiler, versioning, 2D + 3D viewer | **Merged Nov 30**. Separate package and server; served through the dashboard at `/map`; its `projects/alpha-l3` is generated from the backend sample and a test catches drift (gap 14) | `src/sitemap/`, `projects/`, `README.sitemap.md` |
+| Sample project "Project Alpha, Data Hall Level 3" | **Done**, all synthetic. One source of truth: `backend/projects/alpha-l3`; the map copy is generated (`uv run sitemap-import`); `projects/dc-alpha` is a compiler fixture | `backend/projects/alpha-l3/` |
 | Replay mode (demo runs without an API key) | 104 recorded responses committed; **a no-key run on a fresh clone hasn't been tested** (Dec 4) | `backend/replay/` |
-| Seeded demo story | Runs, but **the SB-2 reversal isn't linked** and two smaller issues remain (section 3.6) | `backend/var/app.db` |
+| Seeded demo story | **Fixed, re-checked Nov 30 via replay in a temp dir**: reversal linked as a contradiction, DB-3C move at 0.985 (goes to a person for the riser-work clash), wrong-unit photos go to a person, no stale failure flags. Your local `backend/var/app.db` is still the old seed: re-seed before recording | `backend/var/app.db` |
 | Cost and latency per run | **Measured** on the live eval | README "Models, cost and speed" |
-| Accuracy eval (25 cases) + search/rules/grounding suites | **Run once live** (Nov 29); weak spots in section 4 | `backend/eval/` |
-| Offline tests | Backend **120 passed**, site map **52 passed** (Nov 30, after the raises/inventory work) | `backend/tests/`, `tests/` |
+| Accuracy eval (30 cases) + search/rules/grounding suites | **Live Nov 30 on the final code: 28/30, handoff 1.00, 0 confidently wrong, 0 invented, 0 false actions**; search 33/35 dev + 12/15 held out | `backend/eval/results/20261130-155716.md`, `20261130-154456-rag.md` |
+| Offline tests | Backend **131 passed**, site map **65 passed** (Nov 30, after the gap fixes) | `backend/tests/`, `tests/` |
 | Raising to Amber: outbox, inventory, change impact, installs | **Done Nov 30** (section 4b); live eval 20/30 (22/30 re-scored), installs 5/5, 0 false actions | `raises.py`, `inventory.py`, `eval/results/20261130-130359.md` |
-| README with setup | **Done**, a few small things are stale (gap 13) | `README.md` |
+| README with setup | **Updated Nov 30** (gap 13); team names still to fill in | `README.md` |
 | Pitch deck (8–10 slides) | **Not started** | — |
 | Demo video (≤ 5 min) | **Not started** | — |
 | Team names and affiliations in README / Devpost | **Not done** | — |
@@ -170,7 +170,7 @@ local and remote, has nothing that isn't in `main`.
 
 ## 4. Known gaps and risks (re-checked against the code on Nov 30 at `1d629a6`)
 
-Ordered by how much they matter for judging. **All of gaps 1–13 are still open.** Nothing since the Nov 29
+Ordered by how much they matter for judging. **Status Nov 30, evening: gaps 1–9 and 12–15 are fixed; 10 needs a phone; 11 is for the video edit.** The notes under each gap are the original diagnosis, kept for the record. Nothing since the Nov 29
 evening commits has touched `backend/`; Nov 30 only added the site map and its 3D view, and updated this doc.
 
 1. ✅ **Fixed Nov 30** (`_contradictions` now compares `substitute` and `requirement` on the same attribute; tests in
@@ -189,46 +189,46 @@ evening commits has touched `backend/`; Nov 30 only added the site map and its 3
    **Also:** `_invoke()` (`pipeline.py:791–805`) creates a `PROCESSING_FAILED` flag on failure, but nothing
    closes it when a later run of the same capture succeeds. Close the flag with
    `dedupe_key = 'PROCESSING_FAILED:<capture_id>'` when status is `done`.
-3. **Handoff accuracy is 0.67** (Trustworthiness). It's wrong in both directions: C01, C10 and C14 hand off when
+3. ✅ **Fixed Nov 30** (mismatch flags always hand off; moves no longer capped by a restated destination; live handoff 1.00). Original note: **Handoff accuracy is 0.67** (Trustworthiness). It's wrong in both directions: C01, C10 and C14 hand off when
    they shouldn't; C05, C15 and C22 don't when they should. Fix it in `confidence.py` (caps and thresholds) and
    in the `needs_human_reason` rules, then re-run the eval.
-4. **One confidently wrong case (C25).** A confirmation that changes nothing is saved as a decision at
+4. ✅ **Fixed Nov 30** (`_confirms_current` in `pipeline.py`: a value equal to the drawing, with no open decision and no reversal, isn't recorded; live 0 confidently wrong). Original note: **One confidently wrong case (C25).** A confirmation that changes nothing is saved as a decision at
    confidence 1.0. A "this changes nothing" check (to equals the current value or the drawing) should turn it
    into a non-decision.
-5. **Other misses:** C11, C19, C21 and C25 produce an unexpected or wrongly typed decision. C10's compliant
+5. ✅ **Fixed Nov 30** (spelled-out tags resolve, the heard unit names a missing attribute, C11 accepts either kind like C04, a bare direction is a relative move). Still missing live: C30 (Hinglish socket install left too vague; nothing is ordered). Original note: **Other misses:** C11, C19, C21 and C25 produce an unexpected or wrongly typed decision. C10's compliant
    substitution gets `needs_info` instead of `compliant`.
-6. **The DB-3C move comes out unsure.** In the seeded demo DEC-0001 lands at confidence 0.5 with
+6. ✅ **Fixed Nov 30** (0.985 in a fresh seed; cause: the destination restated as `to_value` was cleared and gated at 0.5). Original note: **The DB-3C move comes out unsure.** In the seeded demo DEC-0001 lands at confidence 0.5 with
    `needs_info`, although the walk names the element, the target and the reason. Find out which part of the
    confidence breakdown pulls it down before it opens the video.
-7. **The search numbers are on a development set.** We wrote the questions while building the search. Add
+7. ✅ **Fixed Nov 30** (15 held-out cases, reported apart: 12/15; `lookup_spec` now answers `not_found` when no clause answers). Original note: **The search numbers are on a development set.** We wrote the questions while building the search. Add
    10–15 unseen questions to `eval/rag_cases.yaml` before quoting 33/35. R30 and R31 should answer "not found"
    but return weak matches.
-8. **Track 02 rule risk in the phone app.** `MainViewModel.kt:223` builds the device label as
+8. ✅ **Fixed Nov 30** (random per-install device ID, name field removed). Original note: **Track 02 rule risk in the phone app.** `MainViewModel.kt:223` builds the device label as
    `"Eyes of Amber · " + workerName` (falling back to the phone model), and `Portal.kt:91` sends it as
    `device_id`. The rules say don't track real people and use device IDs. Change it to a role picker or a
    random per-install device ID before the demo.
-9. **Prices partly unverified.** `pricing.yaml` line 3 still says only the GPT-6 rates were confirmed and the
+9. ✅ **Fixed Nov 30** (all default models checked on OpenAI's pricing page). Original note: **Prices partly unverified.** `pricing.yaml` line 3 still says only the GPT-6 rates were confirmed and the
    others (Whisper $0.006/min, `text-embedding-3-large` $0.13/M) are "from memory". Check them on OpenAI's
    pricing page before quoting cost.
-10. **The live voice path isn't in the eval.** The eval feeds transcript segments, so Whisper's cost and time
+10. **Open: needs a phone.** **The live voice path isn't in the eval.** The eval feeds transcript segments, so Whisper's cost and time
     aren't counted. Run at least one real voice memo from the phone and record its cost and latency.
 11. **Latency is around 10 s per capture.** That's fine for a capture. In the video, cut the waits or say
     they're happening and why (two extraction passes plus grounding).
-12. **No GitHub Release with the APK yet.** `gh release list` is empty. A debug APK was built locally on
+12. ✅ **Fixed Nov 30** (release `v0.1-round1` with the debug APK; the repo is private). Original note: **No GitHub Release with the APK yet.** `gh release list` is empty. A debug APK was built locally on
     Nov 30; attach it to a release (e.g. `v0.1-round1`) and link it from the README, which promises judges
     can install it.
-13. **Small README fixes:**
+13. ✅ **Fixed Nov 30** (counts, deadline, two-apps note, repo map, numbers; `architecture.md` updated; team names still to add). Original note: **Small README fixes:**
     - `README.md:63` says 92 tests (it's now 94 in `backend/`, plus 21 for the site map).
     - Add the team section and cite the deadline time zone.
     - The layout block (around line 220) doesn't list `src/sitemap/`, `projects/` or the root
       `pyproject.toml`.
     - Make clear that judges run the main product from `backend/` and the site map from the root.
     - Update `docs/architecture.md:13`, which still says the Ideal map is out of scope.
-14. **Site map vs backend mismatch** (new, section 3.4). The two halves use different sample data and aren't
+14. ✅ **Already resolved by the merge** (`projects/alpha-l3` is generated from the backend and is the map's default); a drift test was added Nov 30. Original note: **Site map vs backend mismatch** (new, section 3.4). The two halves use different sample data and aren't
     linked. Minimum fix if the map is shown in the video: bring `projects/dc-alpha` in line with
     `backend/projects/alpha-l3` (add DB-3C, ATS-1, CRAH-B2, PDU-A2; use the same model numbers and attribute
     names). Linking approvals to amendments is Round 2 work unless the team decides otherwise (section 6).
-15. **Leftover empty folder** `.claude/worktrees/eyes-of-amber-mobile-d0206b`. Git no longer tracks it
+15. ✅ **Fixed Nov 30** (deleted). Original note: **Leftover empty folder** `.claude/worktrees/eyes-of-amber-mobile-d0206b`. Git no longer tracks it
     (`git worktree list` shows only `main`), but the folder was still on disk on Nov 30. Delete it after a
     restart.
 

@@ -1,9 +1,15 @@
 # Site Memory for Amber
 
-**Kaya AI Grand Challenge, Track 02 (Contextual Intelligence).**
+**Kaya AI Grand Challenge, Track 02 (Contextual Intelligence).** Round 1 deadline: Sunday, Dec 6, 2026,
+11:45 PM IST.
 
-The [Site Maps viewer](README.sitemap.md) provides a separate 2D and 3D view of the versioned
-Ideal map. It runs on port 8001 (the dashboard keeps 8000), so both can run side by side.
+The repo holds two apps that run side by side:
+
+- **The product** lives in [`backend/`](backend/): pipeline, API, dashboard and MCP server on port 8000. Run it
+  from `backend/` (below).
+- **The Site Maps viewer** (2D and 3D view of the versioned Ideal map) is a separate uv project at the repo root,
+  on port 8001: see [README.sitemap.md](README.sitemap.md). Its sample project `projects/alpha-l3` is generated
+  from the backend's (`uv run sitemap-import`), and a test fails if the two drift apart.
 
 Every site decision is pinned to the spot it is about and linked to the drawing, spec and order it
 changes. So the next person standing in front of a board can ask **"why is this here?"** and get the
@@ -61,8 +67,8 @@ uv run amber-site extract-rules      # LLM-extract each spec clause's measurable
 Without a key, `AMBER_LLM_MODE=replay` serves recorded model responses for the seeded demo (record them once
 with `AMBER_RECORD=1`). New inputs then return `needs_human` instead of a guess.
 
-Tests run offline with a scripted model: `uv run pytest -q` in `backend/` (120 tests; the one that needs the real
-LettuceDetect model is skipped until it has been downloaded) and `uv run pytest -q tests` at the root (52, site map).
+Tests run offline with a scripted model: `uv run pytest -q` in `backend/` (131 tests; the one that needs the real
+LettuceDetect model is skipped until it has been downloaded) and `uv run pytest -q tests` at the root (65, site map).
 
 ### Use it from Amber / Claude Desktop (MCP)
 
@@ -117,7 +123,8 @@ address there (or set `AMBER_PUBLIC_URL`). Workers scan the QR code with the
 [Eyes of Amber Android app](mobile/README.md) and send photos, voice memos and notes from wherever they are.
 Without the app, the same QR code opens the `/upload` web form. Whatever they send shows up in the dashboard's
 **Feed** tab within a few seconds, and its decisions and flags land on the plan. Build the app with
-`cd mobile; .\gradlew shareApk` and the portal hands it out at `/app.apk`.
+`cd mobile; .\gradlew shareApk` and the portal hands it out at `/app.apk`; a debug build is also attached to the
+GitHub release `v0.1-round1`. The app sends a random per-install device ID, never a person's name.
 The tunnel gets past campus Wi-Fi blocking devices from each other, and HTTPS
 lets the browser use the camera and mic. Set `AMBER_MCP_ALLOWED_HOSTS` to the tunnel hostname so a remote
 Amber can call `/mcp`. Fallback: put the laptop on the phone's hotspot.
@@ -187,18 +194,18 @@ label-first ([backend/src/amber_site/rag/](backend/src/amber_site/rag/)):
 
 Every call is logged to `model_calls` (tokens, audio seconds, cost, latency, run). `uv run amber-site report` and
 the dashboard's Cost tab show cost and latency **per run** and per input kind. Prices are in
-[pricing.yaml](backend/src/amber_site/pricing.yaml); **check them before quoting numbers.**
+[pricing.yaml](backend/src/amber_site/pricing.yaml), checked against OpenAI's pricing page on 2026-11-30.
 
-Measured on the 25-case eval below (live models, 2026-11-29, `eval/results/20261129-194003.*`):
+Measured on the 30-case eval below (live models, 2026-11-30, `eval/results/20261130-155716.*`):
 
 | Input | Cases | Avg cost per run | Median latency |
 |---|---|---|---|
-| Voice note (transcript segments) | 11 | $0.0063 | 10.4 s |
-| Text message | 5 | $0.0053 | 9.0 s |
-| Photo (nameplate / delivery note) | 4 | $0.0056 | 8.8 s |
-| Scripted site walk / call (seed scripts) | 4 | $0.0077 | 12.5 s |
-| "Why is this here?" question | 1 | $0.0042 | 11.2 s |
-| **All 25** | 25 | **$0.0062** (total $0.15) | **10.3 s** (p90 15.4 s) |
+| Voice note (transcript segments) | 12 | $0.0063 | 13.5 s |
+| Text message | 8 | $0.0054 | 13.9 s |
+| Photo (nameplate / delivery note) | 4 | $0.0055 | 10.9 s |
+| Scripted site walk / call (seed scripts) | 5 | $0.0090 | 22.0 s |
+| "Why is this here?" question | 1 | $0.0037 | 13.5 s |
+| **All 30** | 30 | **$0.0063** (total $0.19) | **13.5 s** (p90 24.4 s) |
 
 The eval feeds voice notes as timestamped transcript segments, so Whisper's cost and time are not included.
 
@@ -212,40 +219,45 @@ recall/precision, field and link accuracy, flag recall, false alarms, **drafted 
 exist** (a procurement request for an unclear item counts as a false action), handoff accuracy,
 **confidently-wrong count**, **invented values** (independently re-checked) and calibration by confidence bucket.
 
-Live run after the raises/inventory work (2026-11-30, `gpt-6.1-terra`, `eval/results/20261130-130359.md`):
+Live run on the final code (2026-11-30, `gpt-6.1-terra`, `eval/results/20261130-155716.md`):
 
 | Metric | Result |
 |---|---|
-| Cases fully correct | **20 / 30** live; 22 / 30 with two fixes made after the run, re-scored on the same recorded model responses (C04: the reversal labelled `requirement` is now accepted, since the code treats it like `substitute`; C24: a delivery note's own item number is no longer read as the PO line; re-score in `eval/results/20261130-131830.md`) |
-| Install cases C26–C30 | **5 / 5** |
-| Drafted actions: recall / false (e.g. a procurement request for "that AC thing") | **1.00 / 0** |
-| Decision recall / precision | 0.86 / 0.89 |
-| Field accuracy (matched decisions) | 0.92 |
-| Flag recall / false-alarm flags | 0.91 / 1 (the C24 over-delivery, fixed above) |
-| Invented values | **0** |
+| Cases fully correct | **28 / 30** |
+| Handoff accuracy (`needs_human` as labelled) | **1.00** |
 | Confidently wrong | **0** |
-| Handoff accuracy (`needs_human` as labelled) | 0.76 |
-| Cost / speed | $0.0063 per case, median 11.1 s, p90 19.0 s |
+| Invented values | **0** |
+| Drafted actions: false (e.g. a procurement request for "that AC thing") | **0** |
+| Decision recall / precision | 0.95 / 0.96 |
+| Field accuracy (matched decisions) | 1.00 |
+| Flag recall / false-alarm flags | 0.91 / 0 |
+| Cost / speed | $0.0063 per case, median 13.5 s, p90 24.4 s |
 
-C01 and C02 now expect a handoff because the sample data gained a planned task in the corridor DB-3C moves to
-(A-315), so that part of the handoff number is new data, not a fix. Misses that are the same as on Nov 29: handoff
-in C05, C14, C15, C22; C10's compliant substitution gets `needs_info`; C11 and C21 produce an unexpected or
-mis-typed decision. New this run: in C17 the model gave "north" as a target room, so a relative move came out
-`UNPLACED` (sent for review) instead of `MOVE_POSITION_APPROX`.
+The two misses: C17 (a relative move given as "north", fixed after this run and passing live on its own) and
+C30 (a Hinglish "socket" install the model left too vague to match the inventory, so nothing is ordered and a
+person is asked; safe, but not the expected procurement request). What moved the numbers since the first
+30-case run (20 / 30, handoff 0.76, `eval/results/20261130-130359.md`): any item carrying a mismatch flag now
+always goes to a person; a move's destination restated as a "value" no longer caps it at 0.5; a confirmation
+that changes nothing isn't recorded as a decision; tags spelled letter by letter resolve; and the unit heard
+names a missing attribute.
 
-Nov 29 run on the 25 original cases, for comparison (`eval/results/20261129-194003.md`): 15 / 25 fully correct,
-recall / precision 0.89 / 0.82, flag recall 1.00, 0 invented values, 1 confidently wrong, handoff 0.67.
+Earlier runs, for comparison: Nov 29 on the 25 original cases, 15 / 25 fully correct, 1 confidently wrong,
+handoff 0.67 (`eval/results/20261129-194003.md`).
 
 `uv run python eval/run_eval.py --suite rag|rules|grounding` scores the retrieval layer:
 
 | Suite | What it measures | Result so far |
 |---|---|---|
-| `rag` | 35 labelled questions (codes, aliases, synonyms, spoken numbers, clause numbers, near-miss tags, unanswerable, table lookups), each under full / labels-only / BM25-only / dense-only | Live (`text-embedding-3-large`): full **33/35** (hit@1 1.00, no false abstains; R30 and R31 should be "not found" but return weak matches), labels-only 28/35, BM25-only 23/35, dense-only 25/35 (full vs BM25 p = 0.013, vs dense p = 0.008, vs labels p = 0.18). Offline without embeddings, full is 35/35. `--calibrate` finds 35/35 at `AMBER_RAG_MIN_DENSE=0.60` (default 0.40), but that is tuned on these same questions |
+| `rag` | 35 development questions written while building the search, plus 15 held-out questions written afterwards from the spec text and never tuned on (codes, aliases, synonyms, spoken numbers, clause numbers, near-miss tags, unanswerable, table lookups), each under full / labels-only / BM25-only / dense-only | Live (`text-embedding-3-large`, `eval/results/20261130-154456-rag.md`): full **33/35 dev, 12/15 held out** (held-out hit@1 0.92). Retrieval returns the nearest clauses even for questions the spec doesn't cover (0/2 held-out, R30, R31); end to end, `lookup_spec` with an answer then reports `not_found` because the answer model finds no clause that answers it (4/4 of those questions, live) |
 | `rules` | LLM rule extraction vs the expected rule of every measurable clause; invented and code-rejected rules | 6 of 7 expected rules found (missed the 480 V part of 26 24 13 §2.3.C; its 50 kA rule was found); **0 invented**, 0 rejected by the code check, 7/7 clauses with no rule left clean |
 | `grounding` | 7 correct answers and 28 corrupted ones (changed number, flipped comparison, wrong equipment, wrong unit) | All 35 verdicts right (live run). LettuceDetect alone caught 1 of the 21 non-number corruptions, so those are checked by code |
 
-The questions were written by us while building the search, so they are a development set; add unseen questions
-to `eval/rag_cases.yaml` before quoting numbers.
+Quote the held-out numbers alongside the development ones; to grow the held-out set, add new `held_out` cases
+rather than changing the search to pass existing ones.
+
+## Team
+
+_Names and affiliations: to be filled in before submission._
 
 ## Data
 
@@ -267,6 +279,11 @@ backend/tools/            make_audio.py (TTS), make_sample_photos.py, mcp_smoke.
 web/                      dashboard (React + Leaflet CRS.Simple); dist/ is served by FastAPI
 mobile/                   Eyes of Amber Android app (Kotlin + Compose): scan the portal QR, send photo/voice/note
 docs/                     architecture.md, data-model.md
+src/sitemap/, pyproject.toml  Site Maps viewer (separate uv project at the root, port 8001): Ideal-map compiler,
+                          versioned amendments, 2D + 3D viewer, project setup from a traced PDF
+projects/                 site map projects: alpha-l3 (generated from the backend sample), dc-alpha (compiler
+                          fixture with deliberately messy data), house-g1
+tests/                    site map tests
 ```
 
 `RAG-assistant/` is an earlier, separate project kept unchanged for reference. Its loader, FAISS index,
