@@ -100,3 +100,13 @@ def test_here_but_drawn_elsewhere_goes_to_a_person(app):
     d = r["result"]["decisions"][0]
     assert "LOCATION_MISMATCH" in {f["code"] for f in r["result"]["flags"]}
     assert d["needs_human"] and d["status"] == "needs_review"
+
+
+def test_direction_is_a_move_within_the_room_not_an_unknown_place(app):
+    # eval C17: the model put 'north' as the target; that's a shift in the room, not a place to find on the plan
+    r = _text(app, "CRAH-A2 moves one metre north to clear the PDU row.", "309", "move-north", decision(
+        summary="CRAH-A2 moves 1 m north.", element_ref="CRAH-A2", element_evidence=ev("S1", "CRAH-A2 moves"),
+        change_kind="move", attribute="location", to_value="1 m", value_evidence=ev("S1", "moves one metre north"),
+        target_zone_ref="north", target_evidence=ev("S1", "one metre north")))
+    codes = {f["code"] for f in r["result"]["flags"]}
+    assert "MOVE_POSITION_APPROX" in codes and "UNPLACED" not in codes

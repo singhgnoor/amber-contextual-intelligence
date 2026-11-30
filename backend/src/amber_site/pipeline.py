@@ -303,6 +303,9 @@ def ground_decisions(state: State, ctx: Ctx):
 
         element_ok = check("element_ref", "element_evidence")
         material_ok = check("material_ref", "material_evidence")
+        # 'one metre north' / 'a bit to the left': a direction is a move within the room, not a place on the plan
+        if d.get("target_zone_ref") and _DIRECTION_ONLY.match(d["target_zone_ref"]):
+            d = {**d, "target_zone_ref": None, "target_evidence": None}
         target_ok = check("target_zone_ref", "target_evidence")
         reason_ok = check("reason", "reason_evidence")
         role_ok = check("decided_by_role", "role_evidence")
@@ -597,6 +600,10 @@ REQUIRED = {"move": ["element_or_material", "target_zone"], "substitute": ["elem
             "requirement": ["element_or_material", "attribute", "to_value"], "quantity": ["element_or_material", "to_value"],
             "other": ["element_or_material"]}
 LOC_SCORE = {"element_ref": 1.0, "zone_ref": 0.85, "qr": 1.0, "tap": 0.8, "picker": 0.7, "capture": 0.6, "none": 0.0}
+
+
+_DIRECTION_ONLY = re.compile(r"^\s*(?:the\s+|to\s+the\s+|towards?\s+the\s+)?(?:north|south|east|west|left|right|front|back|"
+                             r"forwards?|backwards?)(?:\s*(?:wards?|side))?\s*$", re.I)
 
 
 @node("score")
