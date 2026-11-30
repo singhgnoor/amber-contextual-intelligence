@@ -19,7 +19,7 @@ dashboard (same computer) <── polls /api/projects/{id}/captures every 5 s
    ```
 
    ```powershell
-   cloudflared tunnel --url localhost:8000
+   cloudflared tunnel --protocol http2 --url localhost:8000
    ```
 
    Open the dashboard and click **Connect phones**. Paste the `https://….trycloudflare.com` address there
