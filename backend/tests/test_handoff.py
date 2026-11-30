@@ -4,6 +4,7 @@ back by fields that don't apply to them (gaps 3, 5 and 6 in guide/repo-state.md)
 from __future__ import annotations
 
 from amber_site import services as S
+from amber_site.db import rows
 from amber_site.resolve import resolve_element
 from tests.fakes import decision, ev
 from tests.test_photos import NAMEPLATE_WRONG, _setup, px
@@ -62,6 +63,23 @@ def test_spelled_out_tags_resolve(conn):
         assert m.record and m.record["tag"] == "DB-3C", said
     m = resolve_element(conn, "alpha-l3", "C R A H B two")
     assert m.record and m.record["tag"] == "CRAH-B2"
+
+
+def test_confirmation_that_changes_nothing_is_not_a_decision(app):
+    # gap 4 / eval C25: SB-1 is drawn and ordered at 50 kA, so this records nothing, whatever kind the model picks
+    for kind, attr in (("other", None), ("substitute", "sccr_kA")):
+        r = _text(app, "SB-1 stays at 50 kA, confirmed with the consultant.", "304", f"confirm-{kind}", decision(
+            summary="SB-1 stays at 50 kA.", element_ref="SB-1", element_evidence=ev("S1", "SB-1 stays"),
+            change_kind=kind, attribute=attr, to_value="50 kA", value_evidence=ev("S1", "SB-1 stays at 50 kA")))
+        assert r["result"]["decisions"] == [], kind
+
+
+def test_keeping_the_drawn_value_after_a_change_is_still_a_decision(app):
+    # the SB-2 reversal ('keep SB-2 at 50 kA') equals the drawing, but an open 35 kA substitution makes it a decision
+    S.seed_demo_captures("alpha-l3", include_photos=False)
+    keep = rows(app.conn, "SELECT * FROM decisions WHERE element_id = 'alpha-l3:SB-2' AND to_value = '50 kA'")
+    assert keep and keep[0]["status"] == "conflicts"
+    assert rows(app.conn, "SELECT 1 FROM flags WHERE code = 'CONTRADICTORY_DECISIONS' AND subject_id = ?", (keep[0]["id"],))
 
 
 def test_confident_wrong_unit_goes_to_a_person(app):

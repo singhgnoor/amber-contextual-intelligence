@@ -38,7 +38,7 @@ from .resolve import (element_position, get_element, nearest_elements, resolve_e
                       resolve_zone, zone_point)
 from .schemas import (EXTRACT_SYSTEM, EXTRACT_SYSTEM_B, PHOTO_EXTRACT_SYSTEM, SECOND_READING_PROMPT, VERBATIM_PROMPT,
                       VERBATIM_SYSTEM, PhotoExtraction, TranscriptExtraction, photo_prompt, transcript_prompt)
-from .vocab import attributes, unit_for
+from .vocab import attributes, convert, unit_for
 
 log = logging.getLogger("amber_site.pipeline")
 
@@ -416,10 +416,37 @@ def resolve_decisions(state: State, ctx: Ctx):
     return {"candidates": out}
 
 
+def _confirms_current(conn: sqlite3.Connection, c: dict[str, Any]) -> bool:
+    """'SB-1 stays at 50 kA': the value said is what the element is already drawn as, nobody is reversing anything,
+    and no open decision changes that attribute. That's a confirmation, not a decision (eval C25). A reversal like
+    'keep SB-2 at 50 kA' after a 35 kA substitution is NOT one: the open substitution keeps it a decision (gap 1)."""
+    el, val = c.get("element"), c.get("to_parsed")
+    if (not el or not val or not val.get("unit") or c.get("reverses_previous") or not c.get("is_final", True)
+            or c["change_kind"] not in {"substitute", "requirement", "other"}):
+        return False
+    design = el.get("design") or {}
+    attrs = [c["attribute"]] if c.get("attribute") else [k for k in design if unit_for(k) == val["unit"]]
+    if len(attrs) != 1 or attrs[0] not in design:
+        return False
+    attr = attrs[0]
+    said = convert(val["value"], val["unit"], unit_for(attr))
+    try:
+        drawn = float(design[attr])
+    except (TypeError, ValueError):
+        return False
+    if said is None or abs(said - drawn) > 1e-9:
+        return False
+    return one(conn, "SELECT 1 FROM decisions WHERE element_id = ? AND attribute = ? AND status NOT IN ('rejected', 'superseded')",
+               (el["id"], attr)) is None
+
+
 @node("check_decisions")
 def check_decisions(state: State, ctx: Ctx):
     out = []
     for c in state.get("candidates", []):
+        if _confirms_current(ctx.conn, c):
+            log.info("not recorded as a decision: '%s' confirms %s as drawn", c["summary"], c["element"]["tag"])
+            continue
         o = C.check_decision(ctx.conn, c)
         if c.get("location_mismatch"):
             z_el = one(ctx.conn, "SELECT name, code FROM zones WHERE id = ?", (c["location_mismatch"]["element_zone"],))
