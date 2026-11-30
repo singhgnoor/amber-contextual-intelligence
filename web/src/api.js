@@ -17,9 +17,9 @@ const q = (params) => {
 // The Ideal site map (`uv run sitemap` at the repo root) runs beside this dashboard on port 8001, and the
 // dashboard serves it at /map/ so one address (and one cloudflared tunnel) covers both.
 // It mirrors approvals made here as new map versions. Override with VITE_SITEMAP_URL at build time.
-export function idealMapUrl(project, tag) {
+export function idealMapUrl(project, tag, photo) {
   const base = import.meta.env.VITE_SITEMAP_URL || `${location.origin}/map`;
-  return `${base}/?${q({ project, tag, view: "3d" })}`;
+  return `${base}/?${q({ project, tag, photo, view: "3d" })}`;
 }
 
 export const api = {

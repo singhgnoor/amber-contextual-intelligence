@@ -98,6 +98,15 @@ select { background: var(--surface); color: var(--ink); border: 1px solid var(--
 .super { color: var(--muted); text-decoration: line-through; font-size: 12px; }
 
 [hidden] { display: none !important; }
+/* The image box must equal the picture (no letterboxing) so crop fractions map to image pixels. */
+.cropper { position: relative; display: block; width: fit-content; max-width: 100%; margin: 8px auto; line-height: 0; border-radius: 6px; overflow: hidden; }
+.cropper img { display: block; max-width: 100%; max-height: 320px; width: auto; height: auto; user-select: none; }
+.cropper.editing { cursor: crosshair; touch-action: none; }
+.crop-box { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); pointer-events: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.actions button { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.actions button:hover { border-color: var(--accent); }
+.actions button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .hdr-link { align-self: center; font-size: 13px; color: var(--accent); text-decoration: none; padding: 5px 2px; }
 .hdr-link:hover { text-decoration: underline; }
 .underlay { opacity: .35; pointer-events: none; }

@@ -235,3 +235,23 @@ class Observation(Strict):
     claims: dict[str, Any] = Field(default_factory=dict)  # attribute -> observed value
     confidence: float = Field(ge=0, le=1)
     citations: Citations
+
+
+# ---------------------------------------------------------------- photo pins (display only)
+
+
+Unit = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class PhotoPin(Strict):
+    """Where a person pinned a site photo on a wall in the 3D view. Display context, not a plan fact:
+    it never changes the Ideal map. `wall` is the index of the zone polygon edge (point i -> i+1),
+    `along_m` the distance from point i, `height_m` the card centre above the floor. `crop` is the
+    visible part of the photo as fractions of its width and height: [x, y, w, h]."""
+
+    zone_id: str
+    wall: int = Field(ge=0)
+    along_m: FiniteNumber = Field(ge=0)
+    height_m: FiniteNumber = Field(ge=0)
+    width_m: PositiveMetres | None = None  # card width; None sizes the card from the crop (longest side 1.2 m)
+    crop: tuple[Unit, Unit, Unit, Unit] = (0, 0, 1, 1)

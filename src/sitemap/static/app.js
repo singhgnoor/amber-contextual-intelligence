@@ -5,8 +5,8 @@ const $ = (id) => document.getElementById(id);
 const OP = { eq: "=", gte: "≥", lte: "≤", in: "in" };
 const RANK = { critical: 0, warning: 1, info: 2 };
 
-const state = { projectId: null, map: null, view: null, sel: null };
-let view3d, viewRequest = 0, mapRequest = 0;
+const state = { projectId: null, map: null, view: null, sel: null, photos: { photos: [], pins: {} }, cropDraft: null, pinning: null };
+let view3d, viewRequest = 0, mapRequest = 0, photoSig = "";
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -220,11 +220,175 @@ function zoneDetail(z) {
   ];
 }
 
+// ------------------------------------------------------------------ site photos
+// Photos captured in Site Memory. In 3D each one is a cropped card on a wall: pinned by a person, or on the
+// nearest wall of the room it was taken in (assumed, marked "*"). A photo with no room is listed, not guessed.
+const photoByKey = (key) => state.photos.photos.find((p) => p.key === key);
+const photoUrl = (key) => `api/projects/${state.projectId}/photos/${encodeURIComponent(key)}/pin`;
+
+function photoPlacement(p) {
+  const pin = state.photos.pins[p.key];
+  const zone = (id) => state.map.zones.find((z) => z.id === id);
+  if (state.map.plan.floor_height_m == null) return { kind: "none", why: "this plan has no wall height" };
+  if (pin && zone(pin.zone_id) && pin.wall < zone(pin.zone_id).polygon.length) return { kind: "pinned", pin };
+  if (p.zone_id && zone(p.zone_id)) return { kind: "assumed" };
+  return { kind: "none", why: "no room was recorded with it" };
+}
+const PLACE_BADGE = { pinned: "pinned", assumed: "assumed wall", none: "not on the 3D map" };
+
+async function loadPhotos(force = false) {
+  const id = state.projectId;
+  try {
+    const data = await api(`api/projects/${id}/photos`);
+    const sig = JSON.stringify(data);
+    if (id !== state.projectId || state.map?.project_id !== id || (sig === photoSig && !force)) return;
+    photoSig = sig;
+    state.photos = data;
+    drawPhotoList();
+    view3d?.setPhotos(data);
+    if (state.sel?.photo && !state.cropDraft && !state.pinning) select(state.sel, { fly: false });
+  } catch (err) { console.warn("Photos unavailable", err); }
+}
+
+function drawPhotoList() {
+  const { photos, connected, linked } = state.photos;
+  $("photocount").textContent = `(${photos.length})`;
+  $("photo-note").textContent = !linked ? "This project isn't linked to Site Memory, so it has no site photos."
+    : connected === false ? "Site Memory is offline. Photos will appear when it's back."
+    : photos.length ? "Click one to see it, crop it, or pin it to the wall it shows." : "No photos captured yet.";
+  $("photos").replaceChildren(...photos.map((p) => {
+    const place = photoPlacement(p);
+    return h("li", { class: { critical: "critical", warning: "warning" }[p.severity] ?? "", onclick: () => select({ photo: p.key }) },
+      h("div", { class: "code" }, `${p.zone_id ? zoneName(p.zone_id) : "No room"} · ${PLACE_BADGE[place.kind]}`), h("div", {}, p.title));
+  }));
+}
+
+async function savePin(key, pin) {
+  try {
+    await api(photoUrl(key), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(pin) });
+  } catch (err) {
+    showStatus(`Couldn't save the pin: ${err.message}`);
+    return;
+  }
+  state.cropDraft = null;
+  await loadPhotos(true);
+  select({ photo: key }, { fly: false });
+}
+
+function showStatus(text) {
+  $("view-status").textContent = text;
+  $("view-status").hidden = !text;
+}
+
+function startPin(p) {
+  state.pinning = p.key;
+  view3d.startPin({ key: p.key, zone_id: p.zone_id });
+  showStatus(`Click the wall where “${p.title}” was taken · Esc to cancel`);
+  select({ photo: p.key }, { fly: false });
+}
+
+function cancelPin(rerender = true) {
+  if (!state.pinning) return;
+  state.pinning = null;
+  view3d?.stopPin();
+  showStatus("");
+  if (rerender && state.sel?.photo) select(state.sel, { fly: false });
+}
+
+function pinPlaced(key, spot) {
+  const old = state.photos.pins[key];
+  state.pinning = null;
+  view3d.stopPin();
+  showStatus("");
+  savePin(key, { ...spot, width_m: old?.width_m ?? null, crop: state.cropDraft?.key === key ? state.cropDraft.crop : old?.crop ?? [0, 0, 1, 1] });
+}
+
+function saveCrop(p) {
+  const pin = state.photos.pins[p.key];
+  const crop = state.cropDraft.crop;
+  if (photoPlacement(p).kind === "pinned") return savePin(p.key, { ...pin, crop });
+  // Not pinned yet: keep it where it is shown (the assumed wall) and save the crop with it.
+  const at = view3d?.placement(p);
+  if (!at) { startPin(p); return; } // nowhere to show it yet: the crop is kept until it is placed
+  const down = (v) => Math.floor(v * 100) / 100;
+  savePin(p.key, { zone_id: at.zone_id, wall: at.wall, along_m: down(at.along_m), height_m: down(at.height_m), width_m: null, crop });
+}
+
+function cropper(p, crop, editing) {
+  const img = h("img", { src: p.image, alt: p.title, draggable: "false" });
+  const box = h("div", { class: "crop-box" });
+  const show = (c) => Object.assign(box.style, { left: `${c[0] * 100}%`, top: `${c[1] * 100}%`, width: `${c[2] * 100}%`, height: `${c[3] * 100}%` });
+  show(crop);
+  box.hidden = !editing && crop.join() === "0,0,1,1";
+  if (!editing) return h("a", { class: "cropper", href: p.image, target: "_blank", rel: "noreferrer", title: "Open the full photo" }, img, box);
+  const wrap = h("div", { class: "cropper editing", title: "Drag a box over the part to show on the wall" }, img, box);
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const at = (e) => { const r = img.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)]; };
+  let start = null;
+  wrap.addEventListener("pointerdown", (e) => { e.preventDefault(); start = at(e); wrap.setPointerCapture(e.pointerId); });
+  wrap.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const [x, y] = at(e);
+    const c = [Math.min(start[0], x), Math.min(start[1], y), Math.abs(x - start[0]), Math.abs(y - start[1])];
+    show(c);
+    if (c[2] < 0.03 || c[3] < 0.03) return; // too small to be meant
+    const r = (v) => Math.round(v * 1000) / 1000, cx = r(c[0]), cy = r(c[1]);
+    state.cropDraft.crop = [cx, cy, Math.min(r(c[2]), 1 - cx), Math.min(r(c[3]), 1 - cy)];
+  });
+  const end = () => { start = null; show(state.cropDraft.crop); };
+  wrap.addEventListener("pointerup", end);
+  wrap.addEventListener("pointercancel", end);
+  return wrap;
+}
+
+function photoDetail(p) {
+  const place = photoPlacement(p), pin = place.pin;
+  const editing = state.cropDraft?.key === p.key;
+  const crop = editing ? state.cropDraft.crop : pin?.crop ?? [0, 0, 1, 1];
+  const in3d = Boolean(view3d?.active), walls = state.map.plan.floor_height_m != null;
+  const btn = (label, onclick, primary = false) => h("button", { type: "button", class: primary ? "primary" : "", onclick }, label);
+  let actions;
+  if (!walls) actions = null;
+  else if (!in3d) actions = [btn("Show on its wall in 3D", async () => { await switchView(true); select({ photo: p.key }); }, true)];
+  else if (state.pinning === p.key) actions = [btn("Cancel placing", cancelPin)];
+  else if (editing) actions = [btn("Save crop", () => saveCrop(p), true), btn("Cancel", () => { state.cropDraft = null; select({ photo: p.key }, { fly: false }); })];
+  else actions = [
+    btn(place.kind === "pinned" ? "Move to another wall" : "Pin to a wall", () => startPin(p), true),
+    btn("Crop", () => { state.cropDraft = { key: p.key, crop: [...crop] }; select({ photo: p.key }, { fly: false }); }),
+    place.kind === "pinned" ? btn("Remove pin", async () => {
+      try { await api(photoUrl(p.key), { method: "DELETE" }); } catch (err) { showStatus(`Couldn't remove the pin: ${err.message}`); return; }
+      await loadPhotos(true);
+    }) : null,
+  ];
+  const wall = place.kind === "pinned" ? `Pinned on wall ${pin.wall + 1} of ${zoneName(pin.zone_id)}`
+    : place.kind === "assumed" ? `Assumed: ${p.position ? "the nearest wall to where it was taken" : "a wall of the room it was taken in"}. Pin it to correct this.`
+    : `Not shown: ${place.why}.`;
+  return [
+    h("h2", {}, p.title, " ", h("span", { class: "badge" }, PLACE_BADGE[place.kind])),
+    h("p", { class: "muted small" }, [p.capture_id, p.captured_at ? new Date(p.captured_at).toLocaleString() : null, p.device_id].filter(Boolean).join(" · ")),
+    cropper(p, crop, editing),
+    editing ? h("p", { class: "muted small" }, "Drag a box over the part to show on the wall.") : null,
+    actions ? h("div", { class: "actions" }, actions) : null,
+    h("dl", { class: "kv" },
+      h("dt", {}, "Room"), h("dd", {}, p.zone_id ? `${zoneName(p.zone_id)} (${p.zone_id})` : "not recorded"),
+      h("dt", {}, "Taken from"), h("dd", {}, p.position ? `x ${p.position[0]} m, y ${p.position[1]} m` : p.marker ? `${p.marker} (QR marker, room only)` : "room only"),
+      h("dt", {}, "On the wall"), h("dd", {}, wall)),
+    p.findings.length ? [h("h4", {}, "What Amber read"), ...p.findings.map((f) => h("p", { class: "small" }, f))] : null,
+    p.flags.length ? [h("h4", {}, "Flags"), h("ul", { class: "flaglist" }, p.flags.map((f) =>
+      h("li", { class: f.severity }, h("div", { class: "code" }, `${f.severity.toUpperCase()} · ${f.code}`), h("div", {}, f.message))))] : null,
+  ];
+}
+
 function select(sel, { fly = true } = {}) {
+  if (state.cropDraft && sel?.photo !== state.cropDraft.key) state.cropDraft = null;
+  if (state.pinning && sel?.photo !== state.pinning) cancelPin(false);
   state.sel = sel;
   const d = $("detail");
   const nodes = (parts) => parts.flat().filter((n) => n != null && n !== false); // skip empty optional sections
-  if (sel?.tag) d.replaceChildren(...nodes(itemDetail(state.map.items.find((i) => i.tag === sel.tag))));
+  if (sel?.photo) {
+    const p = photoByKey(sel.photo);
+    d.replaceChildren(...nodes(p ? photoDetail(p) : [h("h2", {}, "Photo not found"), h("p", { class: "muted" }, "It may not have synced from Site Memory yet.")]));
+  } else if (sel?.tag) d.replaceChildren(...nodes(itemDetail(state.map.items.find((i) => i.tag === sel.tag))));
   else if (sel?.zone) d.replaceChildren(...nodes(zoneDetail(state.map.zones.find((z) => z.id === sel.zone))));
   else if (sel?.flag) d.replaceChildren(h("h2", {}, sel.flag.subject), h("p", {}, sel.flag.message), citeChips(sel.flag.citations));
   else d.replaceChildren(h("h2", {}, "Select a pin or zone"), h("p", { class: "muted" }, "Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from."));
@@ -239,6 +403,7 @@ function drawLists() {
   $("unplaced").replaceChildren(...m.unplaced.map((u) => h("li", { class: "warning", onclick: () => select({ flag: { subject: u.ref, message: u.reason, citations: u.citations } }) },
     h("div", { class: "code" }, u.ref), h("div", {}, u.reason))));
   $("unplacedcount").textContent = `(${m.unplaced.length})`;
+  drawPhotoList();
   $("subtitle").textContent = `${m.project_name}${m.synthetic ? " · synthetic data" : ""} · v${m.version} · ${m.items.length} items · as of ${new Date(m.as_of).toLocaleString()}`;
 }
 
@@ -279,6 +444,7 @@ Not map changes: ${Object.entries(st.skipped).map(([k, v]) => `${k} (${v})`).joi
 async function poll() {
   const id = state.projectId;
   if (!id || document.hidden) return;
+  loadPhotos();
   try {
     const st = await api(`api/projects/${id}/site-memory`);
     if (id !== state.projectId) return;
@@ -298,7 +464,10 @@ async function poll() {
 
 async function loadProject(id) {
   const request = ++mapRequest;
-  state.projectId = id; state.view = null; state.sel = null;
+  cancelPin(false);
+  state.projectId = id; state.view = null; state.sel = null; state.cropDraft = null;
+  state.photos = { photos: [], pins: {} }; photoSig = "";
+  view3d?.setPhotos(state.photos);
   const editable = state.projects?.find((p) => p.id === id)?.editable;
   $("edit-trace").hidden = !editable;
   $("edit-trace").href = `setup?project=${encodeURIComponent(id)}`;
@@ -311,6 +480,7 @@ async function loadProject(id) {
   $("version").value = map.version;
   $("version").disabled = false;
   showMap(map);
+  await loadPhotos();
 }
 
 // ------------------------------------------------------------------ renderer switch
@@ -339,7 +509,8 @@ async function switchView(to3d) {
     try {
       const { SiteView3D } = await import(new URL("static/view3d.js", document.baseURI).href);
       if (request !== viewRequest) return;
-      view3d = new SiteView3D($("scene3d"), { select, worst, centroid });
+      view3d = new SiteView3D($("scene3d"), { select, worst, centroid, pinPlaced });
+      view3d.setPhotos(state.photos);
     } catch (err) {
       if (request !== viewRequest) return;
       $("view-status").textContent = "3D is unavailable. Check WebGL and the connection to the script CDNs.";
@@ -360,10 +531,12 @@ async function switchView(to3d) {
     updateScene();
     view3d.select(state.sel, false);
   } else {
+    cancelPin(false);
     $("scene-note").hidden = true;
     setPresentation(false);
     if (state.map) drawMap();
   }
+  if (state.sel?.photo) select(state.sel, { fly: false }); // the photo's buttons differ between 2D and 3D
 }
 
 function enableViewSwitcher() {
@@ -374,6 +547,7 @@ function enableViewSwitcher() {
   $("present3d").onclick = () => setPresentation($("present3d").getAttribute("aria-pressed") !== "true");
   $("png3d").onclick = () => view3d.download();
   $("explode3d").oninput = (e) => view3d.setExplode(Number(e.target.value));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") cancelPin(); });
 }
 
 (async function init() {
@@ -387,7 +561,7 @@ function enableViewSwitcher() {
   $("version").addEventListener("change", (e) => loadMap(e.target.value));
   enablePanZoom();
   enableViewSwitcher();
-  // Deep links from the Site Memory dashboard: ?project=alpha-l3&tag=DB-3C&view=3d
+  // Deep links from the Site Memory dashboard: ?project=alpha-l3&tag=DB-3C&view=3d (or &photo=<capture>)
   const q = new URLSearchParams(location.search);
   if (all.some((p) => p.id === q.get("project") && p.traced === false)) { location.href = `setup?project=${encodeURIComponent(q.get("project"))}`; return; }
   const start = ps.some((p) => p.id === q.get("project")) ? q.get("project") : ps[0].id;
@@ -396,6 +570,8 @@ function enableViewSwitcher() {
   if (q.get("view") === "3d") await switchView(true);
   const tag = state.map.items.find((i) => i.tag.toUpperCase() === (q.get("tag") || "").toUpperCase())?.tag;
   if (tag) select({ tag });
+  const photo = state.photos.photos.find((p) => p.key === q.get("photo") || p.capture_id === q.get("photo"));
+  if (photo) select({ photo: photo.key });
   poll();
   setInterval(poll, 5000);
 })();

@@ -7,14 +7,14 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from .models import Amendment, IdealMap, VersionInfo
+from .models import Amendment, IdealMap, PhotoPin, VersionInfo
 from .sources import resolve_citation
 from .models import Citation
 from .store import AmendmentRejected, list_projects, open_project
-from . import setup, site_memory
+from . import photos, setup, site_memory
 
 STATIC = Path(__file__).parent / "static"
 
@@ -69,6 +69,38 @@ def resolve(project_id: str, citation: Citation) -> dict:
     store = _store(project_id)
     text = resolve_citation(store.root, citation)
     return {"resolved": text is not None, "source_text": text}
+
+
+# ---------------------------------------------------------------- site photos on walls (3D view)
+
+
+@app.get("/api/projects/{project_id}/photos")
+def project_photos(project_id: str) -> dict:
+    """Photos captured in Site Memory for this project, and where people pinned them on walls."""
+    return photos.list_photos(_store(project_id))
+
+
+@app.get("/api/projects/{project_id}/photos/{capture_id}/image")
+def photo_image(project_id: str, capture_id: str) -> Response:
+    hit = photos.photo_image(_store(project_id), capture_id)
+    if hit is None:
+        raise HTTPException(404, "No such photo for this project, or Site Memory is not reachable.")
+    data, mime = hit
+    return Response(data, media_type=mime, headers={"cache-control": "private, max-age=86400"})
+
+
+@app.put("/api/projects/{project_id}/photos/{key}/pin")
+def pin_photo(project_id: str, key: str, pin: PhotoPin) -> dict:
+    try:
+        pins = photos.set_pin(_store(project_id), key, pin)
+    except photos.PinRejected as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {k: v.model_dump(mode="json") for k, v in pins.items()}
+
+
+@app.delete("/api/projects/{project_id}/photos/{key}/pin")
+def unpin_photo(project_id: str, key: str) -> dict:
+    return {k: v.model_dump(mode="json") for k, v in photos.delete_pin(_store(project_id), key).items()}
 
 
 # ---------------------------------------------------------------- project setup (/setup page and `sitemap init`)
