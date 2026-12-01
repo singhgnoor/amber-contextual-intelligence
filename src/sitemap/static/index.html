@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ideal Site Map</title>
-  <link rel="stylesheet" href="static/style.css">
+  <link rel="stylesheet" href="static/style.css?v=2">
   <script type="importmap">
     {"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.180.0/three.module.min.js"}}
   </script>
@@ -50,7 +50,7 @@
         <span><i class="sw crit"></i>Critical</span>
         <span><i class="sw warn"></i>Warning</span>
         <span><i class="sw ok"></i>No issues</span>
-        <label id="walls-toggle" class="walls-toggle" title="Pipes and conduits recorded inside the walls before they were closed" hidden><input type="checkbox"> Behind walls</label>
+        <label id="walls-toggle" class="walls-toggle" title="Pipes and conduits recorded inside the walls before they were closed" hidden><input type="checkbox" checked> Behind walls <span id="walls-count"></span></label>
         <span class="hint" id="map-hint">Scroll to zoom · drag to pan · click a pin or zone</span>
         <span class="hint" id="scene-note" hidden></span>
       </div>
@@ -77,6 +77,6 @@
       </div>
     </aside>
   </main>
-  <script src="static/app.js"></script>
+  <script src="static/app.js?v=2"></script>
 </body>
 </html>

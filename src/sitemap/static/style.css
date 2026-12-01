@@ -165,3 +165,5 @@ blockquote.note { margin: 8px 0; padding: 10px 12px; background: #fff4c2; color:
 :root[data-theme="dark"] blockquote.note { background: #3b3524; color: var(--ink); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) blockquote.note { background: #3b3524; color: var(--ink); } }
 .bad { color: var(--crit); }
+.walls-toggle.off #walls-count { color: var(--warn); }
+#walls-count { color: var(--muted); }

@@ -6,7 +6,7 @@ const OP = { eq: "=", gte: "≥", lte: "≤", in: "in" };
 const RANK = { critical: 0, warning: 1, info: 2 };
 
 const state = { projectId: null, map: null, view: null, sel: null, photos: { photos: [], pins: {} }, cropDraft: null, pinning: null,
-  services: { services: [], records: [], undocumented_zones: [] }, showServices: false, drilling: false, drill: null };
+  services: { services: [], records: [], undocumented_zones: [] }, showServices: true, drilling: false, drill: null };
 let view3d, viewRequest = 0, mapRequest = 0, photoSig = "", serviceSig = "";
 const SERVICE_COLORS = {
   water_pipe: "#2f7fd8", sprinkler_pipe: "#d94141", gas_pipe: "#e2b100", electrical_conduit: "#ef8a12",
@@ -314,6 +314,10 @@ async function loadServices(force = false) {
     serviceSig = sig;
     state.services = data;
     $("walls-toggle").hidden = !data.linked;
+    $("walls-toggle").querySelector("input").checked = state.showServices;
+    $("walls-count").textContent = data.connected === false ? "· Site Memory offline, start the dashboard to see them"
+      : `(${data.services.length} recorded)`;
+    $("walls-toggle").classList.toggle("off", data.connected === false);
     view3d?.setServices(data);
     if (state.showServices && !view3d?.active) drawMap();
     if (state.sel?.zone || state.sel?.service) select(state.sel, { fly: false });

@@ -21,6 +21,15 @@ STATIC = Path(__file__).parent / "static"
 app = FastAPI(title="Site Maps for Amber", version="0.1.0")
 
 
+@app.middleware("http")
+async def no_stale_viewer(request: Request, call_next):
+    """The viewer is plain files with no build step; make browsers re-check them so an update shows on reload."""
+    response = await call_next(request)
+    if request.url.path in ("/", "/setup") or request.url.path.startswith("/static/"):
+        response.headers["cache-control"] = "no-cache"
+    return response
+
+
 def _store(project_id: str):
     try:
         return open_project(project_id)
