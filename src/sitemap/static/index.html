@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ideal Site Map</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c2571a'/><path d='M7 8h18v16H7zM16 8v9M7 17h12' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/></svg>">
   <link rel="stylesheet" href="static/style.css?v=2">
   <script type="importmap">
     {"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.180.0/three.module.min.js"}}
@@ -45,12 +46,15 @@
           <input id="explode3d" type="range" min="0" max="1" step="0.01" value="0" disabled>
         </label>
       </div>
+      <details id="layers" class="layers" open>
+        <summary>Layers</summary>
+        <div id="layer-list"></div>
+      </details>
       <p id="view-status" class="view-status" role="status" hidden></p>
       <div class="legend">
         <span><i class="sw crit"></i>Critical</span>
         <span><i class="sw warn"></i>Warning</span>
         <span><i class="sw ok"></i>No issues</span>
-        <label id="walls-toggle" class="walls-toggle" title="Pipes and conduits recorded inside the walls before they were closed" hidden><input type="checkbox" checked> Behind walls <span id="walls-count"></span></label>
         <span class="hint" id="map-hint">Scroll to zoom · drag to pan · click a pin or zone</span>
         <span class="hint" id="scene-note" hidden></span>
       </div>

@@ -345,7 +345,7 @@ async def rooms_qr(request: Request, project: str | None = None):
 
 
 UPLOAD_FORM = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Eyes of Amber</title><style>
+<title>Eyes of Amber</title><link rel=icon href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c2571a'/><path d='M16 6c-4.4 0-8 3.4-8 7.7C8 19.5 16 26 16 26s8-6.5 8-12.3C24 9.4 20.4 6 16 6zm0 10.6a2.9 2.9 0 110-5.8 2.9 2.9 0 010 5.8z' fill='white'/></svg>"><style>
 :root{--bg:#f6f5f2;--fg:#1c1b19;--muted:#6b6862;--card:#fff;--line:#dedbd4;--accent:#b4531f}
 @media (prefers-color-scheme:dark){:root{--bg:#161513;--fg:#ecebe7;--muted:#a19d95;--card:#201f1c;--line:#34322e;--accent:#e08a50}}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}

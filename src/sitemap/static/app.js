@@ -6,8 +6,22 @@ const OP = { eq: "=", gte: "≥", lte: "≤", in: "in" };
 const RANK = { critical: 0, warning: 1, info: 2 };
 
 const state = { projectId: null, map: null, view: null, sel: null, photos: { photos: [], pins: {} }, cropDraft: null, pinning: null,
-  services: { services: [], records: [], undocumented_zones: [] }, showServices: true, drilling: false, drill: null };
+  services: { services: [], records: [], undocumented_zones: [] }, showServices: true, drilling: false, drill: null,
+  hidden: new Set() };
 let view3d, viewRequest = 0, mapRequest = 0, photoSig = "", serviceSig = "";
+// Layers: groups a site manager can show or hide in 2D and 3D. Equipment is grouped by the category the compiler
+// gives each item (any category not listed falls under "Other equipment", so no project needs code changes).
+const LAYER_GROUPS = [
+  { id: "electrical", label: "Electrical distribution",
+    cats: ["switchboard", "switchgear", "panelboard", "distribution_board", "transfer_switch", "generator", "transformer", "mcc", "busway"] },
+  { id: "power", label: "UPS, batteries & PDUs", cats: ["ups", "battery", "pdu", "rpp", "static_switch"] },
+  { id: "mechanical", label: "Cooling & mechanical",
+    cats: ["chiller", "crah", "crac", "ahu", "fcu", "pump", "fan", "cooling_tower", "water_heater", "tank", "boiler"] },
+  { id: "other", label: "Other equipment", cats: [] },
+];
+const layerOf = (category) => LAYER_GROUPS.find((g) => g.cats.includes(category))?.id ?? "other";
+const itemShown = (it) => !state.hidden.has(layerOf(it.category));
+const serviceShown = (svc) => state.showServices && !state.hidden.has(`svc:${svc.kind}`);
 const SERVICE_COLORS = {
   water_pipe: "#2f7fd8", sprinkler_pipe: "#d94141", gas_pipe: "#e2b100", electrical_conduit: "#ef8a12",
   data_conduit: "#8d62d9", drain_pipe: "#7f8c99", other: "#8a8580",
@@ -114,7 +128,7 @@ function drawMap() {
     if (fits) svg.append(label);
   }
 
-  for (const it of m.items) {
+  for (const it of m.items.filter(itemShown)) {
     const [x, y] = it.position, sev = worst(it.tag);
     const g = s("g");
     if (sev === "crit") g.append(s("circle", { cx: x, cy: y, r: 1.25 * u, class: "halo" }));
@@ -126,7 +140,7 @@ function drawMap() {
   }
 
   if (state.showServices) {
-    for (const svc of state.services.services) {
+    for (const svc of state.services.services.filter(serviceShown)) {
       const line = s("polyline", { points: svc.path.map(([x, y]) => `${x},${y}`).join(" "),
         class: `svc${state.sel?.service === svc.id ? " sel" : ""}`, stroke: SERVICE_COLORS[svc.kind] ?? SERVICE_COLORS.other });
       line.addEventListener("click", (e) => { e.stopPropagation(); select({ service: svc.id }); });
@@ -313,12 +327,8 @@ async function loadServices(force = false) {
     if (id !== state.projectId || (sig === serviceSig && !force)) return;
     serviceSig = sig;
     state.services = data;
-    $("walls-toggle").hidden = !data.linked;
-    $("walls-toggle").querySelector("input").checked = state.showServices;
-    $("walls-count").textContent = data.connected === false ? "· Site Memory offline, start the dashboard to see them"
-      : `(${data.services.length} recorded)`;
-    $("walls-toggle").classList.toggle("off", data.connected === false);
     view3d?.setServices(data);
+    drawLayers();
     if (state.showServices && !view3d?.active) drawMap();
     if (state.sel?.zone || state.sel?.service) select(state.sel, { fly: false });
   } catch (err) { console.warn("Wall records unavailable", err); }
@@ -326,9 +336,74 @@ async function loadServices(force = false) {
 
 function setServices(on) {
   state.showServices = on;
-  $("walls-toggle").querySelector("input").checked = on;
-  view3d?.setServicesVisible(on);
+  applyLayers();
+}
+
+// ------------------------------------------------------------------ layers panel (2D and 3D)
+const layerKey = () => `sitemap-layers:${state.projectId}`;
+function saveLayers() {
+  try { localStorage.setItem(layerKey(), JSON.stringify({ hidden: [...state.hidden], walls: state.showServices })); } catch { /* private mode */ }
+}
+function restoreLayers() {
+  state.hidden = new Set();
+  state.showServices = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(layerKey()) || "null");
+    if (saved) { state.hidden = new Set(saved.hidden ?? []); state.showServices = saved.walls ?? true; }
+  } catch { /* nothing saved */ }
+}
+
+function layerSpec() {
+  return { hiddenTags: new Set((state.map?.items ?? []).filter((i) => !itemShown(i)).map((i) => i.tag)),
+    photos: !state.hidden.has("photos"), walls: state.showServices,
+    hiddenKinds: new Set([...state.hidden].filter((k) => k.startsWith("svc:")).map((k) => k.slice(4))) };
+}
+
+function applyLayers() {
+  saveLayers();
+  drawLayers();
+  view3d?.setLayers(layerSpec());
   if (!view3d?.active && state.map) drawMap();
+}
+
+function drawLayers() {
+  if (!state.map) return;
+  const toggle = (label, on, count, onchange, { swatch, disabled = false, title = "" } = {}) => {
+    const input = h("input", { type: "checkbox" });
+    input.checked = on; input.disabled = disabled;
+    input.addEventListener("change", (e) => onchange(e.target.checked));
+    return h("label", { class: disabled ? "off" : "", title }, input,
+      swatch ? h("i", { class: "sw2", style: `background:${swatch}` }) : null, label, h("span", { class: "n" }, count));
+  };
+  const flip = (key) => (on) => { if (on) state.hidden.delete(key); else state.hidden.add(key); applyLayers(); };
+  const groups = LAYER_GROUPS.map((g) => ({ ...g, n: state.map.items.filter((i) => layerOf(i.category) === g.id).length })).filter((g) => g.n);
+  const parts = [h("div", { class: "lg" }, "Equipment (planned)"),
+    ...groups.map((g) => toggle(g.label, !state.hidden.has(g.id), g.n, flip(g.id),
+      { title: `Categories: ${[...new Set(state.map.items.filter((i) => layerOf(i.category) === g.id).map((i) => i.category))].join(", ")}` }))];
+  if (state.photos.linked) {
+    parts.push(h("div", { class: "lg" }, "From site"),
+      toggle("Photos & notes", !state.hidden.has("photos"), state.photos.photos.length, flip("photos"),
+        { title: "Cards on the walls (3D view)", disabled: false }));
+  }
+  const sv = state.services;
+  if (sv.linked) {
+    parts.push(h("div", { class: "lg" }, "Behind the walls"));
+    if (sv.connected === false) parts.push(h("div", { class: "why" }, "Site Memory offline: start the dashboard to see them."));
+    else {
+      parts.push(toggle("All recorded services", state.showServices, sv.services.length, (on) => setServices(on)));
+      const kinds = [...new Set(sv.services.map((x) => x.kind))];
+      for (const k of kinds) {
+        const list = sv.services.filter((x) => x.kind === k);
+        parts.push(toggle(list[0].kind_label, state.showServices && !state.hidden.has(`svc:${k}`), list.length, flip(`svc:${k}`),
+          { swatch: SERVICE_COLORS[k] ?? SERVICE_COLORS.other, disabled: !state.showServices }));
+      }
+    }
+  }
+  parts.push(h("div", { class: "all" },
+    h("button", { type: "button", onclick: () => { state.hidden.clear(); state.showServices = true; applyLayers(); } }, "Show all"),
+    h("button", { type: "button", onclick: () => {
+      state.hidden = new Set([...LAYER_GROUPS.map((g) => g.id), "photos"]); state.showServices = false; applyLayers(); } }, "Hide all")));
+  $("layer-list").replaceChildren(...parts);
 }
 
 // ------------------------------------------------------------------ check before drilling (3D)
@@ -432,6 +507,7 @@ async function loadPhotos(force = false) {
 function drawPhotoList() {
   const { photos, connected, linked } = state.photos;
   $("photocount").textContent = `(${photos.length})`;
+  drawLayers();
   $("photo-note").textContent = !linked ? "This project isn't linked to Site Memory, so it has no site photos."
     : connected === false ? "Site Memory is offline. Photos will appear when it's back."
     : photos.length ? "Click one to see it, or pin it to the wall it's about." : "No photos or notes captured yet.";
@@ -628,6 +704,7 @@ function showMap(map) {
   const previous = state.map;
   state.map = map;
   drawLists();
+  view3d?.setLayers(layerSpec());
   if (view3d?.active) updateScene(previous);
   const { sel } = state;
   const keep = sel && (!sel.tag || map.items.some((i) => i.tag === sel.tag))
@@ -683,6 +760,7 @@ async function loadProject(id) {
   const request = ++mapRequest;
   cancelPin(false);
   state.projectId = id; state.view = null; state.sel = null; state.cropDraft = null;
+  restoreLayers();
   state.photos = { photos: [], pins: {} }; photoSig = "";
   state.services = { services: [], records: [], undocumented_zones: [] }; serviceSig = ""; state.drill = null;
   cancelDrill();
@@ -732,7 +810,7 @@ async function switchView(to3d) {
       view3d = new SiteView3D($("scene3d"), { select, worst, centroid, pinPlaced, drillPicked });
       view3d.setPhotos(state.photos);
       view3d.setServices(state.services);
-      view3d.setServicesVisible(state.showServices);
+      view3d.setLayers(layerSpec());
     } catch (err) {
       if (request !== viewRequest) return;
       $("view-status").textContent = "3D is unavailable. Check WebGL and the connection to the script CDNs.";
@@ -771,7 +849,6 @@ function enableViewSwitcher() {
   $("png3d").onclick = () => view3d.download();
   $("explode3d").oninput = (e) => view3d.setExplode(Number(e.target.value));
   $("drill3d").onclick = startDrill;
-  $("walls-toggle").querySelector("input").onchange = (e) => setServices(e.target.checked);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { cancelPin(); cancelDrill(); } });
 }
 

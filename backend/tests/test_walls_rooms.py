@@ -88,7 +88,8 @@ def test_rest_and_pages(app):
     assert page.status_code == 200 and "Electrical Room" in page.text and "Behind the walls" in page.text
     assert c.get("/room/QR-NOPE").status_code == 404
     sheet = c.get("/rooms/qr")
-    assert sheet.status_code == 200 and sheet.text.count("<svg") == 10  # 11 rooms, the riser has no marker
+    assert sheet.status_code == 200 and sheet.text.count("class=sign ") == 10  # 11 rooms, the riser has no marker
+    assert "<svg viewBox=" in sheet.text and "rel=icon" in sheet.text  # scales inside its sign; has the favicon
     bad = c.post("/api/projects/alpha-l3/wall-records", json={"zone": "306", "recorded_by_role": "nobody", "services": []})
     assert bad.status_code == 422
 

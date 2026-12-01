@@ -117,6 +117,12 @@ function loadImage(url) {
   return images.get(url);
 }
 
+// Three's raycaster also hits hidden objects, so picking checks the object and every parent is visible.
+function shown(object) {
+  for (let o = object; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
 function disposeGroup(group) {
   group.traverse((object) => {
     object.geometry?.dispose();
@@ -161,6 +167,7 @@ export class SiteView3D {
     this.photoData = { photos: [], pins: {} };
     this.serviceData = { services: [] };
     this.showServices = false;
+    this.layerSpec = { hiddenTags: new Set(), photos: true, walls: false, hiddenKinds: new Set() };
     this.drilling = false;
     this.pinning = null;
     this.photoBuild = 0;
@@ -238,7 +245,7 @@ export class SiteView3D {
     this.drillGroup = new THREE.Group();
     level.add(this.photoGroup, this.serviceGroup, this.drillGroup);
     this.buildPhotos();
-    this.buildServices();
+    this.buildServices(); // also applies the layers to the rebuilt items, photos and pipes
     this.setExplode(newProject ? 0 : this.explode);
     if (newProject) this.reset();
     else this.resize();
@@ -431,7 +438,8 @@ export class SiteView3D {
         if (spot) this.hooks.drillPicked(spot);
         return;
       }
-      const [hit] = this.raycaster.intersectObjects([...this.photoHits, ...this.itemHits, ...(this.showServices ? this.serviceHits : [])], false);
+      const [hit] = this.raycaster.intersectObjects([...this.photoHits, ...this.itemHits, ...this.serviceHits], false)
+        .filter((h) => shown(h.object));
       const zone = hit ? null : this.raycaster.intersectObjects(this.zoneHits, false)[0];
       this.hooks.select((hit ?? zone)?.object.userData.selection ?? null);
     });
@@ -637,10 +645,24 @@ export class SiteView3D {
     if (this.map) this.buildServices();
   }
 
-  setServicesVisible(on) {
-    this.showServices = on;
-    if (this.serviceGroup) this.serviceGroup.visible = on;
+  // Layers: which equipment, photo cards and kinds of hidden service are shown. Kept across scene rebuilds.
+  setLayers(spec) {
+    this.layerSpec = spec;
+    this.showServices = spec.walls;
+    this.applyLayers();
     this.refreshWalls();
+  }
+
+  applyLayers() {
+    const spec = this.layerSpec;
+    for (const [tag, item] of this.items ?? []) item.group.visible = !spec.hiddenTags.has(tag);
+    if (this.photoGroup) this.photoGroup.visible = spec.photos;
+    if (this.serviceGroup) this.serviceGroup.visible = spec.walls;
+    for (const pipe of this.pipes?.values() ?? []) {
+      const on = !spec.hiddenKinds.has(pipe.kind);
+      for (const m of pipe.meshes) m.visible = on;
+      pipe.label.visible = on;
+    }
   }
 
   buildServices() {
@@ -648,8 +670,8 @@ export class SiteView3D {
     this.labels = this.labels.filter((label) => !label.userData.service);
     this.serviceHits = [];
     this.pipes = new Map();
-    this.serviceGroup.visible = this.showServices;
     for (const svc of this.serviceData.services ?? []) this.buildPipe(svc);
+    this.applyLayers();
   }
 
   buildPipe(svc) {
@@ -683,7 +705,7 @@ export class SiteView3D {
     label.userData.selection = selection;
     this.serviceGroup.add(label);
     this.serviceHits.push(label);
-    this.pipes.set(svc.id, { meshes, center, length: Math.max(length, 1) });
+    this.pipes.set(svc.id, { meshes, center, length: Math.max(length, 1), kind: svc.kind, label });
   }
 
   // Drill mode: the next click on a wall reports the spot (plan x, y and height) through hooks.drillPicked.
@@ -822,6 +844,7 @@ export class SiteView3D {
     const zoneLabels = [], occupied = [];
     this.camera.updateMatrixWorld();
     for (const label of this.labels) {
+      if (!shown(label)) continue; // a hidden layer's labels don't push the room names around
       const [aspect, pixels] = label.userData.labelSize;
       label.scale.set(pixels * aspect * worldPerPixel, pixels * worldPerPixel, 1);
       label.getWorldPosition(projected).project(this.camera);

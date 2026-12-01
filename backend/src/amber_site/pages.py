@@ -7,6 +7,11 @@ from html import escape
 from typing import Any
 from urllib.parse import quote
 
+# The dashboard's icon (web/index.html): a location pin on the Amber orange.
+FAVICON = ("<link rel=icon href=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
+           "<rect width='32' height='32' rx='7' fill='%23c2571a'/><path d='M16 6c-4.4 0-8 3.4-8 7.7C8 19.5 16 26 16 26s8-6.5 "
+           "8-12.3C24 9.4 20.4 6 16 6zm0 10.6a2.9 2.9 0 110-5.8 2.9 2.9 0 010 5.8z' fill='white'/></svg>\">")
+
 STYLE = """
 :root{--bg:#f6f5f2;--fg:#1c1b19;--muted:#6b6862;--card:#fff;--line:#dedbd4;--accent:#b4531f;--crit:#c0392b;--warn:#b7791f;--ok:#2f855a}
 @media (prefers-color-scheme:dark){:root{--bg:#161513;--fg:#ecebe7;--muted:#a19d95;--card:#201f1c;--line:#34322e;--accent:#e08a50;
@@ -69,7 +74,7 @@ def room_page(env: dict[str, Any], project_id: str, map_url: str | None) -> str:
         btns += f"<a href='{_e(map_url)}'>See it in 3D</a>"
     btns += f"<a class=alt href='/upload?project={quote(project_id)}&zone={quote(z['code'])}'>Leave a note or photo</a>"
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{_e(z['name'])} {_e(z['code'])}</title><style>{STYLE}</style></head><body><main>
+<title>{_e(z['name'])} {_e(z['code'])}</title>{FAVICON}<style>{STYLE}</style></head><body><main>
 <div class=code>ROOM {_e(z['code'])}{' · ' + _e(z['marker_id']) if z['marker_id'] else ''}</div>
 <h1>{_e(z['name'])}</h1><div class=sub>Amber room brief · <span class='verdict v-{v}'>{words}</span></div>
 <div class=card><ul>{''.join(f'<li>{_e(line)}</li>' for line in r['summary'])}</ul>
@@ -97,8 +102,9 @@ def qr_sheet(project: dict[str, Any], zones: list[dict[str, Any]], base: str) ->
         if not z.get("marker_id"):
             continue
         link = f"{base}/room/{quote(z['marker_id'])}?project={quote(project['id'])}"
-        svg = segno.make(link, error="m").svg_inline(scale=6, border=3, dark="#000", light="#fff")
-        cards.append(f"<div class=sign><div class=code>ROOM {_e(z['code'])}</div><h2>{_e(z['name'])}</h2>{svg}"
+        svg = segno.make(link, error="m").svg_inline(border=3, dark="#000", light="#fff", omitsize=True)
+        cards.append(f"<div class=sign id='{_e(z['marker_id'])}' tabindex=0 role=button "
+                     f"aria-label='Show only the {_e(z['name'])} code'><div class=code>ROOM {_e(z['code'])}</div><h2>{_e(z['name'])}</h2>{svg}"
                      f"<p class=small>Scan for the Amber room brief: what's here, open flags, what changed, what's behind the walls.</p>"
                      f"<p class='code url'>{_e(z['marker_id'])}</p></div>")
     skipped = [z for z in zones if not z.get("marker_id")]
@@ -108,11 +114,35 @@ def qr_sheet(project: dict[str, Any], zones: list[dict[str, Any]], base: str) ->
     warn = ("<p class='card warn small'>These codes point at <b>" + _e(base) + "</b>, which phones on site can't reach. Set "
             "<code>AMBER_PUBLIC_URL</code> to the tunnel or server address and reload before printing.</p>") if local else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Door QR codes</title><style>{STYLE}
+<title>Door QR codes</title>{FAVICON}<style>{STYLE}
 main{{max-width:1000px}}.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}}
-.sign{{background:#fff;color:#111;border:2px solid #111;border-radius:12px;padding:14px;text-align:center;break-inside:avoid}}
-.sign h2{{margin:2px 0 8px;font-size:1.15rem}}.sign svg{{display:block;margin:0 auto}}.sign .code{{color:#555}}
-.url{{word-break:break-all}}@media print{{.noprint{{display:none}}body{{background:#fff}}main{{padding:0}}}}
-</style></head><body><main><div class=noprint><h1>Door QR codes · {_e(project['name'])}</h1>
+.sign{{background:#fff;color:#111;border:2px solid #111;border-radius:12px;padding:14px;text-align:center;break-inside:avoid;
+min-width:0;cursor:zoom-in}}.sign:hover,.sign:focus-visible{{outline:3px solid var(--accent);outline-offset:2px}}
+.sign h2{{margin:2px 0 8px;font-size:1.15rem}}.sign svg{{display:block;width:100%;max-width:200px;height:auto;margin:0 auto}}
+.sign .code{{color:#555}}.url{{word-break:break-all}}.focusbar{{display:none}}
+body.focus .grid{{display:block}}body.focus .sign{{display:none}}body.focus .sign.on{{display:block;max-width:480px;margin:0 auto;cursor:zoom-out}}
+body.focus .sign.on svg{{max-width:min(420px,80vw,62vh)}}body.focus .intro{{display:none}}
+body.focus .focusbar{{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0 0 12px}}
+.focusbar button{{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}}
+@media print{{.noprint{{display:none!important}}body{{background:#fff}}main{{padding:0}}.sign{{outline:none!important}}}}
+</style></head><body><main><div class='noprint intro'><h1>Door QR codes · {_e(project['name'])}</h1>
 <p class=sub>Print and fix one to each room's door. Anyone on site scans it with the phone camera (no app needed) to get
-the room brief. {len(cards)} sign{'s' * (len(cards) != 1)}.</p>{warn}{note}</div><div class=grid>{''.join(cards)}</div></main></body></html>"""
+the room brief. {len(cards)} sign{'s' * (len(cards) != 1)}. Tap a sign to show only that code (phone scanners pick
+whichever code they see first).</p>{warn}{note}</div>
+<div class='noprint focusbar'><span class=muted id=focusname></span><button type=button id=showall>Show all rooms</button></div>
+<div class=grid>{''.join(cards)}</div></main>
+<script>
+// One code on screen at a time, so a phone scanner can't pick the neighbouring room. #<marker> keeps it on reload/back.
+const signs=[...document.querySelectorAll('.sign')];
+function show(id){{const on=signs.find(s=>s.id===id);document.body.classList.toggle('focus',!!on);
+signs.forEach(s=>s.classList.toggle('on',s===on));
+document.getElementById('focusname').textContent=on?'Showing only '+on.querySelector('h2').textContent+'. Print prints just this sign.':'';
+if(on)scrollTo(0,0)}}
+function go(id){{if(id)location.hash=encodeURIComponent(id);else history.pushState('',document.title,location.pathname+location.search);show(id)}}
+signs.forEach(s=>{{s.onclick=()=>go(document.body.classList.contains('focus')?null:s.id);
+s.onkeydown=e=>{{if(e.key==='Enter'||e.key===' '){{e.preventDefault();s.click()}}}}}});
+document.getElementById('showall').onclick=()=>go(null);
+addEventListener('keydown',e=>{{if(e.key==='Escape'&&document.body.classList.contains('focus'))go(null)}});
+addEventListener('hashchange',()=>show(decodeURIComponent(location.hash.slice(1))));
+show(decodeURIComponent(location.hash.slice(1)));
+</script></body></html>"""

@@ -302,6 +302,20 @@ cards on the wall they show. You can see that someone photographed it, and from 
 - **Storage.** Pins live in `runtime/<project>/photo_pins.json`, keyed by the capture's `client_capture_id`, so
   they survive a re-seed. They are display context only: they never change the Ideal map or its versions.
 
+## Layers (2D and 3D)
+
+On a big site the plan gets crowded, so the **Layers** panel (top right of the map, folds away) shows or hides groups:
+
+- **Equipment (planned)**, grouped by the category the compiler gives each item: *Electrical distribution*
+  (switchboards, panelboards, transfer switches, generators, transformers), *UPS, batteries & PDUs*, *Cooling &
+  mechanical* (chillers, CRAH/CRAC, AHUs, pumps, fans, water heaters) and *Other equipment* for any category not in
+  those lists. Hover a group to see which categories it holds. Only groups the project has are listed.
+- **From site:** photos and notes on the walls (3D).
+- **Behind the walls:** all recorded services, or one kind at a time (water, electrical, data, drain, sprinkler...).
+
+Hiding a layer only changes the view: flags, lists and the detail panel still cover everything. The choice is remembered
+per project in this browser. Hidden things can't be clicked in 3D.
+
 ## Notes on walls (3D)
 
 Context pinned to the spot it's about. A note someone left in a room (typed in Eyes of Amber or the `/upload` form, or a
@@ -318,7 +332,7 @@ A record of what went into each wall before it was closed, so nobody drills into
   close-ups recorded on site with the MCP tool `record_wall_contents`). Each service has a kind (water, sprinkler, gas,
   electrical, data, drain), a size, what it carries and its path along the wall in plan metres with the height above the
   floor. The site map only relays it, so the 3D view and Amber's MCP tools give the same answer.
-- **Behind walls.** Tick **Behind walls** in the legend to draw the services: inside the walls in 3D at their recorded
+- **Behind walls.** The services are drawn by default (turn them off, or one kind at a time, in **Layers**): inside the walls in 3D at their recorded
   height, and as coloured lines along the walls in 2D. Blue is water, red sprinkler, orange electrical, purple data, grey
   drain. Pipes are drawn thicker than they are so they show on a 70 m plan; click one for the real size, the close-up
   record and its citations. A room's panel lists what's in its walls, or says that nobody recorded them.
