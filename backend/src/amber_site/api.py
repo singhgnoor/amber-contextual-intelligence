@@ -263,6 +263,87 @@ async def spec(project_id: str, q: str | None = None, clause: str | None = None,
     return await _t(S.lookup_spec, project_id, q, clause, element, answer, limit)
 
 
+# ------------------------------------------------------------------ what is behind the wall + room brief (door QR)
+
+class DrillSpot(BaseModel):
+    x: float
+    y: float
+    z: float | None = None
+
+
+class WallContents(BaseModel):
+    zone: str | None = None
+    marker_id: str | None = None
+    services: list[dict[str, Any]] = []
+    recorded_by_role: str
+    closed_on: str | None = None
+    method: str | None = None
+    note: str | None = None
+    photo_capture_id: str | None = None
+    client_record_id: str | None = None
+
+
+@app.get("/api/projects/{project_id}/hidden-services")
+async def hidden_services(project_id: str, zone: str | None = None, marker: str | None = None):
+    return await _t(S.hidden_services, project_id, zone, marker)
+
+
+@app.get("/api/projects/{project_id}/drill-check")
+async def drill_check(project_id: str, x: float, y: float, z: float | None = None):
+    """Read-only: is it safe to drill at this spot? Saves nothing."""
+    return await _t(S.drill_check, project_id, x, y, z)
+
+
+@app.post("/api/projects/{project_id}/drill-checks")
+async def drill_check_flag(project_id: str, body: DrillSpot):
+    """The same check, and a risky result is recorded as a DRILL_STRIKE_RISK flag raised to the site team."""
+    return await _t(S.drill_check, project_id, body.x, body.y, body.z, True)
+
+
+@app.post("/api/projects/{project_id}/wall-records")
+async def wall_records(project_id: str, body: WallContents):
+    return await _t(S.record_wall_contents, project_id, body.zone, body.marker_id, body.services, body.recorded_by_role,
+                    body.closed_on, body.method, body.note, body.photo_capture_id, body.client_record_id)
+
+
+@app.get("/api/projects/{project_id}/rooms/{room}/brief")
+async def room_brief(project_id: str, room: str, limit: int = 5):
+    return await _t(S.room_brief, project_id, None, room, limit)
+
+
+def _base_url(request: Request, a) -> str:
+    return a.settings.public_url or str(request.base_url).rstrip("/")
+
+
+@app.get("/room/{room}", response_class=HTMLResponse, include_in_schema=False)
+async def room_page(room: str, request: Request, project: str | None = None):
+    """What the QR code on a room's door opens: the room brief, readable on a phone without the app."""
+    from .pages import room_page as render
+    a = await _t(S.get_app)
+    pid = project or a.settings.default_project
+    try:
+        env = await _t(S.room_brief, pid, None, room)
+    except S.ServiceError as exc:
+        return HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                            f"<body style='font:16px system-ui;padding:20px'><h1>Room not found</h1><p>{exc}</p>", status_code=exc.status)
+    z = env["result"]["zone"]["code"]
+    return render(env, pid, f"/map/?project={pid}&zone={z}&view=3d")
+
+
+@app.get("/rooms/qr", response_class=HTMLResponse, include_in_schema=False)
+async def rooms_qr(request: Request, project: str | None = None):
+    """A printable sheet: one door sign with a QR code per room that has a marker."""
+    from .db import one, rows
+    from .pages import qr_sheet
+    a = await _t(S.get_app)
+    pid = project or a.settings.default_project
+    proj = one(a.conn, "SELECT id, name FROM projects WHERE id = ?", (pid,))
+    if not proj:
+        raise HTTPException(404, f"Unknown project '{pid}'")
+    zones = rows(a.conn, "SELECT code, name, marker_id FROM zones WHERE project_id = ?", (pid,))
+    return qr_sheet(proj, zones, _base_url(request, a))
+
+
 UPLOAD_FORM = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eyes of Amber</title><style>
 :root{--bg:#f6f5f2;--fg:#1c1b19;--muted:#6b6862;--card:#fff;--line:#dedbd4;--accent:#b4531f}
@@ -286,7 +367,8 @@ pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);bor
 const P=new URLSearchParams(location.search).get('project')||'alpha-l3';
 fetch('/api/health').then(r=>r.json()).then(h=>{if(h.apk_available)document.getElementById('apk').hidden=false}).catch(()=>{});
 fetch('/api/projects/'+P+'/map').then(r=>r.json()).then(m=>{const s=document.getElementById('zone');
-m.result.zones.sort((a,b)=>a.code.localeCompare(b.code)).forEach(z=>{const o=document.createElement('option');o.value=z.code;o.textContent=z.code+' '+z.name;s.appendChild(o)})});
+m.result.zones.sort((a,b)=>a.code.localeCompare(b.code)).forEach(z=>{const o=document.createElement('option');o.value=z.code;o.textContent=z.code+' '+z.name;s.appendChild(o)});
+const zq=new URLSearchParams(location.search).get('zone');if(zq)s.value=zq});
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();const f=e.target,fd=new FormData(),out=document.getElementById('out');
 const photo=f.photo.files[0],audio=f.audio.files[0];
 if(photo){fd.append('kind','photo');fd.append('file',photo)}else if(audio){fd.append('kind','audio');fd.append('file',audio)}

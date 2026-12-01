@@ -231,6 +231,10 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
                 n += 1
         counts["stock_items"] = n
 
+        # what went into the walls before they were closed (optional files)
+        from .walls import seed_walls
+        counts.update(seed_walls(conn, pid, root, zone_ids, _csv, _cite))
+
         # labels for every searchable chunk, now that all codes, rooms and clauses are loaded
         counts["labelled_chunks"] = label_all_chunks(conn, pid)
 

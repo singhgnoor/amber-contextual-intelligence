@@ -1,0 +1,7 @@
+service_id,record_id,kind,label,path,diameter_mm,material,carries,criticality,note
+HS-01,WR-304,water_pipe,DN25 cold water feed to the riser,18 27 1.1|18 39 1.1|18 39 4.3,25,CPVC,potable cold water (pressurised),critical,Runs inside the Electrical Room / UPS Room partition at 1.1 m then rises at the south end.
+HS-02,WR-304,electrical_conduit,2 x 32 mm conduit: SB-2 control wiring,11 26 0.3|11 26 2.4|4 26 2.4,32,PVC,live 230 V control circuits,critical,Rises behind SB-2 then turns west at 2.4 m along the north wall.
+HS-03,WR-304,data_conduit,25 mm BMS data conduit,2 40 0.45|16 40 0.45,25,PVC,BMS and fire alarm data,warning,Low run along the south wall behind DB-3C's drawn position.
+HS-04,WR-305,electrical_conduit,32 mm conduit: UPS bypass feed,20 40 1.0|28 40 1.0,32,PVC,live 480 V feed,critical,Horizontal run along the UPS Room south wall.
+HS-05,WR-301,drain_pipe,DN50 condensate drain from CRAH-A1 and CRAH-A2,0 3 0.2|0 21 0.2,50,PVC,condensate (gravity),warning,Falls along the west wall of Data Hall A at floor level.
+HS-06,WR-303,sprinkler_pipe,DN32 sprinkler branch,30 1 3.9|30 21 3.9,32,steel,sprinkler water (pressurised),critical,High-level branch in the Spine Corridor west wall.

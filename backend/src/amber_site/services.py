@@ -269,6 +269,10 @@ def list_captures(project_id: str | None = None, limit: int = 30) -> dict[str, A
         ids = [d["id"] for d in c["decisions"]] + [o["id"] for o in c["observations"]] + [c["id"]]
         c["flags"] = rows(app.conn, f"SELECT id, code, severity, message FROM flags WHERE subject_id IN "
                                     f"({','.join('?' * len(ids))}) ORDER BY id", ids)
+        src_ids = [f["id"] for f in c["flags"]] + [a["id"] for a in rows(
+            app.conn, f"SELECT id FROM actions WHERE decision_id IN ({','.join('?' * len(ids))})", ids)]
+        c["raises"] = rows(app.conn, f"SELECT id, to_role, status, subject FROM raises WHERE source_id IN "
+                                     f"({','.join('?' * len(src_ids))}) ORDER BY id", src_ids) if src_ids else []
         c["transcript"] = " ".join(s["text"] for s in rows(
             app.conn, "SELECT text FROM spans WHERE capture_id = ? AND kind = 'transcript' ORDER BY seq", (c["id"],)))
     total = one(app.conn, "SELECT COUNT(*) AS n FROM captures WHERE project_id = ?", (pid,))["n"]
@@ -669,6 +673,198 @@ def spot_history(project_id: str | None = None, element: str | None = None, zone
     events.sort(key=lambda e: e["at"])
     return envelope(app, {"subject": el["tag"] if el else z["name"], "events": events}, confidence=1.0, needs_human=False,
                     reason=None, sources=[s for e in events for s in e["sources"][:1]], t0=t0)
+
+
+# ------------------------------------------------------------------ what is behind this wall
+
+def _zone_ref(app: App, pid: str, zone: str | None, marker: str | None = None) -> dict[str, Any]:
+    """A room from a QR marker, a code, a name or an alias. Never guessed: ambiguous or unknown is an error."""
+    ref = marker or zone
+    if not ref:
+        raise ServiceError("Give a room (code like '304', name, or QR marker like 'QR-L3-304').")
+    if marker or ref.upper().startswith("QR"):
+        z = capture_location(app.conn, pid, ref, None, None, None)["zone"]
+        if z is not None:
+            return z
+    m = resolve_zone(app.conn, pid, ref)
+    if m.record is None:
+        raise ServiceError(m.reason or f"No room matches '{ref}'. Not guessing.", 409 if m.method == "ambiguous" else 404)
+    return m.record
+
+
+def hidden_services(project_id: str | None = None, zone: str | None = None, marker: str | None = None) -> dict[str, Any]:
+    """What went into the walls before they were closed: pipes and conduits with their paths, and the close-ups."""
+    from .walls import list_hidden
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    z = _zone_ref(app, pid, zone, marker) if (zone or marker) else None
+    res = list_hidden(app.conn, pid, z)
+    if z is not None:
+        res["zone"] = {"id": z["id"], "code": z["code"], "name": z["name"],
+                       "documented": z["id"] in res["documented_zones"]}
+    sources = [c for svc in res["services"] for c in svc["citations"][:1]] + [c for r in res["records"] for c in r["citations"][:1]]
+    undocumented = z is not None and z["id"] not in res["documented_zones"]
+    return envelope(app, res, confidence=0.3 if undocumented else 0.9, needs_human=undocumented,
+                    reason="no_wall_record" if undocumented else None, sources=sources, t0=t0)
+
+
+def drill_check(project_id: str | None = None, x: float | None = None, y: float | None = None, z: float | None = None,
+                flag: bool = False) -> dict[str, Any]:
+    """Before drilling, fixing or cutting into a wall at plan point (x, y), height z above the floor."""
+    from .walls import drill_check as check, flag_drill_risk
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    if x is None or y is None:
+        raise ServiceError("Give the drilling spot as x, y in plan metres (and z, the height above the floor).")
+    plan = one(app.conn, "SELECT width_m, height_m FROM plans WHERE project_id = ?", (pid,))
+    if not (0 <= x <= plan["width_m"] and 0 <= y <= plan["height_m"]) or (z is not None and not 0 <= z <= 10):
+        raise ServiceError("That spot is off the plan.")
+    res = check(app.conn, pid, float(x), float(y), None if z is None else float(z))
+    conf, reason, sources = res.pop("_confidence"), res.pop("_reason"), res.pop("_sources")
+    res["flag_id"] = res["raise_id"] = None
+    if flag and res["verdict"] in {"stop", "check"}:
+        res["_confidence"], res["_sources"] = conf, sources
+        with app.lock, tx(app.conn):
+            res["flag_id"] = flag_drill_risk(app.conn, pid, res)
+            res["raise_id"] = R.create(app.conn, pid, "flag", res["flag_id"]) if res["flag_id"] else None
+        res.pop("_confidence"), res.pop("_sources")
+        kick_webhooks(app)
+    return envelope(app, res, confidence=conf, needs_human=res["verdict"] != "clear", reason=reason, sources=sources, t0=t0)
+
+
+def record_wall_contents(project_id: str | None = None, zone: str | None = None, marker: str | None = None,
+                         services: list[dict[str, Any]] | None = None, recorded_by_role: str | None = None,
+                         closed_on: str | None = None, method: str | None = None, note: str | None = None,
+                         photo_capture_id: str | None = None, client_record_id: str | None = None) -> dict[str, Any]:
+    """Record what went into a room's walls before they were closed (an empty list means: recorded, nothing in them)."""
+    from .walls import WallError, record_wall
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    z = _zone_ref(app, pid, zone, marker)
+    cap = None
+    if photo_capture_id:
+        cap = one(app.conn, "SELECT id, kind FROM captures WHERE project_id = ? AND (id = ? OR client_capture_id = ?)",
+                  (pid, photo_capture_id, photo_capture_id))
+        if cap is None or cap["kind"] != "photo":
+            raise ServiceError(f"No photo capture '{photo_capture_id}' in this project. Upload the pre-close photo first.", 404)
+    try:
+        with app.lock, tx(app.conn):
+            rid, dup = record_wall(app.conn, pid, z, services or [], recorded_by_role=recorded_by_role or "",
+                                   closed_on=closed_on, method=method, note=note, capture=cap, client_record_id=client_record_id)
+    except (WallError, ValueError, TypeError) as exc:
+        raise ServiceError(str(exc), 422) from exc
+    from .walls import list_hidden
+    res = list_hidden(app.conn, pid, z)
+    mine = [svc for svc in res["services"] if svc["record"] and svc["record"]["id"] == rid]
+    rec = next(r for r in res["records"] if r["id"] == rid)
+    return envelope(app, {"record": rec, "services": mine, "duplicate": dup}, confidence=1.0, needs_human=False, reason=None,
+                    sources=rec["citations"] + [c for svc in mine for c in svc["citations"][:1]], t0=t0)
+
+
+# ------------------------------------------------------------------ room brief (the QR on each door)
+
+def room_brief(project_id: str | None = None, zone: str | None = None, marker: str | None = None,
+               limit: int = 5) -> dict[str, Any]:
+    """Everything a person arriving at a room's door should know, in one answer: what's in it, open flags,
+    pending approvals, what changed recently, notes left there, upcoming work and what is behind the walls.
+    The summary is written by code from the records (no model), so it works offline and can't invent anything."""
+    from .walls import list_hidden
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    z = _zone_ref(app, pid, zone, marker)
+    limit = max(1, min(int(limit), 20))
+    here, moved_in, moved_away = [], [], []
+    for e in rows(app.conn, "SELECT * FROM elements WHERE project_id = ? ORDER BY tag", (pid,)):
+        pos = element_position(app.conn, e)
+        if pos["zone_id"] == z["id"]:
+            here.append({"id": e["id"], "tag": e["tag"], "type": e["type"], "model_no": e["model_no"], "moved_by": pos["moved_by"],
+                         "citation": e["citation"]})
+            if pos["moved_by"]:
+                moved_in.append({"tag": e["tag"], "from": _zone_label(app, e["zone_id"]), "moved_by": pos["moved_by"]})
+        elif e["zone_id"] == z["id"] and pos["moved_by"]:
+            moved_away.append({"tag": e["tag"], "now_in": _zone_label(app, pos["zone_id"]), "moved_by": pos["moved_by"]})
+    el_ids = [e["id"] for e in here] + [f"{pid}:{m['tag']}" for m in moved_away]
+    marks = ",".join("?" * len(el_ids)) or "''"
+    flags = rows(app.conn, f"SELECT * FROM flags WHERE project_id = ? AND status = 'open' AND (subject_zone_id = ? OR element_id IN ({marks}))",
+                 [pid, z["id"], *el_ids])
+    flags.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["id"]))
+    fids = [f["id"] for f in flags]
+    acts = rows(app.conn, f"SELECT a.* FROM actions a LEFT JOIN decisions d ON d.id = a.decision_id WHERE a.project_id = ? AND "
+                          f"a.status = 'draft' AND (a.flag_id IN ({','.join('?' * len(fids)) or "''"}) OR a.element_id IN ({marks}) "
+                          f"OR d.subject_zone_id = ? OR d.target_zone_id = ?) ORDER BY a.id", [pid, *fids, *el_ids, z["id"], z["id"]])
+    decs = rows(app.conn, f"SELECT d.*, c.captured_at FROM decisions d JOIN captures c ON c.id = d.capture_id WHERE d.project_id = ? AND "
+                          f"(d.subject_zone_id = ? OR d.target_zone_id = ? OR d.element_id IN ({marks}))", [pid, z["id"], z["id"], *el_ids])
+    obs = rows(app.conn, f"SELECT o.*, c.captured_at FROM observations o JOIN captures c ON c.id = o.capture_id WHERE o.project_id = ? AND "
+                         f"(o.subject_zone_id = ? OR o.element_id IN ({marks}))", [pid, z["id"], *el_ids])
+    changes = [{"type": "decision", "id": d["id"], "at": d["observed_at"], "status": d["status"], "summary": d["summary"],
+                "citation": (d["citations"] or [None])[0]} for d in decs]
+    changes += [{"type": "observation", "id": o["id"], "at": o["captured_at"], "status": "needs_review" if o["needs_human"] else "recorded",
+                 "summary": o["summary"], "citation": (o["citations"] or [None])[0]} for o in obs]
+    changes.sort(key=lambda c: c["at"] or "", reverse=True)
+    notes = []
+    for c in rows(app.conn, "SELECT id, kind, title, text, captured_at, client_capture_id FROM captures WHERE project_id = ? AND "
+                            "captured_zone_id = ? AND kind = 'text' AND text IS NOT NULL ORDER BY captured_at DESC LIMIT ?",
+                  (pid, z["id"], limit)):
+        did = [d["summary"] for d in rows(app.conn, "SELECT summary FROM decisions WHERE capture_id = ?", (c["id"],))]
+        did += [o["summary"] for o in rows(app.conn, "SELECT summary FROM observations WHERE capture_id = ?", (c["id"],))]
+        notes.append({"capture_id": c["id"], "key": c["client_capture_id"], "at": c["captured_at"], "text": c["text"],
+                      "amber_did": [x for x in did if x]})
+    tasks = rows(app.conn, "SELECT code, name, start, finish, tags, citation FROM schedule_tasks WHERE project_id = ? AND zone_id = ? "
+                           "ORDER BY start", (pid, z["id"]))
+    walls = list_hidden(app.conn, pid, z)
+    documented = z["id"] in walls["documented_zones"]
+    worst = min((SEVERITY_ORDER[f["severity"]] for f in flags), default=None)
+    verdict = "ok" if not flags else ("stop" if worst == 0 else "check")
+
+    # the summary: plain sentences built from the rows above
+    label = f"{z['name']} {z['code']}"
+    lines = []
+    lines.append(f"{label}: " + (f"{len(here)} item{'s' * (len(here) != 1)} planned here ({', '.join(e['tag'] for e in here)})."
+                                 if here else "no equipment planned here."))
+    for m_ in moved_in:
+        lines.append(f"{m_['tag']} was moved here from {m_['from']} ({m_['moved_by']}).")
+    for m_ in moved_away:
+        lines.append(f"{m_['tag']} is drawn here but was moved to {m_['now_in']} ({m_['moved_by']}). Don't install it from the old drawing.")
+    crit = [f for f in flags if f["severity"] == "critical"]
+    if flags:
+        lines.append(f"{len(flags)} open flag{'s' * (len(flags) != 1)}" + (f", {len(crit)} critical" if crit else "") +
+                     f". Most serious: {flags[0]['message']}")
+    else:
+        lines.append("No open flags.")
+    if acts:
+        lines.append(f"{len(acts)} change{'s' * (len(acts) != 1)} waiting for approval: " + "; ".join(a["title"] for a in acts[:3]) + ".")
+    if changes:
+        c0 = changes[0]
+        lines.append(f"Latest change ({(c0['at'] or '')[:10]}): {c0['summary']}")
+    svc = walls["services"]
+    if svc:
+        crit_svc = [s_ for s_ in svc if s_["criticality"] == "critical"]
+        lines.append(f"Behind the walls: {len(svc)} recorded service{'s' * (len(svc) != 1)} (" +
+                     ", ".join(sorted({s_['kind_label'] for s_ in svc})) + ")" +
+                     (f", {len(crit_svc)} live or pressurised" if crit_svc else "") + ". Run a drill check before fixing anything to the walls.")
+    elif documented:
+        lines.append("Behind the walls: recorded before close-up, nothing found in them. Still scan before drilling.")
+    else:
+        lines.append("Behind the walls: no record of what went in before they were closed. Scan before drilling.")
+    upcoming = [t for t in tasks if (t["finish"] or "9999") >= now_iso()[:10]]
+    if upcoming:
+        t_ = upcoming[0]
+        lines.append(f"Next work here: {t_['code']} {t_['name']} ({t_['start']} to {t_['finish']}).")
+
+    result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"], "kind": z["kind"], "marker_id": z["marker_id"]},
+              "verdict": verdict, "summary": lines, "summary_by": "code (from the records below; no model)",
+              "elements_here": [{k: e[k] for k in ("tag", "type", "model_no", "moved_by")} for e in here],
+              "moved_in": moved_in, "drawn_here_but_moved": moved_away,
+              "open_flags": [{k: f[k] for k in ("id", "code", "severity", "message", "suggested_action", "citations")} for f in flags],
+              "pending_actions": [{k: a[k] for k in ("id", "type", "title", "status")} for a in acts],
+              "recent_changes": changes[:limit], "notes": notes,
+              "schedule": [{k: t[k] for k in ("code", "name", "start", "finish", "tags")} for t in tasks],
+              "behind_walls": {"documented": documented, "services": svc, "records": walls["records"]}}
+    sources = ([z["citation"]] + [e["citation"] for e in here] + [c for f in flags for c in f["citations"][:1]]
+               + [c["citation"] for c in changes[:limit] if c["citation"]] + [t["citation"] for t in tasks]
+               + [c for s_ in svc for c in s_["citations"][:1]])
+    return envelope(app, result, confidence=0.95, needs_human=bool(crit), reason="critical_open" if crit else None,
+                    sources=sources, t0=t0)
 
 
 # ------------------------------------------------------------------ approvals (people only)
