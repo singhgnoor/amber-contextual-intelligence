@@ -97,7 +97,7 @@ def qr_sheet(project: dict[str, Any], zones: list[dict[str, Any]], base: str) ->
         if not z.get("marker_id"):
             continue
         link = f"{base}/room/{quote(z['marker_id'])}?project={quote(project['id'])}"
-        svg = segno.make(link, error="m").svg_inline(scale=4, border=2, dark="#000", light="#fff")
+        svg = segno.make(link, error="m").svg_inline(scale=6, border=3, dark="#000", light="#fff")
         cards.append(f"<div class=sign><div class=code>ROOM {_e(z['code'])}</div><h2>{_e(z['name'])}</h2>{svg}"
                      f"<p class=small>Scan for the Amber room brief: what's here, open flags, what changed, what's behind the walls.</p>"
                      f"<p class='code url'>{_e(z['marker_id'])}</p></div>")
@@ -111,7 +111,7 @@ def qr_sheet(project: dict[str, Any], zones: list[dict[str, Any]], base: str) ->
 <title>Door QR codes</title><style>{STYLE}
 main{{max-width:1000px}}.grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}}
 .sign{{background:#fff;color:#111;border:2px solid #111;border-radius:12px;padding:14px;text-align:center;break-inside:avoid}}
-.sign h2{{margin:2px 0 8px;font-size:1.15rem}}.sign svg{{width:100%;height:auto;max-width:200px}}.sign .code{{color:#555}}
+.sign h2{{margin:2px 0 8px;font-size:1.15rem}}.sign svg{{display:block;margin:0 auto}}.sign .code{{color:#555}}
 .url{{word-break:break-all}}@media print{{.noprint{{display:none}}body{{background:#fff}}main{{padding:0}}}}
 </style></head><body><main><div class=noprint><h1>Door QR codes · {_e(project['name'])}</h1>
 <p class=sub>Print and fix one to each room's door. Anyone on site scans it with the phone camera (no app needed) to get

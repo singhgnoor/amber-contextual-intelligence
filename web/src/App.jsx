@@ -115,6 +115,7 @@ export default function App() {
         <span className="stat"><b>{map.counts.pending_actions}</b> awaiting approval</span>
         <span className="stat hide-sm" title="Raised to a person: queued for Amber to deliver / held until approved"><b>{map.counts.raises_queued}</b> queued for Amber{map.counts.raises_held ? ` · ${map.counts.raises_held} held` : ""}</span>
         <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="Planned state of the site in 2D/3D. Approvals here update it.">Ideal map</a>
+        <a className="btn" href={`/rooms/qr?project=${encodeURIComponent(map.project.id)}`} target="door-qr" rel="noopener" title="Printable QR sign for each room's door: scanning it opens the Amber room brief (what's here, open flags, what changed, what's behind the walls).">Door QR codes</a>
         <button className="btn" onClick={() => setConnectOpen(true)}>Connect phones</button>
         {health && <span className="mode" title={JSON.stringify(health.models)}>models: {health.llm_mode}{health.llm_available ? "" : " (offline)"}</span>}
       </header>

@@ -256,12 +256,14 @@ def list_captures(project_id: str | None = None, limit: int = 30) -> dict[str, A
     pid = _project(app, project_id)
     limit = max(1, min(int(limit), 200))
     caps = rows(app.conn, "SELECT c.id, c.kind, c.title, c.text, c.mime, c.device_id, c.captured_at, c.received_at, "
-                          "c.uploaded_via, c.status, c.error, c.captured_marker, c.captured_x, c.captured_y, c.client_capture_id, "
+                          "c.uploaded_via, c.status, c.error, c.captured_marker, c.captured_x, c.captured_y, c.client_capture_id, c.meta, "
                           "c.media_path IS NOT NULL AS has_media, "
                           "z.code AS zone_code, z.name AS zone_name FROM captures c LEFT JOIN zones z ON z.id = c.captured_zone_id "
                           "WHERE c.project_id = ? ORDER BY c.received_at DESC, c.id DESC LIMIT ?", (pid, limit))
     for c in caps:
         c["has_media"] = bool(c["has_media"])
+        # a note: something typed (or one spoken line) left in a room, as opposed to a recorded walk or call
+        c["is_note"] = c["kind"] == "text" and len((c.pop("meta") or {}).get("segments") or []) <= 1
         c["decisions"] = rows(app.conn, "SELECT id, summary, status, confidence, needs_human FROM decisions "
                                         "WHERE capture_id = ? ORDER BY id", (c["id"],))
         c["observations"] = rows(app.conn, "SELECT id, summary, confidence, needs_human FROM observations "

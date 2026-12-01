@@ -1,4 +1,6 @@
-"""Site photos from Site Memory, shown on the 3D map, and the wall pins people place them with.
+"""Site photos and notes from Site Memory, shown on the 3D map, and the wall pins people place them with.
+
+Notes are typed text captures recorded with a room: they show as note cards with what Amber did with them.
 
 Photos are read from the backend's captures feed (read-only, same link as `site_memory`) and their
 images are proxied through this server, so the viewer loads them same-origin: that works behind the
@@ -99,7 +101,7 @@ def _photo(project_id: str, c: dict[str, Any]) -> dict[str, Any]:
     return {
         "key": key,
         "capture_id": c["id"],
-        "title": c.get("title") or "Site photo",
+        "title": c.get("title") or ("Site note" if c.get("kind") == "text" else "Site photo"),
         "captured_at": c.get("captured_at"),
         "device_id": c.get("device_id"),
         "zone_id": c.get("zone_code"),
@@ -108,8 +110,11 @@ def _photo(project_id: str, c: dict[str, Any]) -> dict[str, Any]:
         "severity": flags[0]["severity"] if flags else None,
         "flags": [{"code": f["code"], "severity": f["severity"], "message": f["message"]} for f in flags],
         "findings": [i["summary"] for i in (c.get("observations") or []) + (c.get("decisions") or []) if i.get("summary")],
+        "raises": [{"to_role": r["to_role"], "status": r["status"], "subject": r["subject"]} for r in c.get("raises") or []],
+        "kind": "note" if c.get("kind") == "text" else "photo",
+        "text": c.get("text") if c.get("kind") == "text" else None,
         # CAP ids are reassigned on a re-seed; the stable key in the URL stops a cached image showing on another card.
-        "image": f"api/projects/{project_id}/photos/{c['id']}/image?k={quote(key)}",
+        "image": f"api/projects/{project_id}/photos/{c['id']}/image?k={quote(key)}" if c.get("kind") == "photo" else None,
     }
 
 
@@ -125,7 +130,9 @@ def list_photos(store: ProjectStore) -> dict[str, Any]:
     except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, TypeError) as exc:
         return {"linked": True, "connected": False, "photos": [], "pins": pins,
                 "error": f"Site Memory not reachable at {BACKEND_URL} ({exc.__class__.__name__})."}
-    photos = [_photo(project_id, c) for c in caps if c.get("kind") == "photo" and c.get("has_media")]
+    # photos with an image, and typed notes (context pinned to the spot it's about) left in a room
+    photos = [_photo(project_id, c) for c in caps if (c.get("kind") == "photo" and c.get("has_media"))
+              or (c.get("kind") == "text" and c.get("is_note", True) and (c.get("text") or "").strip() and c.get("zone_code"))]
     return {"linked": True, "connected": True, "photos": photos, "pins": pins}
 
 

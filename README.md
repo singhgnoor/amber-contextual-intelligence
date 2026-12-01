@@ -4,7 +4,7 @@
 
 Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP server Amber can call directly
 
-`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `12 MCP tools`
+`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `16 MCP tools`
 
 <img src="docs/img/dashboard.jpg" alt="Site Memory dashboard: the plan of Level 3 with pins coloured by status, and the Why? panel for panelboard DB-3C showing the decision, who made it, the drawing, and the open issues" width="100%">
 
@@ -29,6 +29,8 @@ person, or for Amber over MCP.**
 | **09:10 nameplate** | A worker photographs the nameplate on SB-2. It reads **35 kA**, but spec 26 24 13 §2.3.C requires **at least 50 kA**. A critical flag goes up, citing the photo line and the spec clause, and the engineer of record gets a heads-up. |
 | **11:00 delivery** | A photo of delivery note DN-7734 shows one PDU short on PO-1080, so a notice to the vendor is drafted. |
 | **14:00 "install a fan isolator"** | That isolator is on no order and not in the site store, so a procurement request goes to the bid leveler with the quantity and a needed-by date. If someone just says *"that AC thing"*, it asks a question instead. It never orders a guess. |
+| **15:30 before drilling** | A fitter is about to fix a cable-ladder bracket to the Electrical Room's east wall at 1.15 m. The drill check says **stop**: a DN25 water feed to the riser runs 37 mm away, recorded before the wall was boarded. A wall nobody recorded gets *"no record, scan it"*, never *"clear"*. |
+| **At any door** | Anyone scans the room's QR sign with a phone camera (no app) and gets the Amber room brief: what's planned in the room, open flags, approvals waiting, what changed recently, notes left there and what's behind the walls. |
 | **Any time** | Someone asks *"why is DB-3C here?"* and gets the decision, who made it, the recording timestamp, the drawing row, the spec clause and the order line. |
 | **End of day** | The superintendent approves or rejects drafted actions in one tab. **Nothing commits until a person approves it**, and agents can't approve. |
 
@@ -38,6 +40,14 @@ person, or for Amber over MCP.**
 <tr>
 <td width="62%"><img src="docs/img/photo-on-wall.jpg" alt="3D Ideal map: the SB-2 nameplate photo shown on the electrical room wall with an orange frame, and its flags in the side panel"></td>
 <td><b>Photos on the wall (3D).</b> Every site photo appears on the 3D map as a card on the wall it shows. The frame turns red or amber when Amber flagged something. When the phone recorded where the photo was taken, a camera marker shows that spot. Pin it to the exact wall and crop the part that matters. <a href="README.sitemap.md#site-photos-on-walls-3d">More</a></td>
+</tr>
+<tr>
+<td><img src="docs/img/behind-walls-drill.jpg" alt="3D map with pipes and conduits drawn inside the Electrical Room walls and a red STOP marker where someone wants to drill"></td>
+<td><b>What's behind this wall (3D).</b> What went into each wall before it was closed (water, sprinkler, electrical and data runs, at their recorded height) is drawn inside the walls. <b>Check before drilling</b>: click a wall and get stop / check / clear / unknown, citing the close-up record. Amber gets the same answer over MCP (<code>check_drill</code>). <a href="README.sitemap.md#behind-the-walls-and-the-drill-check-3d">More</a></td>
+</tr>
+<tr>
+<td><img src="docs/img/room-brief-phone.jpg" alt="Room brief on a phone: Electrical Room 304 with a red Stop badge and a summary" width="170"></td>
+<td><b>A QR code on every door.</b> Print the signs from the dashboard (<b>Door QR codes</b>). Scanning one opens the room brief, written by code from the records: what's here, open flags, approvals waiting, recent changes, notes left in the room and what's in the walls. Notes left in a room also show as cards on its wall in 3D, with what Amber did with them.</td>
 </tr>
 <tr>
 <td><img src="docs/img/phone-upload.jpg" alt="Eyes of Amber web capture form on a phone" width="170"></td>
@@ -58,7 +68,7 @@ person, or for Amber over MCP.**
 | Requirement | How | Where |
 |---|---|---|
 | Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:116](backend/src/amber_site/services.py#L116) |
-| Callable by another agent | MCP server with 12 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
+| Callable by another agent | MCP server with 16 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
 | Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:117](backend/src/amber_site/pipeline.py#L117) |
 | Confidence + handoff | Computed from evidence (ID match, grounding, completeness, agreement between two passes, location) with hard caps. `needs_human_reason` separates *"not sure"* from *"sure, but needs sign-off"* | [confidence.py](backend/src/amber_site/confidence.py) |
 | Never make things up | Each extracted field must quote the recording or photo, and code re-checks every number and code against the real text. Photos are read twice. Model-written prose is grounding-checked. **0 invented values in the eval** | [grounding.py](backend/src/amber_site/grounding.py) |
@@ -153,6 +163,10 @@ To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. The
 | `check_inventory`, `check_change_impact` | Ordered / received / free stock · dry run of a move (what is already planned there, which tasks go stale) |
 | `list_raises`, `acknowledge_raise`, `close_raise` | The outbox Amber delivers from (safe to repeat) |
 | `log_site_observation(text \| media)` | Runs a new capture through the pipeline |
+| `room_brief(zone \| marker_id)` | What the QR on the room's door shows: equipment here (and moved in or out), open flags, approvals waiting, recent changes, notes, schedule, what's behind the walls, plus summary sentences written by code |
+| `whats_behind_wall(zone)` | Pipes and conduits recorded in the walls before close-up (kind, size, what they carry, path in plan metres and height), and which rooms have no record |
+| `check_drill(x, y, z)` | Before drilling: `stop` (within 150 mm), `check` (within 400 mm, or no height given), `clear` (recorded wall, nothing near) or `unknown` (no record: scan it). `flag_if_risky` opens a `DRILL_STRIKE_RISK` flag raised to the site manager |
+| `record_wall_contents(zone, services[])` | Store a close-up before boarding: each service's kind, size and path along the wall. A path that isn't on that room's walls is refused, not snapped |
 
 **There is no approve tool, on purpose.** Agents draft actions and people approve them.
 

@@ -282,6 +282,8 @@ Ideal map in 3D, then approve ACT-0001 and ACT-0005 in the dashboard.
 
 ## Site photos on walls (3D)
 
+(Typed notes appear on the walls too: see [Notes on walls](#notes-on-walls-3d).)
+
 Photos taken with the Eyes of Amber app, the `/upload` form or the dashboard show up on the 3D map as cropped
 cards on the wall they show. You can see that someone photographed it, and from where.
 
@@ -299,6 +301,35 @@ cards on the wall they show. You can see that someone photographed it, and from 
   photo was taken, with a dashed line to the card.
 - **Storage.** Pins live in `runtime/<project>/photo_pins.json`, keyed by the capture's `client_capture_id`, so
   they survive a re-seed. They are display context only: they never change the Ideal map or its versions.
+
+## Notes on walls (3D)
+
+Context pinned to the spot it's about. A note someone left in a room (typed in Eyes of Amber or the `/upload` form, or a
+one-line voice note) shows as a paper-coloured card on that room's wall, next to the photos. The card shows the note and
+**what Amber did with it**: what it read, the flags it raised and who it raised them to. Notes pin and move exactly like
+photos (same `photo_pins.json`, keyed by `client_capture_id`). Recorded site walks and phone calls aren't notes and stay
+off the walls; they're in the dashboard Feed.
+
+## Behind the walls and the drill check (3D)
+
+A record of what went into each wall before it was closed, so nobody drills into a pipe they can't see.
+
+- **Where it comes from.** Site Memory holds it (`backend/projects/<id>/wall_records.csv` and `hidden_services.csv`, plus
+  close-ups recorded on site with the MCP tool `record_wall_contents`). Each service has a kind (water, sprinkler, gas,
+  electrical, data, drain), a size, what it carries and its path along the wall in plan metres with the height above the
+  floor. The site map only relays it, so the 3D view and Amber's MCP tools give the same answer.
+- **Behind walls.** Tick **Behind walls** in the legend to draw the services: inside the walls in 3D at their recorded
+  height, and as coloured lines along the walls in 2D. Blue is water, red sprinkler, orange electrical, purple data, grey
+  drain. Pipes are drawn thicker than they are so they show on a 70 m plan; click one for the real size, the close-up
+  record and its citations. A room's panel lists what's in its walls, or says that nobody recorded them.
+- **Check before drilling.** In 3D, choose **Check before drilling** and click the wall where you want to drill. Site
+  Memory works out the distance from that spot to every recorded service: **stop** within 150 mm, **check** within 400 mm,
+  **clear** when the wall was recorded and nothing is near, and **unknown** when nobody recorded that wall before it was
+  closed. **No record never means empty.** With Site Memory offline the answer is "couldn't ask, scan before drilling".
+  **Flag it to the site team** opens a `DRILL_STRIKE_RISK` flag that is raised to the site manager (once per spot).
+- **Room brief.** A room's panel also shows its brief, the same one the QR sign on its door opens on a phone
+  (`/room/<marker>` on the dashboard; print the signs at `/rooms/qr`).
+- Deep links: `?project=alpha-l3&view=3d&zone=304&layer=walls` opens the Electrical Room with the services showing.
 
 ## API
 
@@ -321,6 +352,10 @@ cards on the wall they show. You can see that someone photographed it, and from 
 | GET | `/api/projects/{id}/photos/{capture_id}/image` | The photo's image, proxied from Site Memory (404 if it isn't this project's photo) |
 | PUT | `/api/projects/{id}/photos/{key}/pin` | Pin a photo: `zone_id`, `wall` (edge index), `along_m`, `height_m`, optional `width_m`, `crop` `[x, y, w, h]` as fractions; 422 if it isn't on a real wall |
 | DELETE | `/api/projects/{id}/photos/{key}/pin` | Remove a pin |
+| GET | `/api/projects/{id}/hidden-services` | Pipes and conduits recorded in the walls, from Site Memory; `connected: false` when offline |
+| GET | `/api/projects/{id}/drill-check?x=&y=&z=` | Drill check at a wall spot (plan metres, z = height above the floor); saves nothing |
+| POST | `/api/projects/{id}/drill-checks` | The same check; a risky result opens a `DRILL_STRIKE_RISK` flag in Site Memory |
+| GET | `/api/projects/{id}/rooms/{zone}/brief` | The room brief from Site Memory (what the door QR shows) |
 
 The event log lives in `runtime/<project>/events.jsonl`, which git ignores. Delete it to reset to v1.
 

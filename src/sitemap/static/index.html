@@ -39,6 +39,7 @@
         <button id="reset3d" type="button">Reset view</button>
         <button id="top3d" type="button">Top down</button>
         <button id="present3d" type="button" aria-pressed="false">Present</button>
+        <button id="drill3d" type="button" title="Click a wall to see what was recorded inside it before it was closed">Check before drilling</button>
         <button id="png3d" type="button">Download PNG</button>
         <label class="explode" title="Available when the scene has more than one level">Explode levels
           <input id="explode3d" type="range" min="0" max="1" step="0.01" value="0" disabled>
@@ -49,6 +50,7 @@
         <span><i class="sw crit"></i>Critical</span>
         <span><i class="sw warn"></i>Warning</span>
         <span><i class="sw ok"></i>No issues</span>
+        <label id="walls-toggle" class="walls-toggle" title="Pipes and conduits recorded inside the walls before they were closed" hidden><input type="checkbox"> Behind walls</label>
         <span class="hint" id="map-hint">Scroll to zoom · drag to pan · click a pin or zone</span>
         <span class="hint" id="scene-note" hidden></span>
       </div>
@@ -60,7 +62,7 @@
         <p class="muted">Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from.</p>
       </div>
       <div class="card">
-        <h3>Site photos <span class="count" id="photocount"></span></h3>
+        <h3>Photos &amp; notes <span class="count" id="photocount"></span></h3>
         <p class="muted small" id="photo-note"></p>
         <ul id="photos" class="flaglist"></ul>
       </div>
