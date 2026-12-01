@@ -1,0 +1,31 @@
+Important addition [the high] cost addition that we can make is "WHAT IS BEHIND THIS WALL"
+(a record of what goes into a wall before it's closed) or remembering the PVC pipes, or wire pipes, just to check if
+someone is about to drill through that, we can flag a potential puncture in the critical infrastructure, and how to 
+simply show it, we draw the pipes in the 3d model itself!
+
+Also a simple and effective thing to add, a QR on each door [used in Chinese projects] just scan it to get a quick
+amber generated summary of what is in the room, open flags, what changed recently
+
+Notes pinned to walls [mostly build, just have to make some little modifications]
+Idea is "Context pinned to the spot it's about"
+
+Adding "RFI" request for information, if a site engineer wants a decision about a thing, they can raise a RFI, first 
+amber tries to answer it with the information it has, if it confidently lacks the information [RAG fails] it as manager
+or superintend  
+
+update what you just did 
+Worker finishes a job → takes 1–3 photos (or a short pan) and picks the room → Amber spots the equipment in it → the 3D map shows "Seen installed ✓" on the planned item, or a ghost marker where it actually is → anything that doesn't fit raises a flag.
+
+
+A good idea but with a lot of work - wiring in 3d map [should be phase 2 extension of this project not version 2] 
+In that we can make the complete wiring of the things, like this adds to contextual intelligence as, if someone puts
+an equipment that is too heavy for current wiring, amber-contextual-intelligence flags it to mcp protocol to do some 
+thing about it. and this could be improved very much
+
+Also another phase 2 build idea : Current map vs Ideal map with a time slider
+keeping this for phase 2, as this would require a good amount of time to do it right and structured way
+and another real pain : Auto daily reports. Real pain, but lots of tools already do it and it doesn't use our "spot" advantage.
+
+Importing chat exports : good, but realty messy, can not guarantee the relevance of information
+
+
