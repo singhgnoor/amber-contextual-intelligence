@@ -429,9 +429,10 @@ A rule that fails is stored as `rejected` (flag `SPEC_RULE_UNCLEAR`). A rule who
 
 ### 10.1 MCP server
 
-[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L98) registers 12 tools: `ask_why`, `check_spot`,
+[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L98) registers 16 tools: `ask_why`, `check_spot`,
 `list_open_flags`, `get_spot_history`, `lookup_spec`, `list_pending_actions`, `list_raises`, `acknowledge_raise`,
-`close_raise`, `check_inventory`, `check_change_impact`, `log_site_observation`. Each one runs its service function in
+`close_raise`, `check_inventory`, `check_change_impact`, `log_site_observation`, and (added Dec 1) `room_brief`,
+`whats_behind_wall`, `check_drill`, `record_wall_contents`. Each one runs its service function in
 a worker thread and returns the **envelope** ([services.envelope](../backend/src/amber_site/services.py#L116)):
 
 ```json
@@ -608,7 +609,7 @@ deletes `var/` first.
 |---|---|---|
 | Unit and integration tests | `uv run pytest -q` | 131 passed |
 | Site map tests (repo root) | `uv run pytest -q tests` | 65 passed |
-| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 12 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA` |
+| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 16 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop` |
 | Capture eval (live) | `uv run python eval/run_eval.py` | Writes `eval/results/<ts>.md` |
 | Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
 

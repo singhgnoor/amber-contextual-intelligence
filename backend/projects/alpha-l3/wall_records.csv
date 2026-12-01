@@ -1,0 +1,5 @@
+record_id,zone,closed_on,recorded_by,method,note
+WR-304,304,2027-01-11,ELECTRICAL_FOREMAN,pre-close photos + tape measure,All four walls of the Electrical Room photographed and measured after conduit rough-in (task A-305) and before boarding.
+WR-305,305,2027-01-12,ELECTRICAL_FOREMAN,pre-close photos + tape measure,UPS Room walls recorded before boarding. Only the south wall carries services.
+WR-301,301,2027-01-09,PLUMBING_FOREMAN,pre-close photos,West wall of Data Hall A recorded before the CRAH units were set (task A-340).
+WR-303,303,2027-01-26,FIRE_CONTRACTOR,pre-close photos,Spine Corridor walls recorded before the riser door frame went in (task A-315).

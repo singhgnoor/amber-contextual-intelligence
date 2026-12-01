@@ -42,6 +42,7 @@ FLAG_TITLES = {
     "CONTRADICTORY_DECISIONS": "Contradictory site decisions",
     "SHORT_DELIVERY": "Short delivery",
     "SCHEDULE_ZONE_STALE": "Schedule task location out of date",
+    "DRILL_STRIKE_RISK": "Planned drilling is close to a pipe or conduit inside the wall",
 }
 
 DEFAULT_ROUTING: dict[str, Any] = {

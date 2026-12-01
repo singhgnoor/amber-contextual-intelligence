@@ -5,8 +5,27 @@ const $ = (id) => document.getElementById(id);
 const OP = { eq: "=", gte: "≥", lte: "≤", in: "in" };
 const RANK = { critical: 0, warning: 1, info: 2 };
 
-const state = { projectId: null, map: null, view: null, sel: null, photos: { photos: [], pins: {} }, cropDraft: null, pinning: null };
-let view3d, viewRequest = 0, mapRequest = 0, photoSig = "";
+const state = { projectId: null, map: null, view: null, sel: null, photos: { photos: [], pins: {} }, cropDraft: null, pinning: null,
+  services: { services: [], records: [], undocumented_zones: [] }, showServices: true, drilling: false, drill: null,
+  hidden: new Set() };
+let view3d, viewRequest = 0, mapRequest = 0, photoSig = "", serviceSig = "";
+// Layers: groups a site manager can show or hide in 2D and 3D. Equipment is grouped by the category the compiler
+// gives each item (any category not listed falls under "Other equipment", so no project needs code changes).
+const LAYER_GROUPS = [
+  { id: "electrical", label: "Electrical distribution",
+    cats: ["switchboard", "switchgear", "panelboard", "distribution_board", "transfer_switch", "generator", "transformer", "mcc", "busway"] },
+  { id: "power", label: "UPS, batteries & PDUs", cats: ["ups", "battery", "pdu", "rpp", "static_switch"] },
+  { id: "mechanical", label: "Cooling & mechanical",
+    cats: ["chiller", "crah", "crac", "ahu", "fcu", "pump", "fan", "cooling_tower", "water_heater", "tank", "boiler"] },
+  { id: "other", label: "Other equipment", cats: [] },
+];
+const layerOf = (category) => LAYER_GROUPS.find((g) => g.cats.includes(category))?.id ?? "other";
+const itemShown = (it) => !state.hidden.has(layerOf(it.category));
+const serviceShown = (svc) => state.showServices && !state.hidden.has(`svc:${svc.kind}`);
+const SERVICE_COLORS = {
+  water_pipe: "#2f7fd8", sprinkler_pipe: "#d94141", gas_pipe: "#e2b100", electrical_conduit: "#ef8a12",
+  data_conduit: "#8d62d9", drain_pipe: "#7f8c99", other: "#8a8580",
+};
 
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
@@ -109,7 +128,7 @@ function drawMap() {
     if (fits) svg.append(label);
   }
 
-  for (const it of m.items) {
+  for (const it of m.items.filter(itemShown)) {
     const [x, y] = it.position, sev = worst(it.tag);
     const g = s("g");
     if (sev === "crit") g.append(s("circle", { cx: x, cy: y, r: 1.25 * u, class: "halo" }));
@@ -118,6 +137,16 @@ function drawMap() {
     const t = s("title"); t.textContent = `${it.tag}: ${it.description}`; c.append(t);
     const lbl = s("text", { x, y: y - 1.1 * u, class: "plabel" }); lbl.textContent = it.tag;
     g.append(c, lbl); svg.append(g);
+  }
+
+  if (state.showServices) {
+    for (const svc of state.services.services.filter(serviceShown)) {
+      const line = s("polyline", { points: svc.path.map(([x, y]) => `${x},${y}`).join(" "),
+        class: `svc${state.sel?.service === svc.id ? " sel" : ""}`, stroke: SERVICE_COLORS[svc.kind] ?? SERVICE_COLORS.other });
+      line.addEventListener("click", (e) => { e.stopPropagation(); select({ service: svc.id }); });
+      const t = s("title"); t.textContent = `${svc.label} (behind the wall)`; line.append(t);
+      svg.append(line);
+    }
   }
 
   const sc = s("g", { class: "scale" });
@@ -217,6 +246,231 @@ function zoneDetail(z) {
       h("div", { class: "code" }, i.tag), h("div", {}, i.description)))) : h("p", { class: "muted small" }, "Nothing planned here."),
     h("h4", {}, `Open flags (${fl.length})`),
     fl.length ? h("ul", { class: "flaglist" }, fl.map(flagItem)) : h("p", { class: "muted small" }, "None."),
+    behindWalls(z),
+    roomBrief(z),
+  ];
+}
+
+// ------------------------------------------------------------------ behind the walls + room brief (from Site Memory)
+const KIND_BADGE = { critical: "critical", warning: "warning" };
+const servicesIn = (zoneId) => state.services.services.filter((svc) => svc.in_walls_of.some((w) => w.code === zoneId));
+const svcHeight = (svc) => svc.height_m[0] === svc.height_m[1] ? `${svc.height_m[0]} m` : `${svc.height_m[0]}–${svc.height_m[1]} m`;
+
+function serviceItem(svc) {
+  return h("li", { class: KIND_BADGE[svc.criticality] ?? "", onclick: () => { setServices(true); select({ service: svc.id }); } },
+    h("div", { class: "code" }, h("i", { class: "svc-sw", style: `background:${SERVICE_COLORS[svc.kind] ?? SERVICE_COLORS.other}` }),
+      `${svc.kind_label} · ${svcHeight(svc)} above floor`),
+    h("div", {}, svc.label));
+}
+
+function behindWalls(z) {
+  const { linked, connected } = state.services;
+  if (!linked) return null;
+  if (connected === false) return [h("h4", {}, "Behind the walls"), h("p", { class: "muted small" }, "Site Memory is offline, so wall records can't be shown.")];
+  const list = servicesIn(z.id);
+  const documented = !state.services.undocumented_zones.some((u) => u.code === z.id)
+    && state.services.records.some((r) => r.zone_id?.endsWith(`:Z${z.id}`));
+  return [
+    h("h4", {}, `Behind the walls (${list.length})`),
+    list.length ? h("ul", { class: "flaglist" }, list.map(serviceItem))
+      : h("p", { class: "muted small" }, documented ? "Recorded before close-up: nothing in these walls."
+        : "No record of what went into these walls before they were closed. That doesn't mean they're empty."),
+    view3d?.active ? h("div", { class: "actions" }, h("button", { type: "button", onclick: startDrill }, "Check before drilling")) : null,
+  ];
+}
+
+function roomBrief(z) {
+  if (!state.services.linked) return null;
+  const box = h("div", { class: "brief" }, h("p", { class: "muted small" }, "Loading the room brief…"));
+  api(`api/projects/${state.projectId}/rooms/${encodeURIComponent(z.id)}/brief`).then((b) => {
+    if (!b.result) { box.replaceChildren(h("p", { class: "muted small" }, b.error ?? "No room brief.")); return; }
+    const r = b.result;
+    box.replaceChildren(
+      h("div", { class: `verdict v-${r.verdict}` }, { ok: "Nothing open", check: "Check before work", stop: "Critical issue open" }[r.verdict]),
+      h("ul", { class: "brief-lines" }, r.summary.map((line) => h("li", {}, line))),
+      h("p", { class: "muted small" }, `Written by code from the site records · ${b.sources.length} sources`,
+        z.marker_id ? [" · door QR ", h("code", {}, z.marker_id)] : null));
+  }).catch(() => box.replaceChildren(h("p", { class: "muted small" }, "Site Memory is offline, so the room brief isn't available.")));
+  return [h("h4", {}, "Room brief (what the door QR shows)"), box];
+}
+
+function serviceDetail(svc) {
+  const rec = svc.record;
+  return [
+    h("h2", {}, svc.label, " ", h("span", { class: "badge" }, "behind the wall")),
+    h("p", { class: "muted small" }, h("i", { class: "svc-sw", style: `background:${SERVICE_COLORS[svc.kind] ?? SERVICE_COLORS.other}` }),
+      `${svc.kind_label} · ${svc.criticality === "critical" ? "live or pressurised" : "lower risk"}`),
+    h("dl", { class: "kv" },
+      h("dt", {}, "Size"), h("dd", {}, svc.diameter_mm ? `Ø${svc.diameter_mm} mm${svc.material ? " " + svc.material : ""}` : "not recorded"),
+      h("dt", {}, "Carries"), h("dd", {}, svc.carries ?? "not recorded"),
+      h("dt", {}, "Height"), h("dd", {}, `${svcHeight(svc)} above the floor`),
+      h("dt", {}, "In the walls of"), h("dd", {}, svc.in_walls_of.map((w) => `${w.name} ${w.code}`).join(", ") || "no traced wall"),
+      h("dt", {}, "Recorded"), h("dd", {}, rec ? `${rec.closed_on} by ${(rec.recorded_by_role ?? "").replace(/_/g, " ").toLowerCase()} (${rec.method ?? "method not given"})` : "no close-up record")),
+    svc.note ? h("p", { class: "small" }, svc.note) : null,
+    rec?.note ? h("p", { class: "muted small" }, `Close-up ${rec.id.split(":").pop()}: ${rec.note}`) : null,
+    h("p", { class: "muted small only-3d" }, "Drawn thicker than it is so it shows on the plan."),
+    plainCites(svc.citations),
+    view3d?.active ? h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: startDrill }, "Check before drilling")) : null,
+  ];
+}
+
+// Citations from Site Memory point at its own files, so they're listed as text rather than resolved here.
+function plainCites(citations) {
+  return h("div", { class: "cites" }, (citations ?? []).map((c) => h("span", { class: "cite plain", title: c.quote ?? "" }, `${c.doc} · ${c.locator}`)));
+}
+
+async function loadServices(force = false) {
+  const id = state.projectId;
+  try {
+    const data = await api(`api/projects/${id}/hidden-services`);
+    const sig = JSON.stringify(data);
+    if (id !== state.projectId || (sig === serviceSig && !force)) return;
+    serviceSig = sig;
+    state.services = data;
+    view3d?.setServices(data);
+    drawLayers();
+    if (state.showServices && !view3d?.active) drawMap();
+    if (state.sel?.zone || state.sel?.service) select(state.sel, { fly: false });
+  } catch (err) { console.warn("Wall records unavailable", err); }
+}
+
+function setServices(on) {
+  state.showServices = on;
+  applyLayers();
+}
+
+// ------------------------------------------------------------------ layers panel (2D and 3D)
+const layerKey = () => `sitemap-layers:${state.projectId}`;
+function saveLayers() {
+  try { localStorage.setItem(layerKey(), JSON.stringify({ hidden: [...state.hidden], walls: state.showServices })); } catch { /* private mode */ }
+}
+function restoreLayers() {
+  state.hidden = new Set();
+  state.showServices = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(layerKey()) || "null");
+    if (saved) { state.hidden = new Set(saved.hidden ?? []); state.showServices = saved.walls ?? true; }
+  } catch { /* nothing saved */ }
+}
+
+function layerSpec() {
+  return { hiddenTags: new Set((state.map?.items ?? []).filter((i) => !itemShown(i)).map((i) => i.tag)),
+    photos: !state.hidden.has("photos"), walls: state.showServices,
+    hiddenKinds: new Set([...state.hidden].filter((k) => k.startsWith("svc:")).map((k) => k.slice(4))) };
+}
+
+function applyLayers() {
+  saveLayers();
+  drawLayers();
+  view3d?.setLayers(layerSpec());
+  if (!view3d?.active && state.map) drawMap();
+}
+
+function drawLayers() {
+  if (!state.map) return;
+  const toggle = (label, on, count, onchange, { swatch, disabled = false, title = "" } = {}) => {
+    const input = h("input", { type: "checkbox" });
+    input.checked = on; input.disabled = disabled;
+    input.addEventListener("change", (e) => onchange(e.target.checked));
+    return h("label", { class: disabled ? "off" : "", title }, input,
+      swatch ? h("i", { class: "sw2", style: `background:${swatch}` }) : null, label, h("span", { class: "n" }, count));
+  };
+  const flip = (key) => (on) => { if (on) state.hidden.delete(key); else state.hidden.add(key); applyLayers(); };
+  const groups = LAYER_GROUPS.map((g) => ({ ...g, n: state.map.items.filter((i) => layerOf(i.category) === g.id).length })).filter((g) => g.n);
+  const parts = [h("div", { class: "lg" }, "Equipment (planned)"),
+    ...groups.map((g) => toggle(g.label, !state.hidden.has(g.id), g.n, flip(g.id),
+      { title: `Categories: ${[...new Set(state.map.items.filter((i) => layerOf(i.category) === g.id).map((i) => i.category))].join(", ")}` }))];
+  if (state.photos.linked) {
+    parts.push(h("div", { class: "lg" }, "From site"),
+      toggle("Photos & notes", !state.hidden.has("photos"), state.photos.photos.length, flip("photos"),
+        { title: "Cards on the walls (3D view)", disabled: false }));
+  }
+  const sv = state.services;
+  if (sv.linked) {
+    parts.push(h("div", { class: "lg" }, "Behind the walls"));
+    if (sv.connected === false) parts.push(h("div", { class: "why" }, "Site Memory offline: start the dashboard to see them."));
+    else {
+      parts.push(toggle("All recorded services", state.showServices, sv.services.length, (on) => setServices(on)));
+      const kinds = [...new Set(sv.services.map((x) => x.kind))];
+      for (const k of kinds) {
+        const list = sv.services.filter((x) => x.kind === k);
+        parts.push(toggle(list[0].kind_label, state.showServices && !state.hidden.has(`svc:${k}`), list.length, flip(`svc:${k}`),
+          { swatch: SERVICE_COLORS[k] ?? SERVICE_COLORS.other, disabled: !state.showServices }));
+      }
+    }
+  }
+  parts.push(h("div", { class: "all" },
+    h("button", { type: "button", onclick: () => { state.hidden.clear(); state.showServices = true; applyLayers(); } }, "Show all"),
+    h("button", { type: "button", onclick: () => {
+      state.hidden = new Set([...LAYER_GROUPS.map((g) => g.id), "photos"]); state.showServices = false; applyLayers(); } }, "Hide all")));
+  $("layer-list").replaceChildren(...parts);
+}
+
+// ------------------------------------------------------------------ check before drilling (3D)
+function startDrill() {
+  if (!view3d?.active) return;
+  cancelPin(false);
+  state.drilling = true;
+  setServices(true);
+  view3d.startDrill();
+  showStatus("Click the wall where you want to drill · Esc to cancel");
+}
+
+function cancelDrill() {
+  if (!state.drilling) return;
+  state.drilling = false;
+  view3d?.stopDrill();
+  showStatus("");
+}
+
+async function drillPicked(spot) {
+  state.drilling = false;
+  view3d.stopDrill();
+  showStatus("");
+  view3d.showDrill(spot, null);
+  state.drill = { spot, res: null };
+  select({ drill: true }, { fly: false });
+  const q = new URLSearchParams({ x: spot.x, y: spot.y, z: spot.height_m });
+  try {
+    state.drill.res = await api(`api/projects/${state.projectId}/drill-check?${q}`);
+  } catch (err) { state.drill.res = { result: null, error: String(err) }; }
+  view3d.showDrill(spot, state.drill.res.result?.verdict ?? "unknown");
+  if (state.sel?.drill) select({ drill: true }, { fly: false });
+}
+
+async function flagDrill() {
+  const { spot } = state.drill;
+  try {
+    state.drill.res = await api(`api/projects/${state.projectId}/drill-checks`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ x: spot.x, y: spot.y, z: spot.height_m }) });
+  } catch (err) { showStatus(`Couldn't flag it: ${err.message}`); return; }
+  select({ drill: true }, { fly: false });
+}
+
+function drillDetail() {
+  const { spot, res } = state.drill;
+  const head = [h("h2", {}, "Check before drilling"),
+    h("p", { class: "muted small" }, `${zoneName(spot.zone_id)} · wall ${spot.wall + 1} · x ${spot.x} m, y ${spot.y} m · ${spot.height_m} m above the floor`)];
+  if (!res) return [...head, h("p", {}, "Asking Site Memory…")];
+  const r = res.result;
+  if (!r) return [...head, h("p", { class: "bad" }, res.error ?? "No answer."), h("p", { class: "muted small" }, "Not saying it's clear: scan before drilling.")];
+  const words = { stop: "Stop · don't drill here", check: "Check first", clear: "Nothing recorded nearby", unknown: "No record of this wall" }[r.verdict];
+  return [
+    ...head,
+    h("div", { class: `verdict v-${r.verdict}` }, words),
+    h("p", {}, r.message),
+    r.nearby.length ? [h("h4", {}, "Recorded nearby"), h("ul", { class: "flaglist" }, r.nearby.map((n) => h("li", {
+      class: n.level === "stop" ? "critical" : "warning", onclick: () => select({ service: n.id }) },
+      h("div", { class: "code" }, `${n.level.toUpperCase()} · ${n.clearance_mm} mm clearance`), h("div", {}, n.label))))] : null,
+    h("dl", { class: "kv" },
+      h("dt", {}, "Wall recorded"), h("dd", {}, r.documented ? r.records.map((x) => `${x.zone} on ${x.closed_on}`).join("; ") : "no"),
+      h("dt", {}, "Rule"), h("dd", {}, `stop within ${r.thresholds_mm.stop} mm, check within ${r.thresholds_mm.check} mm`),
+      h("dt", {}, "Confidence"), h("dd", { class: "conf" }, res.confidence?.toFixed(2) ?? "–")),
+    plainCites(res.sources),
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "primary", onclick: startDrill }, "Check another spot"),
+      ["stop", "check"].includes(r.verdict) && !r.flag_id ? h("button", { type: "button", onclick: flagDrill }, "Flag it to the site team") : null),
+    r.flag_id ? h("p", { class: "small" }, `Flagged as ${r.flag_id}${r.raise_id ? ` and raised (${r.raise_id}) to the site manager` : ""}.`) : null,
   ];
 }
 
@@ -253,13 +507,15 @@ async function loadPhotos(force = false) {
 function drawPhotoList() {
   const { photos, connected, linked } = state.photos;
   $("photocount").textContent = `(${photos.length})`;
+  drawLayers();
   $("photo-note").textContent = !linked ? "This project isn't linked to Site Memory, so it has no site photos."
     : connected === false ? "Site Memory is offline. Photos will appear when it's back."
-    : photos.length ? "Click one to see it, crop it, or pin it to the wall it shows." : "No photos captured yet.";
+    : photos.length ? "Click one to see it, or pin it to the wall it's about." : "No photos or notes captured yet.";
   $("photos").replaceChildren(...photos.map((p) => {
     const place = photoPlacement(p);
     return h("li", { class: { critical: "critical", warning: "warning" }[p.severity] ?? "", onclick: () => select({ photo: p.key }) },
-      h("div", { class: "code" }, `${p.zone_id ? zoneName(p.zone_id) : "No room"} · ${PLACE_BADGE[place.kind]}`), h("div", {}, p.title));
+      h("div", { class: "code" }, `${p.kind === "note" ? "NOTE · " : ""}${p.zone_id ? zoneName(p.zone_id) : "No room"} · ${PLACE_BADGE[place.kind]}`),
+      h("div", {}, p.kind === "note" ? `“${p.text.length > 90 ? p.text.slice(0, 88) + "…" : p.text}”` : p.title));
   }));
 }
 
@@ -343,6 +599,7 @@ function cropper(p, crop, editing) {
 
 function photoDetail(p) {
   const place = photoPlacement(p), pin = place.pin;
+  if (p.kind === "note") return noteDetail(p, place, pin);
   const editing = state.cropDraft?.key === p.key;
   const crop = editing ? state.cropDraft.crop : pin?.crop ?? [0, 0, 1, 1];
   const in3d = Boolean(view3d?.active), walls = state.map.plan.floor_height_m != null;
@@ -379,9 +636,40 @@ function photoDetail(p) {
   ];
 }
 
+function noteDetail(p, place, pin) {
+  const in3d = Boolean(view3d?.active), walls = state.map.plan.floor_height_m != null;
+  const btn = (label, onclick, primary = false) => h("button", { type: "button", class: primary ? "primary" : "", onclick }, label);
+  let actions = null;
+  if (walls && !in3d) actions = [btn("Show on its wall in 3D", async () => { await switchView(true); select({ photo: p.key }); }, true)];
+  else if (walls && state.pinning === p.key) actions = [btn("Cancel placing", cancelPin)];
+  else if (walls) actions = [btn(place.kind === "pinned" ? "Move to another wall" : "Pin to a wall", () => startPin(p), true),
+    place.kind === "pinned" ? btn("Remove pin", async () => {
+      try { await api(photoUrl(p.key), { method: "DELETE" }); } catch (err) { showStatus(`Couldn't remove the pin: ${err.message}`); return; }
+      await loadPhotos(true);
+    }) : null];
+  const wall = place.kind === "pinned" ? `Pinned on wall ${pin.wall + 1} of ${zoneName(pin.zone_id)}`
+    : place.kind === "assumed" ? "Assumed: a wall of the room it was left in. Pin it to the spot it's about." : `Not shown: ${place.why}.`;
+  return [
+    h("h2", {}, "Note ", h("span", { class: "badge" }, PLACE_BADGE[place.kind])),
+    h("p", { class: "muted small" }, [p.capture_id, p.captured_at ? new Date(p.captured_at).toLocaleString() : null, p.device_id].filter(Boolean).join(" · ")),
+    h("blockquote", { class: "note" }, p.text),
+    actions ? h("div", { class: "actions" }, actions) : null,
+    h("dl", { class: "kv" }, h("dt", {}, "Room"), h("dd", {}, p.zone_id ? `${zoneName(p.zone_id)} (${p.zone_id})` : "not recorded"),
+      h("dt", {}, "On the wall"), h("dd", {}, wall)),
+    h("h4", {}, "What Amber did with it"),
+    p.findings.length || p.flags.length || p.raises.length ? [
+      ...p.findings.map((f) => h("p", { class: "small" }, f)),
+      p.flags.length ? h("ul", { class: "flaglist" }, p.flags.map((f) =>
+        h("li", { class: f.severity }, h("div", { class: "code" }, `${f.severity.toUpperCase()} · ${f.code}`), h("div", {}, f.message)))) : null,
+      ...p.raises.map((r) => h("p", { class: "small" }, `Raised to ${r.to_role.replace(/_/g, " ").toLowerCase()} (${r.status}): ${r.subject}`)),
+    ] : h("p", { class: "muted small" }, "Nothing yet: it's kept as context for whoever stands here next."),
+  ];
+}
+
 function select(sel, { fly = true } = {}) {
   if (state.cropDraft && sel?.photo !== state.cropDraft.key) state.cropDraft = null;
   if (state.pinning && sel?.photo !== state.pinning) cancelPin(false);
+  if (!sel?.drill) view3d?.showDrill(null);
   state.sel = sel;
   const d = $("detail");
   const nodes = (parts) => parts.flat().filter((n) => n != null && n !== false); // skip empty optional sections
@@ -390,6 +678,10 @@ function select(sel, { fly = true } = {}) {
     d.replaceChildren(...nodes(p ? photoDetail(p) : [h("h2", {}, "Photo not found"), h("p", { class: "muted" }, "It may not have synced from Site Memory yet.")]));
   } else if (sel?.tag) d.replaceChildren(...nodes(itemDetail(state.map.items.find((i) => i.tag === sel.tag))));
   else if (sel?.zone) d.replaceChildren(...nodes(zoneDetail(state.map.zones.find((z) => z.id === sel.zone))));
+  else if (sel?.service) {
+    const svc = state.services.services.find((x) => x.id === sel.service);
+    d.replaceChildren(...nodes(svc ? serviceDetail(svc) : [h("h2", {}, "Not found"), h("p", { class: "muted" }, "It may not have synced from Site Memory yet.")]));
+  } else if (sel?.drill && state.drill) d.replaceChildren(...nodes(drillDetail()));
   else if (sel?.flag) d.replaceChildren(h("h2", {}, sel.flag.subject), h("p", {}, sel.flag.message), citeChips(sel.flag.citations));
   else d.replaceChildren(h("h2", {}, "Select a pin or zone"), h("p", { class: "muted" }, "Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from."));
   if (view3d?.active) view3d.select(sel, fly);
@@ -412,6 +704,7 @@ function showMap(map) {
   const previous = state.map;
   state.map = map;
   drawLists();
+  view3d?.setLayers(layerSpec());
   if (view3d?.active) updateScene(previous);
   const { sel } = state;
   const keep = sel && (!sel.tag || map.items.some((i) => i.tag === sel.tag))
@@ -445,6 +738,7 @@ async function poll() {
   const id = state.projectId;
   if (!id || document.hidden) return;
   loadPhotos();
+  loadServices();
   try {
     const st = await api(`api/projects/${id}/site-memory`);
     if (id !== state.projectId) return;
@@ -466,8 +760,12 @@ async function loadProject(id) {
   const request = ++mapRequest;
   cancelPin(false);
   state.projectId = id; state.view = null; state.sel = null; state.cropDraft = null;
+  restoreLayers();
   state.photos = { photos: [], pins: {} }; photoSig = "";
+  state.services = { services: [], records: [], undocumented_zones: [] }; serviceSig = ""; state.drill = null;
+  cancelDrill();
   view3d?.setPhotos(state.photos);
+  view3d?.setServices(state.services);
   const editable = state.projects?.find((p) => p.id === id)?.editable;
   $("edit-trace").hidden = !editable;
   $("edit-trace").href = `setup?project=${encodeURIComponent(id)}`;
@@ -480,7 +778,7 @@ async function loadProject(id) {
   $("version").value = map.version;
   $("version").disabled = false;
   showMap(map);
-  await loadPhotos();
+  await Promise.all([loadPhotos(), loadServices()]);
 }
 
 // ------------------------------------------------------------------ renderer switch
@@ -509,8 +807,10 @@ async function switchView(to3d) {
     try {
       const { SiteView3D } = await import(new URL("static/view3d.js", document.baseURI).href);
       if (request !== viewRequest) return;
-      view3d = new SiteView3D($("scene3d"), { select, worst, centroid, pinPlaced });
+      view3d = new SiteView3D($("scene3d"), { select, worst, centroid, pinPlaced, drillPicked });
       view3d.setPhotos(state.photos);
+      view3d.setServices(state.services);
+      view3d.setLayers(layerSpec());
     } catch (err) {
       if (request !== viewRequest) return;
       $("view-status").textContent = "3D is unavailable. Check WebGL and the connection to the script CDNs.";
@@ -532,11 +832,12 @@ async function switchView(to3d) {
     view3d.select(state.sel, false);
   } else {
     cancelPin(false);
+    cancelDrill();
     $("scene-note").hidden = true;
     setPresentation(false);
     if (state.map) drawMap();
   }
-  if (state.sel?.photo) select(state.sel, { fly: false }); // the photo's buttons differ between 2D and 3D
+  if (state.sel?.photo || state.sel?.zone || state.sel?.service) select(state.sel, { fly: false }); // buttons differ between 2D and 3D
 }
 
 function enableViewSwitcher() {
@@ -547,7 +848,8 @@ function enableViewSwitcher() {
   $("present3d").onclick = () => setPresentation($("present3d").getAttribute("aria-pressed") !== "true");
   $("png3d").onclick = () => view3d.download();
   $("explode3d").oninput = (e) => view3d.setExplode(Number(e.target.value));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") cancelPin(); });
+  $("drill3d").onclick = startDrill;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { cancelPin(); cancelDrill(); } });
 }
 
 (async function init() {
@@ -572,6 +874,9 @@ function enableViewSwitcher() {
   if (tag) select({ tag });
   const photo = state.photos.photos.find((p) => p.key === q.get("photo") || p.capture_id === q.get("photo"));
   if (photo) select({ photo: photo.key });
+  if (q.get("layer") === "walls") setServices(true);
+  const zone = state.map.zones.find((z) => z.id === q.get("zone"));
+  if (zone && !tag && !photo) select({ zone: zone.id });
   poll();
   setInterval(poll, 5000);
 })();

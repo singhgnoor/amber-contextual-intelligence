@@ -53,7 +53,11 @@ async def exercise(session: ClientSession) -> None:
     print("tools:", ", ".join(t.name for t in tools.tools))
     for name, args in [("ask_why", {"element": "DB-3C"}), ("check_spot", {"marker_id": "QR-L3-304"}),
                        ("list_open_flags", {"severity": "critical"}),
-                       ("lookup_spec", {"question": "what fault rating does SB-2 need?"})]:
+                       ("lookup_spec", {"question": "what fault rating does SB-2 need?"}),
+                       ("room_brief", {"marker_id": "QR-L3-304"}),
+                       ("whats_behind_wall", {"zone": "304"}),
+                       ("check_drill", {"x": 18, "y": 33, "z": 1.15}),
+                       ("check_drill", {"x": 46, "y": 30, "z": 1.0})]:
         res = await session.call_tool(name, args)
         data = getattr(res, "structured_content", None) or json.loads(res.content[0].text)
         data = data.get("result", data) if "confidence" not in data else data
@@ -63,7 +67,13 @@ async def exercise(session: ClientSession) -> None:
         if name == "lookup_spec":
             print("  ", [(c["clause"], c["reasons"][:2]) for c in r.get("clauses", [])[:3]], [x["rule"] for x in r.get("rules", [])])
             continue
-        print("  ", (r.get("explanation") or r.get("verdict") or f"{r.get('count')} flags")[:300])
+        if name == "room_brief":
+            print("  ", r.get("verdict"), "|", " ".join(r.get("summary", []))[:300])
+            continue
+        if name == "whats_behind_wall":
+            print("  ", [(x["label"], f"{x['height_m'][0]}-{x['height_m'][1]} m") for x in r.get("services", [])])
+            continue
+        print("  ", (r.get("explanation") or (r.get("verdict") and f"{r['verdict']}: {r.get('message', '')}") or f"{r.get('count')} flags")[:300])
 
 
 async def main(target: str, also_deliver: bool = False) -> None:

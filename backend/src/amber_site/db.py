@@ -129,6 +129,17 @@ CREATE TABLE IF NOT EXISTS raise_events (id INTEGER PRIMARY KEY AUTOINCREMENT, r
     event TEXT NOT NULL, actor TEXT NOT NULL, note TEXT);
 CREATE INDEX IF NOT EXISTS raise_events_raise ON raise_events(raise_id, id);
 
+-- what is behind the walls: a close-up record of a room's walls before boarding, and each service it found.
+-- origin: reference (wall_records.csv / hidden_services.csv, replaced on re-seed) | site (recorded over MCP/REST, kept)
+-- hidden_services.path: [[x, y, z], ...] in plan metres; z is height above the finished floor
+CREATE TABLE IF NOT EXISTS wall_records (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, zone_id TEXT, closed_on TEXT,
+    recorded_by_role TEXT, method TEXT, capture_id TEXT, note TEXT, origin TEXT NOT NULL, citation TEXT NOT NULL,
+    created_at TEXT NOT NULL, dedupe_key TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS hidden_services (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, record_id TEXT, kind TEXT NOT NULL,
+    label TEXT NOT NULL, path TEXT NOT NULL, diameter_mm REAL, material TEXT, carries TEXT, criticality TEXT NOT NULL,
+    note TEXT, origin TEXT NOT NULL, citation TEXT NOT NULL, created_at TEXT NOT NULL, dedupe_key TEXT UNIQUE);
+CREATE INDEX IF NOT EXISTS hidden_services_project ON hidden_services(project_id);
+
 -- run log --------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, project_id TEXT, capture_id TEXT, trigger TEXT NOT NULL,
     status TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, error TEXT);
@@ -222,7 +233,7 @@ def loads(value: str | None, default: Any = None) -> Any:
 
 JSON_COLUMNS = {"meta", "polygon", "aliases", "design", "applies_tags", "applies_types", "value", "attributes",
                 "tags", "meta", "claims", "confidence_breakdown", "citations", "citation", "payload", "output", "problems",
-                "lead_in", "cc_roles", "cc_addresses"}
+                "lead_in", "cc_roles", "cc_addresses", "path"}
 
 
 def row_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

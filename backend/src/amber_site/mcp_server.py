@@ -36,7 +36,11 @@ Raises are what this memory wants a person to hear about (procurement requests f
 requests for the engineer, heads-ups on conflicts). Poll list_raises(status="queued"), deliver each one through
 your own channel (mail, bid leveler, Client Connect) to its to_role / to_address, then call acknowledge_raise and,
 once delivered, close_raise. Never deliver a held or closed raise. Use check_inventory before ordering and
-check_change_impact before moving equipment: both are read-only."""
+check_change_impact before moving equipment: both are read-only.
+Before anyone drills, fixes or cuts into a wall, call check_drill (verdict stop / check / clear / unknown; unknown means
+nobody recorded that wall before it was closed, never that it is empty). whats_behind_wall lists the pipes and conduits
+recorded in a room's walls; record_wall_contents stores a close-up before boarding. room_brief is the answer behind the
+QR code on each room's door: what's in the room, open flags, pending approvals, recent changes, notes and hidden services."""
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 MAX_MEDIA = 25 * 1024 * 1024
@@ -182,6 +186,48 @@ def build_mcp() -> MCPServer:
         tasks, other moves into it, equipment in a corridor, clearance it can't give), which schedule tasks
         would go stale and which installation rules to re-check there. Saves nothing."""
         return await _in_thread(S.change_impact, project_id, element, target_zone)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def room_brief(zone: str | None = None, marker_id: str | None = None, limit: int = 5,
+                         project_id: str | None = None) -> dict[str, Any]:
+        """The room's door QR: everything to know on arrival. Give a room (code like '304' or name) or the QR
+        marker_id ('QR-L3-304'). Returns summary sentences written by code from the records, equipment here
+        (and moved in/out), open flags, pending approvals, recent changes, notes left in the room, upcoming
+        schedule work and what is recorded behind the walls. verdict is ok / check / stop."""
+        return await _in_thread(S.room_brief, project_id, zone, marker_id, limit)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def whats_behind_wall(zone: str | None = None, marker_id: str | None = None,
+                                project_id: str | None = None) -> dict[str, Any]:
+        """What went into the walls before they were closed: pipes and conduits (kind, size, what they carry,
+        path as [x, y, z] in plan metres with z = height above the floor) and the close-up records behind
+        them. Give a room, or nothing for the whole level. A room with no close-up record is reported as
+        undocumented (needs_human): no record is not the same as an empty wall."""
+        return await _in_thread(S.hidden_services, project_id, zone, marker_id)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def check_drill(x: float, y: float, z: float | None = None, flag_if_risky: bool = False,
+                          project_id: str | None = None) -> dict[str, Any]:
+        """Before drilling, fixing or cutting into a wall at plan point x, y (metres) and height z above the
+        floor: distance to every recorded pipe and conduit. verdict: stop (within 150 mm), check (within
+        400 mm, or no height given), clear (the wall was recorded and nothing is near), unknown (no record of
+        that wall; scan it). flag_if_risky=true also opens a DRILL_STRIKE_RISK flag and raises it to the site
+        team (safe to repeat). Without it nothing is saved."""
+        return await _in_thread(S.drill_check, project_id, x, y, z, flag_if_risky)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def record_wall_contents(recorded_by_role: str, zone: str | None = None, marker_id: str | None = None,
+                                   services: list[dict[str, Any]] | None = None, closed_on: str | None = None,
+                                   method: str | None = None, note: str | None = None, photo_capture_id: str | None = None,
+                                   client_record_id: str | None = None, project_id: str | None = None) -> dict[str, Any]:
+        """Record what went into a room's walls before they were boarded. services: list of {kind (water_pipe,
+        gas_pipe, sprinkler_pipe, electrical_conduit, drain_pipe, data_conduit, other), path [[x, y, z], ...]
+        along the wall line in plan metres, diameter_mm, material, carries, label, note}. An empty list records
+        that the walls were checked and hold nothing. recorded_by_role is a role label (no names);
+        photo_capture_id links the pre-close photo (upload it with log_site_observation first). A path that
+        isn't on a wall of that room is refused, not snapped. Safe to retry with the same client_record_id."""
+        return await _in_thread(S.record_wall_contents, project_id, zone, marker_id, services, recorded_by_role, closed_on,
+                                method, note, photo_capture_id, client_record_id)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def log_site_observation(text: str | None = None, kind: Literal["text", "audio", "photo"] | None = None,

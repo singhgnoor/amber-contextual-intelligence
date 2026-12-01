@@ -60,6 +60,50 @@ function inwardNormals(polygon) {
 }
 
 const CARD_M = 1.2; // longest side of a photo card when the pin doesn't set a width
+// Pipe colours by what they carry. Fixed (not themed) so a water pipe is blue in light and dark mode alike.
+export const SERVICE_COLORS = {
+  water_pipe: "#2f7fd8", sprinkler_pipe: "#d94141", gas_pipe: "#e2b100", electrical_conduit: "#ef8a12",
+  data_conduit: "#8d62d9", drain_pipe: "#7f8c99", other: "#8a8580",
+};
+
+function wrapText(ctx, text, width) {
+  const out = [];
+  for (const para of String(text).split(/\n/)) {
+    let line = "";
+    for (const word of para.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (ctx.measureText(next).width > width && line) { out.push(line); line = word; } else line = next;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+// A note card: paper colour, the note in quotes, then "Amber:" and what came of it (findings, flags, raises).
+function noteCanvas(note, c) {
+  const W = 512, pad = 28, canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  ctx.font = "500 30px system-ui, sans-serif";
+  const body = wrapText(ctx, `“${note.text}”`, W - pad * 2).slice(0, 7);
+  ctx.font = "26px system-ui, sans-serif";
+  const did = [...note.findings, ...note.flags.map((f) => `${f.code}`), ...note.raises.map((r) => `raised to ${r.to_role.replace(/_/g, " ").toLowerCase()}`)];
+  const amber = did.length ? wrapText(ctx, `Amber: ${did.join(" · ")}`, W - pad * 2).slice(0, 4) : [];
+  canvas.width = W;
+  canvas.height = pad * 2 + 30 + body.length * 38 + (amber.length ? 16 + amber.length * 33 : 0);
+  ctx.fillStyle = c.dark ? "#3b3524" : "#fff4c2";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = c.muted;
+  ctx.font = "600 22px system-ui, sans-serif";
+  ctx.textBaseline = "top";
+  ctx.fillText(`NOTE · ${(note.captured_at ?? "").slice(0, 10)}`, pad, pad);
+  ctx.fillStyle = c.ink;
+  ctx.font = "500 30px system-ui, sans-serif";
+  body.forEach((line, i) => ctx.fillText(line, pad, pad + 34 + i * 38));
+  ctx.fillStyle = c.accent;
+  ctx.font = "26px system-ui, sans-serif";
+  amber.forEach((line, i) => ctx.fillText(line, pad, pad + 50 + body.length * 38 + i * 33));
+  return canvas;
+}
 const images = new Map(); // image URL -> Promise<HTMLImageElement>, kept across rebuilds
 function loadImage(url) {
   if (!images.has(url)) {
@@ -71,6 +115,12 @@ function loadImage(url) {
     }));
   }
   return images.get(url);
+}
+
+// Three's raycaster also hits hidden objects, so picking checks the object and every parent is visible.
+function shown(object) {
+  for (let o = object; o; o = o.parent) if (!o.visible) return false;
+  return true;
 }
 
 function disposeGroup(group) {
@@ -115,6 +165,10 @@ export class SiteView3D {
     this.explode = 0;
     this.active = false;
     this.photoData = { photos: [], pins: {} };
+    this.serviceData = { services: [] };
+    this.showServices = false;
+    this.layerSpec = { hiddenTags: new Set(), photos: true, walls: false, hiddenKinds: new Set() };
+    this.drilling = false;
     this.pinning = null;
     this.photoBuild = 0;
     this.bindPicking(canvas);
@@ -180,14 +234,18 @@ export class SiteView3D {
     this.itemHits = [];
     this.zoneHits = [];
     this.wallHits = [];
+    this.serviceHits = [];
     const level = this.levelAt(this.datum);
     this.buildGrid(level, width, depth);
     for (const zone of map.zones) this.buildZone(level, zone, wallHeight);
     for (const item of map.items) this.buildItem(level, item);
     this.buildScale(level, width, depth);
     this.photoGroup = new THREE.Group();
-    level.add(this.photoGroup);
+    this.serviceGroup = new THREE.Group();
+    this.drillGroup = new THREE.Group();
+    level.add(this.photoGroup, this.serviceGroup, this.drillGroup);
     this.buildPhotos();
+    this.buildServices(); // also applies the layers to the rebuilt items, photos and pipes
     this.setExplode(newProject ? 0 : this.explode);
     if (newProject) this.reset();
     else this.resize();
@@ -223,7 +281,7 @@ export class SiteView3D {
     if (wallHeight != null) {
       const walls = new THREE.Mesh(wallFaces(polygon, wallHeight), new THREE.MeshBasicMaterial({
         color: new THREE.Color(color).lerp(new THREE.Color(this.c.wall), 0.55),
-        side: THREE.DoubleSide, transparent: true, opacity: this.pinning ? 0.4 : 0.18, depthWrite: false,
+        side: THREE.DoubleSide, transparent: true, opacity: this.wallOpacity(), depthWrite: false,
       }));
       walls.userData.wall = { zone: zone.id, polygon, normals: inwardNormals(polygon) };
       this.wallHits.push(walls);
@@ -371,11 +429,17 @@ export class SiteView3D {
         1 - ((event.clientY - rect.top) / rect.height) * 2,
       ), this.camera);
       if (this.pinning) {
-        const spot = this.pickWall();
+        const spot = this.pickWall(this.pinning.zone_id);
         if (spot) this.hooks.pinPlaced(this.pinning.key, spot);
         return;
       }
-      const [hit] = this.raycaster.intersectObjects([...this.photoHits, ...this.itemHits], false);
+      if (this.drilling) {
+        const spot = this.pickWall(null);
+        if (spot) this.hooks.drillPicked(spot);
+        return;
+      }
+      const [hit] = this.raycaster.intersectObjects([...this.photoHits, ...this.itemHits, ...this.serviceHits], false)
+        .filter((h) => shown(h.object));
       const zone = hit ? null : this.raycaster.intersectObjects(this.zoneHits, false)[0];
       this.hooks.select((hit ?? zone)?.object.userData.selection ?? null);
     });
@@ -386,6 +450,7 @@ export class SiteView3D {
     for (const [tag, item] of this.items) item.selection.visible = sel?.tag === tag;
     for (const [id, outline] of this.zones) outline.material.color.set(sel?.zone === id ? this.c.accent : this.c.edge);
     for (const [key, card] of this.photoCards ?? []) card.frame.material.color.set(sel?.photo === key ? this.c.accent : card.color);
+    for (const [id, pipe] of this.pipes ?? []) for (const m of pipe.meshes) m.material.emissive?.set(sel?.service === id ? 0x553311 : 0x000000);
     if (!fly) return;
     this.flight = null;
     const card = this.photoCards?.get(sel?.photo);
@@ -396,6 +461,12 @@ export class SiteView3D {
       const offset = this.camera.position.clone().sub(this.controls.target);
       this.flight = { start: performance.now(), target, zoom, from: this.controls.target.clone(), fromZoom: this.camera.zoom,
         fromDirection: offset.clone().normalize(), direction: card.facing, distance: offset.length() };
+      return;
+    }
+    const pipe = this.pipes?.get(sel?.service);
+    if (pipe) {
+      this.flight = { start: performance.now(), target: pipe.center.clone().add(new THREE.Vector3(0, this.datum, 0)),
+        zoom: Math.max(1, Math.min(6, this.span / (pipe.length * 2.2))), from: this.controls.target.clone(), fromZoom: this.camera.zoom };
       return;
     }
     const item = this.items.get(sel?.tag);
@@ -515,6 +586,17 @@ export class SiteView3D {
       }
     };
     const fallback = place.width_m ?? CARD_M;
+    if (photo.kind === "note") {
+      // A note card: the words, then what Amber did with them. Context pinned to the spot it's about.
+      const canvas = noteCanvas(photo, this.c);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      picture.material.dispose();
+      picture.material = new THREE.MeshBasicMaterial({ map });
+      const width = place.width_m ?? CARD_M * 0.85;
+      layout(width, width * canvas.height / canvas.width);
+      return;
+    }
     layout(fallback, fallback * 0.75);
 
     loadImage(photo.image).then((img) => {
@@ -537,28 +619,135 @@ export class SiteView3D {
   }
 
   // Pin mode: the next click on a wall places `photo` there (reported through hooks.pinPlaced).
+  wallOpacity() { return this.pinning || this.drilling ? 0.4 : this.showServices ? 0.1 : 0.18; }
+  refreshWalls() {
+    for (const wall of this.wallHits ?? []) wall.material.opacity = this.wallOpacity();
+    this.renderer.domElement.style.cursor = this.pinning || this.drilling ? "crosshair" : "";
+  }
+
   startPin(photo) {
+    this.drilling = false;
     this.pinning = photo;
-    for (const wall of this.wallHits) wall.material.opacity = 0.4;
-    this.renderer.domElement.style.cursor = "crosshair";
+    this.refreshWalls();
   }
 
   stopPin() {
     this.pinning = null;
-    for (const wall of this.wallHits ?? []) wall.material.opacity = 0.18;
-    this.renderer.domElement.style.cursor = "";
+    this.refreshWalls();
+  }
+
+  // ------------------------------------------------------------------ behind the walls
+  // Pipes and conduits recorded before the walls were closed, drawn inside the walls at their recorded height.
+  // Thickness is exaggerated so a 25 mm pipe is visible on a 70 m plan; the detail panel gives the real size.
+
+  setServices(data) {
+    this.serviceData = data ?? { services: [] };
+    if (this.map) this.buildServices();
+  }
+
+  // Layers: which equipment, photo cards and kinds of hidden service are shown. Kept across scene rebuilds.
+  setLayers(spec) {
+    this.layerSpec = spec;
+    this.showServices = spec.walls;
+    this.applyLayers();
+    this.refreshWalls();
+  }
+
+  applyLayers() {
+    const spec = this.layerSpec;
+    for (const [tag, item] of this.items ?? []) item.group.visible = !spec.hiddenTags.has(tag);
+    if (this.photoGroup) this.photoGroup.visible = spec.photos;
+    if (this.serviceGroup) this.serviceGroup.visible = spec.walls;
+    for (const pipe of this.pipes?.values() ?? []) {
+      const on = !spec.hiddenKinds.has(pipe.kind);
+      for (const m of pipe.meshes) m.visible = on;
+      pipe.label.visible = on;
+    }
+  }
+
+  buildServices() {
+    disposeGroup(this.serviceGroup);
+    this.labels = this.labels.filter((label) => !label.userData.service);
+    this.serviceHits = [];
+    this.pipes = new Map();
+    for (const svc of this.serviceData.services ?? []) this.buildPipe(svc);
+    this.applyLayers();
+  }
+
+  buildPipe(svc) {
+    const color = SERVICE_COLORS[svc.kind] ?? SERVICE_COLORS.other;
+    const radius = Math.max((svc.diameter_mm ?? 25) / 2000, this.u * 0.07);
+    const material = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.1 });
+    const selection = { service: svc.id };
+    const points = svc.path.map(([x, y, z]) => new THREE.Vector3(x, z, y));
+    const meshes = [];
+    let length = 0;
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i], b = points[i + 1], span = a.distanceTo(b);
+      if (!span) continue;
+      length += span;
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, span, 12), material.clone());
+      tube.position.copy(a).add(b).multiplyScalar(0.5);
+      tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      meshes.push(tube);
+    }
+    for (const point of points) {
+      const joint = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.15, 12, 8), material.clone());
+      joint.position.copy(point);
+      meshes.push(joint);
+    }
+    for (const mesh of meshes) { mesh.userData.selection = selection; this.serviceGroup.add(mesh); this.serviceHits.push(mesh); }
+    const center = points.reduce((sum, p) => sum.add(p), new THREE.Vector3()).multiplyScalar(1 / points.length);
+    const top = points.reduce((best, p) => (p.y > best.y ? p : best), points[0]);
+    const label = this.label(`${svc.kind_label}${svc.diameter_mm ? ` Ø${svc.diameter_mm}` : ""}`, color, this.c.labelBg, 10);
+    label.position.set(center.x, top.y + this.u * 0.35, center.z);
+    label.userData.service = true;
+    label.userData.selection = selection;
+    this.serviceGroup.add(label);
+    this.serviceHits.push(label);
+    this.pipes.set(svc.id, { meshes, center, length: Math.max(length, 1), kind: svc.kind, label });
+  }
+
+  // Drill mode: the next click on a wall reports the spot (plan x, y and height) through hooks.drillPicked.
+  startDrill() {
+    this.pinning = null;
+    this.drilling = true;
+    this.refreshWalls();
+  }
+
+  stopDrill() {
+    this.drilling = false;
+    this.refreshWalls();
+  }
+
+  showDrill(spot, verdict) {
+    if (!this.drillGroup) return;
+    disposeGroup(this.drillGroup);
+    this.labels = this.labels.filter((label) => !label.userData.drill);
+    if (!spot) return;
+    const color = { stop: this.c.item.crit, check: this.c.item.warn, clear: this.c.item.ok }[verdict] ?? this.c.muted;
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(this.u * 0.13, 16, 12), new THREE.MeshBasicMaterial({ color }));
+    marker.position.set(spot.x, spot.height_m, spot.y);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(this.u * 0.26, this.u * 0.035, 8, 32), new THREE.MeshBasicMaterial({ color }));
+    ring.position.copy(marker.position);
+    ring.lookAt(marker.position.clone().add(new THREE.Vector3(spot.normal[0], 0, spot.normal[1])));
+    const text = { stop: "STOP · don't drill", check: "Check first", clear: "Nothing recorded", unknown: "No wall record" }[verdict] ?? "Checking…";
+    const label = this.label(text, color, this.c.labelBg, 12);
+    label.position.set(spot.x, spot.height_m + this.u * 0.45, spot.y);
+    label.userData.drill = true;
+    this.drillGroup.add(marker, ring, label, lines([spot.x, 0, spot.y, spot.x, spot.height_m, spot.y], color, 0.6));
   }
 
   // The wall under the pointer whose room side faces the camera, so a click goes "through" the near wall
   // to the far wall you can see into (coincident walls of two rooms face opposite ways, so one wins).
   // Walls overlap in a zoomed-out view, so a wall of the room the photo was taken in wins over others.
-  pickWall() {
+  pickWall(preferZone) {
     const direction = this.raycaster.ray.direction;
     const facing = this.raycaster.intersectObjects(this.wallHits, false).filter((h) => {
       const [nx, ny] = h.object.userData.wall.normals[Math.floor(h.faceIndex / 2)];
       return nx * direction.x + ny * direction.z < 0;
     });
-    const hit = facing.find((h) => h.object.userData.wall.zone === this.pinning?.zone_id) ?? facing[0];
+    const hit = facing.find((h) => h.object.userData.wall.zone === preferZone) ?? facing[0];
     if (!hit) return null;
     const { zone, polygon } = hit.object.userData.wall;
     const wall = Math.floor(hit.faceIndex / 2);
@@ -568,7 +757,10 @@ export class SiteView3D {
     const along = Math.max(0, Math.min(length, ((local.x - ax) * (bx - ax) + (local.z - ay) * (by - ay)) / length));
     const height = Math.max(0, Math.min(this.map.plan.floor_height_m, local.y));
     const down = (v) => Math.floor(v * 100) / 100; // never round past the wall's end or top
-    return { zone_id: zone, wall, along_m: down(along), height_m: down(height) };
+    const round = (v) => Math.round(v * 100) / 100;
+    return { zone_id: zone, wall, along_m: down(along), height_m: down(height),
+      x: round(ax + (bx - ax) * along / length), y: round(ay + (by - ay) * along / length),
+      normal: hit.object.userData.wall.normals[wall] };
   }
 
   replay(previous) {
@@ -652,6 +844,7 @@ export class SiteView3D {
     const zoneLabels = [], occupied = [];
     this.camera.updateMatrixWorld();
     for (const label of this.labels) {
+      if (!shown(label)) continue; // a hidden layer's labels don't push the room names around
       const [aspect, pixels] = label.userData.labelSize;
       label.scale.set(pixels * aspect * worldPerPixel, pixels * worldPerPixel, 1);
       label.getWorldPosition(projected).project(this.camera);

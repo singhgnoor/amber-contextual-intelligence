@@ -14,11 +14,20 @@ from .models import Amendment, IdealMap, PhotoPin, VersionInfo
 from .sources import resolve_citation
 from .models import Citation
 from .store import AmendmentRejected, list_projects, open_project
-from . import photos, setup, site_memory
+from . import photos, setup, site_memory, walls
 
 STATIC = Path(__file__).parent / "static"
 
 app = FastAPI(title="Site Maps for Amber", version="0.1.0")
+
+
+@app.middleware("http")
+async def no_stale_viewer(request: Request, call_next):
+    """The viewer is plain files with no build step; make browsers re-check them so an update shows on reload."""
+    response = await call_next(request)
+    if request.url.path in ("/", "/setup") or request.url.path.startswith("/static/"):
+        response.headers["cache-control"] = "no-cache"
+    return response
 
 
 def _store(project_id: str):
@@ -101,6 +110,35 @@ def pin_photo(project_id: str, key: str, pin: PhotoPin) -> dict:
 @app.delete("/api/projects/{project_id}/photos/{key}/pin")
 def unpin_photo(project_id: str, key: str) -> dict:
     return {k: v.model_dump(mode="json") for k, v in photos.delete_pin(_store(project_id), key).items()}
+
+
+# ---------------------------------------------------------------- behind the walls, drill check, room brief
+
+
+@app.get("/api/projects/{project_id}/hidden-services")
+def hidden_services(project_id: str) -> dict:
+    """Pipes and conduits recorded in the walls before they were closed (from Site Memory)."""
+    return walls.hidden_services(_store(project_id))
+
+
+@app.get("/api/projects/{project_id}/drill-check")
+def drill_check(project_id: str, x: float, y: float, z: float | None = None) -> dict:
+    return walls.drill_check(_store(project_id), x, y, z)
+
+
+@app.post("/api/projects/{project_id}/drill-checks")
+def drill_check_flag(project_id: str, body: dict[str, Any] = Body(...)) -> dict:
+    try:
+        x, y = float(body["x"]), float(body["y"])
+        z = None if body.get("z") is None else float(body["z"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(422, "Give x and y in metres (and z, the height above the floor).") from exc
+    return walls.drill_check(_store(project_id), x, y, z, flag=True)
+
+
+@app.get("/api/projects/{project_id}/rooms/{zone_id}/brief")
+def room_brief(project_id: str, zone_id: str) -> dict:
+    return walls.room_brief(_store(project_id), zone_id)
 
 
 # ---------------------------------------------------------------- project setup (/setup page and `sitemap init`)
