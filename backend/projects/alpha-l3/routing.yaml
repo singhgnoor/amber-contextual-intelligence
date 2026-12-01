@@ -26,6 +26,7 @@ rules:
   - {flag: INSUFFICIENT_STOCK, to: PROCUREMENT_LEAD, kind: heads_up}
   - {flag: WRONG_ITEM_AT_LOCATION, to: SITE_MANAGER, cc: [PROCUREMENT_LEAD], kind: heads_up}
   - {flag: OBSERVED_SPEC_CONFLICT, to: ENGINEER_OF_RECORD, cc: [SITE_MANAGER], kind: heads_up}
+  - {flag: CAMERA_POSSIBLE_OBSTRUCTION, to: SITE_MANAGER, kind: heads_up}
   - {flag: DECISION_CONFLICTS_SPEC, to: ENGINEER_OF_RECORD, kind: heads_up}
 # anything else critical goes to the site manager as a heads-up; below that it stays a flag on the dashboard
 default: {to: SITE_MANAGER, kind: heads_up, min_severity: critical}

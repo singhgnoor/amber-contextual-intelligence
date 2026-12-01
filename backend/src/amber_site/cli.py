@@ -1,4 +1,4 @@
-"""Command line: `amber-site serve | mcp | seed | report | ask | spot | flags | extract-rules | models-check`."""
+"""Command line for the API, demo data, camera worker, and inspection tools."""
 
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--host", default=os.environ.get("AMBER_HOST", "127.0.0.1"))
     s.add_argument("--port", type=int, default=int(os.environ.get("AMBER_PORT", "8000")))
     sub.add_parser("mcp", help="MCP over stdio (for Claude Desktop)")
+    from .camera_worker import configure_camera_cli
+    configure_camera_cli(sub)
     sd = sub.add_parser("seed", help="Load reference data; --captures also runs the scripted site walks")
     sd.add_argument("--captures", action="store_true")
     sd.add_argument("--project")
@@ -46,6 +48,15 @@ def main(argv: list[str] | None = None) -> None:
     er.add_argument("--dry-run", action="store_true", help="Report only; don't write spec_rules.json")
     args = p.parse_args(argv)
 
+    if args.cmd == "camera":
+        from .camera_worker import run_camera
+        try:
+            run_camera(args)
+        except (ValueError, RuntimeError) as exc:
+            p.exit(2, f"{exc}\n")
+        except KeyboardInterrupt:
+            pass
+        return
     if args.cmd == "serve":
         import uvicorn
         uvicorn.run("amber_site.api:app", host=args.host, port=args.port, log_level="info")

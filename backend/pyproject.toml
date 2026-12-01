@@ -27,6 +27,9 @@ dependencies = [
 [project.scripts]
 amber-site = "amber_site.cli:main"
 
+[project.optional-dependencies]
+camera = ["opencv-python-headless>=4.12,<5"]
+
 [build-system]
 requires = ["uv_build>=0.8,<0.12"]
 build-backend = "uv_build"

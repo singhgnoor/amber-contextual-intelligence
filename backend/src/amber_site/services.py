@@ -8,6 +8,7 @@ Every public function returns the same envelope:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
 import mimetypes
 import re
@@ -17,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .camera_events import CameraEvent
 from .checks import MISMATCH_CODES
 from .config import Settings, get_settings
 from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
@@ -152,7 +154,7 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
     """Store a capture (idempotent on client_capture_id) and run the pipeline on it."""
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
-    if kind not in {"audio", "photo", "text"}:
+    if kind not in {"audio", "photo", "text"} and not (kind == "camera" and uploaded_via == "camera"):
         raise ServiceError("kind must be audio, photo or text")
     if kind == "text" and not (text and text.strip()) and not (meta or {}).get("segments"):
         raise ServiceError("text capture needs text")
@@ -193,6 +195,24 @@ def _process(app: App, capture_id: str, trigger: str, t0: float, duplicate: bool
     return capture_result(capture_id, duplicate=duplicate, t0=t0, run=run)
 
 
+def ingest_camera_event(project_id: str, event: CameraEvent) -> dict[str, Any]:
+    app = get_app()
+    pid = _project(app, project_id)
+    if not one(app.conn, "SELECT id FROM zones WHERE project_id = ? AND code = ?", (pid, event.zone_code)):
+        raise ServiceError("Camera zone does not exist in this project", 422)
+    observation = event.model_dump(mode="json", exclude={"plate"}, exclude_none=True)
+    if event.plate:
+        visible = min(4, len(event.plate) - 2)
+        observation["plate_mask"] = "*" * (len(event.plate) - visible) + event.plate[-visible:]
+        observation["plate_key"] = hmac.new(app.settings.camera_token.encode(),
+                                             f"{pid}:{event.plate}".encode(), "sha256").hexdigest()
+    # Serialize concurrent retries of the same ID through the existing capture path.
+    with app.lock:
+        return ingest_capture(project_id=pid, kind="camera", client_capture_id=f"camera:{event.camera_id}:{event.event_id}",
+                              device_id=event.camera_id, title=event.camera_id, zone_code=event.zone_code,
+                              captured_at=event.observed_at.isoformat(), meta={"camera": observation}, uploaded_via="camera")
+
+
 def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None = None,
                    run: dict[str, Any] | None = None) -> dict[str, Any]:
     app = get_app()
@@ -221,6 +241,8 @@ def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None
         ("processing_failed" if cap["status"] == "failed" else ("no_decision_found" if not items else None))
     sources = [s for i in items for s in i["citations"]]
     cap.pop("media_path", None)
+    if cap["kind"] == "camera":
+        cap["meta"].get("camera", {}).pop("plate_key", None)
     result = {"capture": cap, "duplicate": duplicate, "decisions": decisions, "observations": observations,
               "flags": flags, "actions": actions, "raises": raised, "spans": spans, "run": run}
     return envelope(app, result, confidence=conf, needs_human=needs, reason=reason, sources=sources, t0=t0,

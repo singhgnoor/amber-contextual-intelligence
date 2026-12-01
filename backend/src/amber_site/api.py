@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import secrets
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import services as S
+from .camera_events import CameraEvent
 from .config import BACKEND_DIR
 from .mcp_server import _security, build_mcp
 
@@ -95,6 +97,27 @@ async def create_capture(project_id: str, kind: str = Form(...), client_capture_
                     text=text, media=media, filename=file.filename if file else None,
                     mime=file.content_type if file else None, device_id=device_id, captured_at=S.parse_time(captured_at),
                     marker_id=marker_id or None, zone_code=zone_code or None, x=x, y=y, title=title, uploaded_via="api")
+
+
+@app.post("/api/projects/{project_id}/camera-events")
+async def create_camera_event(project_id: str, request: Request):
+    app = await _t(S.get_app)
+    token = app.settings.camera_token
+    if not token:
+        raise HTTPException(503, "Camera intake is disabled")
+    supplied = request.headers.get("authorization", "").encode("utf-8")
+    if not secrets.compare_digest(supplied, f"Bearer {token}".encode("utf-8")):
+        raise HTTPException(401, "Camera worker authentication required")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 4096:
+            raise HTTPException(413, "Camera event is larger than 4 KB")
+        body.extend(chunk)
+    try:
+        event = CameraEvent.model_validate_json(body)
+    except ValueError:
+        raise HTTPException(422, "Invalid camera event") from None
+    return await _t(S.ingest_camera_event, project_id, event)
 
 
 @app.get("/api/projects/{project_id}/captures")

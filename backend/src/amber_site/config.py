@@ -61,6 +61,10 @@ class Settings:
     # POST body with HMAC-SHA256 (header X-Amber-Signature: sha256=<hex>).
     raise_webhook_url: str = field(default_factory=lambda: os.environ.get("AMBER_RAISE_WEBHOOK_URL", "").strip())
     raise_webhook_secret: str = field(default_factory=lambda: os.environ.get("AMBER_RAISE_WEBHOOK_SECRET", "").strip())
+    camera_token: str = field(default_factory=lambda: os.environ.get("AMBER_CAMERA_TOKEN", "").strip())
+    camera_obstruction_zones: frozenset[str] = field(default_factory=lambda: frozenset(
+        zone.strip() for zone in os.environ.get("AMBER_CAMERA_OBSTRUCTION_ZONES", "").split(",") if zone.strip()
+    ))
     confirm_threshold: float = 0.85
     review_threshold: float = 0.60
 

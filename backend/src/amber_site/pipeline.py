@@ -2,7 +2,8 @@
 
     intake ─► transcribe ─┐
            ├► segment_text ┴► extract_decisions ─► ground_decisions ─► resolve_decisions ─► check_decisions ─┐
-           └► read_photo ─► extract_photo ─► ground_photo ─► check_photo ──────────────────────────────────────┴► score ─► persist
+           ├► read_photo ─► extract_photo ─► ground_photo ─► check_photo ──────────────────────────────────────┤
+           └► check_camera ────────────────────────────────────────────────────────────────────────────────────┴► score ─► persist
 
 Rules: models only extract; grounding/resolve/check/score are plain Python. Side effects happen only in
 transcribe/segment_text/read_photo (spans, reused if they already exist) and persist (one transaction,
@@ -25,6 +26,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 
 from . import checks as C
+from .camera_events import OBSTRUCTION_CLASSES
 from .confidence import ScoreInput, method_score, score
 from .db import dumps, next_id, now_iso, one, rows, tx
 from .grounding import appears_in_reading, code_in_text, ground_evidence, ground_value
@@ -197,7 +199,41 @@ def intake(state: State, ctx: Ctx):
 
 
 def route(state: State) -> str:
-    return {"audio": "transcribe", "photo": "read_photo"}.get(state["kind"], "segment_text")
+    return {"audio": "transcribe", "photo": "read_photo", "camera": "check_camera"}.get(state["kind"], "segment_text")
+
+
+@node("check_camera")
+def check_camera(state: State, ctx: Ctx):
+    cap, loc = state["capture"], state["captured"]
+    event = cap["meta"]["camera"]
+    kind, label = event["kind"], event.get("label")
+    if kind == "people":
+        summary = f"People in view: {event['count']} (anonymous count)"
+    elif kind == "plate":
+        summary = f"{label.capitalize()} with plate {event['plate_mask']}"
+    elif kind == "stationary":
+        summary = f"{label.capitalize()} stationary for {event['stationary_seconds']:g} seconds"
+    else:
+        summary = f"{label.capitalize()} {'seen moving' if event.get('moving') else 'seen'}"
+    citation = {"source_type": "camera", "ref_id": cap["id"], "capture_id": cap["id"],
+                "locator": f"{event['camera_id']} at {event['observed_at']}",
+                "quote": f"{summary}. Zone {event['zone_code']}. {event['samples']} supporting samples."}
+    out = C.Outcome(verdict="seen")
+    if (kind == "stationary" and label in OBSTRUCTION_CLASSES
+            and event["zone_code"] in ctx.settings.camera_obstruction_zones and event["confidence"] >= 0.60):
+        out.verdict = "possible_obstruction"
+        out.reasons.append("needs_info")
+        out.flag("CAMERA_POSSIBLE_OBSTRUCTION", "warning",
+                 f"{summary} in monitored zone {event['zone_code']}.",
+                 [citation], "Check the zone before taking action.")
+    keys = ("zone_code", "label", "count", "box", "moving", "stationary_seconds", "plate_mask", "samples")
+    fields = {key: {"value": event[key], "parsed": None, "agreed": True, "agreement_method": "camera_samples",
+                    "citation": citation} for key in keys if key in event}
+    return {"candidates": [{"type": "observation", "idx": 0, "kind": "camera", "summary": summary,
+                            "capture_id": cap["id"], "fields": fields, "lines": [],
+                            "subject": {"zone_id": loc["zone_id"], "source": "camera_zone"},
+                            "detector_score": event["confidence"], "evidence_citations": [citation],
+                            "outcome": out.__dict__}]}
 
 
 @node("transcribe")
@@ -640,6 +676,8 @@ def score_node(state: State, ctx: Ctx):
                 gates.append(("vague_instruction", 0.3, "needs_info"))
             if not c.get("is_final", True):
                 gates.append(("not_a_final_decision", 0.6, "low_confidence"))
+        elif c["kind"] == "camera":
+            comps = {"detector": c["detector_score"]}
         else:
             comps = {"id_match": method_score(c.get("link_method")), "grounding": c["grounding"],
                      "completeness": 1.0 if (c["fields"].get("model_no") or c["lines"]) else 0.3,
@@ -743,7 +781,7 @@ def persist(state: State, ctx: Ctx):
                                    "qty": ln.get("qty_parsed"), "agreed": ln.get("qty_agreed"),
                                    "order_lines": [al["order_line"]["id"] for al in ln.get("allocations", [])],
                                    "citation": ln["citations"][0]})
-                summary = {"nameplate": f"Nameplate {c['fields'].get('model_no', {}).get('value', '(model unreadable)')}",
+                summary = c.get("summary") or {"nameplate": f"Nameplate {c['fields'].get('model_no', {}).get('value', '(model unreadable)')}",
                            "delivery_note": f"Delivery note {c.get('delivery_note_no') or ''} for {c.get('po_number') or 'unknown PO'}"
                            }.get(c["kind"], f"{c['kind']} photo")
                 conn.execute(
@@ -803,16 +841,17 @@ def build_graph():
                      ("extract_decisions", extract_decisions), ("ground_decisions", ground_decisions),
                      ("resolve_decisions", resolve_decisions), ("check_decisions", check_decisions),
                      ("read_photo", read_photo), ("extract_photo", extract_photo), ("ground_photo", ground_photo),
-                     ("check_photo", check_photo), ("score", score_node), ("persist", persist)]:
+                     ("check_photo", check_photo), ("check_camera", check_camera), ("score", score_node), ("persist", persist)]:
         g.add_node(name, fn)
     g.add_edge(START, "intake")
-    g.add_conditional_edges("intake", route, {"transcribe": "transcribe", "segment_text": "segment_text", "read_photo": "read_photo"})
+    g.add_conditional_edges("intake", route, {"transcribe": "transcribe", "segment_text": "segment_text",
+                                             "read_photo": "read_photo", "check_camera": "check_camera"})
     g.add_edge("transcribe", "extract_decisions")
     g.add_edge("segment_text", "extract_decisions")
     for a, b in [("extract_decisions", "ground_decisions"), ("ground_decisions", "resolve_decisions"),
                  ("resolve_decisions", "check_decisions"), ("check_decisions", "score"),
                  ("read_photo", "extract_photo"), ("extract_photo", "ground_photo"), ("ground_photo", "check_photo"),
-                 ("check_photo", "score"), ("score", "persist"), ("persist", END)]:
+                 ("check_photo", "score"), ("check_camera", "score"), ("score", "persist"), ("persist", END)]:
         g.add_edge(a, b)
     return g
 

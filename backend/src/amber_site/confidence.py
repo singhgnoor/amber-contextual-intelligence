@@ -6,6 +6,7 @@ Components (0..1, None = not applicable):
   completeness  required fields present for this kind of decision/observation
   agreement     field agreement between two independent extraction passes / two photo readings
   location      how the subject location was found (element 1.0, named room 0.85, capture spot 0.6, none 0)
+  detector      local detector score for a repeated camera sighting
 
 Hard gates cap the score whatever the average says: an ungrounded key field, an ambiguous match or an
 unreadable critical value can never come out as confident.
@@ -16,7 +17,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-WEIGHTS = {"id_match": 0.30, "grounding": 0.25, "completeness": 0.15, "agreement": 0.20, "location": 0.10}
+WEIGHTS = {"id_match": 0.30, "grounding": 0.25, "completeness": 0.15, "agreement": 0.20, "location": 0.10,
+           "detector": 1.0}
 
 REASON_PRIORITY = ["illegible", "ambiguous", "unlinked", "unplaced", "needs_info", "low_confidence", "contradiction",
                    "target_conflict", "approval_required", "mismatch"]
