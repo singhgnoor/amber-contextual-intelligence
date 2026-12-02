@@ -311,6 +311,89 @@ async def room_brief(project_id: str, room: str, limit: int = 5):
     return await _t(S.room_brief, project_id, None, room, limit)
 
 
+# ------------------------------------------------------------------ install checks ("Seen installed ✓") and RFIs
+
+@app.post("/api/projects/{project_id}/install-checks")
+async def create_install_check(project_id: str, files: list[UploadFile] = File(...), zone_code: str | None = Form(None),
+                               marker_id: str | None = Form(None), element: str | None = Form(None),
+                               x: float | None = Form(None), y: float | None = Form(None),
+                               reported_by_role: str | None = Form(None), device_id: str | None = Form(None),
+                               captured_at: str | None = Form(None), client_check_id: str | None = Form(None),
+                               note: str | None = Form(None)):
+    """A worker finished a job: 1-3 photos (field `files`, repeated) or one short pan video, and the room."""
+    photos = []
+    for f in files:
+        if not f.filename:
+            continue
+        data = await f.read(MAX_UPLOAD + 1)
+        if len(data) > MAX_UPLOAD:
+            raise HTTPException(413, "File is larger than 25 MB")
+        photos.append((data, f.filename, f.content_type))
+    return await _t(S.log_install_check, project_id, zone_code or None, marker_id or None, photos, element or None, x, y,
+                    reported_by_role or None, device_id or None, S.parse_time(captured_at), client_check_id or None,
+                    note or None, "api")
+
+
+@app.get("/api/projects/{project_id}/installs")
+async def installs(project_id: str, zone: str | None = None, marker: str | None = None, element: str | None = None):
+    """Read-only: what's been seen installed per planned item, and ghost markers where units were seen instead."""
+    return await _t(S.install_status, project_id, zone or None, marker or None, element or None)
+
+
+@app.get("/api/install-checks/{check_id}")
+async def install_check(check_id: str):
+    return await _t(S.get_install_check, check_id)
+
+
+class RfiIn(BaseModel):
+    question: str
+    raised_by_role: str
+    element: str | None = None
+    zone: str | None = None
+    marker_id: str | None = None
+    needed_by: str | None = None
+    ask_person: bool = False
+    client_rfi_id: str | None = None
+
+
+class RfiAnswer(BaseModel):
+    answer: str
+    role: str
+    note: str | None = None
+
+
+class RfiEscalate(BaseModel):
+    role: str
+    note: str | None = None
+
+
+@app.post("/api/projects/{project_id}/rfis")
+async def create_rfi(project_id: str, body: RfiIn):
+    return await _t(S.raise_rfi, project_id, body.question, body.raised_by_role, body.element, body.zone, body.marker_id,
+                    body.needed_by, body.ask_person, body.client_rfi_id)
+
+
+@app.get("/api/projects/{project_id}/rfis")
+async def rfis(project_id: str, status: str | None = None, since: str | None = None, limit: int = 100):
+    return await _t(S.list_rfis, project_id, status or None, since or None, limit)
+
+
+@app.get("/api/rfis/{rfi_id}")
+async def get_rfi(rfi_id: str):
+    return await _t(S.get_rfi, rfi_id)
+
+
+@app.post("/api/rfis/{rfi_id}/answer")
+async def answer_rfi(rfi_id: str, body: RfiAnswer):
+    """A person answers (portal only; there is no answer tool over MCP, like approvals)."""
+    return await _t(S.answer_rfi, rfi_id, body.answer, body.role, body.note)
+
+
+@app.post("/api/rfis/{rfi_id}/escalate")
+async def escalate_rfi(rfi_id: str, body: RfiEscalate):
+    return await _t(S.escalate_rfi, rfi_id, body.role, body.note)
+
+
 def _base_url(request: Request, a) -> str:
     return a.settings.public_url or str(request.base_url).rstrip("/")
 

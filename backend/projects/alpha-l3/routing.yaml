@@ -29,5 +29,7 @@ rules:
   - {flag: CAMERA_POSSIBLE_OBSTRUCTION, to: SITE_MANAGER, kind: heads_up}
   - {flag: DECISION_CONFLICTS_SPEC, to: ENGINEER_OF_RECORD, kind: heads_up}
   - {flag: DRILL_STRIKE_RISK, to: SITE_MANAGER, cc: [MEP_COORDINATOR], kind: heads_up}
+  # an RFI Amber couldn't answer from the records: the site manager (superintendent) answers it in the portal
+  - {flag: RFI_OPEN, to: SITE_MANAGER, kind: request}
 # anything else critical goes to the site manager as a heads-up; below that it stays a flag on the dashboard
 default: {to: SITE_MANAGER, kind: heads_up, min_severity: critical}

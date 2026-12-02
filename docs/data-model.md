@@ -85,6 +85,8 @@ Raw input, never edited.
 | `raises` | The outbox for Amber: kind (`heads_up`, `request`, `notice`), source_type/id (exactly one flag or action), to_role, to_address, cc_roles, urgency, dispatch (`on_create`, `on_approve`), subject, body, payload, status (`held`, `queued`, `picked_up`, `closed`), picked_up_by, external_ref, closed_reason (`source_resolved`, `source_rejected`, `superseded`, `done_by_amber`), webhook_state |
 | `raise_events` | raise_id, at, event (`raised`, `held`, `queued`, `picked_up`, `delivery_failed`, `closed`, `webhook_sent`, …), actor, note |
 | `links` | from_type/id → to_type/id, relation, method (`exact`, `normalized`, `fuzzy`, `alias`, `human`), score |
+| `install_checks` | A worker's photos of finished work: client_check_id (idempotent), zone_id (the room picked), element_id (the item named, optional), x/y (tap, optional), reported_by_role, capture_ids (each photo is a normal photo capture). What each photo proves (`installed`, `installed_with_issue`, `wrong_item`, `wrong_room`, `unknown_unit`, `ambiguous`, `unreadable`, `not_processed`) and the ghost markers are worked out from those captures and the open flags on every read ([installs.py](../backend/src/amber_site/installs.py)), never stored |
+| `rfis` | Requests for information: client_rfi_id (idempotent), question, element_id, zone_id, raised_by_role, needed_by, status (`answered`, `open`), answered_by (`AMBER` or a role), amber_answer + amber_answer_by (`code`: a checked spec rule; `model`: a grounding-checked answer), amber_status / amber_reason (why Amber didn't answer: `not_found`, `insufficient`, `unverified`, `low_confidence`, `unavailable`, `asked_for_person`), amber_confidence, amber_sources, answer, answered_by_role, answered_at, flag_id (the `RFI_OPEN` flag that raised it) |
 
 **Decision status:** `recorded` (confident and consistent) · `needs_review` (uncertain) · `conflicts` (breaks the spec or
 contradicts another decision) · `approved` · `rejected` · `superseded`.
@@ -150,6 +152,8 @@ code made, in `confidence_breakdown.comparisons`:
 | | `VAGUE_DECISION` | A decision lacks an element, a value or a direction |
 | | `UNPLACED` | The subject location can't be worked out |
 | | `ILLEGIBLE` | A critical field couldn't be read, or the two readings disagree |
+| **Install checks** | `WRONG_ITEM_AT_LOCATION` (subject `install_check`) | A worker's install photos show a unit in a room it isn't planned for (identified by its tag sticker or the item named), or a different model at a named or tapped item, and the photo pipeline hadn't already flagged it |
+| **RFIs** | `RFI_OPEN` | An RFI Amber couldn't answer from the records (or the asker wanted a person). Raised to the site manager as a `request`; answering the RFI resolves it and closes the raise |
 | **System** | `PROCESSING_FAILED` | A capture couldn't be processed (for example, the model was unavailable); a later successful run resolves it |
 | | `SPEC_RULE_UNCLEAR` | A clause's extracted rule failed its check, or can't be expressed as a checkable rule; it is not used |
 | | `SPEC_RULE_STALE` | The clause changed after its rules were extracted; they aren't used until extraction runs again |

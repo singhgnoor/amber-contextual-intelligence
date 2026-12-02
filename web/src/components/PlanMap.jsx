@@ -3,6 +3,9 @@ import L from "leaflet";
 import { CircleMarker, MapContainer, Polygon, Polyline, Tooltip, useMapEvents } from "react-leaflet";
 import { fromLatLng, toLatLng } from "../api.js";
 
+// Install checks: a mark after the tag of each planned item a worker's photos confirmed (or found wrong).
+const INSTALL_MARK = { installed: "✓", installed_with_issue: "!", wrong_item: "✗", wrong_room: "→" };
+
 function ClickCatcher({ onClick }) {
   useMapEvents({ click: (e) => onClick(fromLatLng(e.latlng)) });
   return null;
@@ -48,10 +51,18 @@ export default function PlanMap({ data, selectedTag, selectedZone, picked, pickM
         </CircleMarker>
       ))}
       {elements.filter((e) => e.x != null).map((e) => (
-        <CircleMarker key={`${e.id}-${e.status}-${selectedTag === e.tag}-${raised.has(e.id)}`} center={toLatLng([e.x, e.y])} radius={selectedTag === e.tag ? 9 : 7}
+        <CircleMarker key={`${e.id}-${e.status}-${selectedTag === e.tag}-${raised.has(e.id)}-${e.install?.status}`} center={toLatLng([e.x, e.y])} radius={selectedTag === e.tag ? 9 : 7}
                       className={`el el-${e.status} ${selectedTag === e.tag ? "selected" : ""} ${raised.has(e.id) ? "raised" : ""}`}
                       eventHandlers={{ click: (ev) => { L.DomEvent.stopPropagation(ev); onElement(e); } }}>
-          <Tooltip permanent interactive direction="right" offset={[8, 0]} className="el-label">{e.tag}</Tooltip>
+          <Tooltip permanent interactive direction="right" offset={[8, 0]} className={`el-label${e.install ? ` inst-${e.install.status}` : ""}`}>
+            {e.tag}{INSTALL_MARK[e.install?.status] ? ` ${INSTALL_MARK[e.install.status]}` : ""}
+          </Tooltip>
+        </CircleMarker>
+      ))}
+      {(data.ghosts || []).map((g) => (
+        <CircleMarker key={`seen-${g.id}`} center={toLatLng([g.x, g.y])} radius={9} className={`seen-ghost seen-${g.status}`}
+                      eventHandlers={{ click: (ev) => { L.DomEvent.stopPropagation(ev); onPoint([g.x, g.y]); } }}>
+          <Tooltip permanent direction="bottom" offset={[0, 8]} className="el-label seen-label">seen: {g.label}{g.approximate ? " *" : ""}</Tooltip>
         </CircleMarker>
       ))}
       {picked && <CircleMarker key={picked.join(",")} center={toLatLng(picked)} radius={6} className="picked" interactive={false} />}

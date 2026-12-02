@@ -190,3 +190,12 @@ ul.events { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2
 .nums small { display: block; font-weight: 500; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
 .leaflet-interactive.el.raised { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 3 2; }
 .dot.ring { background: transparent; border: 2px dashed var(--accent); }
+
+/* install checks: a mark after the tag of each item a worker's photos confirmed; a dashed ring where a unit was seen instead */
+.el-label.inst-installed { color: var(--ok); border-color: var(--ok); }
+.el-label.inst-installed_with_issue { color: var(--warn); border-color: var(--warn); }
+.el-label.inst-wrong_item, .el-label.inst-wrong_room { color: var(--crit); border-color: var(--crit); }
+.seen-ghost { fill: var(--crit); fill-opacity: .12; stroke: var(--crit); stroke-width: 2; stroke-dasharray: 4 3; }
+.seen-ghost.seen-unknown_unit { fill: var(--warn); stroke: var(--warn); }
+.seen-label { color: var(--crit); border-style: dashed; }
+.legend .dot.seen { background: transparent; border: 2px dashed var(--crit); }

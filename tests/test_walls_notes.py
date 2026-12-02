@@ -76,3 +76,24 @@ def test_http_routes(tmp_path, monkeypatch):
     assert c.post("/api/projects/alpha-l3/drill-checks", json={"y": 1}).status_code == 422
     assert c.get("/api/projects/alpha-l3/rooms/304/brief").json()["result"]["path"] == "/api/projects/alpha-l3/rooms/304/brief"
     assert c.get("/api/projects/house-g1/drill-check", params={"x": 1, "y": 1}).json()["linked"] is False
+
+
+def test_install_checks_relay_maps_zones_and_is_read_only(store, monkeypatch):
+    """Seen-on-site is evidence, not design: the relay passes install status through and never amends the Ideal map."""
+    seen = {"elements": [{"tag": "CH-1", "status": "installed", "label": "Seen installed", "message": "CH-1 seen installed",
+                          "check_id": "ICK-0001", "captured_at": "2026-12-01", "identified_by": "tap", "confidence": 0.9,
+                          "needs_human": False, "citations": [], "element_id": "alpha-l3:CH-1"}],
+            "ghosts": [{"id": "ICK-0003:CAP-9", "label": "CH-1/CH-2", "tags": ["CH-1", "CH-2"], "zone_id": "alpha-l3:Z302",
+                        "x": 50.5, "y": 11.0, "approximate": True, "status": "wrong_room"}]}
+    monkeypatch.setattr(walls, "_get", lambda path: seen)
+    before = len(store.amendments())
+    out = walls.installs(store)
+    assert out["connected"] and out["elements"][0]["tag"] == "CH-1" and "element_id" not in out["elements"][0]
+    assert out["ghosts"][0]["zone_id"] == "302"  # the map's own zone id
+    assert len(store.amendments()) == before
+
+    def down(*a, **k):
+        raise urllib.error.URLError("refused")
+    monkeypatch.setattr(walls, "_get", down)
+    off = walls.installs(store)
+    assert off["connected"] is False and off["elements"] == [] and off["ghosts"] == []  # offline: nothing drawn

@@ -26,7 +26,7 @@ from .llm import LLMUnavailable, build_llm, current_node, current_run
 from .pipeline import Ctx, Pipeline
 from . import raises as R
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
-                      zone_at)
+                      zone_at, zone_point)
 from .schemas import WHY_SYSTEM
 from .seed import seed_all, seed_captures
 
@@ -352,6 +352,8 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
     plan = one(app.conn, "SELECT * FROM plans WHERE project_id = ?", (pid,))
     zones = rows(app.conn, "SELECT id, code, name, kind, polygon, marker_id FROM zones WHERE project_id = ?", (pid,))
     open_flags = rows(app.conn, "SELECT * FROM flags WHERE project_id = ? AND status = 'open'", (pid,))
+    from .installs import element_statuses
+    installs, ghosts, _ = element_statuses(app.conn, pid)
     elements = []
     for el in rows(app.conn, "SELECT * FROM elements WHERE project_id = ? ORDER BY tag", (pid,)):
         pos = element_position(app.conn, el)
@@ -362,7 +364,9 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
         elements.append({"id": el["id"], "tag": el["tag"], "type": el["type"], "model_no": el["model_no"],
                          "x": pos["x"], "y": pos["y"], "zone_id": pos["zone_id"], "drawn": pos["drawn"],
                          "moved_by": pos["moved_by"], "status": status, "open_flags": len(mine), "decisions": decisions,
-                         "drawing_ref": el["drawing_ref"]})
+                         "drawing_ref": el["drawing_ref"],
+                         "install": {k: installs[el["id"]][k] for k in ("status", "label", "message", "check_id", "captured_at",
+                                                                        "confidence")} if el["id"] in installs else None})
     pins = []
     for d in rows(app.conn, "SELECT * FROM decisions WHERE project_id = ? ORDER BY observed_at", (pid,)):
         pins.append({"type": "decision", "id": d["id"], "x": d["subject_x"], "y": d["subject_y"], "zone_id": d["subject_zone_id"],
@@ -381,6 +385,8 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
     unplaced = [p for p in pins if p["x"] is None]
     result = {"project": one(app.conn, "SELECT id, name, synthetic FROM projects WHERE id = ?", (pid,)), "plan": plan,
               "zones": zones, "elements": elements, "pins": placed, "unplaced": unplaced,
+              "ghosts": [{k: g[k] for k in ("id", "check_id", "status", "label", "tags", "model_read", "planned_in", "zone_id", "x", "y",
+                                            "approximate", "message", "seen_at")} for g in ghosts],
               "counts": {"open_flags": len(open_flags), "critical": sum(f["severity"] == "critical" for f in open_flags),
                          "pending_actions": one(app.conn, "SELECT COUNT(*) AS n FROM actions WHERE project_id = ? AND status = 'draft'",
                                                 (pid,))["n"],
@@ -433,9 +439,9 @@ def _decision_sentence(app: App, d: dict[str, Any]) -> str:
 
 def ask_why(project_id: str | None = None, element: str | None = None, x: float | None = None, y: float | None = None,
             zone: str | None = None, marker: str | None = None, question: str | None = None,
-            trigger: str = "api") -> dict[str, Any]:
+            trigger: str = "api", with_answer: bool = True) -> dict[str, Any]:
     """Why is this element (or spot) the way it is? Deterministic trail + an optional model-written answer
-    that may only cite the numbered trail sources (checked)."""
+    that may only cite the numbered trail sources (checked). with_answer=False returns the trail only (no model)."""
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
     el, z, how = _resolve_target(app, pid, element, x, y, zone, marker)
@@ -493,7 +499,7 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
 
     # optional model-written answer: may only cite the numbered sources, and is grounding-checked
     run_id, answer = None, None
-    if app.llm.available and (decisions or observations):
+    if with_answer and app.llm.available and (decisions or observations):
         run_id = _start_query_run(app, pid, trigger)
         answer = grounded_answer(app, run_id, question or f"Why is {el['tag']} here and like this?", explanation,
                                  _dedupe_sources(sources + [r["clause_citation"] for r in reqs] + [o["citation"] for o in orders]),
@@ -867,6 +873,392 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
                + [c for s_ in svc for c in s_["citations"][:1]])
     return envelope(app, result, confidence=0.95, needs_human=bool(crit), reason="critical_open" if crit else None,
                     sources=sources, t0=t0)
+
+
+# ------------------------------------------------------------------ install checks ("Seen installed ✓" / ghost markers)
+
+MAX_INSTALL_PHOTOS = 3
+VIDEO_EXT = {".mp4", ".mov", ".webm", ".3gp", ".mkv", ".m4v", ".avi"}
+
+
+def _role_label(role: str | None, what: str, required: bool = False) -> str | None:
+    if not role:
+        if required:
+            raise ServiceError(f"{what} is required: a role label like SITE_ENGINEER (no personal names)")
+        return None
+    if not R.ROLE_RE.fullmatch(role):
+        raise ServiceError(f"{what} must be a role label like SITE_ENGINEER (no personal names)")
+    return role
+
+
+def _is_video(filename: str | None, mime: str | None) -> bool:
+    return (mime or "").startswith("video/") or Path(filename or "").suffix.lower() in VIDEO_EXT
+
+
+def video_frames(data: bytes, filename: str | None, n: int = 3) -> list[bytes]:
+    """A short pan → n still frames (at 20 %, 50 % and 80 % of the clip), read like any photo. Uses the bundled ffmpeg."""
+    import subprocess
+    import tempfile
+
+    from .pipeline import _ffmpeg
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / f"pan{Path(filename or '').suffix.lower() or '.mp4'}"
+        src.write_bytes(data)
+        try:
+            import imageio_ffmpeg
+            _, secs = imageio_ffmpeg.count_frames_and_secs(str(src))
+        except Exception as exc:  # unreadable or not a video
+            raise ServiceError(f"Couldn't read that video ({type(exc).__name__}). Send 1-3 photos instead.", 422) from exc
+        frames = []
+        for i, frac in enumerate((0.2, 0.5, 0.8)[:n]):
+            out = Path(tmp) / f"frame{i}.jpg"
+            subprocess.run([_ffmpeg(), "-y", "-loglevel", "error", "-ss", f"{max(0.0, secs * frac):.2f}", "-i", str(src),
+                            "-frames:v", "1", "-q:v", "2", str(out)], capture_output=True, timeout=60)
+            if out.is_file() and out.stat().st_size:
+                frames.append(out.read_bytes())
+    if not frames:
+        raise ServiceError("Couldn't take any frames from that video. Send 1-3 photos instead.", 422)
+    return frames
+
+
+def _install_envelope(app: App, view: dict[str, Any], t0: float, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    fs = view["findings"]
+    needs = not fs or any(f["needs_human"] for f in fs)
+    reason = next((f["needs_human_reason"] for f in fs if f["needs_human"]), None) or (None if fs else "nothing_read")
+    runs = [c["run_id"] for c in (one(app.conn, "SELECT run_id FROM captures WHERE id = ?", (cid,)) for cid in view["capture_ids"])
+            if c and c["run_id"]]
+    return envelope(app, {**view, **(extra or {})}, confidence=min([f["confidence"] for f in fs] or [0.0]), needs_human=needs,
+                    reason=reason, sources=[c for f in fs for c in f["citations"]], t0=t0, run_ids=runs)
+
+
+def log_install_check(project_id: str | None = None, zone: str | None = None, marker: str | None = None,
+                      photos: list[tuple[bytes, str | None, str | None]] | None = None, element: str | None = None,
+                      x: float | None = None, y: float | None = None, reported_by_role: str | None = None,
+                      device_id: str | None = None, captured_at: str | None = None, client_check_id: str | None = None,
+                      note: str | None = None, uploaded_via: str = "api") -> dict[str, Any]:
+    """A worker finished a job: 1-3 photos (or one short pan) of what they installed, in the room they picked.
+    Each photo goes through the normal photo pipeline; code then decides what is seen installed (installs.py),
+    opens a flag for a wrong unit or a unit in the wrong room, and raises it. Safe to retry with the same
+    client_check_id: photos already read aren't paid for twice, and a photo that failed is read again."""
+    from . import installs as I
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    role = _role_label(reported_by_role, "reported_by_role")
+    items: list[tuple[bytes, str | None, str | None]] = []
+    for data, name, mime in photos or []:
+        if not data:
+            continue
+        if _is_video(name, mime):
+            items += [(f, f"{Path(name or 'pan').stem}-frame{i + 1}.jpg", "image/jpeg") for i, f in enumerate(video_frames(data, name))]
+        else:
+            items.append((data, name, mime))
+    if not items:
+        raise ServiceError("Send 1-3 photos of the installed equipment (or one short pan of it).")
+    if len(items) > MAX_INSTALL_PHOTOS:
+        raise ServiceError(f"Send at most {MAX_INSTALL_PHOTOS} photos per install check (one unit, close enough to read it).")
+    if zone or marker:
+        z = _zone_ref(app, pid, zone, marker)
+    elif x is not None and y is not None:
+        z = zone_at(app.conn, pid, x, y)
+    else:
+        z = None
+    if z is None:
+        raise ServiceError("Pick the room the equipment is in (room code, name or QR marker).")
+    if x is not None and y is not None:
+        at = zone_at(app.conn, pid, x, y)
+        if at is None or at["id"] != z["id"]:
+            raise ServiceError(f"The tap ({x:g}, {y:g}) isn't inside {z['name']} {z['code']}. Tap inside the room, or leave the tap out.")
+    el = None
+    if element:
+        el, _, _ = _resolve_target(app, pid, element, None, None, None, None)
+    sha = hashlib.sha256(b"".join(hashlib.sha256(d).digest() for d, _, _ in items) + z["id"].encode()).hexdigest()
+    client_check_id = (client_check_id or f"auto-{sha[:16]}").strip()
+    with app.lock, tx(app.conn):
+        check = one(app.conn, "SELECT * FROM install_checks WHERE project_id = ? AND client_check_id = ?", (pid, client_check_id))
+        duplicate = check is not None
+        if check is None:
+            ck = next_id(app.conn, "ICK")
+            app.conn.execute("INSERT INTO install_checks(id, project_id, client_check_id, zone_id, element_id, x, y, reported_by_role, "
+                             "device_id, captured_at, note, capture_ids, uploaded_via, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?, '[]', ?,?)",
+                             (ck, pid, client_check_id, z["id"], el["id"] if el else None, x, y, role, device_id,
+                              captured_at or now_iso(), note, uploaded_via, now_iso()))
+            check = one(app.conn, "SELECT * FROM install_checks WHERE id = ?", (ck,))
+    ids = list(check["capture_ids"] or [])
+    for i, (data, name, mime) in enumerate(items, start=1):
+        r = ingest_capture(project_id=pid, kind="photo", client_capture_id=f"{client_check_id}:{i}", media=data, filename=name,
+                           mime=mime, device_id=device_id or check["device_id"], captured_at=check["captured_at"],
+                           marker_id=marker if marker else None, zone_code=None if marker else z["code"], x=x, y=y,
+                           title=f"{check['id']} photo {i}", meta={"install_check": {"check_id": check["id"]}},
+                           uploaded_via=uploaded_via)
+        cid = r["result"]["capture"]["id"]
+        if cid not in ids:
+            ids.append(cid)
+    with app.lock, tx(app.conn):
+        app.conn.execute("UPDATE install_checks SET capture_ids = ? WHERE id = ?", (dumps(ids), check["id"]))
+        check = one(app.conn, "SELECT * FROM install_checks WHERE id = ?", (check["id"],))
+        view = I.check_view(app.conn, check)
+        flag_ids = I.flags_for_check(app.conn, pid, check, view, None)
+        raised = R.raise_for_candidate(app.conn, pid, flag_ids, [], None)
+    kick_webhooks(app)
+    view = I.check_view(app.conn, check)  # again: a flag just opened turns nothing ✓ by mistake
+    flags = rows(app.conn, f"SELECT * FROM flags WHERE id IN ({','.join('?' * len(flag_ids))})", flag_ids) if flag_ids else []
+    return _install_envelope(app, view, t0, {"duplicate": duplicate, "flags": flags,
+                                             "raises": [R.view(app.conn, R.get(app.conn, r)) for r in raised]})
+
+
+def install_status(project_id: str | None = None, zone: str | None = None, marker: str | None = None,
+                   element: str | None = None) -> dict[str, Any]:
+    """What has been seen installed, per planned item (latest conclusive install check), and the ghost markers:
+    units photographed where the plan doesn't put them. Items no check has photographed aren't listed: unchecked
+    is not the same as missing. Reads only."""
+    from . import installs as I
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    z = _zone_ref(app, pid, zone, marker) if (zone or marker) else None
+    el = _resolve_target(app, pid, element, None, None, None, None)[0] if element else None
+    statuses, ghosts, checks = I.element_statuses(app.conn, pid)
+    items = []
+    for e in rows(app.conn, "SELECT * FROM elements WHERE project_id = ? ORDER BY tag", (pid,)):
+        s = statuses.get(e["id"])
+        pos = element_position(app.conn, e)
+        if s is None or (el and e["id"] != el["id"]) or (z and pos["zone_id"] != z["id"] and s["zone_id"] != z["id"]):
+            continue
+        items.append({"tag": e["tag"], "element_id": e["id"], "zone": _zone_label(app, pos["zone_id"]), "x": pos["x"], "y": pos["y"],
+                      **{k: s[k] for k in ("status", "label", "message", "check_id", "capture_id", "captured_at", "identified_by",
+                                           "confidence", "needs_human", "needs_human_reason", "citations")}})
+    if z:
+        ghosts = [g for g in ghosts if g["zone_id"] == z["id"]]
+        checks = [c for c in checks if c["zone"]["id"] == z["id"]]
+    if el:
+        ghosts = [g for g in ghosts if el["tag"] in g["tags"]]
+        checks = [c for c in checks if any(f["element_id"] == el["id"] for f in c["findings"])]
+    counts: dict[str, int] = {}
+    for it in items:
+        counts[it["status"]] = counts.get(it["status"], 0) + 1
+    shown = items + ghosts
+    needs = any(it["status"] != "installed" for it in items) or bool(ghosts)
+    result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"]} if z else None, "element": el["tag"] if el else None,
+              "elements": items, "ghosts": ghosts, "counts": counts,
+              "checks": [{k: c[k] for k in ("id", "zone", "named_element", "captured_at", "reported_by_role", "verdict", "summary",
+                                            "not_photographed", "capture_ids")} for c in checks[:20]],
+              "note": "Only items an install check photographed are listed; the rest are unchecked, not missing."}
+    return envelope(app, result, confidence=min([s["confidence"] for s in shown] or [1.0]), needs_human=needs,
+                    reason=("mismatch" if ghosts or any(it["status"] in {"wrong_item", "wrong_room"} for it in items)
+                            else "review" if needs else None),
+                    sources=[c for s in shown for c in s["citations"][:2]], t0=t0)
+
+
+def get_install_check(check_id: str) -> dict[str, Any]:
+    from . import installs as I
+    app, t0 = get_app(), time.perf_counter()
+    check = one(app.conn, "SELECT * FROM install_checks WHERE id = ? OR client_check_id = ?", (check_id, check_id))
+    if check is None:
+        raise ServiceError(f"Unknown install check {check_id}", 404)
+    return _install_envelope(app, I.check_view(app.conn, check), t0)
+
+
+# ------------------------------------------------------------------ requests for information (RFI)
+
+def _rfi_view(app: App, r: dict[str, Any]) -> dict[str, Any]:
+    r = dict(r)
+    r["element"] = (one(app.conn, "SELECT tag FROM elements WHERE id = ?", (r["element_id"],)) or {}).get("tag") if r["element_id"] else None
+    r["zone"] = _zone_label(app, r["zone_id"])
+    r["flag"] = one(app.conn, "SELECT id, code, status, message, suggested_action FROM flags WHERE id = ?", (r["flag_id"],)) \
+        if r["flag_id"] else None
+    r["raises"] = rows(app.conn, "SELECT id, to_role, to_address, status, kind, closed_reason, picked_up_by, external_ref FROM raises "
+                                 "WHERE source_type = 'flag' AND source_id = ? ORDER BY id", (r["flag_id"],)) if r["flag_id"] else []
+    r["final_answer"] = r["answer"] or (r["amber_answer"] if r["answered_by"] == "AMBER" else None)
+    return r
+
+
+def _rfi_envelope(app: App, r: dict[str, Any], t0: float, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    v = _rfi_view(app, r)
+    from .rfi import rfi_citation
+    if v["status"] == "answered" and v["answered_by"] != "AMBER":
+        conf, needs, reason = 1.0, False, None
+        sources = [{"source_type": "rfi_answer", "ref_id": v["id"], "locator": f"{v['id']} answered by {v['answered_by_role']} "
+                    f"on {(v['answered_at'] or '')[:10]}", "quote": v["answer"][:300]}, *v["amber_sources"]]
+    elif v["status"] == "answered":
+        conf, needs, reason, sources = v["amber_confidence"], False, None, v["amber_sources"]
+    else:
+        conf, needs, reason = v["amber_confidence"], True, "rfi_open"
+        sources = [rfi_citation(v), *v["amber_sources"]]
+    return envelope(app, {"rfi": v, **(extra or {})}, confidence=conf, needs_human=needs, reason=reason, sources=sources, t0=t0,
+                    run_ids=[v["run_id"]] if v["run_id"] else None)
+
+
+def raise_rfi(project_id: str | None = None, question: str | None = None, raised_by_role: str | None = None,
+              element: str | None = None, zone: str | None = None, marker: str | None = None, needed_by: str | None = None,
+              ask_person: bool = False, client_rfi_id: str | None = None, trigger: str = "api") -> dict[str, Any]:
+    """A request for information. Amber answers from the project records when it can show where the answer comes
+    from (a checked spec rule, or a grounding-checked answer over the records it found). Otherwise, or when
+    ask_person is true, it goes to a person: an RFI_OPEN flag raised to the site manager through the outbox, with the
+    closest records attached (labelled not an answer). Safe to retry with the same client_rfi_id."""
+    from . import rfi as Q
+    from .schemas import RFI_SYSTEM
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    question = (question or "").strip()
+    if len(question) < 5:
+        raise ServiceError("Write the question (what you need to know or decide).")
+    if len(question) > 2000:
+        raise ServiceError("Keep the question under 2000 characters; attach detail as a note or capture.")
+    role = _role_label(raised_by_role, "raised_by_role", required=True)
+    needed = parse_time(needed_by)[:10] if needed_by else None
+    key = (client_rfi_id or f"auto-{hashlib.sha256(f'{question}|{element}|{zone}|{marker}|{role}'.encode()).hexdigest()[:16]}").strip()
+    existing = one(app.conn, "SELECT * FROM rfis WHERE project_id = ? AND client_rfi_id = ?", (pid, key))
+    if existing:
+        return _rfi_envelope(app, existing, t0, {"duplicate": True})
+
+    el = _resolve_target(app, pid, element, None, None, None, None)[0] if element else None
+    z = _zone_ref(app, pid, zone, marker) if (zone or marker) else None
+    q = question if not el or el["tag"].upper() in question.upper() else f"{question} ({el['tag']})"
+    sr, run_id = _rag_search(app, pid, q, 5, trigger)
+    if el is None and len(sr.labels.get("tag")) == 1 and not sr.labels.suggested:
+        el = get_element(app.conn, next(iter(sr.labels.get("tag"))))  # the question names exactly one element
+    search_conf, _ = _search_confidence(sr)
+    trail: dict[str, Any] | None = None
+    sources = _dedupe_sources(_search_sources(sr))
+    if el is not None:  # the element's decision trail (code-built, no model): what was decided there and why
+        why = ask_why(pid, el["id"], trigger=trigger, with_answer=False)
+        trail = why["result"]
+        sources = _dedupe_sources(why["sources"] + sources)
+
+    answer, status, reason = None, None, None
+    code = None if ask_person else Q.code_answer(sr, question)
+    if ask_person:
+        status, reason = "asked_for_person", f"{role} asked for a person to answer"
+    elif code:
+        answer = code
+        sources = _dedupe_sources(code["sources"] + sources)
+    elif sr.abstained and not any(sr.records[k] for k in ("elements", "order_lines", "deliveries", "schedule_tasks", "rules")) \
+            and not trail:
+        status, reason = "not_found", "nothing in the project records matches the question"
+    elif not app.llm.available:
+        status, reason = "unavailable", "no model is available to read the records it found"
+    else:
+        facts = []
+        if trail:
+            facts.append(trail["explanation"])
+        facts += [f"{r['clause']}: {r['rule']} (applies because {', '.join(r['applies_because'])})" for r in sr.records["rules"]]
+        facts += [f"{h.citation.get('locator') if h.citation else h.ref_id}: {h.text[:400]}" for h in sr.hits]
+        run_id = run_id or _start_query_run(app, pid, trigger, "rfi")
+        a = grounded_answer(app, run_id, question, "\n".join(facts) or "No compiled facts.", sources, RFI_SYSTEM, "rfi_answer")
+        if a["status"] == "unavailable":
+            status, reason = "unavailable", "no model answer was available"
+        elif a.get("insufficient"):
+            status, reason = "insufficient", "the records found don't answer it"
+        elif a["status"] != "verified" or not a["text"]:
+            status, reason = "unverified", "Amber's draft didn't pass the source check, so it isn't shown"
+        elif search_conf < Q.ANSWER_THRESHOLD and not trail:
+            status, reason = "low_confidence", "the records matched the question only loosely"
+        else:
+            answer = {"text": a["text"], "by": "model", "status": "verified",
+                      "confidence": round(min(0.9, max(search_conf, 0.85 if trail else 0.0)), 3)}
+    pos = element_position(app.conn, el) if el else None
+    zone_id = (z or {}).get("id") or (pos or {}).get("zone_id")
+    sx, sy = (pos["x"], pos["y"]) if pos else (zone_point(z) if z else (None, None))
+    now = now_iso()
+    with app.lock, tx(app.conn):
+        rid = next_id(app.conn, "RFI")
+        app.conn.execute(
+            "INSERT INTO rfis(id, project_id, client_rfi_id, question, element_id, zone_id, subject_x, subject_y, raised_by_role, "
+            "needed_by, status, answered_by, amber_answer, amber_answer_by, amber_status, amber_reason, amber_confidence, amber_sources, "
+            "run_id, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (rid, pid, key, question, el["id"] if el else None, zone_id, sx, sy, role, needed,
+             "answered" if answer else "open", "AMBER" if answer else None, answer["text"] if answer else None,
+             answer["by"] if answer else None, answer["status"] if answer else status, reason,
+             answer["confidence"] if answer else min(search_conf, 0.5), dumps(sources[:12]), run_id, now, now))
+        r = one(app.conn, "SELECT * FROM rfis WHERE id = ?", (rid,))
+        raised = []
+        if not answer:
+            fid = Q.open_flag(app.conn, pid, r, reason, sources, run_id)
+            app.conn.execute("UPDATE rfis SET flag_id = ? WHERE id = ?", (fid, rid))
+            raised = [x for x in [R.create(app.conn, pid, "flag", fid, run_id)] if x]
+        r = one(app.conn, "SELECT * FROM rfis WHERE id = ?", (rid,))
+    kick_webhooks(app)
+    return _rfi_envelope(app, r, t0, {"duplicate": False, "raised": raised})
+
+
+def get_rfi(rfi_id: str) -> dict[str, Any]:
+    app, t0 = get_app(), time.perf_counter()
+    r = one(app.conn, "SELECT * FROM rfis WHERE id = ?", (rfi_id,))
+    if r is None:
+        raise ServiceError(f"Unknown RFI {rfi_id}", 404)
+    return _rfi_envelope(app, r, t0)
+
+
+def list_rfis(project_id: str | None = None, status: str | None = None, since: str | None = None,
+              limit: int = 100) -> dict[str, Any]:
+    """RFIs, newest first. status: open (waiting for a person) | answered. since = ISO time of the last poll."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    sql, params = "SELECT * FROM rfis WHERE project_id = ?", [pid]
+    if status:
+        if status not in {"open", "answered"}:
+            raise ServiceError("status must be open or answered")
+        sql += " AND status = ?"
+        params.append(status)
+    if since:
+        sql += " AND updated_at >= ?"
+        params.append(parse_time(since))
+    items = [_rfi_view(app, r) for r in rows(app.conn, sql + " ORDER BY created_at DESC, id DESC LIMIT ?",
+                                             [*params, max(1, min(int(limit), 500))])]
+    counts = {r["status"]: r["n"] for r in rows(app.conn, "SELECT status, COUNT(*) AS n FROM rfis WHERE project_id = ? GROUP BY status", (pid,))}
+    opened = [r for r in items if r["status"] == "open"]
+    return envelope(app, {"rfis": items, "count": len(items), "counts": counts}, confidence=1.0, needs_human=bool(opened),
+                    reason="rfi_open" if opened else None, sources=[], t0=t0)
+
+
+def answer_rfi(rfi_id: str, answer: str, answered_by_role: str, note: str | None = None) -> dict[str, Any]:
+    """A person answers an RFI (from the portal). Resolves its flag, which closes the raise to the outbox. Safe to call
+    twice with the same answer; a different answer from another person is refused. Overrides an answer Amber gave."""
+    app, t0 = get_app(), time.perf_counter()
+    role = _role_label(answered_by_role, "role", required=True)
+    answer = (answer or "").strip()
+    if not answer:
+        raise ServiceError("Write the answer.")
+    with app.lock, tx(app.conn):
+        r = one(app.conn, "SELECT * FROM rfis WHERE id = ?", (rfi_id,))
+        if r is None:
+            raise ServiceError(f"Unknown RFI {rfi_id}", 404)
+        if r["status"] == "answered" and r["answered_by"] != "AMBER":
+            if r["answer"] == answer and r["answered_by_role"] == role:
+                return _rfi_envelope(app, r, t0, {"already_answered": True})
+            raise ServiceError(f"{rfi_id} was already answered by {r['answered_by_role']}; not changing it.", 409)
+        now = now_iso()
+        app.conn.execute("UPDATE rfis SET status = 'answered', answered_by = ?, answer = ?, answered_by_role = ?, answered_at = ?, "
+                         "answer_note = ?, updated_at = ? WHERE id = ?", (role, answer, role, now, note, now, rfi_id))
+        if r["flag_id"]:
+            app.conn.execute("UPDATE flags SET status = 'resolved' WHERE id = ? AND status = 'open'", (r["flag_id"],))
+        changed = R.sync_raises(app.conn, r["project_id"])
+        r = one(app.conn, "SELECT * FROM rfis WHERE id = ?", (rfi_id,))
+    kick_webhooks(app)
+    return _rfi_envelope(app, r, t0, {"already_answered": False, "raises_changed": changed})
+
+
+def escalate_rfi(rfi_id: str, by_role: str, note: str | None = None) -> dict[str, Any]:
+    """Amber answered, but the asker wants a person to: the RFI reopens and goes to the site manager like any other."""
+    from . import rfi as Q
+    app, t0 = get_app(), time.perf_counter()
+    role = _role_label(by_role, "role", required=True)
+    with app.lock, tx(app.conn):
+        r = one(app.conn, "SELECT * FROM rfis WHERE id = ?", (rfi_id,))
+        if r is None:
+            raise ServiceError(f"Unknown RFI {rfi_id}", 404)
+        if r["status"] == "open":
+            return _rfi_envelope(app, r, t0, {"already_open": True})
+        if r["answered_by"] != "AMBER":
+            raise ServiceError(f"{rfi_id} was answered by {r['answered_by_role']}; raise a new RFI to ask again.", 409)
+        why = f"{role} asked for a person to answer" + (f": {note}" if note else "")
+        app.conn.execute("UPDATE rfis SET status = 'open', amber_reason = ?, updated_at = ? WHERE id = ?", (why, now_iso(), rfi_id))
+        r = one(app.conn, "SELECT * FROM rfis WHERE id = ?", (rfi_id,))
+        fid = Q.open_flag(app.conn, r["project_id"], r, why, r["amber_sources"], r["run_id"])
+        app.conn.execute("UPDATE rfis SET flag_id = ? WHERE id = ?", (fid, rfi_id))
+        raised = [x for x in [R.create(app.conn, r["project_id"], "flag", fid, r["run_id"])] if x]
+        r = one(app.conn, "SELECT * FROM rfis WHERE id = ?", (rfi_id,))
+    kick_webhooks(app)
+    return _rfi_envelope(app, r, t0, {"already_open": False, "raised": raised})
 
 
 # ------------------------------------------------------------------ approvals (people only)

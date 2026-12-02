@@ -4,7 +4,7 @@
 
 Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP server Amber can call directly
 
-`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `16 MCP tools`
+`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `21 MCP tools`
 
 <img src="docs/img/dashboard.jpg" alt="Site Memory dashboard: the plan of Level 3 with pins coloured by status, and the Why? panel for panelboard DB-3C showing the decision, who made it, the drawing, and the open issues" width="100%">
 
@@ -58,6 +58,12 @@ person, or for Amber over MCP.**
 <td><b>Flags, approvals and an outbox for Amber.</b> Every flag cites its evidence. Drafted actions wait for a person. What someone off site must hear about is <i>raised</i> to a <b>role</b> (engineer of record, bid leveler, MEP coordinator). Amber's agents pick these up over MCP or a signed webhook.</td>
 </tr>
 <tr>
+<td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installed?</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
+</tr>
+<tr>
+<td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>RFIs</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
+</tr>
+<tr>
 <td><img src="docs/img/ideal-map-3d.jpg" alt="3D Ideal Site Map of Level 3 with equipment and photo cards"></td>
 <td><b>Ideal Site Map (2D + 3D).</b> The design intent is compiled from drawings, spec, orders and schedule, and every fact is cited. Each approved decision produces a new version. Approving the DB-3C move in the dashboard animates the panel into the corridor. A new site is set up in about 2 minutes by tracing its PDF plan. <a href="README.sitemap.md">More</a></td>
 </tr>
@@ -106,6 +112,23 @@ uv sync && uv run sitemap             # http://127.0.0.1:8001  (approvals in the
 
 **Phones on site:** run `cloudflared tunnel --url localhost:8000`, click **Connect phones** in the dashboard and paste the
 tunnel address. Workers scan the QR code. Details in [mobile/README.md](mobile/README.md).
+
+### Install checks and RFIs (try them offline)
+
+With the server running (replay mode works without a key), send the sample chiller nameplate as an install check,
+tapped at CH-1, then the same photo from the wrong room:
+
+```bash
+cd backend/projects/alpha-l3/photos
+curl -X POST localhost:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=307 -F x=50.3 -F y=33.2 -F reported_by_role=FOREMAN_MECH
+curl -X POST localhost:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=302 -F reported_by_role=FOREMAN_MECH
+curl -X POST localhost:8000/api/projects/alpha-l3/rfis -H 'content-type: application/json' -d '{"question":"Can we use a 35 kA switchboard for SB-2?","raised_by_role":"SITE_ENGINEER"}'
+```
+
+The first gives CH-1 a **✓ Seen installed** on the Ideal map (layer **Install checks**). The second leaves a ghost in Data
+Hall B pointing back at CH-1/CH-2. The RFI is answered by code from the checked spec rule. A pan video is cut into three
+frames with the bundled ffmpeg; frames from a new video have no recorded readings, so in replay mode they come back
+`not_processed`.
 
 ### Camera input pilot
 
@@ -168,7 +191,13 @@ To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. The
 | `check_drill(x, y, z)` | Before drilling: `stop` (within 150 mm), `check` (within 400 mm, or no height given), `clear` (recorded wall, nothing near) or `unknown` (no record: scan it). `flag_if_risky` opens a `DRILL_STRIKE_RISK` flag raised to the site manager |
 | `record_wall_contents(zone, services[])` | Store a close-up before boarding: each service's kind, size and path along the wall. A path that isn't on that room's walls is refused, not snapped |
 
-**There is no approve tool, on purpose.** Agents draft actions and people approve them.
+| `log_install_check(zone \| marker_id, media[], element?, x?, y?)` | A worker's install photos (1-3, or one short pan). One finding per photo: `installed` (seen installed ✓), `installed_with_issue`, `wrong_item`, `wrong_room` / `unknown_unit` (with a ghost where it was seen), `ambiguous` (identical units: give the tap or the item), `unreadable` (retake) or `not_processed` (no model: not the same as not installed). Wrong units open a flag raised to the site manager |
+| `install_status(zone? \| element?)` | What has been seen installed per planned item, and the ghosts. Items no check photographed are unchecked, never "missing" |
+| `raise_rfi(question, raised_by_role, element?, zone?)` | Answered by Amber with sources (`amber_answer_by` `code` or `model`), or open and raised to the site manager with why (`not_found`, `insufficient`, `unverified`, `low_confidence`, `unavailable`) |
+| `list_rfis(status?, since?)`, `get_rfi(id)` | RFIs to relay back to the asker: `final_answer` and who gave it (`AMBER` or a role) |
+
+**There is no approve tool, on purpose.** Agents draft actions and people approve them. For the same reason people answer
+RFIs in the portal (`POST /api/rfis/{id}/answer`): Amber delivers the open RFI's raise and polls `list_rfis` for the answer.
 
 ## Results
 

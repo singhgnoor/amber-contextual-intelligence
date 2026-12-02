@@ -99,4 +99,5 @@ def test_mcp_tools_listed():
     from amber_site.mcp_server import build_mcp
     names = {t.name for t in anyio.run(build_mcp().list_tools)}
     assert {"room_brief", "whats_behind_wall", "check_drill", "record_wall_contents"} <= names
-    assert len(names) == 16
+    assert {"log_install_check", "install_status", "raise_rfi", "list_rfis", "get_rfi"} <= names
+    assert len(names) == 21

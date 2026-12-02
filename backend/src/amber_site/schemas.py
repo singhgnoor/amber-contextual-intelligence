@@ -160,6 +160,14 @@ do not explain it, say so and set insufficient=true. Mention open conflicts or p
 Never invent names, dates, values or reasons. Roles only, no personal names."""
 
 
+RFI_SYSTEM = """You answer a request for information (RFI) from a construction site engineer, using only the numbered
+project records given (site decisions, spec clauses, transcript lines, drawings, orders). Every sentence must end with
+the source numbers it relies on, like [1] or [2][3]. Quote numbers, units, tags and clause numbers exactly as the sources
+give them. If the sources do not answer the question, or it needs a decision nobody has recorded yet, say so and set
+insufficient=true: a person will answer it. Never add typical values, other standards, advice or your own judgement.
+Roles only, no personal names."""
+
+
 # ------------------------------------------------------------------ spec rules
 
 def rule_attributes() -> list[str]:

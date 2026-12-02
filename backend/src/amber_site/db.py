@@ -140,6 +140,24 @@ CREATE TABLE IF NOT EXISTS hidden_services (id TEXT PRIMARY KEY, project_id TEXT
     note TEXT, origin TEXT NOT NULL, citation TEXT NOT NULL, created_at TEXT NOT NULL, dedupe_key TEXT UNIQUE);
 CREATE INDEX IF NOT EXISTS hidden_services_project ON hidden_services(project_id);
 
+-- install checks: a worker finishes a job, picks the room and sends 1-3 photos (or a short pan). Each photo is a normal
+-- photo capture (capture_ids); what was seen installed is worked out from those captures on every read (installs.py),
+-- never stored, so a resolved flag or a later check changes the answer at once.
+CREATE TABLE IF NOT EXISTS install_checks (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, client_check_id TEXT NOT NULL,
+    zone_id TEXT NOT NULL, element_id TEXT, x REAL, y REAL, reported_by_role TEXT, device_id TEXT, captured_at TEXT NOT NULL,
+    note TEXT, capture_ids TEXT NOT NULL DEFAULT '[]', uploaded_via TEXT NOT NULL, created_at TEXT NOT NULL,
+    UNIQUE (project_id, client_check_id));
+
+-- requests for information: Amber answers from the records when it can (with sources); otherwise the RFI goes to a
+-- person through an RFI_OPEN flag and the outbox. status: answered | open. answered_by: AMBER or a role label.
+CREATE TABLE IF NOT EXISTS rfis (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, client_rfi_id TEXT NOT NULL,
+    question TEXT NOT NULL, element_id TEXT, zone_id TEXT, subject_x REAL, subject_y REAL, raised_by_role TEXT NOT NULL,
+    needed_by TEXT, status TEXT NOT NULL, answered_by TEXT, amber_answer TEXT, amber_answer_by TEXT, amber_status TEXT,
+    amber_reason TEXT, amber_confidence REAL NOT NULL DEFAULT 0, amber_sources TEXT NOT NULL DEFAULT '[]',
+    answer TEXT, answered_by_role TEXT, answered_at TEXT, answer_note TEXT, flag_id TEXT, run_id TEXT,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (project_id, client_rfi_id));
+CREATE INDEX IF NOT EXISTS rfis_status ON rfis(project_id, status);
+
 -- run log --------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, project_id TEXT, capture_id TEXT, trigger TEXT NOT NULL,
     status TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, error TEXT);
@@ -233,7 +251,7 @@ def loads(value: str | None, default: Any = None) -> Any:
 
 JSON_COLUMNS = {"meta", "polygon", "aliases", "design", "applies_tags", "applies_types", "value", "attributes",
                 "tags", "meta", "claims", "confidence_breakdown", "citations", "citation", "payload", "output", "problems",
-                "lead_in", "cc_roles", "cc_addresses", "path"}
+                "lead_in", "cc_roles", "cc_addresses", "path", "capture_ids", "amber_sources"}
 
 
 def row_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

@@ -311,6 +311,7 @@ On a big site the plan gets crowded, so the **Layers** panel (top right of the m
   mechanical* (chillers, CRAH/CRAC, AHUs, pumps, fans, water heaters) and *Other equipment* for any category not in
   those lists. Hover a group to see which categories it holds. Only groups the project has are listed.
 - **From site:** photos and notes on the walls (3D).
+- **Install checks:** the ✓ / ✗ marks on planned items and the dashed ghosts (see below).
 - **Behind the walls:** all recorded services, or one kind at a time (water, electrical, data, drain, sprinkler...).
 
 Hiding a layer only changes the view: flags, lists and the detail panel still cover everything. The choice is remembered
@@ -323,6 +324,21 @@ one-line voice note) shows as a paper-coloured card on that room's wall, next to
 **what Amber did with it**: what it read, the flags it raised and who it raised them to. Notes pin and move exactly like
 photos (same `photo_pins.json`, keyed by `client_capture_id`). Recorded site walks and phone calls aren't notes and stay
 off the walls; they're in the dashboard Feed.
+
+## Seen installed ✓ and ghost markers (2D and 3D)
+
+When a worker finishes a job they send an **install check** to Site Memory: the room, 1-3 photos of the unit's nameplate
+or tag sticker (or a short pan) and, if they know it, the item or a tap on the plan. Site Memory reads the printed text
+twice and decides in code; this map only shows the result.
+
+- **✓ Seen installed** over a planned item: its printed model (or tag) matches the drawing and order, and it is in the
+  room the plan puts it in (recorded moves count). **!** means installed but an issue is open on it (for example it breaks
+  the spec), **✗** a different model at that spot, **?** that the photo couldn't say which unit or couldn't be read.
+- **Ghost marker:** a dashed box (3D) or ring (2D) where a unit was photographed in a room it isn't planned for, with a
+  dashed line back to each planned spot it could be. It sits where the worker tapped, or, with no tap, at a free spot near
+  the room's middle, marked `*` (approximate). Click it for what was read, where it is planned and the citations.
+- Items no check has photographed show nothing: **unchecked is not missing**. Seen-on-site is evidence, so it never
+  changes the Ideal map; a move still needs its decision approved in Site Memory. Offline, nothing is drawn.
 
 ## Behind the walls and the drill check (3D)
 
@@ -370,6 +386,7 @@ A record of what went into each wall before it was closed, so nobody drills into
 | GET | `/api/projects/{id}/drill-check?x=&y=&z=` | Drill check at a wall spot (plan metres, z = height above the floor); saves nothing |
 | POST | `/api/projects/{id}/drill-checks` | The same check; a risky result opens a `DRILL_STRIKE_RISK` flag in Site Memory |
 | GET | `/api/projects/{id}/rooms/{zone}/brief` | The room brief from Site Memory (what the door QR shows) |
+| GET | `/api/projects/{id}/installs` | Install checks from Site Memory: status per planned item and ghost markers (zone ids as on this map); `connected: false` when offline |
 
 The event log lives in `runtime/<project>/events.jsonl`, which git ignores. Delete it to reset to v1.
 

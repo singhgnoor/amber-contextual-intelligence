@@ -7,8 +7,13 @@ const RANK = { critical: 0, warning: 1, info: 2 };
 
 const state = { projectId: null, map: null, view: null, sel: null, photos: { photos: [], pins: {} }, cropDraft: null, pinning: null,
   services: { services: [], records: [], undocumented_zones: [] }, showServices: true, drilling: false, drill: null,
-  hidden: new Set() };
-let view3d, viewRequest = 0, mapRequest = 0, photoSig = "", serviceSig = "";
+  installs: { elements: [], ghosts: [] }, hidden: new Set() };
+let view3d, viewRequest = 0, mapRequest = 0, photoSig = "", serviceSig = "", installSig = "";
+// Install checks (from Site Memory): a mark on each planned item a worker's photos confirmed, a ghost where a unit was seen instead.
+const INSTALL_MARK = { installed: ["✓", "ok"], installed_with_issue: ["!", "warn"], wrong_item: ["✗", "crit"], wrong_room: ["→", "crit"],
+  ambiguous: ["?", "q"], unreadable: ["?", "q"] };
+const installOf = (tag) => state.installs.elements.find((e) => e.tag === tag);
+const installsShown = () => !state.hidden.has("installs");
 // Layers: groups a site manager can show or hide in 2D and 3D. Equipment is grouped by the category the compiler
 // gives each item (any category not listed falls under "Other equipment", so no project needs code changes).
 const LAYER_GROUPS = [
@@ -136,7 +141,36 @@ function drawMap() {
     c.addEventListener("click", (e) => { e.stopPropagation(); select({ tag: it.tag }); });
     const t = s("title"); t.textContent = `${it.tag}: ${it.description}`; c.append(t);
     const lbl = s("text", { x, y: y - 1.1 * u, class: "plabel" }); lbl.textContent = it.tag;
-    g.append(c, lbl); svg.append(g);
+    g.append(c, lbl);
+    const inst = installsShown() && installOf(it.tag);
+    const mark = inst && INSTALL_MARK[inst.status];
+    if (mark) {
+      const b = s("g", { class: `ibadge ${mark[1]}` });
+      b.append(s("circle", { cx: x + 0.8 * u, cy: y + 0.7 * u, r: 0.5 * u }));
+      const bt = s("text", { x: x + 0.8 * u, y: y + 0.88 * u }); bt.textContent = mark[0];
+      const tt = s("title"); tt.textContent = `${inst.label}: ${inst.message}`;
+      b.append(bt, tt);
+      b.addEventListener("click", (e) => { e.stopPropagation(); select({ tag: it.tag }); });
+      g.append(b);
+    }
+    svg.append(g);
+  }
+
+  if (installsShown()) {
+    for (const gh of state.installs.ghosts) {
+      const g = s("g", { class: `ghost ${gh.status === "wrong_room" ? "crit" : "warn"}${state.sel?.ghost === gh.id ? " sel" : ""}` });
+      for (const tag of gh.tags) {
+        const planned = m.items.find((i) => i.tag === tag);
+        if (planned && itemShown(planned)) g.append(s("line", { x1: gh.x, y1: gh.y, x2: planned.position[0], y2: planned.position[1], class: "glink" }));
+      }
+      const c = s("circle", { cx: gh.x, cy: gh.y, r: 0.85 * u });
+      const lbl = s("text", { x: gh.x, y: gh.y + 1.9 * u, class: "plabel" }); lbl.textContent = `seen: ${gh.label}${gh.approximate ? " *" : ""}`;
+      const t = s("title"); t.textContent = gh.message;
+      c.append(t);
+      g.append(c, lbl);
+      g.addEventListener("click", (e) => { e.stopPropagation(); select({ ghost: gh.id }); });
+      svg.append(g);
+    }
   }
 
   if (state.showServices) {
@@ -214,6 +248,7 @@ function itemDetail(it) {
       ? `${it.footprint_m.join(" × ")} m footprint · ${it.height_m} m high · ${it.rotation_deg == null ? "rotation unstated" : `${it.rotation_deg}° rotation`}`
       : "Incomplete dimensions · location marker shown"),
     citeChips(it.citations),
+    installSection(it),
     fl.length ? [h("h4", {}, "Flags"), h("ul", { class: "flaglist" }, fl.map(flagItem))] : null,
     h("h4", {}, "Requirements"), reqs.length ? reqs : h("p", { class: "muted small" }, "No spec clause applies."),
     h("h4", {}, "Purchase order"),
@@ -249,6 +284,60 @@ function zoneDetail(z) {
     behindWalls(z),
     roomBrief(z),
   ];
+}
+
+// ------------------------------------------------------------------ install checks (from Site Memory)
+function installSection(it) {
+  if (!state.installs.linked) return null;
+  const inst = installOf(it.tag);
+  const ghosts = state.installs.ghosts.filter((g) => g.tags.includes(it.tag));
+  if (!inst && !ghosts.length) {
+    return [h("h4", {}, "Install check"), h("p", { class: "muted small" },
+      state.installs.connected === false ? "Site Memory is offline, so install checks can't be shown."
+        : "No install check has photographed this item yet. That means unchecked, not missing.")];
+  }
+  const mark = inst && INSTALL_MARK[inst.status];
+  // one flat list: the detail panel flattens a section only one level deep
+  return [
+    h("h4", {}, "Install check"),
+    ...(inst ? [h("div", { class: `verdict v-${{ ok: "ok", warn: "check", crit: "stop", q: "check" }[mark?.[1]] ?? "check"}` },
+      `${mark?.[0] ?? ""} ${inst.label}`),
+    h("p", { class: "small" }, inst.message),
+    h("p", { class: "muted small" }, `${inst.check_id} · ${(inst.captured_at ?? "").slice(0, 10)} · confidence ${inst.confidence.toFixed(2)}`),
+    plainCites(inst.citations)] : []),
+    ...ghosts.map((g) => h("p", { class: "small bad", onclick: () => select({ ghost: g.id }) }, `Seen in ${zoneName(g.zone_id)}: ${g.message}`)),
+  ];
+}
+
+function ghostDetail(g) {
+  return [
+    h("h2", {}, `Seen here: ${g.label}`, " ", h("span", { class: "badge" }, g.status === "wrong_room" ? "not its planned room" : "not on the plan")),
+    h("p", { class: "muted small" }, `${zoneName(g.zone_id)} · ${g.approximate ? "somewhere in this room (no tap given; drawn near the middle, clear of planned units) *" : `x ${g.x} m, y ${g.y} m (where the worker tapped)`}`),
+    h("p", {}, g.message),
+    h("dl", { class: "kv" },
+      h("dt", {}, "Model read"), h("dd", {}, g.model_read ?? "not read (identified by its tag)"),
+      h("dt", {}, "Planned in"), h("dd", {}, g.planned_in.join(", ") || "nothing drawn or ordered matches it"),
+      h("dt", {}, "Install check"), h("dd", {}, `${g.check_id} · ${(g.seen_at ?? "").slice(0, 10)}`),
+      h("dt", {}, "Confidence"), h("dd", { class: "conf" }, g.confidence.toFixed(2))),
+    plainCites(g.citations),
+    g.tags.length ? h("div", { class: "actions" }, g.tags.filter((t) => state.map.items.some((i) => i.tag === t)).map((t) =>
+      h("button", { type: "button", onclick: () => select({ tag: t }) }, `Show planned ${t}`))) : null,
+  ];
+}
+
+async function loadInstalls(force = false) {
+  const id = state.projectId;
+  try {
+    const data = await api(`api/projects/${id}/installs`);
+    const sig = JSON.stringify(data);
+    if (id !== state.projectId || (sig === installSig && !force)) return;
+    installSig = sig;
+    state.installs = data;
+    view3d?.setInstalls(data);
+    drawLayers();
+    if (!view3d?.active) drawMap();
+    if (state.sel?.tag || state.sel?.ghost) select(state.sel, { fly: false });
+  } catch (err) { console.warn("Install checks unavailable", err); }
 }
 
 // ------------------------------------------------------------------ behind the walls + room brief (from Site Memory)
@@ -316,7 +405,8 @@ function serviceDetail(svc) {
 
 // Citations from Site Memory point at its own files, so they're listed as text rather than resolved here.
 function plainCites(citations) {
-  return h("div", { class: "cites" }, (citations ?? []).map((c) => h("span", { class: "cite plain", title: c.quote ?? "" }, `${c.doc} · ${c.locator}`)));
+  return h("div", { class: "cites" }, (citations ?? []).map((c) => h("span", { class: "cite plain", title: c.quote ?? "" },
+    c.doc ? `${c.doc} · ${c.locator}` : c.locator ?? c.ref_id)));
 }
 
 async function loadServices(force = false) {
@@ -355,7 +445,7 @@ function restoreLayers() {
 
 function layerSpec() {
   return { hiddenTags: new Set((state.map?.items ?? []).filter((i) => !itemShown(i)).map((i) => i.tag)),
-    photos: !state.hidden.has("photos"), walls: state.showServices,
+    photos: !state.hidden.has("photos"), walls: state.showServices, installs: installsShown(),
     hiddenKinds: new Set([...state.hidden].filter((k) => k.startsWith("svc:")).map((k) => k.slice(4))) };
 }
 
@@ -385,6 +475,13 @@ function drawLayers() {
       toggle("Photos & notes", !state.hidden.has("photos"), state.photos.photos.length, flip("photos"),
         { title: "Cards on the walls (3D view)", disabled: false }));
   }
+  const ins = state.installs;
+  if (ins.linked) {
+    if (!state.photos.linked) parts.push(h("div", { class: "lg" }, "From site"));
+    if (ins.connected === false) parts.push(h("div", { class: "why" }, "Site Memory offline: install checks not shown."));
+    else parts.push(toggle("Install checks (✓ and ghosts)", installsShown(), ins.elements.length + ins.ghosts.length, flip("installs"),
+      { title: "Seen installed on planned items; dashed ghosts where a unit was photographed instead" }));
+  }
   const sv = state.services;
   if (sv.linked) {
     parts.push(h("div", { class: "lg" }, "Behind the walls"));
@@ -402,7 +499,7 @@ function drawLayers() {
   parts.push(h("div", { class: "all" },
     h("button", { type: "button", onclick: () => { state.hidden.clear(); state.showServices = true; applyLayers(); } }, "Show all"),
     h("button", { type: "button", onclick: () => {
-      state.hidden = new Set([...LAYER_GROUPS.map((g) => g.id), "photos"]); state.showServices = false; applyLayers(); } }, "Hide all")));
+      state.hidden = new Set([...LAYER_GROUPS.map((g) => g.id), "photos", "installs"]); state.showServices = false; applyLayers(); } }, "Hide all")));
   $("layer-list").replaceChildren(...parts);
 }
 
@@ -681,6 +778,9 @@ function select(sel, { fly = true } = {}) {
   else if (sel?.service) {
     const svc = state.services.services.find((x) => x.id === sel.service);
     d.replaceChildren(...nodes(svc ? serviceDetail(svc) : [h("h2", {}, "Not found"), h("p", { class: "muted" }, "It may not have synced from Site Memory yet.")]));
+  } else if (sel?.ghost) {
+    const g = state.installs.ghosts.find((x) => x.id === sel.ghost);
+    d.replaceChildren(...nodes(g ? ghostDetail(g) : [h("h2", {}, "Not found"), h("p", { class: "muted" }, "It may not have synced from Site Memory yet.")]));
   } else if (sel?.drill && state.drill) d.replaceChildren(...nodes(drillDetail()));
   else if (sel?.flag) d.replaceChildren(h("h2", {}, sel.flag.subject), h("p", {}, sel.flag.message), citeChips(sel.flag.citations));
   else d.replaceChildren(h("h2", {}, "Select a pin or zone"), h("p", { class: "muted" }, "Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from."));
@@ -739,6 +839,7 @@ async function poll() {
   if (!id || document.hidden) return;
   loadPhotos();
   loadServices();
+  loadInstalls();
   try {
     const st = await api(`api/projects/${id}/site-memory`);
     if (id !== state.projectId) return;
@@ -763,9 +864,11 @@ async function loadProject(id) {
   restoreLayers();
   state.photos = { photos: [], pins: {} }; photoSig = "";
   state.services = { services: [], records: [], undocumented_zones: [] }; serviceSig = ""; state.drill = null;
+  state.installs = { elements: [], ghosts: [] }; installSig = "";
   cancelDrill();
   view3d?.setPhotos(state.photos);
   view3d?.setServices(state.services);
+  view3d?.setInstalls(state.installs);
   const editable = state.projects?.find((p) => p.id === id)?.editable;
   $("edit-trace").hidden = !editable;
   $("edit-trace").href = `setup?project=${encodeURIComponent(id)}`;
@@ -778,7 +881,7 @@ async function loadProject(id) {
   $("version").value = map.version;
   $("version").disabled = false;
   showMap(map);
-  await Promise.all([loadPhotos(), loadServices()]);
+  await Promise.all([loadPhotos(), loadServices(), loadInstalls()]);
 }
 
 // ------------------------------------------------------------------ renderer switch
@@ -810,6 +913,7 @@ async function switchView(to3d) {
       view3d = new SiteView3D($("scene3d"), { select, worst, centroid, pinPlaced, drillPicked });
       view3d.setPhotos(state.photos);
       view3d.setServices(state.services);
+      view3d.setInstalls(state.installs);
       view3d.setLayers(layerSpec());
     } catch (err) {
       if (request !== viewRequest) return;
@@ -837,7 +941,7 @@ async function switchView(to3d) {
     setPresentation(false);
     if (state.map) drawMap();
   }
-  if (state.sel?.photo || state.sel?.zone || state.sel?.service) select(state.sel, { fly: false }); // buttons differ between 2D and 3D
+  if (state.sel?.photo || state.sel?.zone || state.sel?.service || state.sel?.ghost) select(state.sel, { fly: false }); // buttons differ between 2D and 3D
 }
 
 function enableViewSwitcher() {

@@ -43,6 +43,7 @@ FLAG_TITLES = {
     "SHORT_DELIVERY": "Short delivery",
     "SCHEDULE_ZONE_STALE": "Schedule task location out of date",
     "DRILL_STRIKE_RISK": "Planned drilling is close to a pipe or conduit inside the wall",
+    "RFI_OPEN": "Request for information",
 }
 
 DEFAULT_ROUTING: dict[str, Any] = {
@@ -54,6 +55,7 @@ DEFAULT_ROUTING: dict[str, Any] = {
         {"action": "vendor_notice", "to": "PROCUREMENT_LEAD", "kind": "notice"},
         {"action": "deviation_request", "to": "ENGINEER_OF_RECORD", "cc": ["SITE_MANAGER"], "kind": "request"},
         {"action": "drawing_revision", "to": "MEP_COORDINATOR", "kind": "request"},
+        {"flag": "RFI_OPEN", "to": "SITE_MANAGER", "kind": "request"},
     ],
     "default": {"to": "SITE_MANAGER", "kind": "heads_up", "min_severity": "critical"},
 }

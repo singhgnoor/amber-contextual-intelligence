@@ -166,8 +166,9 @@ export class SiteView3D {
     this.active = false;
     this.photoData = { photos: [], pins: {} };
     this.serviceData = { services: [] };
+    this.installData = { elements: [], ghosts: [] };
     this.showServices = false;
-    this.layerSpec = { hiddenTags: new Set(), photos: true, walls: false, hiddenKinds: new Set() };
+    this.layerSpec = { hiddenTags: new Set(), photos: true, walls: false, hiddenKinds: new Set(), installs: true };
     this.drilling = false;
     this.pinning = null;
     this.photoBuild = 0;
@@ -235,6 +236,7 @@ export class SiteView3D {
     this.zoneHits = [];
     this.wallHits = [];
     this.serviceHits = [];
+    this.ghostHits = [];
     const level = this.levelAt(this.datum);
     this.buildGrid(level, width, depth);
     for (const zone of map.zones) this.buildZone(level, zone, wallHeight);
@@ -243,8 +245,10 @@ export class SiteView3D {
     this.photoGroup = new THREE.Group();
     this.serviceGroup = new THREE.Group();
     this.drillGroup = new THREE.Group();
-    level.add(this.photoGroup, this.serviceGroup, this.drillGroup);
+    this.installGroup = new THREE.Group();
+    level.add(this.photoGroup, this.serviceGroup, this.drillGroup, this.installGroup);
     this.buildPhotos();
+    this.buildInstalls();
     this.buildServices(); // also applies the layers to the rebuilt items, photos and pipes
     this.setExplode(newProject ? 0 : this.explode);
     if (newProject) this.reset();
@@ -438,7 +442,7 @@ export class SiteView3D {
         if (spot) this.hooks.drillPicked(spot);
         return;
       }
-      const [hit] = this.raycaster.intersectObjects([...this.photoHits, ...this.itemHits, ...this.serviceHits], false)
+      const [hit] = this.raycaster.intersectObjects([...this.photoHits, ...this.ghostHits, ...this.itemHits, ...this.serviceHits], false)
         .filter((h) => shown(h.object));
       const zone = hit ? null : this.raycaster.intersectObjects(this.zoneHits, false)[0];
       this.hooks.select((hit ?? zone)?.object.userData.selection ?? null);
@@ -461,6 +465,12 @@ export class SiteView3D {
       const offset = this.camera.position.clone().sub(this.controls.target);
       this.flight = { start: performance.now(), target, zoom, from: this.controls.target.clone(), fromZoom: this.camera.zoom,
         fromDirection: offset.clone().normalize(), direction: card.facing, distance: offset.length() };
+      return;
+    }
+    const ghost = this.ghosts?.get(sel?.ghost);
+    if (ghost) {
+      this.flight = { start: performance.now(), target: ghost.getWorldPosition(new THREE.Vector3()),
+        zoom: Math.max(1, Math.min(5, this.span / (this.u * 10))), from: this.controls.target.clone(), fromZoom: this.camera.zoom };
       return;
     }
     const pipe = this.pipes?.get(sel?.service);
@@ -656,6 +666,8 @@ export class SiteView3D {
   applyLayers() {
     const spec = this.layerSpec;
     for (const [tag, item] of this.items ?? []) item.group.visible = !spec.hiddenTags.has(tag);
+    if (this.installGroup) this.installGroup.visible = spec.installs !== false;
+    for (const [tag, badge] of this.badges ?? []) badge.visible = !spec.hiddenTags.has(tag);
     if (this.photoGroup) this.photoGroup.visible = spec.photos;
     if (this.serviceGroup) this.serviceGroup.visible = spec.walls;
     for (const pipe of this.pipes?.values() ?? []) {
@@ -706,6 +718,75 @@ export class SiteView3D {
     this.serviceGroup.add(label);
     this.serviceHits.push(label);
     this.pipes.set(svc.id, { meshes, center, length: Math.max(length, 1), kind: svc.kind, label });
+  }
+
+  // ------------------------------------------------------------------ install checks (from Site Memory)
+  // A badge over each planned item an install check photographed ("✓ Seen installed", or what was wrong), and a
+  // dashed ghost where a unit was photographed instead of its planned spot, with a dashed line back to that spot.
+  // Ghosts sit at the worker's tap, or the room's middle ("*", approximate). Offline: nothing is drawn.
+
+  setInstalls(data) {
+    this.installData = data ?? { elements: [], ghosts: [] };
+    if (this.map) { this.buildInstalls(); this.applyLayers(); }
+  }
+
+  buildInstalls() {
+    if (!this.installGroup) return;
+    disposeGroup(this.installGroup);
+    this.labels = this.labels.filter((label) => !label.userData.install);
+    this.ghostHits = [];
+    this.ghosts = new Map();
+    this.badges = new Map();
+    const look = {
+      installed: ["✓ Seen installed", this.c.item.ok], installed_with_issue: ["! Installed · open issue", this.c.item.warn],
+      wrong_item: ["✗ Wrong unit here", this.c.item.crit], wrong_room: ["→ Seen in another room", this.c.item.crit],
+      ambiguous: ["? Seen, which unit?", this.c.muted], unreadable: ["? Retake nameplate", this.c.muted],
+    };
+    for (const e of this.installData.elements ?? []) {
+      const item = this.items.get(e.tag);
+      const [text, color] = look[e.status] ?? [];
+      if (!item || !text) continue;
+      const badge = this.label(text, "#ffffff", color, 11);
+      // at the tag label's point, drawn one line above it on screen, so it never covers the tag (top-down included)
+      badge.position.copy(item.group.position).setY(item.height);
+      badge.center.set(0.5, -0.75);
+      badge.userData.install = true;
+      badge.userData.selection = { tag: e.tag };
+      this.installGroup.add(badge);
+      this.badges.set(e.tag, badge);
+    }
+    for (const g of this.installData.ghosts ?? []) {
+      const color = g.status === "wrong_room" ? this.c.item.crit : this.c.item.warn;
+      const size = this.u * 0.85, selection = { ghost: g.id };
+      const group = new THREE.Group();
+      group.position.set(g.x, 0, g.y);
+      const box = new THREE.BoxGeometry(size * 1.6, size * 2, size * 1.2);
+      const body = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false }));
+      body.position.y = size;
+      body.userData.selection = selection;
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box),
+        new THREE.LineDashedMaterial({ color, dashSize: this.u * 0.18, gapSize: this.u * 0.12 }));
+      edges.position.y = size;
+      edges.computeLineDistances();
+      const label = this.label(`Seen here: ${g.label}${g.approximate ? " *" : ""}`, color, this.c.labelBg, 11);
+      label.position.y = size * 2 + this.u * 0.4;
+      label.center.set(0.5, -0.75); // one line up on screen, clear of planned items' tags on the same row
+      label.userData.install = true;
+      label.userData.selection = selection;
+      group.add(body, edges, label);
+      this.installGroup.add(group);
+      for (const tag of g.tags ?? []) {
+        const planned = this.items.get(tag);
+        if (!planned) continue;
+        const p = planned.group.position, y = this.u * 0.06;
+        const link = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(g.x, y, g.y), new THREE.Vector3(p.x, y, p.z)]),
+          new THREE.LineDashedMaterial({ color, dashSize: this.u * 0.35, gapSize: this.u * 0.25, transparent: true, opacity: 0.8 }));
+        link.computeLineDistances();
+        this.installGroup.add(link);
+      }
+      this.ghostHits.push(body, label);
+      this.ghosts.set(g.id, group);
+    }
   }
 
   // Drill mode: the next click on a wall reports the spot (plan x, y and height) through hooks.drillPicked.

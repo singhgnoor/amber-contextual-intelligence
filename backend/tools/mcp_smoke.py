@@ -74,6 +74,32 @@ async def exercise(session: ClientSession) -> None:
             print("  ", [(x["label"], f"{x['height_m'][0]}-{x['height_m'][1]} m") for x in r.get("services", [])])
             continue
         print("  ", (r.get("explanation") or (r.get("verdict") and f"{r['verdict']}: {r.get('message', '')}") or f"{r.get('count')} flags")[:300])
+    await install_and_rfi(session)
+
+
+async def install_and_rfi(session: ClientSession) -> None:
+    """A worker's install check (the sample CH-1 nameplate, tapped at CH-1) and two RFIs. Idempotent: fixed client ids."""
+    import base64
+    from pathlib import Path
+    img = Path(__file__).resolve().parents[1] / "projects" / "alpha-l3" / "photos" / "np-ch1-correct.jpg"
+    ic = _data(await session.call_tool("log_install_check", {
+        "zone": "307", "x": 50.3, "y": 33.2, "reported_by_role": "FOREMAN_MECH", "client_check_id": "smoke-install-ch1",
+        "media_base64": [base64.b64encode(img.read_bytes()).decode()]}))
+    if "error" in ic and ic.get("result") is None:
+        print(f"\n== log_install_check -> {ic['error']}")
+    else:
+        print(f"\n== log_install_check(307, tap at CH-1) -> {ic['result']['verdict']}: "
+              f"{[(f['tag'], f['status']) for f in ic['result']['findings']]}")
+    st = _data(await session.call_tool("install_status", {"zone": "307"}))["result"]
+    print(f"== install_status(307) -> {[(e['tag'], e['status']) for e in st['elements']]}, ghosts={len(st['ghosts'])}")
+    for q in [{"question": "What is the minimum fault rating for SB-2?", "client_rfi_id": "smoke-rfi-sb2"},
+              {"question": "Can the riser door open outwards onto the corridor?", "zone": "310", "client_rfi_id": "smoke-rfi-door"}]:
+        r = _data(await session.call_tool("raise_rfi", {"raised_by_role": "SITE_ENGINEER", **q}))
+        rfi = r["result"]["rfi"]
+        print(f"== raise_rfi({q['question']!r}) -> {rfi['status']} by {rfi['answered_by'] or rfi['amber_status']}: "
+              f"{(rfi['final_answer'] or rfi['amber_reason'] or '')[:160]} | raised to {[x['to_role'] for x in rfi['raises']]}")
+    lst = _data(await session.call_tool("list_rfis", {}))["result"]
+    print(f"== list_rfis -> {lst['counts']}")
 
 
 async def main(target: str, also_deliver: bool = False) -> None:
@@ -95,5 +121,6 @@ async def main(target: str, also_deliver: bool = False) -> None:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # answers carry ≥ and §; a Windows console would refuse them
     args = [a for a in sys.argv[1:] if a != "--deliver"]
     asyncio.run(main(args[0] if args else "http://127.0.0.1:8000/mcp", "--deliver" in sys.argv))

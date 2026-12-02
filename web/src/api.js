@@ -48,6 +48,15 @@ export const api = {
       body: JSON.stringify({ to_role: toRole, role, note }),
     }),
   inventory: (p, params = {}) => call(`/api/projects/${p}/inventory?${q(params)}`),
+  installCheck: (p, form) => call(`/api/projects/${p}/install-checks`, { method: "POST", body: form }),
+  installs: (p, params = {}) => call(`/api/projects/${p}/installs?${q(params)}`),
+  rfis: (p, params = {}) => call(`/api/projects/${p}/rfis?${q(params)}`),
+  raiseRfi: (p, body) => call(`/api/projects/${p}/rfis`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  answerRfi: (id, answer, role, note) => call(`/api/rfis/${id}/answer`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer, role, note }) }),
+  escalateRfi: (id, role, note) => call(`/api/rfis/${id}/escalate`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role, note }) }),
 };
 
 // Plan frame is metres, origin top-left, y down. Leaflet CRS.Simple has y up. Convert here only.

@@ -57,6 +57,27 @@ def drill_check(store: ProjectStore, x: float, y: float, z: float | None, flag: 
                 "error": _offline(exc) + " Not saying it's clear: scan before drilling."}
 
 
+def _zone_code(zone_id: str | None) -> str | None:
+    """Site Memory zone id ('alpha-l3:Z302') → this map's zone id ('302')."""
+    return zone_id.split(":")[-1].lstrip("Z") if zone_id else None
+
+
+def installs(store: ProjectStore) -> dict[str, Any]:
+    """What install checks have seen, per planned item, and ghost markers where units were photographed instead.
+    Read-only, and never written into the Ideal map: seen-on-site is evidence, not design. Offline: nothing is shown."""
+    pid = store.src.meta.get("site_memory_project")
+    if not pid:
+        return {"linked": False, "connected": None, "elements": [], "ghosts": []}
+    try:
+        res = _get(f"/api/projects/{quote(pid)}/installs")
+    except _ERRORS as exc:
+        return {"linked": True, "connected": False, "elements": [], "ghosts": [], "error": _offline(exc)}
+    keep = ("status", "label", "message", "check_id", "captured_at", "identified_by", "confidence", "needs_human", "citations")
+    elements = [{"tag": e["tag"], **{k: e.get(k) for k in keep}} for e in res.get("elements", [])]
+    ghosts = [{**g, "zone_id": _zone_code(g.get("zone_id"))} for g in res.get("ghosts", [])]
+    return {"linked": True, "connected": True, "elements": elements, "ghosts": ghosts}
+
+
 def room_brief(store: ProjectStore, zone: str) -> dict[str, Any]:
     pid = store.src.meta.get("site_memory_project")
     if not pid:

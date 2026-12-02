@@ -141,6 +141,12 @@ def room_brief(project_id: str, zone_id: str) -> dict:
     return walls.room_brief(_store(project_id), zone_id)
 
 
+@app.get("/api/projects/{project_id}/installs")
+def installs(project_id: str) -> dict:
+    """Install checks from Site Memory: "Seen installed ✓" per planned item and ghost markers (read-only)."""
+    return walls.installs(_store(project_id))
+
+
 # ---------------------------------------------------------------- project setup (/setup page and `sitemap init`)
 
 

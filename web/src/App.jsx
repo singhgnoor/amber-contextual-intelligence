@@ -10,6 +10,8 @@ import FeedPanel from "./components/FeedPanel.jsx";
 import ConnectPhones from "./components/ConnectPhones.jsx";
 import RaisedPanel from "./components/RaisedPanel.jsx";
 import InventoryPanel from "./components/InventoryPanel.jsx";
+import InstallPanel from "./components/InstallPanel.jsx";
+import RfiPanel from "./components/RfiPanel.jsx";
 
 const FEED_POLL_MS = 5000;
 
@@ -30,6 +32,7 @@ export default function App() {
   const [flags, setFlags] = useState([]);
   const [actions, setActions] = useState([]);
   const [raises, setRaises] = useState([]);
+  const [openRfis, setOpenRfis] = useState(0);
   const [tab, setTab] = useState("why");
   const [target, setTarget] = useState(null);
   const [pickMode, setPickMode] = useState(false);
@@ -46,6 +49,7 @@ export default function App() {
                                               api.raises(PROJECT, { limit: 300 })]);
       setMap(m.result); setFlags(f.result.flags); setActions(a.result.actions); setRaises(r.result.raises);
       setVersion((v) => v + 1); setErr(null);
+      api.rfis(PROJECT, { status: "open" }).then((x) => setOpenRfis(x.result.count)).catch(() => {});
     } catch (e) { setErr(e.message); }
   }, []);
 
@@ -131,6 +135,8 @@ export default function App() {
             <span><i className="dot" style={{ background: "var(--crit)" }} /> conflict</span>
             <span><i className="dot hollow" /> drawn position (moved)</span>
             <span><i className="dot ring" /> raised to a person</span>
+            <span>✓ seen installed</span>
+            <span><i className="dot seen" /> seen here, not planned here</span>
           </div>
           {map.unplaced.length > 0 && (
             <div className="tray"><b>Unplaced ({map.unplaced.length})</b>
@@ -141,7 +147,8 @@ export default function App() {
         <aside className="panel">
           <nav className="tabs" role="tablist">
             {[["why", "Why?"], ["feed", "Feed"], ["flags", "Flags", flags.length], ["approvals", "Approvals", actions.length],
-              ["raised", "Raised", openRaises], ["inventory", "Inventory"], ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
+              ["raised", "Raised", openRaises], ["rfis", "RFIs", openRfis], ["installs", "Installed?"], ["inventory", "Inventory"],
+              ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
               <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                 {label}{n ? <span className="count">{n}</span> : null}
               </button>
@@ -153,6 +160,9 @@ export default function App() {
             {tab === "flags" && <FlagsPanel flags={flags} elementsById={elementsById} onFocus={onFlag} raisesBySource={raisesBySource} onChanged={refresh} />}
             {tab === "approvals" && <ApprovalsPanel actions={actions} onChanged={refresh} raisesBySource={raisesBySource} />}
             {tab === "raised" && <RaisedPanel raises={raises} onFocus={onRaise} />}
+            {tab === "rfis" && <RfiPanel project={PROJECT} zones={map.zones} elements={map.elements} version={version} onChanged={refresh} />}
+            {tab === "installs" && <InstallPanel project={PROJECT} zones={map.zones} elements={map.elements} picked={picked}
+                                                 pickMode={pickMode} setPickMode={setPickMode} version={version} onDone={refresh} />}
             {tab === "inventory" && <InventoryPanel project={PROJECT} version={version} />}
             {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={picked} pickMode={pickMode}
                                                 setPickMode={setPickMode} onDone={refresh} />}

@@ -40,7 +40,14 @@ check_change_impact before moving equipment: both are read-only.
 Before anyone drills, fixes or cuts into a wall, call check_drill (verdict stop / check / clear / unknown; unknown means
 nobody recorded that wall before it was closed, never that it is empty). whats_behind_wall lists the pipes and conduits
 recorded in a room's walls; record_wall_contents stores a close-up before boarding. room_brief is the answer behind the
-QR code on each room's door: what's in the room, open flags, pending approvals, recent changes, notes and hidden services."""
+QR code on each room's door: what's in the room, open flags, pending approvals, recent changes, notes and hidden services.
+When a worker finishes a job, log_install_check takes 1-3 photos of the unit (or one short pan) and the room: it returns
+"installed" (seen installed: the printed model/tag matches the plan), wrong_item, wrong_room (a ghost marker where it
+really is), ambiguous (identical units: give the tap x/y or the element), unreadable or not_processed. install_status reads
+what has been seen installed; an item no check photographed is unchecked, never missing.
+raise_rfi records a site engineer's request for information: Amber answers it from the records when it can show the
+source (answered_by AMBER, with sources); otherwise it is open and raised to the site manager through the outbox (deliver
+it like any raise). People answer RFIs in the portal; poll list_rfis(status="answered", since=...) to relay answers back."""
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 MAX_MEDIA = 25 * 1024 * 1024
@@ -228,6 +235,69 @@ def build_mcp() -> MCPServer:
         isn't on a wall of that room is refused, not snapped. Safe to retry with the same client_record_id."""
         return await _in_thread(S.record_wall_contents, project_id, zone, marker_id, services, recorded_by_role, closed_on,
                                 method, note, photo_capture_id, client_record_id)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def log_install_check(zone: str | None = None, marker_id: str | None = None, media_urls: list[str] | None = None,
+                                file_paths: list[str] | None = None, media_base64: list[str] | None = None,
+                                element: str | None = None, x: float | None = None, y: float | None = None,
+                                reported_by_role: str | None = None, captured_at: str | None = None,
+                                client_check_id: str | None = None, note: str | None = None,
+                                project_id: str | None = None) -> dict[str, Any]:
+        """A worker finished installing: 1-3 photos of the unit's nameplate or tag (or one short pan video) and the room
+        (code, name or QR marker_id). Optional: the planned item they installed (element tag) or where they stood (x, y
+        in plan metres), which settles rooms with identical units. Returns one finding per photo: installed (seen
+        installed), installed_with_issue, wrong_item, wrong_room or unknown_unit (with a ghost marker where it was
+        seen), ambiguous, unreadable (retake closer) or not_processed (no model: not the same as not installed).
+        Wrong units and units in the wrong room open a flag and a raise to the site manager. Media: media_urls
+        (preferred), file_paths (local stdio server only) or media_base64. Safe to retry with the same client_check_id."""
+        def run():
+            photos = []
+            for url in media_urls or []:
+                data, name = _load_media(None, url, None)
+                photos.append((data, name, None))
+            for path in file_paths or []:
+                data, name = _load_media(path, None, None)
+                photos.append((data, name, None))
+            for b64 in media_base64 or []:
+                data, _ = _load_media(None, None, b64)
+                photos.append((data, None, None))
+            return S.log_install_check(project_id, zone, marker_id, photos, element, x, y, reported_by_role, "MCP-CLIENT",
+                                       S.parse_time(captured_at), client_check_id, note, "mcp")
+        return await _in_thread(run)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def install_status(zone: str | None = None, marker_id: str | None = None, element: str | None = None,
+                             project_id: str | None = None) -> dict[str, Any]:
+        """What has been seen installed, per planned item (status installed / installed_with_issue / wrong_item /
+        wrong_room / ambiguous / unreadable, with the photo reading cited), and ghost markers: units photographed
+        where the plan doesn't put them. Filter by room or element. Items no install check photographed are not
+        listed: unchecked is not missing."""
+        return await _in_thread(S.install_status, project_id, zone, marker_id, element)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def raise_rfi(question: str, raised_by_role: str, element: str | None = None, zone: str | None = None,
+                        marker_id: str | None = None, needed_by: str | None = None, ask_person: bool = False,
+                        client_rfi_id: str | None = None, project_id: str | None = None) -> dict[str, Any]:
+        """Request for information from site (raised_by_role is a role label like SITE_ENGINEER, never a name).
+        Amber answers first from the project records, only with sources: a checked spec rule (answered_by AMBER,
+        amber_answer_by code) or a grounding-checked answer over the decision trail, spec clauses and transcripts
+        (amber_answer_by model). If it can't (amber_status not_found / insufficient / unverified / low_confidence /
+        unavailable) or ask_person is true, the RFI is open and raised to the site manager through the outbox, with
+        the closest records attached as not-an-answer. Safe to retry with the same client_rfi_id."""
+        return await _in_thread(S.raise_rfi, project_id, question, raised_by_role, element, zone, marker_id, needed_by,
+                                ask_person, client_rfi_id, trigger="mcp")
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def list_rfis(status: Literal["open", "answered"] | None = None, since: str | None = None,
+                        project_id: str | None = None) -> dict[str, Any]:
+        """RFIs, newest first: open = waiting for a person; answered = by Amber (answered_by AMBER) or a person (their
+        role). final_answer is the answer to relay. since = ISO time of the last poll."""
+        return await _in_thread(S.list_rfis, project_id, status, since)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def get_rfi(rfi_id: str) -> dict[str, Any]:
+        """One RFI: the question, Amber's answer or why it couldn't answer, the person's answer, its flag and raises."""
+        return await _in_thread(S.get_rfi, rfi_id)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def log_site_observation(text: str | None = None, kind: Literal["text", "audio", "photo"] | None = None,

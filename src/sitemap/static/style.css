@@ -151,6 +151,19 @@ select { background: var(--surface); color: var(--ink); border: 1px solid var(--
   .layout.presenting .mapwrap { height: calc(100dvh - 120px); min-height: 60vh; }
 }
 
+/* install checks: a mark on each planned item a worker's photos confirmed, a dashed ghost where a unit was seen instead */
+.ibadge { cursor: pointer; }
+.ibadge circle { stroke: var(--surface); stroke-width: calc(var(--u) * .12px); }
+.ibadge.ok circle { fill: var(--ok); } .ibadge.warn circle { fill: var(--warn); } .ibadge.crit circle { fill: var(--crit); }
+.ibadge.q circle { fill: var(--muted); }
+.ibadge text { fill: #fff; font-size: calc(var(--u) * .62px); font-weight: 700; text-anchor: middle; pointer-events: none; }
+.ghost { cursor: pointer; }
+.ghost circle { fill-opacity: .14; stroke-width: calc(var(--u) * .16px); stroke-dasharray: calc(var(--u) * .35px) calc(var(--u) * .22px); }
+.ghost.crit circle { fill: var(--crit); stroke: var(--crit); } .ghost.warn circle { fill: var(--warn); stroke: var(--warn); }
+.ghost.sel circle { stroke-width: calc(var(--u) * .28px); fill-opacity: .3; }
+.ghost .glink { stroke-width: calc(var(--u) * .1px); stroke-dasharray: calc(var(--u) * .5px) calc(var(--u) * .35px); opacity: .7; }
+.ghost.crit .glink { stroke: var(--crit); } .ghost.warn .glink { stroke: var(--warn); }
+
 /* behind the walls, drill check, room brief, notes */
 .svc { fill: none; stroke-width: calc(var(--u) * .28px); stroke-linecap: round; stroke-linejoin: round; cursor: pointer; opacity: .9; }
 .svc.sel { stroke-width: calc(var(--u) * .5px); opacity: 1; }
