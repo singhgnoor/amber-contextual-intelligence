@@ -84,7 +84,7 @@ def test_tag_sticker_in_the_wrong_room_leaves_a_ghost_and_a_flag(app):
     g = r["result"]["ghosts"][0]
     assert g["label"] == "CRAH-A2" and g["approximate"] and g["zone_id"] == "alpha-l3:Z302" and 34 <= g["x"] <= 64
     flag = r["result"]["flags"][0]
-    assert flag["code"] == "WRONG_ITEM_AT_LOCATION" and flag["element_id"] == "alpha-l3:CRAH-A2" and flag["severity"] == "critical"
+    assert flag["code"] == "INSTALLED_IN_WRONG_ROOM" and flag["element_id"] == "alpha-l3:CRAH-A2" and flag["severity"] == "critical"
     assert r["result"]["raises"][0]["to_role"] == "SITE_MANAGER"
     m = S.map_state("alpha-l3")["result"]
     assert [x["label"] for x in m["ghosts"]] == ["CRAH-A2"]
@@ -215,3 +215,70 @@ def test_a_broken_video_is_refused_not_crashed(app):
     with pytest.raises(S.ServiceError, match="Couldn't read that video") as e:
         check(zone="307", photos=[(b"not a video at all", "pan.mp4", "video/mp4")])
     assert e.value.status == 422
+
+
+# ------------------------------------------------------------------ installed from the old drawing, against a move decision
+
+DB3C = ("VOLTLINE (synthetic)\nMODEL VLX-PB400-25\n400 A", "VOLTLINE (synthetic)\nMODEL VLX-PB400-25\n400 A")
+REC = {"source_type": "span", "ref_id": "SPN-T1", "capture_id": "CAP-T1", "locator": "Site walk, Electrical Room 304 00:17–00:23",
+       "quote": "move DB-3C out to the spine corridor", "t_start_ms": 17352, "t_end_ms": 23890}
+
+
+def move_decision(app, status: str, dec_id: str = "DEC-T1") -> None:
+    """DB-3C (drawn in Electrical Room 304) moved to the spine corridor 303, as in capture 01."""
+    from amber_site.db import dumps, now_iso
+    app.conn.execute(
+        "INSERT INTO decisions(id, project_id, capture_id, element_id, element_ref, change_kind, target_zone_id, decided_by_role, "
+        "observed_at, status, summary, subject_zone_id, subject_x, subject_y, confidence, confidence_breakdown, needs_human, "
+        "citations, created_at) VALUES (?, 'alpha-l3', 'CAP-T1', 'alpha-l3:DB-3C', 'DB-3C', 'move', 'alpha-l3:Z303', 'MEP_COORDINATOR', "
+        "?, ?, 'Move DB-3C to the spine corridor, on the wall next to the riser door.', 'alpha-l3:Z303', 32.0, 11.0, 0.98, '{}', 0, ?, ?)",
+        (dec_id, now_iso(), status, dumps([REC]), now_iso()))
+    app.conn.commit()
+
+
+def db3c(app) -> bytes:
+    return photo(app, "IMG-DB3C", DB3C, nameplate("L2", "VLX-PB400-25"))
+
+
+def test_installed_at_the_drawn_spot_while_a_move_waits_for_approval(app):
+    move_decision(app, "needs_review")
+    r = check(zone="304", x=15.5, y=38.5, photos=[(db3c(app), "db3c.jpg", None)], reported_by_role="FOREMAN_ELEC",
+              client_check_id="job-db3c")
+    f = r["result"]["findings"][0]
+    assert f["status"] == "against_decision" and f["tag"] == "DB-3C" and f["severity"] == "warning"
+    assert f["decision"]["id"] == "DEC-T1" and not f["decision"]["approved"] and f["needs_human_reason"] == "approval_required"
+    assert "DEC-T1" in f["message"] and "Spine Corridor 303" in f["message"]
+    assert any(c.get("t_start_ms") == 17352 for c in f["citations"])  # the moment in the recording, cited
+    g = r["result"]["ghosts"][0]
+    assert g["status"] == "against_decision" and (g["decision"]["x"], g["decision"]["y"]) == (32.0, 11.0)
+    flag = r["result"]["flags"][0]
+    assert flag["code"] == "INSTALLED_AGAINST_DECISION" and flag["severity"] == "warning"
+    assert r["result"]["raises"][0]["to_role"] == "MEP_COORDINATOR"
+    assert S.install_status("alpha-l3", element="DB-3C")["result"]["elements"][0]["status"] == "against_decision"
+    spot = S.check_spot("alpha-l3", None, None, "304", None, None)["result"]
+    assert spot["verdict"] == "check"  # a warning: the move is still being decided
+    assert any(m["code"] == "INSTALLED_AGAINST_DECISION" for m in spot["mismatches"])
+
+
+def test_installed_at_the_drawn_spot_against_an_approved_move_is_critical(app):
+    move_decision(app, "approved")
+    # the plan now puts DB-3C in the corridor; a tap at its old drawn spot still finds it
+    r = check(zone="304", x=15.5, y=38.5, photos=[(db3c(app), "db3c.jpg", None)], client_check_id="job-db3c-2")
+    f = r["result"]["findings"][0]
+    assert f["status"] == "against_decision" and f["identified_by"] == "tap" and f["decision"]["approved"]
+    assert r["result"]["flags"][0]["severity"] == "critical"
+
+
+def test_installed_where_the_pending_move_puts_it_is_installed_but_needs_the_approval(app):
+    move_decision(app, "needs_review")
+    r = check(zone="303", element="DB-3C", photos=[(db3c(app), "db3c.jpg", None)], client_check_id="job-db3c-3")
+    f = r["result"]["findings"][0]
+    assert f["status"] == "installed" and f["needs_human_reason"] == "approval_required" and "waits for approval" in f["message"]
+    assert not r["result"]["ghosts"] and not r["result"]["flags"]
+
+
+def test_rejected_or_no_move_decision_means_the_drawing_stands(app):
+    move_decision(app, "rejected")
+    r = check(zone="304", x=15.5, y=38.5, photos=[(db3c(app), "db3c.jpg", None)], client_check_id="job-db3c-4")
+    f = r["result"]["findings"][0]
+    assert f["status"] == "installed" and not f["needs_human"] and not r["result"]["flags"]

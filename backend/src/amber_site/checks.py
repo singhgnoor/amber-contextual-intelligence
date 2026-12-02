@@ -24,7 +24,8 @@ CRITICAL_PHOTO_ATTRS = {"model_no", "sccr_kA", "rated_kVA", "rated_current_A", "
 # what's on site (or decided) disagrees with the drawings, spec, orders or another decision. Shown by check_spot,
 # and any item carrying one of these always goes to a person (needs_human), however confident the reading is.
 MISMATCH_CODES = {"WRONG_ITEM_AT_LOCATION", "DECISION_CONFLICTS_SPEC", "OBSERVED_SPEC_CONFLICT", "CONTRADICTORY_DECISIONS",
-                  "LOCATION_MISMATCH", "SHORT_DELIVERY", "OVER_DELIVERY", "UNMATCHED_DELIVERY_LINE"}
+                  "LOCATION_MISMATCH", "SHORT_DELIVERY", "OVER_DELIVERY", "UNMATCHED_DELIVERY_LINE",
+                  "INSTALLED_IN_WRONG_ROOM", "INSTALLED_AGAINST_DECISION"}
 
 
 @dataclass

@@ -20,12 +20,17 @@ uv run pytest -q tests
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer (tested on 3.12 and 3.14). No model calls yet, so cost per run is $0.
 
+**With the dashboard you don't need to start it yourself:** `uv run amber-site serve` (in `backend/`) starts the map
+on 8001 alongside the backend, and the dashboard serves it at `http://127.0.0.1:8000/map/`, so one tunnel carries both.
+`serve --no-map` skips it, and if something already answers on 8001, `serve` uses that instead. Run `uv run sitemap`
+yourself for setup work or a map without the backend.
+
 ### Ports
 
 | Server | Command | Default URL | Override |
 |---|---|---|---|
 | Site Memory dashboard | `uv run amber-site serve` (in `backend/`) | `http://127.0.0.1:8000` | `--port N` or `AMBER_PORT` |
-| Site Maps | `uv run sitemap` (repo root) | `http://127.0.0.1:8001` | `--port N` or `SITEMAP_PORT` |
+| Site Maps | started by `serve`, or `uv run sitemap` (repo root) | `http://127.0.0.1:8001` (also `:8000/map/`) | `--port N` or `SITEMAP_PORT` (both commands read it) |
 
 The two defaults differ, so both servers can run side by side with no flags. Keep the dashboard on 8000:
 the phone app, the cloudflared tunnel and the web dev proxy all expect it there.
@@ -277,7 +282,7 @@ new Ideal-map versions here.
 - **Reset:** the log is in `runtime/alpha-l3/events.jsonl`. **Delete it whenever you re-seed the backend**,
   otherwise it keeps amendments for approvals that no longer exist.
 
-Demo order: start the dashboard (`uv run amber-site serve` in `backend/`), then `uv run sitemap` here. Open the
+Demo order: start the dashboard (`uv run amber-site serve` in `backend/`, which starts this map too). Open the
 Ideal map in 3D, then approve ACT-0001 and ACT-0005 in the dashboard.
 
 ## Site photos on walls (3D)
@@ -337,6 +342,9 @@ twice and decides in code; this map only shows the result.
 - **Ghost marker:** a dashed box (3D) or ring (2D) where a unit was photographed in a room it isn't planned for, with a
   dashed line back to each planned spot it could be. It sits where the worker tapped, or, with no tap, at a free spot near
   the room's middle, marked `*` (approximate). Click it for what was read, where it is planned and the citations.
+- **⚠ Installed against a move decision:** the unit was photographed where the drawing puts it, but a recorded move
+  decision puts it in another room. Its ghost (amber while the move waits for review, red once it's approved) has a
+  dashed line to where the decision puts it, and clicking it shows the decision.
 - Items no check has photographed show nothing: **unchecked is not missing**. Seen-on-site is evidence, so it never
   changes the Ideal map; a move still needs its decision approved in Site Memory. Offline, nothing is drawn.
 
@@ -400,9 +408,12 @@ All sample data is **synthetic**. It was written by hand for this repo, and no c
 
 ## Next
 
-1. Observation pipeline: photo (nameplate, tag or challan), WhatsApp export and voice note in, `Observation` records out
+1. Observation pipeline: photos (nameplate, tag or challan), voice notes and text already go through Site Memory's
+   pipeline, and install checks already show as ✓ and ghosts here. Still to do: WhatsApp exports
 2. Current map: merge observations into item status and location, with confidence that fades as evidence ages
 3. Diff engine: Current vs Ideal, plus a time slider
-4. MCP server wrapping the same functions: `zone_status`, `diff_zone`, `why_is_this_here`, `what_if_move`
+4. MCP for the Ideal map itself: `zone_status`, `diff_zone`, `what_if_move`. Amber already reaches the same site facts
+   through Site Memory's 21 MCP tools (`ask_why`, `room_brief`, `install_status`, `whats_behind_wall`, `check_change_impact`…);
+   the Ideal map's versions and diffs aren't on MCP yet
 5. Export a traced project into `backend/projects/<id>`, so a site set up in `/setup` is live on the phones and in Site Memory
 6. Phase 2: IFC/DXF import (see "Why we trace the PDF")

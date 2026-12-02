@@ -23,6 +23,7 @@ from .checks import MISMATCH_CODES
 from .config import Settings, get_settings
 from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
 from .llm import LLMUnavailable, build_llm, current_node, current_run
+from .media_meta import UnsupportedMedia, strip_metadata
 from .pipeline import Ctx, Pipeline
 from . import raises as R
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
@@ -160,7 +161,15 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
         raise ServiceError("text capture needs text")
     if kind in {"audio", "photo"} and not media:
         raise ServiceError(f"{kind} capture needs a media file")
-    sha = hashlib.sha256(media).hexdigest() if media else hashlib.sha256((text or dumps(meta)).encode()).hexdigest()
+    if media and kind in {"audio", "photo"}:
+        # GPS, device serials and owner names never reach the disk or a model (media_meta.py)
+        try:
+            media, removed = strip_metadata(media, kind, filename)
+        except UnsupportedMedia as exc:
+            raise ServiceError(str(exc), 415) from exc
+        if removed:
+            meta = {**(meta or {}), "metadata_removed": removed}
+    sha =hashlib.sha256(media).hexdigest() if media else hashlib.sha256((text or dumps(meta)).encode()).hexdigest()
     client_capture_id = client_capture_id or f"auto-{sha[:16]}"
     existing = one(app.conn, "SELECT * FROM captures WHERE project_id = ? AND client_capture_id = ?", (pid, client_capture_id))
     if existing:
@@ -386,7 +395,7 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
     result = {"project": one(app.conn, "SELECT id, name, synthetic FROM projects WHERE id = ?", (pid,)), "plan": plan,
               "zones": zones, "elements": elements, "pins": placed, "unplaced": unplaced,
               "ghosts": [{k: g[k] for k in ("id", "check_id", "status", "label", "tags", "model_read", "planned_in", "zone_id", "x", "y",
-                                            "approximate", "message", "seen_at")} for g in ghosts],
+                                            "approximate", "message", "seen_at", "decision", "severity")} for g in ghosts],
               "counts": {"open_flags": len(open_flags), "critical": sum(f["severity"] == "critical" for f in open_flags),
                          "pending_actions": one(app.conn, "SELECT COUNT(*) AS n FROM actions WHERE project_id = ? AND status = 'draft'",
                                                 (pid,))["n"],
@@ -1043,7 +1052,7 @@ def install_status(project_id: str | None = None, zone: str | None = None, marke
                                             "not_photographed", "capture_ids")} for c in checks[:20]],
               "note": "Only items an install check photographed are listed; the rest are unchecked, not missing."}
     return envelope(app, result, confidence=min([s["confidence"] for s in shown] or [1.0]), needs_human=needs,
-                    reason=("mismatch" if ghosts or any(it["status"] in {"wrong_item", "wrong_room"} for it in items)
+                    reason=("mismatch" if ghosts or any(it["status"] in {"wrong_item", "wrong_room", "against_decision"} for it in items)
                             else "review" if needs else None),
                     sources=[c for s in shown for c in s["citations"][:2]], t0=t0)
 

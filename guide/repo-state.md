@@ -1,6 +1,6 @@
 # Kaya Hack — Repo State & Plan to Submission
 
-_Last updated: Nov 30, 2026 (evening, after the gap fixes) · Companion to [build-plan.md](build-plan.md) (rules and judging) and [hackathon_info.md](hackathon_info.md)_
+_Last updated: Dec 2, 2026 (snapshot table and the Dec 2 update below); sections 2 onward are the Nov 30 record · Companion to [build-plan.md](build-plan.md) (rules and judging) and [hackathon_info.md](hackathon_info.md)_
 _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mumbai on Dec 17 for the top 10._
 
 > **Status: the product is built and on `main`, and the Maps branch is now merged too. What's left is
@@ -11,6 +11,17 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 > Not checked: a no-key replay run on a fresh clone, a real voice memo end to end, and MCP against the seeded DB.
 > `build-plan.md` still says "Planning. No code yet." Its rules and judging sections are still right, but treat
 > its schedule and status as history.
+
+> **Dec 2 update.** Since Nov 30: door QR + room brief, what's behind this wall + drill check, notes on walls in 3D
+> (Dec 1); install checks ("Seen installed ✓", ghosts) and RFIs (Dec 2, commit `84f8bb0`); a fixed-camera pilot
+> (Parv, Dec 1, experimental, see [docs/camera-pilot.md](../docs/camera-pilot.md) and sprint plan Q7). Then the MCP
+> hardening pass: one error envelope for every failure, a guarded `media_url` fetch (public addresses only, real media
+> only), and lossless metadata stripping of every photo and recording at intake (sprint gap G6). Re-checked Dec 2 on a
+> fresh no-key seed: MCP smoke test passes with **21 tools**; site map **71 passed**.
+> Later on Dec 2: Q1 settled and built (`INSTALLED_IN_WRONG_ROOM`, `INSTALLED_AGAINST_DECISION`, ⚠ ghost with a line to
+> the decision's spot); the site eval suite (`--suite site`, 14 install-check and RFI cases: offline 8/8 runnable
+> correct, 6 need a live run with a key); the README key table and "no hosted demo" note (G4/Q5); `serve` starts the
+> 3D map (G2). Backend **190 passed, 2 skipped**. Still open: the live site-eval run, Q7 (camera pilot).
 
 ---
 
@@ -23,8 +34,8 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 | Spec rules: LLM extracts, code checks | **Done** (`extract-rules` → `spec_rules.json`) | `rag/rules.py` |
 | Grounding checks on all model-written prose | **Done** | `grounding.py`, `rag/grounding/` |
 | FastAPI + `/upload` form + `/app.apk` | **Done** | `api.py` |
-| MCP server (Streamable HTTP at `/mcp` + stdio), 7 tools | **Done** | `mcp_server.py` |
-| Web dashboard (map, Why, Flags, Approvals, Capture, Feed, Cost, Connect phones QR) | **Done**, built `web/dist/` committed | `web/` |
+| MCP server (Streamable HTTP at `/mcp` + stdio), **21 tools**, same envelope on errors, guarded media fetch | **Done** (Dec 2). No login, on purpose for the hackathon; stated in the README and report §10.1 | `mcp_server.py` |
+| Web dashboard (map, Why, Feed, Flags, Approvals, Raised, RFIs, Installed?, Inventory, Capture, Cost, Connect phones QR, Door QR codes) | **Done**, built `web/dist/` committed | `web/` |
 | Android app "Eyes of Amber" (photo, voice memo, note + room) | **Done**. Sends a random per-install device ID, never a name (gap 8). Debug APK attached to GitHub release `v0.1-round1` (private repo: judges need access or the repo made public) | `mobile/` |
 | **Ideal site map** (Parv): compiler, versioning, 2D + 3D viewer | **Merged Nov 30**. Separate package and server; served through the dashboard at `/map`; its `projects/alpha-l3` is generated from the backend sample and a test catches drift (gap 14) | `src/sitemap/`, `projects/`, `README.sitemap.md` |
 | Sample project "Project Alpha, Data Hall Level 3" | **Done**, all synthetic. One source of truth: `backend/projects/alpha-l3`; the map copy is generated (`uv run sitemap-import`); `projects/dc-alpha` is a compiler fixture | `backend/projects/alpha-l3/` |
@@ -32,7 +43,9 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 | Seeded demo story | **Fixed, re-checked Nov 30 via replay in a temp dir**: reversal linked as a contradiction, DB-3C move at 0.985 (goes to a person for the riser-work clash), wrong-unit photos go to a person, no stale failure flags. Your local `backend/var/app.db` is still the old seed: re-seed before recording | `backend/var/app.db` |
 | Cost and latency per run | **Measured** on the live eval | README "Models, cost and speed" |
 | Accuracy eval (30 cases) + search/rules/grounding suites | **Live Nov 30 on the final code: 28/30, handoff 1.00, 0 confidently wrong, 0 invented, 0 false actions**; search 33/35 dev + 12/15 held out | `backend/eval/results/20261130-155716.md`, `20261130-154456-rag.md` |
-| Offline tests | Backend **131 passed**, site map **65 passed** (Nov 30, after the gap fixes) | `backend/tests/`, `tests/` |
+| Site eval: install checks + RFIs (14 cases) | **Offline Dec 2: 8/8 runnable correct, 0 confidently wrong, 0 false flags.** S05–S09 and R03 need a live run (`AMBER_RECORD=1 … --suite site`) | `backend/eval/site_cases.yaml`, `eval/results/20261202-134344-site.md` |
+| Offline tests | Backend **190 passed, 2 skipped**, site map **71 passed** (Dec 2) | `backend/tests/`, `tests/` |
+| Privacy: photo/recording metadata | **Stripped at intake** (Dec 2), losslessly; HEIC refused | `media_meta.py` |
 | Raising to Amber: outbox, inventory, change impact, installs | **Done Nov 30** (section 4b); live eval 20/30 (22/30 re-scored), installs 5/5, 0 false actions | `raises.py`, `inventory.py`, `eval/results/20261130-130359.md` |
 | README with setup | **Updated Nov 30** (gap 13); team names still to fill in | `README.md` |
 | Pitch deck (8–10 slides) | **Not started** | — |

@@ -3,6 +3,7 @@
     OPENAI_API_KEY=... uv run python eval/run_eval.py              # live models (also what the README numbers come from)
     uv run python eval/run_eval.py --only C03,C04                   # a subset
     AMBER_LLM_MODE=replay uv run python eval/run_eval.py            # recorded responses, no key
+    uv run python eval/run_eval.py --suite site                      # install checks and RFIs (eval/site_eval.py)
 
 Writes eval/results/<timestamp>.json and .md. Metrics:
   decision recall / precision  expected decisions found / produced decisions that were expected
@@ -307,14 +308,14 @@ def main() -> None:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", default="capture", choices=["capture", "rag", "rules", "grounding", "all"],
+    ap.add_argument("--suite", default="capture", choices=["capture", "rag", "rules", "grounding", "site", "all"],
                     help="capture: labelled site captures (default); rag: search; rules: spec rule extraction; "
-                         "grounding: answer checking")
+                         "grounding: answer checking; site: install checks and RFIs")
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--keep", action="store_true", help="keep the temp databases")
     ap.add_argument("--calibrate", action="store_true", help="rag: sweep the dense thresholds (needs embeddings)")
     args = ap.parse_args()
-    suites = ["capture", "rag", "rules", "grounding"] if args.suite == "all" else [args.suite]
+    suites = ["capture", "rag", "rules", "grounding", "site"] if args.suite == "all" else [args.suite]
     started = datetime.now().strftime("%Y%m%d-%H%M%S")
     out_dir = BACKEND / "eval" / "results"
     out_dir.mkdir(exist_ok=True)
@@ -323,16 +324,25 @@ def main() -> None:
             run_capture_suite(args, started)
             continue
         sys.path.insert(0, str(BACKEND / "eval"))
-        import rag_eval as R
-        if suite == "rag":
+        if suite == "site":
+            import site_eval
+            res = site_eval.run_site(only=set(args.only.split(",")) if args.only else None)
+            md = site_eval.site_markdown(res, started)
+            (out_dir / f"{started}-site.md").write_text(md, encoding="utf-8")
+            print("\n" + md.split("\n| Case |")[0])
+            print(f"written: eval/results/{started}-site.md")
+        elif suite == "rag":
+            import rag_eval as R
             res = R.run_rag(calibrate=args.calibrate, only=set(args.only.split(",")) if args.only else None)
             md = R.rag_markdown(res)
             (out_dir / f"{started}-rag.md").write_text(md, encoding="utf-8")
             print(md.split("\n| Case |")[0])
         elif suite == "rules":
+            import rag_eval as R
             res = R.run_rules()
             print(json.dumps(res, indent=1, ensure_ascii=False))
         else:
+            import rag_eval as R
             res = R.run_grounding()
             print(json.dumps(res, indent=1, ensure_ascii=False))
         (out_dir / f"{started}-{suite}.json").write_text(json.dumps(res, indent=1, default=str, ensure_ascii=False),

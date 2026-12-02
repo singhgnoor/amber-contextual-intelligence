@@ -7,7 +7,7 @@ import { Confidence, Sources } from "./Bits.jsx";
 const ROLES = ["FOREMAN_ELEC", "FOREMAN_MECH", "SITE_ENGINEER", "MEP_COORDINATOR", "SITE_MANAGER"];
 export const INSTALL = {
   installed: ["✓ Seen installed", "ok"], installed_with_issue: ["Installed · open issue", "warn"], wrong_item: ["Wrong unit", "crit"],
-  wrong_room: ["Seen in another room", "crit"], unknown_unit: ["Not on the plan", "warn"], ambiguous: ["Which unit?", "warn"],
+  wrong_room: ["Seen in another room", "crit"], against_decision: ["Installed against a move decision", "warn"], unknown_unit: ["Not on the plan", "warn"], ambiguous: ["Which unit?", "warn"],
   unreadable: ["Couldn't read it", "muted"], not_processed: ["Not processed", "muted"],
 };
 

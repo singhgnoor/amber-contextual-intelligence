@@ -14,6 +14,34 @@ _Track 02 · Contextual Intelligence · Students division_
 >
 > Names marked *(new)* don't exist in the code yet. They are proposed names.
 
+> **Progress, Dec 2 (evening).**
+> - ✅ **Install checks** built (commit `84f8bb0`): several photos per check, `wrong_item` / `wrong_room` / ghosts, Seen
+>   layer in 2D and 3D, MCP `log_install_check` + `install_status` (Q3 settled: new tools).
+> - ✅ **Q1 settled and built:** `INSTALLED_IN_WRONG_ROOM` and `INSTALLED_AGAINST_DECISION`. A unit photographed at its
+>   drawn spot while an open move (recorded, needs review or approved) puts it elsewhere is `against_decision`: ⚠ ghost
+>   with a line to the decision's spot, **warning** while the move awaits review, **critical** once approved, raised to
+>   the MEP coordinator (site manager cc). At the move's target before approval: installed, but `approval_required`.
+>   Rejected move: the drawing stands. `element_position` is unchanged ([installs.py](../backend/src/amber_site/installs.py)).
+>   The §5.9 demo story now shows ⚠, not ✓.
+> - ✅ **Eval cases for install checks and RFIs:** `--suite site`, 14 cases. Offline 8/8 runnable correct, 0 confidently
+>   wrong, 0 false flags. **6 need a live run with a key** (S05–S09 new photos, R03 model answer):
+>   `AMBER_RECORD=1 uv run python eval/run_eval.py --suite site` (in `backend/`), then put the numbers in README Results
+>   and REPORT §11.3.
+> - ✅ **G4 / Q5:** README says what works without a key, what needs one, and why there's no hosted demo (open API +
+>   paid model calls). No hosted instance.
+> - ✅ **G2 one-command 3D:** `amber-site serve` starts the map (port 8001, served at `/map/`); `--no-map` skips it.
+> - ✅ **RFIs** built (was a stretch): Amber answers from a checked rule or a grounded answer, otherwise raises to the
+>   site manager. MCP `raise_rfi`, `list_rfis`, `get_rfi`.
+> - ✅ **G6 metadata stripping** done: every photo and recording, lossless, HEIC refused
+>   ([media_meta.py](../backend/src/amber_site/media_meta.py)). Documented in the report §13, including why we give
+>   up useful location data and how it could come back as an opt-in.
+> - ✅ **MCP hardening:** 21 tools, one error envelope for every failure, `media_url` fetched only from public
+>   addresses and only if it's real media. No login on `/mcp` or the API, on purpose for the hackathon; production auth
+>   is written up in the report §10.1.
+> - ❓ **New: Q7, the camera pilot** ([§8](#8-open-questions)). Moved out of the README into
+>   [docs/camera-pilot.md](../docs/camera-pilot.md) until the team decides.
+> - Still open: the live site-eval run above, Q7.
+
 ---
 
 ## Contents
@@ -94,17 +122,17 @@ We checked the current repo against Track 02 and the rules for all tracks. **Thi
 | # | Gap | Evidence | Proposed fix | Priority |
 |---|---|---|---|---|
 | G1 | **The site map (Ideal map, 2D/3D, setup) has no MCP.** Its README "Next" section lists `zone_status`, `diff_zone`, `why_is_this_here`, `what_if_move`, and none of them exist. Amber can't reach the Ideal map's versions or diffs. | [README.sitemap.md](../README.sitemap.md) "Next" item 4. All 12 MCP tools are in [mcp_server.py](../backend/src/amber_site/mcp_server.py) (backend only). | For the new feature: put the data in the backend (D6). For the Ideal map itself: ❓ open whether to expose a few site map reads over MCP this round ([§8](#8-open-questions) Q4). | **P0 for the new feature**, Q4 for the rest |
-| G2 | **3D is an optional second process** (`uv run sitemap`, port 8001) and not part of the default run. That clashes with D3. | [README.md](../README.md) Quick start: "The 3D Ideal map (optional, a second terminal…)". | One command, or `serve` starting both, so the 3D view is always there behind the dashboard's `/map/` route. | 🟡 P1 |
+| G2 | **3D is an optional second process** (`uv run sitemap`, port 8001) and not part of the default run. That clashes with D3. | [README.md](../README.md) Quick start: "The 3D Ideal map (optional, a second terminal…)". | One command, or `serve` starting both, so the 3D view is always there behind the dashboard's `/map/` route. | ✅ **Done Dec 2**: `serve` starts it; `--no-map` skips it |
 | G3 | **A site traced in `/setup` doesn't export to the backend**, so phones can't capture against a new site. Two copies of the sample project exist (`projects/alpha-l3` and `backend/projects/alpha-l3`), which can drift apart. | [docs/REPORT.md](../docs/REPORT.md) §16 (limitations; roadmap item 2). | Export from setup to `backend/projects/<id>`. | 🟡 P2 (stretch). Mention honestly in the README and deck if not done |
-| G4 | **With no API key, every new input gets `needs_human`** (replay mode only covers recorded inputs). Judges test with *their own* inputs. | [README.md](../README.md) Quick start: "A new input that has no recording gets `needs_human`, never a guess." | Say at the top of the README that **a key is needed to test new captures**, and how to set it. ❓ Q5: offer judges a hosted instance? | **P0** (README line), Q5 open |
+| G4 | **With no API key, every new input gets `needs_human`** (replay mode only covers recorded inputs). Judges test with *their own* inputs. | [README.md](../README.md) Quick start: "A new input that has no recording gets `needs_human`, never a guess." | Say at the top of the README that **a key is needed to test new captures**, and how to set it. ❓ Q5: offer judges a hosted instance? | ✅ **Done Dec 2**: key table + "no hosted demo" in README and REPORT §14.1 |
 | G5 | **No video input.** The rules list "site speech, photos **and video** turned into structured records" as something that sets entries apart. | No video kind in the pipeline: `route` sends audio and photo to their own steps and everything else to text ([pipeline.py:199](../backend/src/amber_site/pipeline.py)). MCP `log_site_observation` accepts only `text`, `audio` and `photo`. | Short pan video → take a few sharp frames with ffmpeg (already bundled) → reuse photo reading. | 🟡 Stretch (D8) |
-| G6 | **Uploaded photos aren't stripped of metadata.** A photo from a phone's own camera app (for example via the `/upload` form) can carry GPS in its EXIF, and we would store it. The rules say: don't collect or infer the location of real people. | No EXIF stripping found in `backend/src`. The Android app reads EXIF only for orientation ([MainActivity.kt:425](../mobile/app/src/main/java/com/amber/eyes/MainActivity.kt)). | Strip all metadata from images at intake. Small change. | **P0** |
+| G6 | **Uploaded photos aren't stripped of metadata.** A photo from a phone's own camera app (for example via the `/upload` form) can carry GPS in its EXIF, and we would store it. The rules say: don't collect or infer the location of real people. | No EXIF stripping found in `backend/src`. The Android app reads EXIF only for orientation ([MainActivity.kt:425](../mobile/app/src/main/java/com/amber/eyes/MainActivity.kt)). | Strip all metadata from images at intake. Small change. | ✅ **Done Dec 2**: photos (JPEG/PNG/WebP, lossless; HEIC/TIFF refused) and recordings (`ffmpeg -c copy`) |
 | G7 | **The voice path isn't in the eval.** Whisper works in the app, but the eval uses transcript segments, so live voice accuracy isn't measured. | [docs/REPORT.md](../docs/REPORT.md) §16. | Phase 2 (roadmap item 5). State it honestly. | Phase 2 |
 | G8 | **Lead times are single dates, not honest ranges.** "Forecasting: honest ranges" is listed as something that sets entries apart. | [docs/REPORT.md](../docs/REPORT.md) §16: "`LATE_DELIVERY` today is a single date comparison." | Phase 2 (roadmap item 3). | Phase 2 |
 | G9 | **We don't record where deliveries are put.** Track 02 asks "where is it, and what is around it?", and the organizers' prompts include matching a delivered generator to "its order line, **its laydown area** and the work that needs it." The site store has a room (`stock.csv` → `zone`), but deliveries don't (`deliveries.csv` has no location column). | [deliveries.csv](../backend/projects/alpha-l3/deliveries.csv), [stock.csv](../backend/projects/alpha-l3/stock.csv). | Record the room where a delivery-note photo was taken as "received into room X", and show it in `check_inventory`. | 🟡 Stretch |
-| G10 | **"Current position" already counts *recorded* (not yet approved) moves.** That sits uneasily with "nothing commits until a person approves". It also decides what the new flag `INSTALLED_AGAINST_DECISION` means. | [resolve.py:159](../backend/src/amber_site/resolve.py) `element_position`: `status IN ('recorded', 'approved')`. | ❓ Q1: decide before building §5. | **P0 to decide** |
+| G10 | **"Current position" already counts *recorded* (not yet approved) moves.** That sits uneasily with "nothing commits until a person approves". It also decides what the new flag `INSTALLED_AGAINST_DECISION` means. | [resolve.py:159](../backend/src/amber_site/resolve.py) `element_position`: `status IN ('recorded', 'approved')`. | ❓ Q1: decide before building §5. | ✅ **Settled Dec 2** (see Q1) |
 
-**Already fine, so don't change it:** structured JSON envelope, MCP server (12 tools, HTTP + stdio), sources on every answer, confidence + `needs_human`, no-invention checks, models named with cost and latency, README quick start, 131 offline tests, labelled eval (28/30, 0 confidently wrong).
+**Already fine, so don't change it:** structured JSON envelope, MCP server (12 tools on Dec 1, 21 on Dec 2; HTTP + stdio), sources on every answer, confidence + `needs_human`, no-invention checks, models named with cost and latency, README quick start, 131 offline tests, labelled eval (28/30, 0 confidently wrong).
 
 ---
 
@@ -237,6 +265,8 @@ Everything uses the existing JSON envelope (`result, confidence, confidence_brea
 
 **Should have (P1):** one-command 3D (G2) · run "what's planned here" on sightings.
 
+**Done since:** install checks (most of P0, see the progress note at the top) · RFIs · metadata stripping · notes on walls · video frames (a pan is cut into 3 frames).
+
 **Stretch:** video frames · notes on walls · `drawing_debt` · delivery location (G9) · RFI format · setup export (G3).
 
 ---
@@ -245,12 +275,13 @@ Everything uses the existing JSON envelope (`result, confidence, confidence_brea
 
 | # | Question | Why it matters | Claude's recommendation |
 |---|---|---|---|
-| **Q1** | Does `INSTALLED_AGAINST_DECISION` fire against **recorded** move decisions, or only **approved** ones? And should "current position" ([resolve.py:159](../backend/src/amber_site/resolve.py)) keep counting recorded moves? | Decides the flag's meaning and our "nothing commits until approved" claim. **Blocks Dec 2 work.** | Fire on both, but word it differently: approved → critical "installed against an approved decision"; recorded-only → warning "a move was recorded here, check before closing up". Leave `element_position` as it is this round and write the behaviour down. |
+| **Q1** | Does `INSTALLED_AGAINST_DECISION` fire against **recorded** move decisions, or only **approved** ones? And should "current position" ([resolve.py:159](../backend/src/amber_site/resolve.py)) keep counting recorded moves? | Decides the flag's meaning and our "nothing commits until approved" claim. **Blocks Dec 2 work.** | Fire on both, but word it differently: approved → critical "installed against an approved decision"; recorded-only → warning "a move was recorded here, check before closing up". Leave `element_position` as it is this round and write the behaviour down. ✅ **Settled Dec 2, as proposed**, plus: installed at the move's target before approval → installed with `approval_required`; rejected move → the drawing stands. |
 | **Q2** | Video in Round 1, or Round 2? | Rules call video a differentiator; reading tags from a pan is error-prone. | Photos first; video only if P0 is done by Dec 4. |
 | **Q3** | New `get_install_status` tool, or extend `check_spot` / `ask_why`? | Tool count and how Amber discovers it. | New tool (lookup by PO / element / room). |
 | **Q4** | Expose any site map (Ideal map) reads over MCP this round (G1)? | All-tracks rule: callable as MCP. The Ideal map is currently people-only. | Not this round, unless everything else is done. State it as roadmap in the README. |
-| **Q5** | Give judges a hosted instance (so they can test without their own key), or just document the key? | Judges test unseen inputs; replay mode answers `needs_human` to them (G4). | At least the README line (P0). A hosted instance costs money and needs uptime, so it's a team call. |
+| **Q5** | Give judges a hosted instance (so they can test without their own key), or just document the key? | Judges test unseen inputs; replay mode answers `needs_human` to them (G4). | At least the README line (P0). A hosted instance costs money and needs uptime, so it's a team call. ✅ **Settled Dec 2: no hosted instance**; the README explains why and what runs without a key. |
 | **Q6** | ~~QR code on room doors: build, or skip?~~ | Settled Dec 1: built, and Amber uses it too (`room_brief` over MCP). | ✅ Done |
+| **Q7** | **The fixed-camera pilot** (Parv, Dec 1: `amber-site camera`, motion-triggered YOLO on an edge box, object sightings, anonymous people counts, optional licence-plate reading, an obstruction flag). Keep it in Round 1, or park it for Round 2? And if it stays, does **plate reading** stay? | It isn't reachable over MCP (D4), wasn't in this plan (D5), and plate reading sits uneasily with "no tracking of real people" (§9) even with masked, keyed fingerprints. It is fixed cameras, not the phone-first loop the demo tells. | ❓ **Pending team decision.** Until then: code and tests stay, the README shows one line, details are in [docs/camera-pilot.md](../docs/camera-pilot.md). Claude's suggestion: park it for Round 2 and drop plate reading; if it stays, add an MCP read (`camera_sightings`) so Amber can use it. |
 
 ---
 

@@ -4,7 +4,7 @@ import { CircleMarker, MapContainer, Polygon, Polyline, Tooltip, useMapEvents } 
 import { fromLatLng, toLatLng } from "../api.js";
 
 // Install checks: a mark after the tag of each planned item a worker's photos confirmed (or found wrong).
-const INSTALL_MARK = { installed: "✓", installed_with_issue: "!", wrong_item: "✗", wrong_room: "→" };
+const INSTALL_MARK = { installed: "✓", installed_with_issue: "!", wrong_item: "✗", wrong_room: "→", against_decision: "⚠" };
 
 function ClickCatcher({ onClick }) {
   useMapEvents({ click: (e) => onClick(fromLatLng(e.latlng)) });
@@ -59,8 +59,12 @@ export default function PlanMap({ data, selectedTag, selectedZone, picked, pickM
           </Tooltip>
         </CircleMarker>
       ))}
+      {(data.ghosts || []).filter((g) => g.decision?.x != null).map((g) => (
+        <Polyline key={`seen-line-${g.id}`} positions={[toLatLng([g.x, g.y]), toLatLng([g.decision.x, g.decision.y])]}
+                  className="ghost-line" interactive={false} />
+      ))}
       {(data.ghosts || []).map((g) => (
-        <CircleMarker key={`seen-${g.id}`} center={toLatLng([g.x, g.y])} radius={9} className={`seen-ghost seen-${g.status}`}
+        <CircleMarker key={`seen-${g.id}`} center={toLatLng([g.x, g.y])} radius={9} className={`seen-ghost seen-${g.status} sev-${g.severity || "critical"}`}
                       eventHandlers={{ click: (ev) => { L.DomEvent.stopPropagation(ev); onPoint([g.x, g.y]); } }}>
           <Tooltip permanent direction="bottom" offset={[0, 8]} className="el-label seen-label">seen: {g.label}{g.approximate ? " *" : ""}</Tooltip>
         </CircleMarker>

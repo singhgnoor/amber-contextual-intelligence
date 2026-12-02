@@ -71,7 +71,9 @@ Raw input, never edited.
 
 | Table | Key fields |
 |---|---|
-| `captures` | `client_capture_id` (unique per project), kind (`audio`, `photo`, `text`), title, media_path, media_sha256, text, device_id (never a name), captured_at, uploaded_via, where the person was (`captured_zone_id`, `captured_x`, `captured_y`, `captured_marker`, `captured_loc_source`), status, run_id, error |
+| `captures` | `client_capture_id` (unique per project), kind (`audio`, `photo`, `text`; `camera` for the experimental camera pilot), title, media_path, media_sha256, text, device_id (never a name), captured_at, uploaded_via, where the person was (`captured_zone_id`, `captured_x`, `captured_y`, `captured_marker`, `captured_loc_source`), status, run_id, error, meta. The stored media and its hash are **after** metadata stripping ([media_meta.py](../backend/src/amber_site/media_meta.py)): no GPS, device or owner data is kept, and `meta.metadata_removed` lists what was taken out (e.g. `["EXIF", "comment"]`) |
+| `wall_records` | One close-up of a room's walls before boarding: zone_id, closed_on, recorded_by_role, method, capture_id (the pre-close photo), note, origin (`reference` from `wall_records.csv`, replaced on re-seed · `site` recorded over MCP/REST, kept), citation, dedupe_key |
+| `hidden_services` | Each pipe or conduit a close-up found: record_id, kind (`water_pipe`, `gas_pipe`, `sprinkler_pipe`, `electrical_conduit`, `drain_pipe`, `data_conduit`, `other`), label, path `[[x, y, z], ...]` in plan metres with z = height above the floor, diameter_mm, material, carries, criticality, origin, citation. `check_drill` measures against these ([walls.py](../backend/src/amber_site/walls.py)) |
 | `spans` | capture_id, kind (`transcript`, `text`, `ocr_verbatim`, `ocr_second`), seq, text, t_start_ms, t_end_ms, speaker_role. These are the units every quote is checked against |
 
 ## 3. Derived rows
@@ -85,7 +87,7 @@ Raw input, never edited.
 | `raises` | The outbox for Amber: kind (`heads_up`, `request`, `notice`), source_type/id (exactly one flag or action), to_role, to_address, cc_roles, urgency, dispatch (`on_create`, `on_approve`), subject, body, payload, status (`held`, `queued`, `picked_up`, `closed`), picked_up_by, external_ref, closed_reason (`source_resolved`, `source_rejected`, `superseded`, `done_by_amber`), webhook_state |
 | `raise_events` | raise_id, at, event (`raised`, `held`, `queued`, `picked_up`, `delivery_failed`, `closed`, `webhook_sent`, …), actor, note |
 | `links` | from_type/id → to_type/id, relation, method (`exact`, `normalized`, `fuzzy`, `alias`, `human`), score |
-| `install_checks` | A worker's photos of finished work: client_check_id (idempotent), zone_id (the room picked), element_id (the item named, optional), x/y (tap, optional), reported_by_role, capture_ids (each photo is a normal photo capture). What each photo proves (`installed`, `installed_with_issue`, `wrong_item`, `wrong_room`, `unknown_unit`, `ambiguous`, `unreadable`, `not_processed`) and the ghost markers are worked out from those captures and the open flags on every read ([installs.py](../backend/src/amber_site/installs.py)), never stored |
+| `install_checks` | A worker's photos of finished work: client_check_id (idempotent), zone_id (the room picked), element_id (the item named, optional), x/y (tap, optional), reported_by_role, capture_ids (each photo is a normal photo capture). What each photo proves (`installed`, `installed_with_issue`, `wrong_item`, `wrong_room`, `unknown_unit`, `against_decision`, `ambiguous`, `unreadable`, `not_processed`) and the ghost markers are worked out from those captures and the open flags on every read ([installs.py](../backend/src/amber_site/installs.py)), never stored |
 | `rfis` | Requests for information: client_rfi_id (idempotent), question, element_id, zone_id, raised_by_role, needed_by, status (`answered`, `open`), answered_by (`AMBER` or a role), amber_answer + amber_answer_by (`code`: a checked spec rule; `model`: a grounding-checked answer), amber_status / amber_reason (why Amber didn't answer: `not_found`, `insufficient`, `unverified`, `low_confidence`, `unavailable`, `asked_for_person`), amber_confidence, amber_sources, answer, answered_by_role, answered_at, flag_id (the `RFI_OPEN` flag that raised it) |
 
 **Decision status:** `recorded` (confident and consistent) · `needs_review` (uncertain) · `conflicts` (breaks the spec or
@@ -152,8 +154,12 @@ code made, in `confidence_breakdown.comparisons`:
 | | `VAGUE_DECISION` | A decision lacks an element, a value or a direction |
 | | `UNPLACED` | The subject location can't be worked out |
 | | `ILLEGIBLE` | A critical field couldn't be read, or the two readings disagree |
-| **Install checks** | `WRONG_ITEM_AT_LOCATION` (subject `install_check`) | A worker's install photos show a unit in a room it isn't planned for (identified by its tag sticker or the item named), or a different model at a named or tapped item, and the photo pipeline hadn't already flagged it |
+| **Install checks** (subject `install_check`) | `WRONG_ITEM_AT_LOCATION` | A worker's install photos show a different model at a named or tapped item, and the photo pipeline hadn't already flagged that photo. Raised to the site manager |
+| | `INSTALLED_IN_WRONG_ROOM` | An identified unit (its tag sticker or the item named) was photographed in a room it isn't planned for. Critical, raised to the site manager |
+| | `INSTALLED_AGAINST_DECISION` | A unit was photographed where the drawing puts it, but an open move decision (not rejected or superseded) puts it in another room. Warning while the move waits for review, critical once approved. Raised to the MEP coordinator, site manager copied |
+| **Behind the walls** | `DRILL_STRIKE_RISK` | `check_drill` with `flag_if_risky` found a recorded pipe or conduit within 400 mm of where someone wants to drill (critical within 150 mm). Raised to the site team |
 | **RFIs** | `RFI_OPEN` | An RFI Amber couldn't answer from the records (or the asker wanted a person). Raised to the site manager as a `request`; answering the RFI resolves it and closes the raise |
+| **Camera pilot** (experimental) | `CAMERA_POSSIBLE_OBSTRUCTION` | An object held still for 10 s or more in a zone opted in with `AMBER_CAMERA_OBSTRUCTION_ZONES`; a review flag for the site manager ([camera-pilot.md](camera-pilot.md)) |
 | **System** | `PROCESSING_FAILED` | A capture couldn't be processed (for example, the model was unavailable); a later successful run resolves it |
 | | `SPEC_RULE_UNCLEAR` | A clause's extracted rule failed its check, or can't be expressed as a checkable rule; it is not used |
 | | `SPEC_RULE_STALE` | The clause changed after its rules were extracted; they aren't used until extraction runs again |

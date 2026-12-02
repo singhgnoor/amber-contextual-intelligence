@@ -11,7 +11,7 @@ const state = { projectId: null, map: null, view: null, sel: null, photos: { pho
 let view3d, viewRequest = 0, mapRequest = 0, photoSig = "", serviceSig = "", installSig = "";
 // Install checks (from Site Memory): a mark on each planned item a worker's photos confirmed, a ghost where a unit was seen instead.
 const INSTALL_MARK = { installed: ["✓", "ok"], installed_with_issue: ["!", "warn"], wrong_item: ["✗", "crit"], wrong_room: ["→", "crit"],
-  ambiguous: ["?", "q"], unreadable: ["?", "q"] };
+  against_decision: ["⚠", "warn"], ambiguous: ["?", "q"], unreadable: ["?", "q"] };
 const installOf = (tag) => state.installs.elements.find((e) => e.tag === tag);
 const installsShown = () => !state.hidden.has("installs");
 // Layers: groups a site manager can show or hide in 2D and 3D. Equipment is grouped by the category the compiler
@@ -158,8 +158,10 @@ function drawMap() {
 
   if (installsShown()) {
     for (const gh of state.installs.ghosts) {
-      const g = s("g", { class: `ghost ${gh.status === "wrong_room" ? "crit" : "warn"}${state.sel?.ghost === gh.id ? " sel" : ""}` });
-      for (const tag of gh.tags) {
+      const g = s("g", { class: `ghost ${gh.severity === "critical" ? "crit" : "warn"}${state.sel?.ghost === gh.id ? " sel" : ""}` });
+      // installed against a move decision: the line goes to where the decision puts the unit
+      if (gh.decision?.x != null) g.append(s("line", { x1: gh.x, y1: gh.y, x2: gh.decision.x, y2: gh.decision.y, class: "glink" }));
+      else for (const tag of gh.tags) {
         const planned = m.items.find((i) => i.tag === tag);
         if (planned && itemShown(planned)) g.append(s("line", { x1: gh.x, y1: gh.y, x2: planned.position[0], y2: planned.position[1], class: "glink" }));
       }
@@ -311,12 +313,13 @@ function installSection(it) {
 
 function ghostDetail(g) {
   return [
-    h("h2", {}, `Seen here: ${g.label}`, " ", h("span", { class: "badge" }, g.status === "wrong_room" ? "not its planned room" : "not on the plan")),
+    h("h2", {}, `Seen here: ${g.label}`, " ", h("span", { class: "badge" }, { wrong_room: "not its planned room", against_decision: `against ${g.decision?.id ?? "a move decision"}` }[g.status] ?? "not on the plan")),
     h("p", { class: "muted small" }, `${zoneName(g.zone_id)} · ${g.approximate ? "somewhere in this room (no tap given; drawn near the middle, clear of planned units) *" : `x ${g.x} m, y ${g.y} m (where the worker tapped)`}`),
     h("p", {}, g.message),
     h("dl", { class: "kv" },
       h("dt", {}, "Model read"), h("dd", {}, g.model_read ?? "not read (identified by its tag)"),
-      h("dt", {}, "Planned in"), h("dd", {}, g.planned_in.join(", ") || "nothing drawn or ordered matches it"),
+      h("dt", {}, g.decision ? "Decision puts it in" : "Planned in"), h("dd", {}, g.planned_in.join(", ") || "nothing drawn or ordered matches it"),
+      ...(g.decision ? [h("dt", {}, "Decision"), h("dd", {}, `${g.decision.id} (${g.decision.approved ? "approved" : g.decision.status.replace("_", " ")}): ${g.decision.summary}`)] : []),
       h("dt", {}, "Install check"), h("dd", {}, `${g.check_id} · ${(g.seen_at ?? "").slice(0, 10)}`),
       h("dt", {}, "Confidence"), h("dd", { class: "conf" }, g.confidence.toFixed(2))),
     plainCites(g.citations),

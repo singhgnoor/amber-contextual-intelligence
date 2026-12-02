@@ -6,6 +6,9 @@ Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP serve
 
 `28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `21 MCP tools`
 
+Runs on your machine in three commands, **fully offline** on recorded model responses. An OpenAI key is needed only to
+read *your own* photos and voice memos ([what needs a key](#what-needs-a-key)). There is no hosted demo ([why](#why-there-is-no-hosted-demo)).
+
 <img src="docs/img/dashboard.jpg" alt="Site Memory dashboard: the plan of Level 3 with pins coloured by status, and the Why? panel for panelboard DB-3C showing the decision, who made it, the drawing, and the open issues" width="100%">
 
 ---
@@ -58,7 +61,7 @@ person, or for Amber over MCP.**
 <td><b>Flags, approvals and an outbox for Amber.</b> Every flag cites its evidence. Drafted actions wait for a person. What someone off site must hear about is <i>raised</i> to a <b>role</b> (engineer of record, bid leveler, MEP coordinator). Amber's agents pick these up over MCP or a signed webhook.</td>
 </tr>
 <tr>
-<td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installed?</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
+<td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A unit installed where the drawing puts it while a recorded decision moves it elsewhere gets <b>⚠ Installed against a move decision</b>, with a line to where the decision puts it: a warning while the move waits for review, critical once it is approved. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installed?</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
 </tr>
 <tr>
 <td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>RFIs</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
@@ -73,11 +76,12 @@ person, or for Amber over MCP.**
 
 | Requirement | How | Where |
 |---|---|---|
-| Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:116](backend/src/amber_site/services.py#L116) |
-| Callable by another agent | MCP server with 16 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
-| Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:117](backend/src/amber_site/pipeline.py#L117) |
+| Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:119](backend/src/amber_site/services.py#L119) |
+| Callable by another agent | MCP server with 21 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
+| Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:119](backend/src/amber_site/pipeline.py#L119) |
 | Confidence + handoff | Computed from evidence (ID match, grounding, completeness, agreement between two passes, location) with hard caps. `needs_human_reason` separates *"not sure"* from *"sure, but needs sign-off"* | [confidence.py](backend/src/amber_site/confidence.py) |
 | Never make things up | Each extracted field must quote the recording or photo, and code re-checks every number and code against the real text. Photos are read twice. Model-written prose is grounding-checked. **0 invented values in the eval** | [grounding.py](backend/src/amber_site/grounding.py) |
+| No tracking of real people | Roles and random device IDs, never names. GPS, device and owner metadata is **stripped from every photo and recording at intake**, losslessly. Where a photo was taken comes only from the spot tapped on the plan | [media_meta.py](backend/src/amber_site/media_meta.py) |
 | Easy to run | `uv sync`, `seed`, `serve`. Runs **without an API key** on recorded model responses | [Quick start](#quick-start) |
 | Models, cost, speed | Every model call is logged with tokens, cost and latency per run. About $0.006 and 13.5 s median per capture | [Models and cost](#models-cost-and-speed) |
 
@@ -97,18 +101,39 @@ cd amber-contextual-intelligence/backend
 uv sync
 cp .env.example .env                  # optional: put OPENAI_API_KEY in .env
 uv run amber-site seed --captures     # load the sample site and run the scripted walks and photos
-uv run amber-site serve               # http://127.0.0.1:8000  dashboard · /upload · /docs · MCP at /mcp
+uv run amber-site serve               # http://127.0.0.1:8000  dashboard · 3D map at /map/ · /upload · /docs · MCP at /mcp
 ```
+
+**`serve` starts the 3D Ideal map too**, at [/map/](http://127.0.0.1:8000/map/) (its own process on port 8001; approvals in
+the dashboard flow there). The first start sets up its environment with uv, so give it a minute. `--no-map` skips it;
+`uv run sitemap` from the repo root still runs it on its own.
 
 **No API key?** It switches to `replay` mode on its own and serves the recorded model responses for the sample walks, so
 the whole demo runs offline. A new input that has no recording gets `needs_human`, never a guess. The first *"why?"* answer
 downloads the LettuceDetect grounding model (about 600 MB). Set `AMBER_GROUNDING=off` to skip it.
 
-**The 3D Ideal map** (optional, a second terminal, from the repo root):
+### What needs a key
 
-```bash
-uv sync && uv run sitemap             # http://127.0.0.1:8001  (approvals in the dashboard flow here)
-```
+Most of Site Memory is code over the project records, so it needs no model at all. Models read new photos and speech,
+and write prose that is then checked.
+
+| | Without a key | With `OPENAI_API_KEY` |
+|---|---|---|
+| The sample site: walks, photos, flags, approvals, both maps, Why? panel | Everything, from recorded responses | Same |
+| `check_drill`, `whats_behind_wall`, `room_brief`, `check_spot`, `check_inventory`, `check_change_impact`, flags, approvals, raises | Fully: code only | Same |
+| A new photo, voice memo or note | Stored (metadata stripped) and marked `needs_human`: not read | Read twice, extracted, checked against spec, orders and schedule |
+| Install checks | The sample photos (CH-1, the wrong CRAH unit); a new photo comes back `not_processed` | Any nameplate, tag sticker or short pan |
+| RFIs | Spec-rule questions answered by code; the rest raised to the site manager | Also answers written from the decision trail and transcripts, grounding-checked |
+| `lookup_spec` | Clauses by labels and keyword search (BM25), with the checked rules | Also meaning-based search (embeddings) and a short written answer |
+| `ask_why` | The decision trail, built by code: who, when, drawing, spec, orders | Also a written explanation, grounding-checked |
+| Reading the rules out of a new spec, live eval runs | Not available | Needed |
+
+### Why there is no hosted demo
+
+`/mcp` and the API have no login, on purpose for the hackathon (see [MCP tools](#mcp-tools)), and every new photo or
+memo is paid model calls. A public URL would be an open, paid endpoint anyone could fill. So the demo runs where you run
+it: offline on the recorded responses, or with your own key. The [report](docs/REPORT.md#14-reproducing-everything) has the full
+setup.
 
 **Phones on site:** run `cloudflared tunnel --url localhost:8000`, click **Connect phones** in the dashboard and paste the
 tunnel address. Workers scan the QR code. Details in [mobile/README.md](mobile/README.md).
@@ -130,47 +155,17 @@ Hall B pointing back at CH-1/CH-2. The RFI is answered by code from the checked 
 frames with the bundled ffmpeg; frames from a new video have no recorded readings, so in replay mode they come back
 `not_processed`.
 
-### Camera input pilot
-
-Run one edge worker per fixed camera. Set a random `AMBER_CAMERA_TOKEN` on the backend and worker and restart
-the backend so it enables camera intake. Use HTTPS when the worker is on a different machine. Keep stream
-URLs and the token in environment variables or the ignored `backend/.env`, outside Git.
-
-In `backend/`, install the optional OpenCV extra. On Windows, stop a server using the same virtual environment
-before the first sync so the installer can update its command launcher. Give the worker a raw **YOLOv8 or YOLO11 detect** ONNX export
-with no embedded NMS. For example, export with `yolo export model=yolo11n.pt format=onnx imgsz=320 nms=False opset=12`
-in an Ultralytics environment. Use `--size` if the export uses a different input size and `--labels` for
-custom classes in model order.
-
-```powershell
-uv sync --locked --extra camera
-uv run --locked --extra camera amber-site camera --camera-id CAM-01 --zone 303 --model yolo11n.onnx --replay example.mp4
-uv run --locked --extra camera amber-site camera --camera-id CAM-01 --zone 303 --model yolo11n.onnx
-```
-
-- Replay takes timestamps from the clip's frame rate. For live operation, set `AMBER_CAMERA_PREVIEW` to
-  the low-resolution camera stream. The worker checks a grayscale thumbnail up to four times a second.
-  Inference runs at up to **2 fps** after motion and sleeps again after 12 quiet seconds. If
-  `AMBER_CAMERA_ACTIVE_STREAM` is set, the worker opens that main stream only during the motion window.
-  With a single stream, the preview stays connected and supplies frames for inference.
-- Repeated detections become structured camera sightings in the dashboard **Feed**. Configure the camera
-  so its view covers the specified zone. A person detection contributes only to an anonymous count.
-  For plate OCR, install Tesseract and supply `--plate-model` with a matching single-class ONNX detector,
-  or include a `license_plate` class in the main model. The backend receives a plate after two matching
-  reads, retains a keyed fingerprint, and shows only a masked value. The worker sends events without video or frames.
-- Opt in to possible-obstruction checks with `AMBER_CAMERA_OBSTRUCTION_ZONES`. A supported object class held
-  stationary for at least 10 seconds can generate a review flag. The sample project routes it to **SITE_MANAGER**
-  through the existing outbox. Give custom models the class names `person`, `box`, `crate` or `pallet`
-  where appropriate. COCO weights cover people and common vehicles, and a site-specific detector is needed
-  for other equipment classes. Camera sightings are evidence. Human-approved changes create Ideal Map versions.
-
-**Check it works:**
+**Check it works** (in `backend/`):
 
 ```bash
-uv run pytest -q                                            # backend: 131 tests, offline
+uv run pytest -q                                            # backend: 190 tests, offline
 uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp  # call the MCP tools like Amber would
 uv run python eval/run_eval.py                              # 30 labelled cases (needs a key)
+uv run python eval/run_eval.py --suite site                 # 14 install-check and RFI cases (8 run with no key)
 ```
+
+A **fixed-camera pilot** (motion-triggered detection on an edge box) is in the code as an experiment, outside MCP and
+the demo: [docs/camera-pilot.md](docs/camera-pilot.md).
 
 To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. There's an example config in
 [docs/claude_desktop_config.example.json](docs/claude_desktop_config.example.json).
@@ -190,14 +185,20 @@ To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. The
 | `whats_behind_wall(zone)` | Pipes and conduits recorded in the walls before close-up (kind, size, what they carry, path in plan metres and height), and which rooms have no record |
 | `check_drill(x, y, z)` | Before drilling: `stop` (within 150 mm), `check` (within 400 mm, or no height given), `clear` (recorded wall, nothing near) or `unknown` (no record: scan it). `flag_if_risky` opens a `DRILL_STRIKE_RISK` flag raised to the site manager |
 | `record_wall_contents(zone, services[])` | Store a close-up before boarding: each service's kind, size and path along the wall. A path that isn't on that room's walls is refused, not snapped |
-
-| `log_install_check(zone \| marker_id, media[], element?, x?, y?)` | A worker's install photos (1-3, or one short pan). One finding per photo: `installed` (seen installed ✓), `installed_with_issue`, `wrong_item`, `wrong_room` / `unknown_unit` (with a ghost where it was seen), `ambiguous` (identical units: give the tap or the item), `unreadable` (retake) or `not_processed` (no model: not the same as not installed). Wrong units open a flag raised to the site manager |
+| `log_install_check(zone \| marker_id, media[], element?, x?, y?)` | A worker's install photos (1-3, or one short pan). One finding per photo: `installed` (seen installed ✓), `installed_with_issue`, `wrong_item`, `wrong_room` / `unknown_unit` (with a ghost where it was seen), `against_decision` (installed where the drawing puts it, but a recorded move puts it elsewhere), `ambiguous` (identical units: give the tap or the item), `unreadable` (retake) or `not_processed` (no model: not the same as not installed). Wrong units, wrong rooms and installs against a move open a flag, raised to a role |
 | `install_status(zone? \| element?)` | What has been seen installed per planned item, and the ghosts. Items no check photographed are unchecked, never "missing" |
 | `raise_rfi(question, raised_by_role, element?, zone?)` | Answered by Amber with sources (`amber_answer_by` `code` or `model`), or open and raised to the site manager with why (`not_found`, `insufficient`, `unverified`, `low_confidence`, `unavailable`) |
 | `list_rfis(status?, since?)`, `get_rfi(id)` | RFIs to relay back to the asker: `final_answer` and who gave it (`AMBER` or a role) |
 
 **There is no approve tool, on purpose.** Agents draft actions and people approve them. For the same reason people answer
 RFIs in the portal (`POST /api/rfis/{id}/answer`): Amber delivers the open RFI's raise and polls `list_rfis` for the answer.
+
+**Built to be called by an agent.** A bad call (unknown tag, broken base64, a URL that isn't a photo) returns the normal
+envelope with `error` and `needs_human_reason: "request_error"`; anything unexpected returns `internal_error`, never a
+stack trace. A `media_url` is fetched only from public addresses (internal, private and cloud-metadata addresses are
+refused, at every redirect), up to 25 MB, and only if it really is a photo, recording or video.
+**`/mcp` and the API have no login, on purpose for the hackathon**, so anyone can connect with no setup. On a real
+site we would add a token per MCP client and signed-in approvers ([report §10.1](docs/REPORT.md#101-mcp-server)).
 
 ## Results
 
@@ -213,7 +214,15 @@ Live run on the final code, 2026-11-30, `gpt-6.1-terra`: [eval/results/20261130-
 
 The 30 cases include moves, spec conflicts, a reversal, wrong items and short deliveries in photos, vague and ambiguous
 instructions, things that aren't decisions, spoken numbers, mm vs m, Hinglish, a meeting with several decisions, and
-installs. Earlier runs: 15/25 on Nov 29, then 20/30. The [report](docs/REPORT.md#11-evaluation) covers what changed and the two misses.
+spoken install requests. Earlier runs: 15/25 on Nov 29, then 20/30. The [report](docs/REPORT.md#11-evaluation) covers what changed and the two misses.
+The door QR and drill check came after this run (Dec 1–2) and are covered by the offline tests.
+
+**Install checks and RFIs** have their own labelled suite, [eval/site_cases.yaml](backend/eval/site_cases.yaml): 14 cases
+(seen installed, identical units, wrong room, wrong unit, unreadable, installed against a pending or approved move,
+installed at the move's target, spec-rule and model-answered RFIs, RFIs nobody recorded the answer to). Without a key,
+**8 / 8 runnable cases are correct, 0 confidently wrong, 0 false flags**
+([eval/results/20261202-134344-site.md](backend/eval/results/20261202-134344-site.md)). The other 6 use new photos or a
+model-written answer, so they need a live run: `AMBER_RECORD=1 uv run python eval/run_eval.py --suite site`.
 
 ## Models, cost and speed
 
@@ -235,15 +244,19 @@ tests your key against each one.
 - **Flag, don't guess.** An unknown tag gives `UNLINKED`, two candidates give `AMBIGUOUS_REFERENCE`, and *"shift that thing"* gives `VAGUE_DECISION`. With no requirement to check against, the verdict is `needs_info`, never "compliant".
 - **Pins go where the decision applies, not where the phone was.** `LOCATION_MISMATCH` fires only when someone says "this one here" and the item named is somewhere else.
 - **Safe to repeat.** Captures, actions, flags and raises all carry idempotency keys, so approving twice returns the stored result.
+- **Nothing in a file says where a person was.** Photos and voice memos lose their GPS, device and owner metadata at
+  intake, losslessly (pixels and audio untouched). HEIC is refused rather than stored unclean. That location could be
+  useful evidence; on a real project it would be an opt-in, checked against the site boundary ([report §13](docs/REPORT.md#13-reliability-and-operations)).
 - **All sample data is synthetic.** Vendors, models and voices are invented: [PROVENANCE.md](backend/projects/alpha-l3/PROVENANCE.md).
 
 ## Learn more
 
 | | |
 |---|---|
-| **[Technical report](docs/REPORT.md)** ([PDF, 10 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
+| **[Technical report](docs/REPORT.md)** ([PDF, 14 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
 | [Architecture](docs/architecture.md) · [Data model](docs/data-model.md) | The decisions we locked in, and the SQLite schema |
 | [Site Maps](README.sitemap.md) · [Eyes of Amber](mobile/README.md) | The Ideal map, 3D view, photos on walls, new-site setup · the Android app |
+| [Camera pilot](docs/camera-pilot.md) | Experimental fixed-camera input (pending a team decision) |
 
 ```
 backend/   the product: pipeline, API, dashboard (web/dist), MCP server, eval   (port 8000)
