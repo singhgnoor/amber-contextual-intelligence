@@ -10,7 +10,7 @@ This page records the architecture decisions we took and why. It's the short ver
 
 ```mermaid
 flowchart LR
-  APP[Eyes of Amber app] & WEB[/upload form/] & MCPIN[MCP log_site_observation] -->|POST /captures| PIPE
+  APP[Eyes of Amber app] & WEB[/upload form/] & MCPIN[MCP log_site_observation<br/>log_install_check] -->|strip metadata → pipeline| PIPE
   subgraph Backend["backend/ · one process · port 8000"]
     PIPE[LangGraph pipeline<br/>extract ×2 → ground → resolve → check → score → persist]
     SVC[services.py]
@@ -43,8 +43,13 @@ only second process.
 | **Raising to Amber** | An **outbox, not a sender**. What an off-site role must know becomes a raise, routed by role ([routing.yaml](../backend/projects/alpha-l3/routing.yaml)) and delivered by Amber over MCP or a signed webhook. Anything that commits stays `held` until a person approves it | Amber owns the channels. We supply cited, idempotent notices |
 | **Inventory** | Worked out on every call from orders, deliveries, approved changes and the site store. A procurement request is drafted only for a known item with a size and a quantity | No stale cache, and no orders placed on a guess |
 | **Maps** | Site Memory holds the **current** state. A separate **Ideal map** app (2D/3D, versioned, port 8001, [README.sitemap.md](../README.sitemap.md)) reads its approvals one way | Design intent and site reality stay apart. Comparing them is Round 2 work |
+| **Door QR and behind the walls** | Each room's QR opens a room brief written by code from the records (no model). Close-ups before boarding are stored as wall records with each pipe or conduit's path and height; `check_drill` measures the distance in 3D: stop / check / clear / unknown | A brief someone reads at a door must not invent anything. A wall nobody recorded is **unknown**, never clear |
 | **Install checks** | Each photo runs the normal photo pipeline; code then decides what is *seen installed* from the printed model or tag both readings agree on, plus what says which unit (tap, item named, or the only unit of that model in the room). Statuses are derived on read, ghosts sit at the tap or a free spot in the room (marked approximate) | Identical units share a model, so a nameplate alone never picks one. No "what equipment is this" vision call: it couldn't be grounded. Unchecked is never reported as missing, and seen-on-site never amends the Ideal map |
 | **RFIs** | Amber answers first, only with a source: a checked spec rule (code-built, offline) or a grounding-checked answer. Otherwise an `RFI_OPEN` flag raises it to the site manager through the outbox; the answer is given in the portal | Reuses the outbox lifecycle (the raise closes when the flag resolves). "Not found", "not verified" and "no model" stay distinct. People answer, like approvals |
+| **Privacy at intake** | Every photo and recording loses its GPS, device and owner metadata before it is stored or read by a model ([media_meta.py](../backend/src/amber_site/media_meta.py)). Lossless: image data and audio are copied byte for byte, the orientation is kept, HEIC/TIFF are refused | The rules forbid collecting where real people are. Lossless means clean files don't change, so the recorded demo still replays. The location is useful evidence, so keeping a checked one is a Phase 2 opt-in |
+| **MCP robustness** | Every tool returns the envelope, failures included (`request_error` / `internal_error`, never a traceback). `media_url` is fetched only from public addresses (checked at each redirect), up to 25 MB, and only if the bytes are really media | An agent must be able to rely on one shape. A fetch tool must not become a way into the internal network |
+| **Access** | No login on `/mcp` or the API, on purpose for the hackathon. DNS-rebinding protection limits hosts to localhost and the tunnel. Production adds a token per MCP client and signed-in approvers (the camera intake already uses a bearer token) | Judges and Amber's team connect with no setup. The trade-off is stated, not hidden ([report §10.1](REPORT.md#101-mcp-server)) |
+| **Camera pilot** | Experimental fixed-camera worker ([camera-pilot.md](camera-pilot.md)), outside MCP and the demo | Kept while the team decides whether it stays ([sprint plan Q7](../guide/sprint-plan-dec2-6.md#8-open-questions)) |
 | **Code location** | `backend/` (package `amber_site`), `web/`, `mobile/`, and Site Maps in `src/sitemap/`. `RAG-assistant/` is kept unchanged for reference | Each app runs and tests on its own |
 
 ## Core rules
@@ -97,7 +102,7 @@ and the response says so.
   (`SPEC_RULE_UNCLEAR`), a changed clause makes its rules `stale` (`SPEC_RULE_STALE`), and neither is ever used.
 - **Audio:** ffmpeg (bundled through `imageio-ffmpeg`) converts to 16 kHz mono, then `whisper-1` `verbose_json` gives
   segment timestamps. Scripted meetings are built from per-role TTS clips, so the speaker labels are known.
-- **Photos:** (1) a verbatim reading of every visible piece of text, then (2) extraction that must quote it. Critical
+- **Photos:** metadata is stripped at intake (see above), then (1) a verbatim reading of every visible piece of text, then (2) extraction that must quote it. Critical
   fields (model number, ratings, quantities) must also agree with a second, independent reading. If they don't, the
   result is `needs_human` with "retake photo".
 

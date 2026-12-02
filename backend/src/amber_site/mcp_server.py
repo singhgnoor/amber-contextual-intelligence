@@ -12,9 +12,13 @@ anything printed to stdout corrupts the protocol.
 from __future__ import annotations
 
 import base64
+import binascii
+import ipaddress
 import logging
 import os
+import socket
 import sys
+import time
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
@@ -25,6 +29,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from . import services as S
+from .media_meta import sniff
 
 INSTRUCTIONS = """Site decision memory for a construction project (Amber, Track 02).
 Use ask_why to learn why an element is where/what it is (with recording timestamps, drawings, spec clauses).
@@ -45,6 +50,10 @@ When a worker finishes a job, log_install_check takes 1-3 photos of the unit (or
 "installed" (seen installed: the printed model/tag matches the plan), wrong_item, wrong_room (a ghost marker where it
 really is), ambiguous (identical units: give the tap x/y or the element), unreadable or not_processed. install_status reads
 what has been seen installed; an item no check photographed is unchecked, never missing.
+A failed call still returns the envelope, with error set: needs_human_reason request_error means fix the request
+(the message says how); internal_error means nothing was saved, so retry later or hand it to a person.
+Photos and recordings lose their GPS/device metadata at intake: say where they were taken with zone, marker_id or x/y.
+media_url must be a public http(s) address that serves the file itself.
 raise_rfi records a site engineer's request for information: Amber answers it from the records when it can show the
 source (answered_by AMBER, with sources); otherwise it is open and raised to the site manager through the outbox (deliver
 it like any raise). People answer RFIs in the portal; poll list_rfis(status="answered", since=...) to relay answers back."""
@@ -63,16 +72,85 @@ def _security():
     return TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins)
 
 
+log = logging.getLogger(__name__)
+MAX_REDIRECTS = 3
+TEXTUAL = ("text/", "application/json", "application/xml", "application/xhtml", "application/javascript")
+
+
+def _error(message: str, reason: str, t0: float) -> dict[str, Any]:
+    """The same envelope as every answer, so an agent never has to parse a bare exception."""
+    return {"result": None, "error": message, "confidence": 0.0, "confidence_breakdown": None, "needs_human": True,
+            "needs_human_reason": reason, "sources": [], "run_id": None, "cost_usd": 0.0,
+            "latency_ms": int((time.perf_counter() - t0) * 1000), "models": []}
+
+
 def _call(fn, *args, **kwargs) -> dict[str, Any]:
+    """Run a tool. A bad request comes back as request_error with a message meant for the caller; anything
+    unexpected as internal_error (logged with its traceback here, never shown to the caller). Never raises."""
+    t0 = time.perf_counter()
     try:
         return fn(*args, **kwargs)
     except S.ServiceError as exc:
-        return {"result": None, "error": str(exc), "confidence": 0.0, "needs_human": True,
-                "needs_human_reason": "request_error", "sources": []}
+        return _error(str(exc), "request_error", t0)
+    except Exception as exc:  # noqa: BLE001 - the envelope is the contract, whatever broke
+        log.exception("MCP tool %s failed", getattr(fn, "__name__", fn))
+        return _error(f"Internal error ({type(exc).__name__}). Nothing was saved by this call; hand it to a person "
+                      "or retry later.", "internal_error", t0)
 
 
 async def _in_thread(fn, *args, **kwargs) -> dict[str, Any]:
     return await anyio.to_thread.run_sync(lambda: _call(fn, *args, **kwargs))
+
+
+def _public_host(host: str, port: int) -> None:
+    """Refuse a media_url that points inside the network (loopback, private, link-local such as cloud metadata at
+    169.254.169.254, reserved). Every address the name resolves to must be public. AMBER_MCP_ALLOW_PRIVATE_URLS=1
+    turns this off for a closed site network."""
+    if os.environ.get("AMBER_MCP_ALLOW_PRIVATE_URLS") == "1":
+        return
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (socket.gaierror, UnicodeError) as exc:
+        raise S.ServiceError(f"media_url host {host!r} can't be resolved") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not ip.is_global or ip.is_multicast:
+            raise S.ServiceError("media_url must be a public address (internal and private addresses are refused)")
+
+
+def _fetch(media_url: str) -> tuple[bytes, str | None]:
+    """Download a photo, recording or video: http(s) only, public hosts only (checked again at every redirect),
+    25 MB at most, and the bytes must really be an image, audio or video file."""
+    import httpx
+    url = media_url.strip()
+    with httpx.Client(timeout=httpx.Timeout(30, connect=10), follow_redirects=False) as client:
+        for _ in range(MAX_REDIRECTS + 1):
+            u = urlparse(url)
+            if u.scheme not in {"https", "http"} or not u.hostname:
+                raise S.ServiceError("media_url must be an http(s) URL")
+            if u.username or u.password:
+                raise S.ServiceError("media_url must not carry a user name or password")
+            _public_host(u.hostname, u.port or (443 if u.scheme == "https" else 80))
+            with client.stream("GET", url) as r:
+                if r.is_redirect:
+                    url = str(r.url.join(r.headers.get("location", "")))
+                    continue
+                if r.status_code >= 400:
+                    raise S.ServiceError(f"media_url answered HTTP {r.status_code}")
+                ctype = r.headers.get("content-type", "").lower()
+                if ctype.startswith(TEXTUAL):
+                    raise S.ServiceError(f"media_url returned {ctype.split(';')[0]}, not a photo, recording or video")
+                if int(r.headers.get("content-length") or 0) > MAX_MEDIA:
+                    raise S.ServiceError("Media is larger than 25 MB")
+                data = bytearray()
+                for chunk in r.iter_bytes():
+                    data += chunk
+                    if len(data) > MAX_MEDIA:
+                        raise S.ServiceError("Media is larger than 25 MB")
+            if sniff(bytes(data)) is None:
+                raise S.ServiceError("media_url didn't return a photo, recording or video (unrecognised file type)")
+            return bytes(data), Path(urlparse(url).path).name or None
+    raise S.ServiceError(f"media_url redirected more than {MAX_REDIRECTS} times")
 
 
 def _load_media(file_path: str | None, media_url: str | None, media_base64: str | None) -> tuple[bytes | None, str | None]:
@@ -87,21 +165,23 @@ def _load_media(file_path: str | None, media_url: str | None, media_base64: str 
         return p.read_bytes(), p.name
     if media_url:
         import httpx
-        u = urlparse(media_url)
-        if u.scheme not in {"https", "http"}:
-            raise S.ServiceError("media_url must be http(s)")
-        with httpx.stream("GET", media_url, timeout=30, follow_redirects=True) as r:
-            r.raise_for_status()
-            data = b""
-            for chunk in r.iter_bytes():
-                data += chunk
-                if len(data) > MAX_MEDIA:
-                    raise S.ServiceError("Media is larger than 25 MB")
-        return data, Path(u.path).name or None
+        try:
+            return _fetch(media_url)
+        except httpx.HTTPError as exc:
+            raise S.ServiceError(f"Couldn't download media_url ({type(exc).__name__})") from exc
     if media_base64:
-        data = base64.b64decode(media_base64)
-        if len(data) > MAX_MEDIA:
+        b64 = media_base64.strip()
+        if b64.startswith("data:") and "," in b64:  # a data: URL is fine too
+            b64 = b64.split(",", 1)[1]
+        b64 = "".join(b64.split())
+        if len(b64) * 3 // 4 > MAX_MEDIA:
             raise S.ServiceError("Media is larger than 25 MB")
+        try:
+            data = base64.b64decode(b64 + "=" * (-len(b64) % 4), validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise S.ServiceError("media_base64 isn't valid base64") from exc
+        if not data:
+            raise S.ServiceError("media_base64 is empty")
         return data, None
     return None, None
 
@@ -201,7 +281,7 @@ def build_mcp() -> MCPServer:
         marker_id ('QR-L3-304'). Returns summary sentences written by code from the records, equipment here
         (and moved in/out), open flags, pending approvals, recent changes, notes left in the room, upcoming
         schedule work and what is recorded behind the walls. verdict is ok / check / stop."""
-        return await _in_thread(S.room_brief, project_id, zone, marker_id, limit)
+        return await _in_thread(S.room_brief, project_id, zone, marker_id, max(1, min(int(limit), 50)))
 
     @mcp.tool(annotations=READ_ONLY)
     async def whats_behind_wall(zone: str | None = None, marker_id: str | None = None,
@@ -251,6 +331,8 @@ def build_mcp() -> MCPServer:
         Wrong units and units in the wrong room open a flag and a raise to the site manager. Media: media_urls
         (preferred), file_paths (local stdio server only) or media_base64. Safe to retry with the same client_check_id."""
         def run():
+            if len(media_urls or []) + len(file_paths or []) + len(media_base64 or []) > S.MAX_INSTALL_PHOTOS:
+                raise S.ServiceError(f"Send at most {S.MAX_INSTALL_PHOTOS} photos per install check (one unit, close enough to read it).")
             photos = []
             for url in media_urls or []:
                 data, name = _load_media(None, url, None)
@@ -311,8 +393,9 @@ def build_mcp() -> MCPServer:
         client_capture_id. Returns the decisions/observations, flags and drafted actions."""
         def run():
             data, name = _load_media(file_path, media_url, media_base64)
-            k = kind or ("text" if data is None else ("photo" if (name or "").lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic"))
-                                                     else "audio"))
+            k = kind or ("text" if data is None else
+                         "photo" if sniff(data) in {"jpeg", "png", "webp", "gif", "heif", "tiff"}
+                         or (name or "").lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")) else "audio")
             return S.ingest_capture(project_id=project_id, kind=k, client_capture_id=client_capture_id, text=text, media=data,
                                     filename=name, device_id="MCP-CLIENT", captured_at=S.parse_time(captured_at),
                                     marker_id=marker_id, zone_code=zone, x=x, y=y, title=title, uploaded_via="mcp")

@@ -34,8 +34,11 @@ dashboard (same computer) <── polls /api/projects/{id}/captures every 5 s
 
 What the app does:
 
-- **Photos** use the phone's own camera app. The original JPEG is uploaded.
-- **Voice memos** are recorded in the app (AAC `.m4a`). The server transcribes them with Whisper.
+- **Photos** use the phone's own camera app. The original JPEG is uploaded, and the server strips its GPS, device and
+  owner metadata before storing it (the pixels are kept byte for byte). Where it was taken is the room the worker picked.
+  If the camera saves HEIC, the server refuses it: set the camera to JPEG ("Most compatible" on an iPhone).
+- **Voice memos** are recorded in the app (AAC `.m4a`). The server removes any container tags (such as a location) and
+  transcribes them with Whisper.
 - **Notes** are plain text.
 - **Several items in one Send** go up one by one.
 - **Failed sends:** an item that fails stays on the phone with the reason; tap **Send** again to retry. Each

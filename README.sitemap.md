@@ -400,9 +400,12 @@ All sample data is **synthetic**. It was written by hand for this repo, and no c
 
 ## Next
 
-1. Observation pipeline: photo (nameplate, tag or challan), WhatsApp export and voice note in, `Observation` records out
+1. Observation pipeline: photos (nameplate, tag or challan), voice notes and text already go through Site Memory's
+   pipeline, and install checks already show as ✓ and ghosts here. Still to do: WhatsApp exports
 2. Current map: merge observations into item status and location, with confidence that fades as evidence ages
 3. Diff engine: Current vs Ideal, plus a time slider
-4. MCP server wrapping the same functions: `zone_status`, `diff_zone`, `why_is_this_here`, `what_if_move`
+4. MCP for the Ideal map itself: `zone_status`, `diff_zone`, `what_if_move`. Amber already reaches the same site facts
+   through Site Memory's 21 MCP tools (`ask_why`, `room_brief`, `install_status`, `whats_behind_wall`, `check_change_impact`…);
+   the Ideal map's versions and diffs aren't on MCP yet
 5. Export a traced project into `backend/projects/<id>`, so a site set up in `/setup` is live on the phones and in Site Memory
 6. Phase 2: IFC/DXF import (see "Why we trace the PDF")

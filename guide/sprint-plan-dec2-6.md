@@ -14,6 +14,24 @@ _Track 02 · Contextual Intelligence · Students division_
 >
 > Names marked *(new)* don't exist in the code yet. They are proposed names.
 
+> **Progress, Dec 2 (evening).**
+> - ✅ **Install checks** built (commit `84f8bb0`): several photos per check, `wrong_item` / `wrong_room` / ghosts, Seen
+>   layer in 2D and 3D, MCP `log_install_check` + `install_status` (Q3 settled: new tools). **Not yet:** the
+>   `INSTALLED_AGAINST_DECISION` and `INSTALLED_IN_WRONG_ROOM` flag codes (wrong room reuses `WRONG_ITEM_AT_LOCATION`), so
+>   the §5.9 demo story (DB-3C installed at the old spot while its move is *needs review*) still shows **✓**. Q1 is
+>   still open and blocks this.
+> - ✅ **RFIs** built (was a stretch): Amber answers from a checked rule or a grounded answer, otherwise raises to the
+>   site manager. MCP `raise_rfi`, `list_rfis`, `get_rfi`.
+> - ✅ **G6 metadata stripping** done: every photo and recording, lossless, HEIC refused
+>   ([media_meta.py](../backend/src/amber_site/media_meta.py)). Documented in the report §13, including why we give
+>   up useful location data and how it could come back as an opt-in.
+> - ✅ **MCP hardening:** 21 tools, one error envelope for every failure, `media_url` fetched only from public
+>   addresses and only if it's real media. No login on `/mcp` or the API, on purpose for the hackathon; production auth
+>   is written up in the report §10.1.
+> - ❓ **New: Q7, the camera pilot** ([§8](#8-open-questions)). Moved out of the README into
+>   [docs/camera-pilot.md](../docs/camera-pilot.md) until the team decides.
+> - Still open: eval cases for install checks, the README key note (G4), one-command 3D (G2).
+
 ---
 
 ## Contents
@@ -98,13 +116,13 @@ We checked the current repo against Track 02 and the rules for all tracks. **Thi
 | G3 | **A site traced in `/setup` doesn't export to the backend**, so phones can't capture against a new site. Two copies of the sample project exist (`projects/alpha-l3` and `backend/projects/alpha-l3`), which can drift apart. | [docs/REPORT.md](../docs/REPORT.md) §16 (limitations; roadmap item 2). | Export from setup to `backend/projects/<id>`. | 🟡 P2 (stretch). Mention honestly in the README and deck if not done |
 | G4 | **With no API key, every new input gets `needs_human`** (replay mode only covers recorded inputs). Judges test with *their own* inputs. | [README.md](../README.md) Quick start: "A new input that has no recording gets `needs_human`, never a guess." | Say at the top of the README that **a key is needed to test new captures**, and how to set it. ❓ Q5: offer judges a hosted instance? | **P0** (README line), Q5 open |
 | G5 | **No video input.** The rules list "site speech, photos **and video** turned into structured records" as something that sets entries apart. | No video kind in the pipeline: `route` sends audio and photo to their own steps and everything else to text ([pipeline.py:199](../backend/src/amber_site/pipeline.py)). MCP `log_site_observation` accepts only `text`, `audio` and `photo`. | Short pan video → take a few sharp frames with ffmpeg (already bundled) → reuse photo reading. | 🟡 Stretch (D8) |
-| G6 | **Uploaded photos aren't stripped of metadata.** A photo from a phone's own camera app (for example via the `/upload` form) can carry GPS in its EXIF, and we would store it. The rules say: don't collect or infer the location of real people. | No EXIF stripping found in `backend/src`. The Android app reads EXIF only for orientation ([MainActivity.kt:425](../mobile/app/src/main/java/com/amber/eyes/MainActivity.kt)). | Strip all metadata from images at intake. Small change. | **P0** |
+| G6 | **Uploaded photos aren't stripped of metadata.** A photo from a phone's own camera app (for example via the `/upload` form) can carry GPS in its EXIF, and we would store it. The rules say: don't collect or infer the location of real people. | No EXIF stripping found in `backend/src`. The Android app reads EXIF only for orientation ([MainActivity.kt:425](../mobile/app/src/main/java/com/amber/eyes/MainActivity.kt)). | Strip all metadata from images at intake. Small change. | ✅ **Done Dec 2**: photos (JPEG/PNG/WebP, lossless; HEIC/TIFF refused) and recordings (`ffmpeg -c copy`) |
 | G7 | **The voice path isn't in the eval.** Whisper works in the app, but the eval uses transcript segments, so live voice accuracy isn't measured. | [docs/REPORT.md](../docs/REPORT.md) §16. | Phase 2 (roadmap item 5). State it honestly. | Phase 2 |
 | G8 | **Lead times are single dates, not honest ranges.** "Forecasting: honest ranges" is listed as something that sets entries apart. | [docs/REPORT.md](../docs/REPORT.md) §16: "`LATE_DELIVERY` today is a single date comparison." | Phase 2 (roadmap item 3). | Phase 2 |
 | G9 | **We don't record where deliveries are put.** Track 02 asks "where is it, and what is around it?", and the organizers' prompts include matching a delivered generator to "its order line, **its laydown area** and the work that needs it." The site store has a room (`stock.csv` → `zone`), but deliveries don't (`deliveries.csv` has no location column). | [deliveries.csv](../backend/projects/alpha-l3/deliveries.csv), [stock.csv](../backend/projects/alpha-l3/stock.csv). | Record the room where a delivery-note photo was taken as "received into room X", and show it in `check_inventory`. | 🟡 Stretch |
 | G10 | **"Current position" already counts *recorded* (not yet approved) moves.** That sits uneasily with "nothing commits until a person approves". It also decides what the new flag `INSTALLED_AGAINST_DECISION` means. | [resolve.py:159](../backend/src/amber_site/resolve.py) `element_position`: `status IN ('recorded', 'approved')`. | ❓ Q1: decide before building §5. | **P0 to decide** |
 
-**Already fine, so don't change it:** structured JSON envelope, MCP server (12 tools, HTTP + stdio), sources on every answer, confidence + `needs_human`, no-invention checks, models named with cost and latency, README quick start, 131 offline tests, labelled eval (28/30, 0 confidently wrong).
+**Already fine, so don't change it:** structured JSON envelope, MCP server (12 tools on Dec 1, 21 on Dec 2; HTTP + stdio), sources on every answer, confidence + `needs_human`, no-invention checks, models named with cost and latency, README quick start, 131 offline tests, labelled eval (28/30, 0 confidently wrong).
 
 ---
 
@@ -237,6 +255,8 @@ Everything uses the existing JSON envelope (`result, confidence, confidence_brea
 
 **Should have (P1):** one-command 3D (G2) · run "what's planned here" on sightings.
 
+**Done since:** install checks (most of P0, see the progress note at the top) · RFIs · metadata stripping · notes on walls · video frames (a pan is cut into 3 frames).
+
 **Stretch:** video frames · notes on walls · `drawing_debt` · delivery location (G9) · RFI format · setup export (G3).
 
 ---
@@ -251,6 +271,7 @@ Everything uses the existing JSON envelope (`result, confidence, confidence_brea
 | **Q4** | Expose any site map (Ideal map) reads over MCP this round (G1)? | All-tracks rule: callable as MCP. The Ideal map is currently people-only. | Not this round, unless everything else is done. State it as roadmap in the README. |
 | **Q5** | Give judges a hosted instance (so they can test without their own key), or just document the key? | Judges test unseen inputs; replay mode answers `needs_human` to them (G4). | At least the README line (P0). A hosted instance costs money and needs uptime, so it's a team call. |
 | **Q6** | ~~QR code on room doors: build, or skip?~~ | Settled Dec 1: built, and Amber uses it too (`room_brief` over MCP). | ✅ Done |
+| **Q7** | **The fixed-camera pilot** (Parv, Dec 1: `amber-site camera`, motion-triggered YOLO on an edge box, object sightings, anonymous people counts, optional licence-plate reading, an obstruction flag). Keep it in Round 1, or park it for Round 2? And if it stays, does **plate reading** stay? | It isn't reachable over MCP (D4), wasn't in this plan (D5), and plate reading sits uneasily with "no tracking of real people" (§9) even with masked, keyed fingerprints. It is fixed cameras, not the phone-first loop the demo tells. | ❓ **Pending team decision.** Until then: code and tests stay, the README shows one line, details are in [docs/camera-pilot.md](../docs/camera-pilot.md). Claude's suggestion: park it for Round 2 and drop plate reading; if it stays, add an MCP read (`camera_sightings`) so Amber can use it. |
 
 ---
 

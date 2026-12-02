@@ -23,6 +23,7 @@ from .checks import MISMATCH_CODES
 from .config import Settings, get_settings
 from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
 from .llm import LLMUnavailable, build_llm, current_node, current_run
+from .media_meta import UnsupportedMedia, strip_metadata
 from .pipeline import Ctx, Pipeline
 from . import raises as R
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
@@ -160,7 +161,15 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
         raise ServiceError("text capture needs text")
     if kind in {"audio", "photo"} and not media:
         raise ServiceError(f"{kind} capture needs a media file")
-    sha = hashlib.sha256(media).hexdigest() if media else hashlib.sha256((text or dumps(meta)).encode()).hexdigest()
+    if media and kind in {"audio", "photo"}:
+        # GPS, device serials and owner names never reach the disk or a model (media_meta.py)
+        try:
+            media, removed = strip_metadata(media, kind, filename)
+        except UnsupportedMedia as exc:
+            raise ServiceError(str(exc), 415) from exc
+        if removed:
+            meta = {**(meta or {}), "metadata_removed": removed}
+    sha =hashlib.sha256(media).hexdigest() if media else hashlib.sha256((text or dumps(meta)).encode()).hexdigest()
     client_capture_id = client_capture_id or f"auto-{sha[:16]}"
     existing = one(app.conn, "SELECT * FROM captures WHERE project_id = ? AND client_capture_id = ?", (pid, client_capture_id))
     if existing:

@@ -71,7 +71,9 @@ Raw input, never edited.
 
 | Table | Key fields |
 |---|---|
-| `captures` | `client_capture_id` (unique per project), kind (`audio`, `photo`, `text`), title, media_path, media_sha256, text, device_id (never a name), captured_at, uploaded_via, where the person was (`captured_zone_id`, `captured_x`, `captured_y`, `captured_marker`, `captured_loc_source`), status, run_id, error |
+| `captures` | `client_capture_id` (unique per project), kind (`audio`, `photo`, `text`; `camera` for the experimental camera pilot), title, media_path, media_sha256, text, device_id (never a name), captured_at, uploaded_via, where the person was (`captured_zone_id`, `captured_x`, `captured_y`, `captured_marker`, `captured_loc_source`), status, run_id, error, meta. The stored media and its hash are **after** metadata stripping ([media_meta.py](../backend/src/amber_site/media_meta.py)): no GPS, device or owner data is kept, and `meta.metadata_removed` lists what was taken out (e.g. `["EXIF", "comment"]`) |
+| `wall_records` | One close-up of a room's walls before boarding: zone_id, closed_on, recorded_by_role, method, capture_id (the pre-close photo), note, origin (`reference` from `wall_records.csv`, replaced on re-seed · `site` recorded over MCP/REST, kept), citation, dedupe_key |
+| `hidden_services` | Each pipe or conduit a close-up found: record_id, kind (`water_pipe`, `gas_pipe`, `sprinkler_pipe`, `electrical_conduit`, `drain_pipe`, `data_conduit`, `other`), label, path `[[x, y, z], ...]` in plan metres with z = height above the floor, diameter_mm, material, carries, criticality, origin, citation. `check_drill` measures against these ([walls.py](../backend/src/amber_site/walls.py)) |
 | `spans` | capture_id, kind (`transcript`, `text`, `ocr_verbatim`, `ocr_second`), seq, text, t_start_ms, t_end_ms, speaker_role. These are the units every quote is checked against |
 
 ## 3. Derived rows
@@ -153,7 +155,9 @@ code made, in `confidence_breakdown.comparisons`:
 | | `UNPLACED` | The subject location can't be worked out |
 | | `ILLEGIBLE` | A critical field couldn't be read, or the two readings disagree |
 | **Install checks** | `WRONG_ITEM_AT_LOCATION` (subject `install_check`) | A worker's install photos show a unit in a room it isn't planned for (identified by its tag sticker or the item named), or a different model at a named or tapped item, and the photo pipeline hadn't already flagged it |
+| **Behind the walls** | `DRILL_STRIKE_RISK` | `check_drill` with `flag_if_risky` found a recorded pipe or conduit within 400 mm of where someone wants to drill (critical within 150 mm). Raised to the site team |
 | **RFIs** | `RFI_OPEN` | An RFI Amber couldn't answer from the records (or the asker wanted a person). Raised to the site manager as a `request`; answering the RFI resolves it and closes the raise |
+| **Camera pilot** (experimental) | `CAMERA_POSSIBLE_OBSTRUCTION` | An object held still for 10 s or more in a zone opted in with `AMBER_CAMERA_OBSTRUCTION_ZONES`; a review flag for the site manager ([camera-pilot.md](camera-pilot.md)) |
 | **System** | `PROCESSING_FAILED` | A capture couldn't be processed (for example, the model was unavailable); a later successful run resolves it |
 | | `SPEC_RULE_UNCLEAR` | A clause's extracted rule failed its check, or can't be expressed as a checkable rule; it is not used |
 | | `SPEC_RULE_STALE` | The clause changed after its rules were extracted; they aren't used until extraction runs again |
