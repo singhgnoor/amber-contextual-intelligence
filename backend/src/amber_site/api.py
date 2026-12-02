@@ -481,7 +481,7 @@ async def app_apk():
 
 # The Ideal site map (`uv run sitemap`, port 8001) is served through this app at /map/, so one tunnel
 # (cloudflared --url localhost:8000) carries both. Override the target with SITEMAP_URL.
-SITEMAP_URL = os.environ.get("SITEMAP_URL", "http://127.0.0.1:8001").rstrip("/")
+SITEMAP_URL = os.environ.get("SITEMAP_URL", f"http://127.0.0.1:{os.environ.get('SITEMAP_PORT', '8001')}").rstrip("/")
 _HOP = {"connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade", "proxy-authorization",
         "proxy-authenticate", "host", "content-length", "content-encoding"}
 

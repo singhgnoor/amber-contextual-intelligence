@@ -39,15 +39,16 @@ site store and schedule. It drafts follow-ups for a person to approve and raises
 of it is exposed to Amber as an **MCP server**.
 
 Measured live: **28/30** eval cases fully correct, **0** confidently wrong, **0** invented values, handoff accuracy
-**1.00**, **$0.0063** and **13.5 s** median per capture. Tests: 185 backend (2 skipped: optional OpenCV extra and
+**1.00**, **$0.0063** and **13.5 s** median per capture. Tests: 190 backend (2 skipped: optional OpenCV extra and
 the locally cached LettuceDetect model) + 71 site map, all passing offline (re-run 2026-12-02).
 
 Added on Dec 1–2, on top of that core: a **QR code on every room door** (the room brief), **what's behind this wall**
 with a drill check, **install checks from photos** (*"Seen installed ✓"*, wrong unit, ghost markers), and **RFIs that
 Amber answers first** ([§10.5](#105-on-site-checks-door-qr-behind-the-walls-install-checks-and-rfis)). The MCP server
 now has **21 tools**, guards the media it fetches, and strips location metadata from every photo and recording at
-intake ([§13](#13-reliability-and-operations)). The eval numbers above were measured on Nov 30, before these features;
-they don't cover them yet ([§16](#16-limitations-and-roadmap)).
+intake ([§13](#13-reliability-and-operations)). The capture numbers above were measured on Nov 30, before these
+features. Install checks and RFIs have their own labelled suite of 14 cases: the 8 that run without a key are all
+correct, with 0 confidently wrong and 0 false flags; the other 6 need a live run ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)).
 
 Three rules shape every component:
 
@@ -130,9 +131,11 @@ IDs are readable prefixes (`DEC-0007`, `FLG-0012`, `ACT-0001`), allocated in the
 ([db.py:235](../backend/src/amber_site/db.py#L235)). LangGraph checkpoints live in a separate file so they never
 compete with app writes.
 
-**Two apps.** The product is `backend/`. The Site Maps viewer (`src/sitemap/`, port 8001) is a separate uv project
-that compiles the versioned **Ideal map** and reads Site Memory's REST API without writing to it
-([§10.4](#104-site-maps-ideal-map-3d-and-photos-on-walls)).
+**Two apps, one command.** The product is `backend/`. The Site Maps viewer (`src/sitemap/`, port 8001) is a separate
+uv project that compiles the versioned **Ideal map** and reads Site Memory's REST API without writing to it
+([§10.4](#104-site-maps-ideal-map-3d-and-photos-on-walls)). `amber-site serve` starts it as a child process and the
+dashboard serves it at `/map/`, so the 3D view is always there; `--no-map` skips it
+([cli._start_map](../backend/src/amber_site/cli.py#L15)).
 
 ## 4. One capture, end to end
 
@@ -193,10 +196,10 @@ flowchart LR
 | `extract_decisions` | [pipeline.py:267](../backend/src/amber_site/pipeline.py#L267) | Two structured calls with different prompts (schema in [schemas.py](../backend/src/amber_site/schemas.py)). Agreement between independent passes is evidence that doesn't rely on the model rating itself |
 | `ground_decisions` | [pipeline.py:310](../backend/src/amber_site/pipeline.py#L310) | Checks every field's quote and value, records `cleared` fields with a reason, and computes `grounding` and [`agreement`](../backend/src/amber_site/pipeline.py#L292) ([§6](#6-grounding-how-we-stop-invented-values)) |
 | `resolve_decisions` | [pipeline.py:397](../backend/src/amber_site/pipeline.py#L397) | Resolves element, room and order line, and the subject location. Raises `LOCATION_MISMATCH` only for "here" references. Drops confirmations that change nothing ([_confirms_current](../backend/src/amber_site/pipeline.py#L458)) |
-| `check_decisions` | [pipeline.py:483](../backend/src/amber_site/pipeline.py#L483) → [check_decision](../backend/src/amber_site/checks.py#L152) | Spec, contradictions, move target, schedule, orders, inventory and install checks, in pure Python |
+| `check_decisions` | [pipeline.py:483](../backend/src/amber_site/pipeline.py#L483) → [check_decision](../backend/src/amber_site/checks.py#L153) | Spec, contradictions, move target, schedule, orders, inventory and install checks, in pure Python |
 | `read_photo` · `extract_photo` | [pipeline.py:511](../backend/src/amber_site/pipeline.py#L511) · [:531](../backend/src/amber_site/pipeline.py#L531) | **Two independent verbatim readings**, then structured fields that must quote the first reading. Transcription is kept apart from interpretation |
 | `ground_photo` | [pipeline.py:544](../backend/src/amber_site/pipeline.py#L544) | The value must be printed in the cited line, and critical values must also be in the second reading ([appears_in_reading](../backend/src/amber_site/grounding.py#L91)). Otherwise: "retake photo" |
-| `check_photo` | [pipeline.py:603](../backend/src/amber_site/pipeline.py#L603) → [check_nameplate](../backend/src/amber_site/checks.py#L581), [check_delivery_note](../backend/src/amber_site/checks.py#L682) | Wrong item at location, observed spec conflict, short/over/unmatched delivery lines |
+| `check_photo` | [pipeline.py:603](../backend/src/amber_site/pipeline.py#L603) → [check_nameplate](../backend/src/amber_site/checks.py#L582), [check_delivery_note](../backend/src/amber_site/checks.py#L683) | Wrong item at location, observed spec conflict, short/over/unmatched delivery lines |
 | `score` · `persist` | [pipeline.py:646](../backend/src/amber_site/pipeline.py#L646) · [:728](../backend/src/amber_site/pipeline.py#L728) | Confidence and handoff ([§7.3](#73-confidence-from-evidence)), then decisions, flags (`dedupe_key`), links, draft actions (`idem_key`) and raises, all safe to repeat |
 
 **Every node is logged.** The [`@node` decorator](../backend/src/amber_site/pipeline.py#L77) writes a `run_steps` row
@@ -276,14 +279,15 @@ a confidently wrong answer, and ambiguity is information the site needs.
 ### 7.2 Checks and flag codes
 
 [checks.py](../backend/src/amber_site/checks.py) holds every verdict in plain Python. A rule is compared with
-[meets(op, actual, required)](../backend/src/amber_site/checks.py#L84), using rules from `requirements` (seeded from
+[meets(op, actual, required)](../backend/src/amber_site/checks.py#L85), using rules from `requirements` (seeded from
 the code-checked `spec_rules.json`, [§9.4](#94-spec-rules-extracted-by-the-llm-checked-by-code)).
 
 | Group | Flags and when they fire |
 |---|---|
-| Spec and records | `DECISION_CONFLICTS_SPEC` / `OBSERVED_SPEC_CONFLICT`: a decided or photographed value breaks a checked rule (35 kA vs ≥ 50 kA). `CONTRADICTORY_DECISIONS`: a newer decision reverses an open one ([_contradictions](../backend/src/amber_site/checks.py#L541)). `WRONG_ITEM_AT_LOCATION`: the nameplate differs from what is drawn and ordered there |
-| Moves | `MOVE_TARGET_CONFLICT`: something is already planned in the target room on overlapping dates ([move_target_conflicts](../backend/src/amber_site/checks.py#L348)). `SCHEDULE_ZONE_STALE`: a task still plans the item in its old room. `MOVE_POSITION_APPROX`: a direction but no exact position. `LOCATION_MISMATCH`: "this one here", while the named item is elsewhere |
-| Deliveries and stock | `SHORT_DELIVERY` / `OVER_DELIVERY` / `UNMATCHED_DELIVERY_LINE`: a delivery note vs its PO lines. `NOT_IN_INVENTORY` / `INSUFFICIENT_STOCK` / `STOCK_AVAILABLE`: an install or quantity change vs the ledger ([_check_install](../backend/src/amber_site/checks.py#L446)) |
+| Spec and records | `DECISION_CONFLICTS_SPEC` / `OBSERVED_SPEC_CONFLICT`: a decided or photographed value breaks a checked rule (35 kA vs ≥ 50 kA). `CONTRADICTORY_DECISIONS`: a newer decision reverses an open one ([_contradictions](../backend/src/amber_site/checks.py#L542)). `WRONG_ITEM_AT_LOCATION`: the nameplate differs from what is drawn and ordered there |
+| Moves | `MOVE_TARGET_CONFLICT`: something is already planned in the target room on overlapping dates ([move_target_conflicts](../backend/src/amber_site/checks.py#L349)). `SCHEDULE_ZONE_STALE`: a task still plans the item in its old room. `MOVE_POSITION_APPROX`: a direction but no exact position. `LOCATION_MISMATCH`: "this one here", while the named item is elsewhere |
+| Deliveries and stock | `SHORT_DELIVERY` / `OVER_DELIVERY` / `UNMATCHED_DELIVERY_LINE`: a delivery note vs its PO lines. `NOT_IN_INVENTORY` / `INSUFFICIENT_STOCK` / `STOCK_AVAILABLE`: an install or quantity change vs the ledger ([_check_install](../backend/src/amber_site/checks.py#L447)) |
+| Install checks | `WRONG_ITEM_AT_LOCATION`: the nameplate photographed at a planned item is another model. `INSTALLED_IN_WRONG_ROOM`: an identified unit was photographed in a room it isn't planned for. `INSTALLED_AGAINST_DECISION`: a unit was photographed where the drawing puts it, but a recorded move decision puts it elsewhere (warning while the move waits for review, critical once approved) ([installs.py](../backend/src/amber_site/installs.py)) |
 | Flag, don't guess | `UNLINKED`, `AMBIGUOUS_REFERENCE`, `VAGUE_DECISION`, `DECISION_NEEDS_INFO` (each with a `clarify` action), `ILLEGIBLE`, `UNPLACED`, `PROCESSING_FAILED`, and `SPEC_RULE_UNCLEAR` / `SPEC_RULE_STALE` (a rule failed the code check, or its clause changed) |
 
 Codes in `MISMATCH_CODES` ([checks.py:26](../backend/src/amber_site/checks.py#L26)) **always** send the item to a
@@ -347,7 +351,7 @@ on `example.com`, never names).
 back to `queued` if delivery failed. A raise also closes when its source flag or action is settled, or when the action
 is rejected.
 
-- [create](../backend/src/amber_site/raises.py#L224) and [sync_raises](../backend/src/amber_site/raises.py#L306)
+- [create](../backend/src/amber_site/raises.py#L226) and [sync_raises](../backend/src/amber_site/raises.py#L308)
   keep raises in step with their sources. A raise closes by itself when its flag or action is settled, and approving
   an action moves its held raise to `queued`.
 - Amber uses `list_raises`, `acknowledge_raise` and `close_raise` over MCP. All three are safe to repeat, and
@@ -437,7 +441,7 @@ A rule that fails is stored as `rejected` (flag `SPEC_RULE_UNCLEAR`). A rule who
 
 ### 10.1 MCP server
 
-[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L189) registers 21 tools:
+[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L191) registers 21 tools:
 
 | Group | Tools |
 |---|---|
@@ -457,7 +461,7 @@ Each one runs its service function in a worker thread and returns the **envelope
   "cost_usd": 0.0037, "latency_ms": 1350, "models": ["gpt-6.1-terra"] }
 ```
 
-**Errors use the same envelope.** [_call](../backend/src/amber_site/mcp_server.py#L87) never lets an exception
+**Errors use the same envelope.** [_call](../backend/src/amber_site/mcp_server.py#L89) never lets an exception
 escape. A bad request (unknown tag, room outside the plan, broken base64, a URL that isn't a photo) comes back as
 `result: null`, an `error` message written for the caller and `needs_human_reason: "request_error"`. Anything
 unexpected comes back as `internal_error`, with the traceback logged on the server and never shown to the caller.
@@ -465,12 +469,12 @@ Either way the reply still has `sources`, `run_id`, `cost_usd`, `latency_ms` and
 every time.
 
 **Media in.** `log_site_observation` and `log_install_check` take `media_url` (preferred), base64 (a `data:` URL is
-fine) or, on the local stdio server only, a file path. A `media_url` is fetched by [_fetch](../backend/src/amber_site/mcp_server.py#L121)
+fine) or, on the local stdio server only, a file path. A `media_url` is fetched by [_fetch](../backend/src/amber_site/mcp_server.py#L123)
 with guards against being used to reach inside the network (server-side request forgery):
 
 - http(s) only, no user name or password in the URL;
 - every address the host resolves to must be public: loopback, private, link-local (such as the cloud metadata
-  address `169.254.169.254`) and reserved ranges are refused ([_public_host](../backend/src/amber_site/mcp_server.py#L105));
+  address `169.254.169.254`) and reserved ranges are refused ([_public_host](../backend/src/amber_site/mcp_server.py#L107));
 - redirects are followed by hand, at most 3, and each hop is checked again;
 - 25 MB at most, checked against `Content-Length` and while streaming;
 - the bytes must really be an image, a recording or a video (checked from the file's first bytes); an HTML page,
@@ -479,7 +483,7 @@ with guards against being used to reach inside the network (server-side request 
 `AMBER_MCP_ALLOW_PRIVATE_URLS=1` lifts the address check for a closed site network where photos live on a local
 server. An install check refuses more than 3 media items before downloading any of them.
 
-**Transport and access.** Transport security ([_security](../backend/src/amber_site/mcp_server.py#L65)) keeps
+**Transport and access.** Transport security ([_security](../backend/src/amber_site/mcp_server.py#L67)) keeps
 DNS-rebinding protection on and allows only localhost, plus the tunnel host given in `AMBER_MCP_ALLOWED_HOSTS`.
 **There is no authentication on `/mcp` or on the REST API, on purpose for the hackathon:** judges and Amber's team can
 connect with no setup. It also means that, behind a public tunnel, anyone with the address can call the write tools,
@@ -568,12 +572,21 @@ and Amber (over MCP) all get the same answer.
   and sends 1–3 photos of the nameplate or tag, or one short pan (cut into three frames with the bundled ffmpeg; the
   video itself is never stored). Each photo goes through the normal two-reading photo pipeline. Code then decides one
   finding per photo: `installed`, `installed_with_issue`, `wrong_item`, `wrong_room` or `unknown_unit` (both with a
-  ghost marker where the unit was seen), `ambiguous`, `unreadable` or `not_processed`. Identity comes only from printed
+  ghost marker where the unit was seen), `against_decision`, `ambiguous`, `unreadable` or `not_processed`. Identity comes only from printed
   text both readings agree on. A nameplate alone never picks between identical units (CH-1/CH-2): that needs the tap on
   the plan, the item's name, or being the only unit of that model in the room. A planned item no photo shows is
   *unchecked*, never *missing*. Statuses are derived from the captures and open flags on every read, so they can't go
   stale. Wrong units and units in the wrong room open a critical flag raised to the site manager. MCP:
   `log_install_check`, `install_status`.
+  **Installs against a move decision.** The drawing is what the Ideal map shows until a person approves a change, but
+  a crew may still install from a drawing that a recorded decision has already overtaken. So a unit photographed at
+  its drawn spot while an open move decision (recorded, needs review or approved; not rejected or superseded) puts it
+  in another room is `against_decision`: a ⚠ ghost with a dashed line to where the decision puts it, and an
+  `INSTALLED_AGAINST_DECISION` flag raised to the MEP coordinator (site manager copied), a **warning** while the move
+  waits for review and **critical** once it is approved. A unit photographed at the move's target before approval is
+  `installed`, but sent to a person with `approval_required`, because the drawing doesn't show it there yet. A rejected
+  move leaves the drawing standing, so the unit at its drawn spot is simply installed
+  ([installs.open_move](../backend/src/amber_site/installs.py#L91)).
 - **RFIs: Amber answers first** ([rfi.py](../backend/src/amber_site/rfi.py),
   [services.raise_rfi](../backend/src/amber_site/services.py#L1099)). A site engineer asks a question. Amber answers
   only with a source: first a **checked spec rule** built by code (works offline, e.g. *"Spec 26 24 13 §2.3.C requires
@@ -633,6 +646,30 @@ to 28/30. Each step came from a rule, not a prompt tweak:
 
 We report held-out numbers next to development numbers, and new held-out cases are added rather than changing search
 to pass existing ones.
+
+### 11.3 Site suite: install checks and RFIs (14 labelled cases)
+
+`uv run python eval/run_eval.py --suite site` runs [site_cases.yaml](../backend/eval/site_cases.yaml) through
+[site_eval.py](../backend/eval/site_eval.py): each case gets a fresh database, optionally the five seed captures (so the
+DB-3C move is on record, waiting for review) and an approval, then one install check or RFI through the real services.
+It scores the outcome (the finding's status, tag and severity, or the RFI's status and who answered), handoff,
+*confidently wrong* (a wrong outcome not sent to a person) and false flags. A case whose photo or answer has no
+recorded model response is listed as **needs a key**, never counted as passed or failed.
+
+| Cases | What they test |
+|---|---|
+| S01–S04 | CH-1 tapped → installed; no tap between identical chillers → ambiguous; a chiller in Data Hall B → wrong room, one flag not two; the wrong CRAH model → wrong unit |
+| S05 | A nameplate too blurred to read → unreadable, nothing confirmed |
+| S06–S09 | DB-3C at its drawn spot while the move waits for review → `against_decision` warning; after the move is approved → critical; at the move's target before approval → installed, `approval_required`; with no move → installed |
+| R01–R05 | Spec-rule RFIs answered by code (SB-2's fault rating, *"can we use 35 kA?"*); *"why was DB-3C moved?"* answered by the model with sources; two questions nobody recorded the answer to → raised to the site manager |
+
+**Offline run, no key** ([20261202-134344-site.md](../backend/eval/results/20261202-134344-site.md)): **8 / 8 runnable
+cases correct**, outcome and handoff accuracy 1.00, **0 confidently wrong, 0 false flags**. S05–S09 use two new
+rendered photos (a DB-3C nameplate and a blurred CRAH plate) and R03 needs a model-written answer, so those 6 need a
+live run, which also records them for replay:
+`AMBER_RECORD=1 uv run python eval/run_eval.py --suite site`. We checked that S05–S09 are labelled correctly by
+running them on the same seed with the photo readings scripted (as the unit tests do); that check is not a measurement
+of the photo reader.
 
 ## 12. Models, cost and latency
 
@@ -699,21 +736,35 @@ The eval feeds voice as timestamped segments, so Whisper (about $0.006 per audio
 ### 14.1 Run the product
 
 Follow the [README quick start](../README.md#quick-start): `uv sync`, then `uv run amber-site seed --captures`, then
-`uv run amber-site serve` in `backend/`. `uv sync` picks CPU-only torch automatically. Without a key, the seed and the
-dashboard run on the recorded responses in `backend/replay/`. To start over, run `seed --captures --reset`, which
-deletes `var/` first.
+`uv run amber-site serve` in `backend/`. `serve` also starts the 3D Ideal map and the dashboard serves it at `/map/`
+(the first start sets up its environment with uv; `--no-map` skips it). `uv sync` picks CPU-only torch automatically.
+Without a key, the seed and the dashboard run on the recorded responses in `backend/replay/`. To start over, run
+`seed --captures --reset`, which deletes `var/` first.
+
+**What needs a key.** Everything built by code works with no key: the drill check, what's behind the walls, room
+briefs, `check_spot`, inventory, change impact, flags, approvals, raises, spec-rule RFI answers, and the decision trail
+behind *"why?"*. `lookup_spec` finds clauses by labels and BM25 offline; a key adds dense search and a short written
+answer. A key is **needed** to read a new photo or voice memo (the sample ones are recorded), to write RFI and *"why?"*
+prose, to extract rules from a new spec, and for live eval runs. Without a key a new input is stored, cleaned of
+metadata, and marked `needs_human`, never guessed. The [README](../README.md#what-needs-a-key) has the full table.
+
+**No hosted demo.** The API and MCP endpoint have no login for the hackathon ([§10.1](#101-mcp-server)), and every new
+input is paid model calls, so a public URL would be an open, paid endpoint. The demo runs where it is cloned: offline
+on the recorded responses, or with the reviewer's own key.
 
 ### 14.2 Verify the numbers
 
 | Check | Command (in `backend/`) | Expected |
 |---|---|---|
-| Unit and integration tests | `uv run pytest -q` | 185 passed, 2 skipped |
+| Unit and integration tests | `uv run pytest -q` | 190 passed, 2 skipped |
 | Site map tests (repo root) | `uv run pytest -q tests` | 71 passed |
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 21 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
 | Capture eval (live) | `uv run python eval/run_eval.py` | Writes `eval/results/<ts>.md` |
 | Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
+| Install checks and RFIs | `uv run python eval/run_eval.py --suite site` | No key: 8 of 14 run, all correct; 6 listed as needing a key ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)) |
 
-**What we verified for this report (2026-12-02):** both test suites passed (185 + 2 skipped, and 71). A fresh
+**What we verified for this report (2026-12-02):** both test suites passed (190 + 2 skipped, and 71). `serve`
+started the 3D map, and `/map/` answered through the dashboard. The site suite ran offline as in [§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases). A fresh
 database seeded **with no API key** reproduced the demo records (7 decisions from the five scripted captures and four
 photos), and the MCP smoke test passed against it, including the install check and both RFIs. Bad MCP input (broken
 base64, a private or unreachable `media_url`, an unknown tag) returned the error envelope every time. The screenshots
@@ -743,10 +794,10 @@ eval, which uses transcript segments, so its accuracy hasn't been measured. Hing
 up as `clarify` instead of a procurement request (safe, but slower). Rule extraction missed half of one compound clause
 (the 480 V part; the 50 kA part was found). A site created in Site Maps `/setup` doesn't export to
 `backend/projects/<id>` yet, so phones can't capture against it. All data is synthetic, because we had no real project
-we could show. **The eval predates the Dec 1–2 features:** install checks, RFIs and the drill check are covered by
-offline tests but not yet by labelled live cases. **The API and MCP are open** (no authentication; see
-[§10.1](#101-mcp-server)), which is fine on a laptop or a private tunnel for the hackathon, and not for a real site. An
-install photographed at the drawn spot while a move decision for it is still *needs review* isn't flagged yet.
+we could show. **Not everything added on Dec 1–2 is measured live yet:** install checks and RFIs have a labelled suite,
+but 6 of its 14 cases (new photos, a model-written answer) still need a live run, and the drill check is covered by
+offline tests only. **The API and MCP are open** (no authentication; see
+[§10.1](#101-mcp-server)), which is fine on a laptop or a private tunnel for the hackathon, and not for a real site.
 A **fixed-camera pilot** (`amber-site camera`, motion-triggered object detection on an edge box) is in the code as an
 experiment, outside the MCP surface; whether it stays is an open team decision ([docs/camera-pilot.md](camera-pilot.md)).
 

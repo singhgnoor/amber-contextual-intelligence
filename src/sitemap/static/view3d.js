@@ -740,6 +740,7 @@ export class SiteView3D {
     const look = {
       installed: ["✓ Seen installed", this.c.item.ok], installed_with_issue: ["! Installed · open issue", this.c.item.warn],
       wrong_item: ["✗ Wrong unit here", this.c.item.crit], wrong_room: ["→ Seen in another room", this.c.item.crit],
+      against_decision: ["⚠ Installed against a move", this.c.item.warn],
       ambiguous: ["? Seen, which unit?", this.c.muted], unreadable: ["? Retake nameplate", this.c.muted],
     };
     for (const e of this.installData.elements ?? []) {
@@ -756,7 +757,7 @@ export class SiteView3D {
       this.badges.set(e.tag, badge);
     }
     for (const g of this.installData.ghosts ?? []) {
-      const color = g.status === "wrong_room" ? this.c.item.crit : this.c.item.warn;
+      const color = g.severity === "critical" ? this.c.item.crit : this.c.item.warn;
       const size = this.u * 0.85, selection = { ghost: g.id };
       const group = new THREE.Group();
       group.position.set(g.x, 0, g.y);
@@ -775,10 +776,11 @@ export class SiteView3D {
       label.userData.selection = selection;
       group.add(body, edges, label);
       this.installGroup.add(group);
-      for (const tag of g.tags ?? []) {
-        const planned = this.items.get(tag);
-        if (!planned) continue;
-        const p = planned.group.position, y = this.u * 0.06;
+      // installed against a move decision: the line goes to where the decision puts the unit
+      const targets = g.decision?.x != null ? [{ x: g.decision.x, z: g.decision.y }]
+        : (g.tags ?? []).map((tag) => this.items.get(tag)?.group.position).filter(Boolean);
+      for (const p of targets) {
+        const y = this.u * 0.06;
         const link = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(g.x, y, g.y), new THREE.Vector3(p.x, y, p.z)]),
           new THREE.LineDashedMaterial({ color, dashSize: this.u * 0.35, gapSize: this.u * 0.25, transparent: true, opacity: 0.8 }));
         link.computeLineDistances();

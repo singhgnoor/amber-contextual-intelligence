@@ -25,6 +25,9 @@ rules:
   - {flag: NOT_IN_INVENTORY, to: PROCUREMENT_LEAD, cc: [SITE_MANAGER], kind: heads_up}
   - {flag: INSUFFICIENT_STOCK, to: PROCUREMENT_LEAD, kind: heads_up}
   - {flag: WRONG_ITEM_AT_LOCATION, to: SITE_MANAGER, cc: [PROCUREMENT_LEAD], kind: heads_up}
+  # install checks: a unit in a room it isn't planned for, or installed from the old drawing against a move decision
+  - {flag: INSTALLED_IN_WRONG_ROOM, to: SITE_MANAGER, kind: heads_up}
+  - {flag: INSTALLED_AGAINST_DECISION, to: MEP_COORDINATOR, cc: [SITE_MANAGER], kind: heads_up}
   - {flag: OBSERVED_SPEC_CONFLICT, to: ENGINEER_OF_RECORD, cc: [SITE_MANAGER], kind: heads_up}
   - {flag: CAMERA_POSSIBLE_OBSTRUCTION, to: SITE_MANAGER, kind: heads_up}
   - {flag: DECISION_CONFLICTS_SPEC, to: ENGINEER_OF_RECORD, kind: heads_up}

@@ -48,8 +48,10 @@ recorded in a room's walls; record_wall_contents stores a close-up before boardi
 QR code on each room's door: what's in the room, open flags, pending approvals, recent changes, notes and hidden services.
 When a worker finishes a job, log_install_check takes 1-3 photos of the unit (or one short pan) and the room: it returns
 "installed" (seen installed: the printed model/tag matches the plan), wrong_item, wrong_room (a ghost marker where it
-really is), ambiguous (identical units: give the tap x/y or the element), unreadable or not_processed. install_status reads
-what has been seen installed; an item no check photographed is unchecked, never missing.
+really is), against_decision (at its drawn spot, but a recorded move puts it elsewhere: warning while the move awaits
+review, critical once approved), ambiguous (identical units: give the tap x/y or the element), unreadable or
+not_processed. install_status reads what has been seen installed; an item no check photographed is unchecked, never
+missing.
 A failed call still returns the envelope, with error set: needs_human_reason request_error means fix the request
 (the message says how); internal_error means nothing was saved, so retry later or hand it to a person.
 Photos and recordings lose their GPS/device metadata at intake: say where they were taken with zone, marker_id or x/y.
@@ -327,8 +329,9 @@ def build_mcp() -> MCPServer:
         (code, name or QR marker_id). Optional: the planned item they installed (element tag) or where they stood (x, y
         in plan metres), which settles rooms with identical units. Returns one finding per photo: installed (seen
         installed), installed_with_issue, wrong_item, wrong_room or unknown_unit (with a ghost marker where it was
-        seen), ambiguous, unreadable (retake closer) or not_processed (no model: not the same as not installed).
-        Wrong units and units in the wrong room open a flag and a raise to the site manager. Media: media_urls
+        seen), against_decision (installed where the drawing puts it, but an open move decision puts it in another
+        room), ambiguous, unreadable (retake closer) or not_processed (no model: not the same as not installed).
+        Wrong units, units in the wrong room and installs against a move open a flag raised to a role. Media: media_urls
         (preferred), file_paths (local stdio server only) or media_base64. Safe to retry with the same client_check_id."""
         def run():
             if len(media_urls or []) + len(file_paths or []) + len(media_base64 or []) > S.MAX_INSTALL_PHOTOS:
@@ -351,7 +354,7 @@ def build_mcp() -> MCPServer:
     async def install_status(zone: str | None = None, marker_id: str | None = None, element: str | None = None,
                              project_id: str | None = None) -> dict[str, Any]:
         """What has been seen installed, per planned item (status installed / installed_with_issue / wrong_item /
-        wrong_room / ambiguous / unreadable, with the photo reading cited), and ghost markers: units photographed
+        wrong_room / against_decision / ambiguous / unreadable, with the photo reading cited), and ghost markers: units photographed
         where the plan doesn't put them. Filter by room or element. Items no install check photographed are not
         listed: unchecked is not missing."""
         return await _in_thread(S.install_status, project_id, zone, marker_id, element)

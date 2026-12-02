@@ -395,7 +395,7 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
     result = {"project": one(app.conn, "SELECT id, name, synthetic FROM projects WHERE id = ?", (pid,)), "plan": plan,
               "zones": zones, "elements": elements, "pins": placed, "unplaced": unplaced,
               "ghosts": [{k: g[k] for k in ("id", "check_id", "status", "label", "tags", "model_read", "planned_in", "zone_id", "x", "y",
-                                            "approximate", "message", "seen_at")} for g in ghosts],
+                                            "approximate", "message", "seen_at", "decision", "severity")} for g in ghosts],
               "counts": {"open_flags": len(open_flags), "critical": sum(f["severity"] == "critical" for f in open_flags),
                          "pending_actions": one(app.conn, "SELECT COUNT(*) AS n FROM actions WHERE project_id = ? AND status = 'draft'",
                                                 (pid,))["n"],
@@ -1052,7 +1052,7 @@ def install_status(project_id: str | None = None, zone: str | None = None, marke
                                             "not_photographed", "capture_ids")} for c in checks[:20]],
               "note": "Only items an install check photographed are listed; the rest are unchecked, not missing."}
     return envelope(app, result, confidence=min([s["confidence"] for s in shown] or [1.0]), needs_human=needs,
-                    reason=("mismatch" if ghosts or any(it["status"] in {"wrong_item", "wrong_room"} for it in items)
+                    reason=("mismatch" if ghosts or any(it["status"] in {"wrong_item", "wrong_room", "against_decision"} for it in items)
                             else "review" if needs else None),
                     sources=[c for s in shown for c in s["citations"][:2]], t0=t0)
 

@@ -21,13 +21,14 @@ flowchart LR
   SVC --> API[FastAPI /api/* + dashboard]
   SVC --> MCP[MCP /mcp · stdio]
   MCP <--> AMBER[Amber agents]
-  API --> SM[Site Maps · port 8001<br/>read only]
+  API --> SM[Site Maps · port 8001<br/>started by serve · read only]
 ```
 
 FastAPI and MCP are thin layers over the **same service layer**
 ([services.py](../backend/src/amber_site/services.py)). The MCP streamable-HTTP app is mounted inside the FastAPI
 process, so only one long-running process writes to the database. The stdio MCP server (for Claude Desktop) is the
-only second process.
+only second process that touches it. `serve` also starts the Site Maps app as a child process, which only reads the
+API, and the dashboard serves it at `/map/` (`--no-map` skips it).
 
 ## Decisions
 
@@ -44,7 +45,7 @@ only second process.
 | **Inventory** | Worked out on every call from orders, deliveries, approved changes and the site store. A procurement request is drafted only for a known item with a size and a quantity | No stale cache, and no orders placed on a guess |
 | **Maps** | Site Memory holds the **current** state. A separate **Ideal map** app (2D/3D, versioned, port 8001, [README.sitemap.md](../README.sitemap.md)) reads its approvals one way | Design intent and site reality stay apart. Comparing them is Round 2 work |
 | **Door QR and behind the walls** | Each room's QR opens a room brief written by code from the records (no model). Close-ups before boarding are stored as wall records with each pipe or conduit's path and height; `check_drill` measures the distance in 3D: stop / check / clear / unknown | A brief someone reads at a door must not invent anything. A wall nobody recorded is **unknown**, never clear |
-| **Install checks** | Each photo runs the normal photo pipeline; code then decides what is *seen installed* from the printed model or tag both readings agree on, plus what says which unit (tap, item named, or the only unit of that model in the room). Statuses are derived on read, ghosts sit at the tap or a free spot in the room (marked approximate) | Identical units share a model, so a nameplate alone never picks one. No "what equipment is this" vision call: it couldn't be grounded. Unchecked is never reported as missing, and seen-on-site never amends the Ideal map |
+| **Install checks** | Each photo runs the normal photo pipeline; code then decides what is *seen installed* from the printed model or tag both readings agree on, plus what says which unit (tap, item named, or the only unit of that model in the room). Statuses are derived on read, ghosts sit at the tap or a free spot in the room (marked approximate). A unit at its drawn spot while an open move decision puts it elsewhere is *installed against a move decision* (warning while the move awaits review, critical once approved) | The drawing stands until a person approves a change, but a crew installing from an overtaken drawing must hear about it before the unit is wired. Identical units share a model, so a nameplate alone never picks one. No "what equipment is this" vision call: it couldn't be grounded. Unchecked is never reported as missing, and seen-on-site never amends the Ideal map |
 | **RFIs** | Amber answers first, only with a source: a checked spec rule (code-built, offline) or a grounding-checked answer. Otherwise an `RFI_OPEN` flag raises it to the site manager through the outbox; the answer is given in the portal | Reuses the outbox lifecycle (the raise closes when the flag resolves). "Not found", "not verified" and "no model" stay distinct. People answer, like approvals |
 | **Privacy at intake** | Every photo and recording loses its GPS, device and owner metadata before it is stored or read by a model ([media_meta.py](../backend/src/amber_site/media_meta.py)). Lossless: image data and audio are copied byte for byte, the orientation is kept, HEIC/TIFF are refused | The rules forbid collecting where real people are. Lossless means clean files don't change, so the recorded demo still replays. The location is useful evidence, so keeping a checked one is a Phase 2 opt-in |
 | **MCP robustness** | Every tool returns the envelope, failures included (`request_error` / `internal_error`, never a traceback). `media_url` is fetched only from public addresses (checked at each redirect), up to 25 MB, and only if the bytes are really media | An agent must be able to rely on one shape. A fetch tool must not become a way into the internal network |

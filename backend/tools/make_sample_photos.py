@@ -4,12 +4,18 @@ These are RENDERED images, clearly synthetic, made so the photo pipeline can be 
 team adds real photos (equipment nameplates around campus, no people in frame). Real photos go in the
 same folder with an entry in photos.yaml. Requires Pillow (dev dependency).
 
-    uv run --group dev python tools/make_sample_photos.py
+    uv run --group dev python tools/make_sample_photos.py            # renders the images that are missing
+    uv run --group dev python tools/make_sample_photos.py --force    # re-renders all of them
+
+Existing images are left alone by default: the recorded model responses in replay/ are keyed by the image bytes, and
+a font that differs between machines would change them. np-db3c-* and np-crah-blurred are used by the site eval
+(eval/site_cases.yaml) only; they are not in photos.yaml, so the demo seed doesn't load them.
 """
 
 from __future__ import annotations
 
 import random
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -74,13 +80,25 @@ def delivery_note(path: Path, seed: int) -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    nameplate(OUT / "np-crah-a1-wrong-model.jpg", "BREEZELINE (synthetic)",
-              [("MODEL", "BL-CR120"), ("COOLING", "120 kW"), ("SUPPLY", "415 V 3PH 50 Hz"), ("SERIAL", "BZ-7781-A")], 1)
-    nameplate(OUT / "np-sb2-35ka.jpg", "VOLTLINE (synthetic)",
-              [("TYPE", "VLX-SB3000-35"), ("RATED", "3000 A  480 V"), ("SCCR", "35 kA"), ("SERIAL", "VL-22190")], 2, tilt=-3)
-    nameplate(OUT / "np-ch1-correct.jpg", "COOLSTREAM (synthetic)",
-              [("MODEL", "CS-AC1500"), ("COOLING", "1500 kW"), ("REFRIG.", "R-1234ze"), ("SERIAL", "CS-0042")], 3)
-    delivery_note(OUT / "dn-7734-pdu-short.jpg", 4)
+    force = "--force" in sys.argv[1:]
+
+    def make(name: str, render, *args, **kw) -> None:
+        if force or not (OUT / name).exists():
+            render(OUT / name, *args, **kw)
+
+    make("np-crah-a1-wrong-model.jpg", nameplate, "BREEZELINE (synthetic)",
+         [("MODEL", "BL-CR120"), ("COOLING", "120 kW"), ("SUPPLY", "415 V 3PH 50 Hz"), ("SERIAL", "BZ-7781-A")], 1)
+    make("np-sb2-35ka.jpg", nameplate, "VOLTLINE (synthetic)",
+         [("TYPE", "VLX-SB3000-35"), ("RATED", "3000 A  480 V"), ("SCCR", "35 kA"), ("SERIAL", "VL-22190")], 2, tilt=-3)
+    make("np-ch1-correct.jpg", nameplate, "COOLSTREAM (synthetic)",
+         [("MODEL", "CS-AC1500"), ("COOLING", "1500 kW"), ("REFRIG.", "R-1234ze"), ("SERIAL", "CS-0042")], 3)
+    make("dn-7734-pdu-short.jpg", delivery_note, 4)
+    # site eval only: the panel DB-3C (its drawn spot is in 304; a move to corridor 303 is being decided) and a photo
+    # too blurred to read
+    make("np-db3c-correct.jpg", nameplate, "VOLTLINE (synthetic)",
+         [("MODEL", "VLX-PB400-25"), ("RATED", "400 A  480 V"), ("SCCR", "25 kA"), ("SERIAL", "VL-31877")], 5, tilt=1.5)
+    make("np-crah-blurred.jpg", nameplate, "BREEZELINE (synthetic)",
+         [("MODEL", "BL-CR160"), ("COOLING", "160 kW"), ("SUPPLY", "415 V 3PH 50 Hz"), ("SERIAL", "BZ-7790-C")], 6, blur=14)
     print("\n".join(str(p.relative_to(BACKEND)) for p in sorted(OUT.glob("*.jpg"))))
 
 

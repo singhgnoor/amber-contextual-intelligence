@@ -29,3 +29,18 @@ def test_grounding_items_are_built_from_the_spec():
     items = rag_eval.grounding_items()
     assert len(items) == 35 and sum(not i["should_flag"] for i in items) == 7
     assert all(i["answer"] != items[0]["answer"] for i in items[1:5])  # every corruption changes the answer
+
+
+def test_site_cases_are_well_formed():
+    sys.path.insert(0, str(EVAL))
+    import site_eval
+    cases = site_eval.load_cases()
+    assert len({c["id"] for c in cases}) == len(cases)
+    for c in cases:
+        inp = c["input"]
+        assert inp["kind"] in {"install_check", "rfi"}, c["id"]
+        for p in inp.get("photos", []):
+            assert (site_eval.BACKEND / "projects" / site_eval.PROJECT / p).is_file(), (c["id"], p)
+        for step in c.get("setup") or []:
+            assert step == "seed_captures" or set(step) == {"approve", "element"}, c["id"]
+        assert c["expect"].get("status"), c["id"]

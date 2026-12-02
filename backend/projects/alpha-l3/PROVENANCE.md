@@ -16,7 +16,7 @@ data is used, and no real person is recorded.
 | `routing.yaml` | Who each raise goes to: role labels mapped to synthetic role mailboxes (`*@alpha-l3.example.com`) | Written by hand. Roles only, no names; `example.com` is reserved for examples |
 | `captures/*.yaml` | Scripted site walks and calls (roles only, no names) | Written by us. They are both the input for the synthetic-voice audio and the reference transcripts for the eval |
 | `captures/audio/` | Synthetic-voice recordings (when generated) | `tools/make_audio.py`: OpenAI text-to-speech, one synthetic voice per role |
-| `photos/*.jpg` | 3 nameplates and 1 delivery note | `tools/make_sample_photos.py` renders them; each is marked "SAMPLE RENDER" and carries no metadata (so the intake's metadata stripping leaves them byte for byte the same, and the recorded responses still match). Real photos of nameplates (no people in frame) can be added to `photos.yaml`; their GPS and device data is removed at intake |
+| `photos/*.jpg` | 5 nameplates and 1 delivery note. `np-db3c-correct` and `np-crah-blurred` are used only by the site eval (`eval/site_cases.yaml`) and aren't in `photos.yaml`, so the demo seed doesn't load them | `tools/make_sample_photos.py` renders them (missing ones only, unless `--force`, so existing files never change); each is marked "SAMPLE RENDER" and carries no metadata (so the intake's metadata stripping leaves them byte for byte the same, and the recorded responses still match). Real photos of nameplates (no people in frame) can be added to `photos.yaml`; their GPS and device data is removed at intake |
 
 All vendor, manufacturer and model names carry "(synthetic)" or are invented codes (VLX-, APX-, BL-CR, GW-PDU). They
 don't refer to real companies or products.

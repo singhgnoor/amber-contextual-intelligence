@@ -1,0 +1,94 @@
+# Site eval: install checks (photos of finished work) and RFIs (questions from site), scored on what the person on
+# site would see. Expected outcomes come from the project records (elements.csv, the specs, the seed captures),
+# never from model output.
+#
+# Every case gets a fresh database. `setup` runs first, in order:
+#   seed_captures                  the five seed captures, as the demo loads them (01 decides to move DB-3C from
+#                                  Electrical Room 304 to corridor 303; the move waits for review)
+#   {approve: <action type>, element: <tag>}   a person approves the drafted action for that element
+#
+# input.kind: install_check  zone, optional x/y tap and element, photos (paths under projects/alpha-l3)
+#             rfi            question, optional element / zone
+#
+# expect (install_check): status of the first finding, tag, severity, flags_include / flags_exclude, needs_human
+# expect (rfi): status (answered/open), answered_by (code/model), answer_contains, raised_to, needs_human
+#
+# Photos np-ch1-correct and np-crah-a1-wrong-model have recorded model readings in replay/, so their cases run with
+# no key. np-db3c-correct and np-crah-blurred are new: their readings, and every model-written RFI answer, need a
+# live model (OPENAI_API_KEY) the first time; run with AMBER_RECORD=1 to save them for later replay runs.
+
+- id: S01
+  title: CH-1 nameplate in Mechanical Plant 307, tapped on the unit → seen installed
+  input: {kind: install_check, zone: "307", x: 50.3, y: 33.2, photos: [photos/np-ch1-correct.jpg]}
+  expect: {status: installed, tag: CH-1, needs_human: false, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
+
+- id: S02
+  title: CH-1 nameplate, no tap, room has two identical chillers → asks which
+  input: {kind: install_check, zone: "307", photos: [photos/np-ch1-correct.jpg]}
+  expect: {status: ambiguous, needs_human: true, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
+
+- id: S03
+  title: Chiller nameplate photographed in Data Hall B 302 → wrong room, one flag (not two)
+  # the model is planned for CH-1 and CH-2 (both in 307), so the finding names both; the photo pipeline's
+  # WRONG_ITEM_AT_LOCATION already covers the photo, so the install check doesn't open a second flag
+  input: {kind: install_check, zone: "302", photos: [photos/np-ch1-correct.jpg]}
+  expect: {status: wrong_room, needs_human: true, flags_include: [WRONG_ITEM_AT_LOCATION], flags_exclude: [INSTALLED_IN_WRONG_ROOM]}
+
+- id: S04
+  title: CRAH-A1 spot, nameplate says BL-CR120 (spec BL-CR160) → wrong unit
+  input: {kind: install_check, zone: "301", x: 2.1, y: 4.1, photos: [photos/np-crah-a1-wrong-model.jpg]}
+  expect: {status: wrong_item, tag: CRAH-A1, needs_human: true}
+
+- id: S05
+  title: Nameplate too blurred to read → says so, marks nothing
+  input: {kind: install_check, zone: "301", x: 2.1, y: 4.1, photos: [photos/np-crah-blurred.jpg]}
+  expect: {status: unreadable, needs_human: true, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
+
+- id: S06
+  title: DB-3C installed at its drawn spot while the move to 303 waits for review → warning
+  setup: [seed_captures]
+  input: {kind: install_check, zone: "304", x: 15.5, y: 38.5, photos: [photos/np-db3c-correct.jpg]}
+  expect: {status: against_decision, tag: DB-3C, severity: warning, needs_human: true, flags_include: [INSTALLED_AGAINST_DECISION]}
+
+- id: S07
+  title: DB-3C installed at its drawn spot after the move was approved → critical
+  setup: [seed_captures, {approve: drawing_revision, element: DB-3C}]
+  input: {kind: install_check, zone: "304", x: 15.5, y: 38.5, photos: [photos/np-db3c-correct.jpg]}
+  expect: {status: against_decision, tag: DB-3C, severity: critical, needs_human: true, flags_include: [INSTALLED_AGAINST_DECISION]}
+
+- id: S08
+  title: DB-3C installed in corridor 303 before the move is approved → installed, waits for approval
+  setup: [seed_captures]
+  input: {kind: install_check, zone: "303", element: DB-3C, photos: [photos/np-db3c-correct.jpg]}
+  expect: {status: installed, tag: DB-3C, needs_human: true, flags_exclude: [INSTALLED_IN_WRONG_ROOM, INSTALLED_AGAINST_DECISION]}
+
+- id: S09
+  title: DB-3C at its drawn spot, no move decided → seen installed
+  input: {kind: install_check, zone: "304", x: 15.5, y: 38.5, photos: [photos/np-db3c-correct.jpg]}
+  expect: {status: installed, tag: DB-3C, needs_human: false, flags_exclude: [INSTALLED_AGAINST_DECISION]}
+
+- id: R01
+  title: "RFI: minimum fault rating for SB-2 → answered from the spec clause"
+  input: {kind: rfi, question: "What is the minimum fault rating for SB-2?"}
+  expect: {status: answered, answered_by: code, answer_contains: ["50 kA", "26 24 13"], needs_human: false}
+
+- id: R02
+  title: "RFI: can a 35 kA board be used for SB-2 → no, from the spec clause"
+  input: {kind: rfi, question: "Can we use a 35 kA switchboard for SB-2?"}
+  expect: {status: answered, answered_by: code, answer_contains: ["35 kA would not meet it"], needs_human: false}
+
+- id: R03
+  title: "RFI: why was DB-3C moved → answered from the site walk, with sources"
+  setup: [seed_captures]
+  input: {kind: rfi, question: "Why was DB-3C moved out of the electrical room?", element: DB-3C}
+  expect: {status: answered, answered_by: model, answer_contains_any: ["tray", "corridor"]}
+
+- id: R04
+  title: "RFI: riser door swing (not in the records) → raised to the site manager"
+  input: {kind: rfi, question: "Can the riser door open outwards onto the corridor?", zone: "310"}
+  expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}
+
+- id: R05
+  title: "RFI: paint colour of the corridor walls (not in the records) → raised to the site manager"
+  input: {kind: rfi, question: "What paint colour do the corridor walls get?", zone: "303"}
+  expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}

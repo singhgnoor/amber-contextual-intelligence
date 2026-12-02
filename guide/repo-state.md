@@ -17,9 +17,11 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 > (Parv, Dec 1, experimental, see [docs/camera-pilot.md](../docs/camera-pilot.md) and sprint plan Q7). Then the MCP
 > hardening pass: one error envelope for every failure, a guarded `media_url` fetch (public addresses only, real media
 > only), and lossless metadata stripping of every photo and recording at intake (sprint gap G6). Re-checked Dec 2 on a
-> fresh no-key seed: MCP smoke test passes with **21 tools**; backend **185 passed, 2 skipped**; site map **71 passed**.
-> Still open from the sprint plan: `INSTALLED_AGAINST_DECISION` (Q1), install-check eval cases, the README key note
-> (G4) and one-command 3D (G2).
+> fresh no-key seed: MCP smoke test passes with **21 tools**; site map **71 passed**.
+> Later on Dec 2: Q1 settled and built (`INSTALLED_IN_WRONG_ROOM`, `INSTALLED_AGAINST_DECISION`, ⚠ ghost with a line to
+> the decision's spot); the site eval suite (`--suite site`, 14 install-check and RFI cases: offline 8/8 runnable
+> correct, 6 need a live run with a key); the README key table and "no hosted demo" note (G4/Q5); `serve` starts the
+> 3D map (G2). Backend **190 passed, 2 skipped**. Still open: the live site-eval run, Q7 (camera pilot).
 
 ---
 
@@ -41,7 +43,8 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 | Seeded demo story | **Fixed, re-checked Nov 30 via replay in a temp dir**: reversal linked as a contradiction, DB-3C move at 0.985 (goes to a person for the riser-work clash), wrong-unit photos go to a person, no stale failure flags. Your local `backend/var/app.db` is still the old seed: re-seed before recording | `backend/var/app.db` |
 | Cost and latency per run | **Measured** on the live eval | README "Models, cost and speed" |
 | Accuracy eval (30 cases) + search/rules/grounding suites | **Live Nov 30 on the final code: 28/30, handoff 1.00, 0 confidently wrong, 0 invented, 0 false actions**; search 33/35 dev + 12/15 held out | `backend/eval/results/20261130-155716.md`, `20261130-154456-rag.md` |
-| Offline tests | Backend **185 passed, 2 skipped**, site map **71 passed** (Dec 2) | `backend/tests/`, `tests/` |
+| Site eval: install checks + RFIs (14 cases) | **Offline Dec 2: 8/8 runnable correct, 0 confidently wrong, 0 false flags.** S05–S09 and R03 need a live run (`AMBER_RECORD=1 … --suite site`) | `backend/eval/site_cases.yaml`, `eval/results/20261202-134344-site.md` |
+| Offline tests | Backend **190 passed, 2 skipped**, site map **71 passed** (Dec 2) | `backend/tests/`, `tests/` |
 | Privacy: photo/recording metadata | **Stripped at intake** (Dec 2), losslessly; HEIC refused | `media_meta.py` |
 | Raising to Amber: outbox, inventory, change impact, installs | **Done Nov 30** (section 4b); live eval 20/30 (22/30 re-scored), installs 5/5, 0 false actions | `raises.py`, `inventory.py`, `eval/results/20261130-130359.md` |
 | README with setup | **Updated Nov 30** (gap 13); team names still to fill in | `README.md` |

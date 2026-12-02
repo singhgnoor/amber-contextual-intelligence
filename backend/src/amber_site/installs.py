@@ -7,6 +7,9 @@ extraction that must quote them, the nameplate check). This module only decides,
   installed_with_issue identified and in the right room, but an open mismatch (e.g. it breaks the spec) is on it
   wrong_item           the unit at a planned item's spot carries a different model than drawn and ordered
   wrong_room           an identified unit was photographed in a room it isn't planned for (a ghost marker)
+  against_decision     the unit was installed where the drawing puts it, but an open move decision sends it elsewhere:
+                       the next trade followed the old drawing (a ghost marker with a line to where the decision puts it).
+                       Critical when the move is approved, a warning while it still waits for a person
   unknown_unit         a readable model number that matches nothing drawn or ordered (a ghost marker)
   ambiguous            the model fits several planned units in the room and nothing says which (tap it or name it)
   unreadable           no model number or tag could be read reliably (retake, closer to the nameplate)
@@ -31,8 +34,11 @@ from .resolve import element_position, find_codes, order_lines_for_element, zone
 
 # a mismatch flag still open on the unit stops it showing as a clean ✓
 ISSUE_CODES = {"OBSERVED_SPEC_CONFLICT", "WRONG_ITEM_AT_LOCATION", "DECISION_CONFLICTS_SPEC", "CONTRADICTORY_DECISIONS"}
-CONCLUSIVE = {"installed", "installed_with_issue", "wrong_item", "wrong_room"}
-GHOSTS = {"wrong_room", "unknown_unit"}
+CONCLUSIVE = {"installed", "installed_with_issue", "wrong_item", "wrong_room", "against_decision"}
+GHOSTS = {"wrong_room", "unknown_unit", "against_decision"}
+# the flag each mismatch opens (wrong unit keeps the code the photo pipeline uses for the same thing)
+FLAG_CODES = {"wrong_item": "WRONG_ITEM_AT_LOCATION", "wrong_room": "INSTALLED_IN_WRONG_ROOM",
+              "against_decision": "INSTALLED_AGAINST_DECISION"}
 TAP_RADIUS_M = 3.0
 CONFIDENCE = {"tag": 0.95, "tap": 0.9, "named": 0.9, "only_in_room": 0.85}
 STATUS_TEXT = {
@@ -40,6 +46,7 @@ STATUS_TEXT = {
     "installed_with_issue": "Seen installed, with an open issue",
     "wrong_item": "Wrong unit at this spot",
     "wrong_room": "Seen in another room",
+    "against_decision": "Installed against a move decision",
     "unknown_unit": "Unit that matches nothing drawn or ordered",
     "ambiguous": "Seen, but can't tell which unit",
     "unreadable": "Couldn't read the nameplate",
@@ -79,6 +86,21 @@ def _printed_tags(conn: sqlite3.Connection, cap: dict[str, Any]) -> list[tuple[d
             if el and norm_code(el["tag"]) == hit["code_norm"] and appears_in_reading(el["tag"], second)[0]:
                 out.setdefault(el["id"], (el, _span_cite(span, cap)))
     return list(out.values())
+
+
+def open_move(conn: sqlite3.Connection, el: dict[str, Any]) -> dict[str, Any] | None:
+    """The latest move decision for this unit that nobody has rejected or replaced, if it sends the unit to another room
+    than the drawing does. Counts decisions still waiting for a person too: installing against a move that is being
+    decided is exactly what a superintendent wants to hear about before the unit is connected."""
+    mv = one(conn, "SELECT * FROM decisions WHERE element_id = ? AND change_kind = 'move' AND status NOT IN ('rejected', 'superseded') "
+                   "AND subject_zone_id IS NOT NULL ORDER BY observed_at DESC, id DESC LIMIT 1", (el["id"],))
+    return mv if mv and mv["subject_zone_id"] != el["zone_id"] else None
+
+
+def _decision_view(conn: sqlite3.Connection, mv: dict[str, Any]) -> dict[str, Any]:
+    return {"id": mv["id"], "status": mv["status"], "approved": mv["status"] == "approved", "summary": mv["summary"],
+            "decided_by_role": mv["decided_by_role"], "zone_id": mv["subject_zone_id"],
+            "zone": zone_label(conn, mv["subject_zone_id"]), "x": mv["subject_x"], "y": mv["subject_y"]}
 
 
 def _model_claim(obs: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -164,6 +186,10 @@ def capture_finding(conn: sqlite3.Connection, check: dict[str, Any], cap: dict[s
     elif check["x"] is not None and check["y"] is not None:
         from .resolve import nearest_elements
         near = [el for _, el in nearest_elements(conn, pid, check["x"], check["y"], radius=TAP_RADIUS_M, zone_id=zone_id)]
+        # a unit drawn here but moved elsewhere by a decision is still found at its drawn spot (installed from the old drawing)
+        near += [el for el in rows(conn, "SELECT * FROM elements WHERE project_id = ? AND zone_id = ? AND x IS NOT NULL", (pid, zone_id))
+                 if el["id"] not in {n["id"] for n in near} and open_move(conn, el)
+                 and ((el["x"] - check["x"]) ** 2 + (el["y"] - check["y"]) ** 2) ** 0.5 <= TAP_RADIUS_M]
         # a tap between two units: the one whose model was read, else the nearest
         fit = [el for el in near if model and model_fits(conn, el, model["value"])]
         if near:
@@ -176,7 +202,8 @@ def capture_finding(conn: sqlite3.Connection, check: dict[str, Any], cap: dict[s
                             citations=evidence, confidence=0.0, needs_human=True, reason="illegible")
         fits = [el for el in rows(conn, "SELECT * FROM elements WHERE project_id = ? ORDER BY tag", (pid,))
                 if model_fits(conn, el, model["value"])]
-        in_room = [el for el in fits if element_position(conn, el)["zone_id"] == zone_id]
+        in_room = [el for el in fits if element_position(conn, el)["zone_id"] == zone_id
+                   or (el["zone_id"] == zone_id and open_move(conn, el))]
         if len(in_room) == 1:
             target, how = in_room[0], "only_in_room"
         elif len(in_room) > 1:
@@ -212,6 +239,30 @@ def capture_finding(conn: sqlite3.Connection, check: dict[str, Any], cap: dict[s
                                 f"{', '.join(expected) or 'another model'}.",
                         citations=evidence + [target["citation"]], confidence=0.9, needs_human=True, reason="mismatch",
                         model_read=model["value"], expected_models=expected)
+    mv = open_move(conn, target)
+    if mv and zone_id == target["zone_id"]:
+        # where the drawing puts it, but a decision on site moved it: the next trade installed from the old drawing
+        d = _decision_view(conn, mv)
+        state = "approved" if d["approved"] else f"recorded on site, {mv['status'].replace('_', ' ')}"
+        return _finding("against_decision", cap, element=target, how=how,
+                        message=f"{target['tag']} was photographed installed in {here}, where the drawing puts it, but {mv['id']} "
+                                f"({state}, {(mv['decided_by_role'] or 'site team').replace('_', ' ').lower()}) moves it to "
+                                f"{d['zone']}: \"{(mv['summary'] or 'move').rstrip('.')}\". "
+                                + ("Don't connect it: move it as decided, or reject the decision so the drawing stands."
+                                   if d["approved"] else "Check with whoever decides the move before it is connected."),
+                        citations=evidence + (mv["citations"] or [])[:2] + [target["citation"]],
+                        confidence=CONFIDENCE[how], needs_human=True, reason="mismatch" if d["approved"] else "approval_required",
+                        candidates=[target["tag"]], planned_in=[d["zone"]], decision=d,
+                        severity="critical" if d["approved"] else "warning", model_read=model["value"] if model else None)
+    if mv and zone_id == mv["subject_zone_id"] and pos["zone_id"] != zone_id:
+        # where the move decision puts it, before anyone approved the move: installed, but the move still needs a person
+        d = _decision_view(conn, mv)
+        read = f"model {model['value']}" if model else "its tag"
+        return _finding("installed", cap, element=target, how=how,
+                        message=f"{target['tag']} seen installed in {here} ({read}), where {mv['id']} moves it. That move still "
+                                f"waits for approval ({mv['status'].replace('_', ' ')}), so the drawing doesn't show it yet.",
+                        citations=evidence + (mv["citations"] or [])[:2] + [target["citation"]],
+                        confidence=CONFIDENCE[how] if model else 0.8, needs_human=True, reason="approval_required", decision=d)
     if pos["zone_id"] != zone_id:
         return _finding("wrong_room", cap, element=target, how=how,
                         message=f"{target['tag']} is planned in {planned} but was photographed installed in {here}. "
@@ -264,7 +315,8 @@ def ghost(f: dict[str, Any], check: dict[str, Any], place: dict[str, Any]) -> di
             "status": f["status"], "label": what, "tags": f.get("candidates") or ([f["tag"]] if f["tag"] else []),
             "model_read": f.get("model_read"), "planned_in": f.get("planned_in") or [], "zone_id": check["zone_id"],
             "x": place["x"], "y": place["y"], "approximate": place["approximate"], "message": f["message"],
-            "citations": f["citations"], "confidence": f["confidence"], "seen_at": f["captured_at"]}
+            "citations": f["citations"], "confidence": f["confidence"], "seen_at": f["captured_at"],
+            "decision": f.get("decision"), "severity": f.get("severity") or ("critical" if f["status"] == "wrong_room" else "warning")}
 
 
 def summary_lines(conn: sqlite3.Connection, check: dict[str, Any], findings: list[dict[str, Any]],
@@ -272,7 +324,8 @@ def summary_lines(conn: sqlite3.Connection, check: dict[str, Any], findings: lis
     here = zone_label(conn, check["zone_id"])
     lines = [f"Install check {check['id']} in {here}: {len(findings)} photo{'s' * (len(findings) != 1)}."]
     for f in findings:
-        mark = {"installed": "✓", "installed_with_issue": "!", "wrong_item": "✗", "wrong_room": "→"}.get(f["status"], "?")
+        mark = {"installed": "✓", "installed_with_issue": "!", "wrong_item": "✗", "wrong_room": "→",
+                "against_decision": "⚠"}.get(f["status"], "?")
         lines.append(f"{mark} {f['message']}")
     if not_photographed:
         lines.append(f"Not in these photos (not checked, not assumed missing): {', '.join(not_photographed)}.")
@@ -297,7 +350,7 @@ def element_statuses(conn: sqlite3.Connection, pid: str, zone_id: str | None = N
                 status[f["element_id"]] = row
                 pending.pop(f["element_id"], None)
                 # a unit confirmed in its planned room later on retires the ghost of it seen elsewhere earlier
-                for gk in [k for k, g in ghosts.items() if g["tags"] == [f["tag"]] and f["status"] != "wrong_room"]:
+                for gk in [k for k, g in ghosts.items() if g["tags"] == [f["tag"]] and f["status"] not in GHOSTS]:
                     ghosts.pop(gk)
             elif f["element_id"] and f["element_id"] not in status:
                 pending[f["element_id"]] = row
@@ -313,28 +366,33 @@ def flags_for_check(conn: sqlite3.Connection, pid: str, check: dict[str, Any], v
     photo pipeline already flagged the same unit from the same photo. Call inside a transaction. Safe to repeat."""
     made = []
     for f in view["findings"]:
-        if f["status"] not in {"wrong_item", "wrong_room"}:
+        if f["status"] not in FLAG_CODES:
             continue
         el_id = f["element_id"]
         obs_ids = [o["id"] for o in rows(conn, "SELECT id FROM observations WHERE capture_id = ?", (f["capture_id"],))]
-        if obs_ids and conn.execute(
+        if f["status"] != "against_decision" and obs_ids and conn.execute(
                 f"SELECT 1 FROM flags WHERE code = 'WRONG_ITEM_AT_LOCATION' AND subject_id IN ({','.join('?' * len(obs_ids))}) "
                 f"AND (element_id IS ? OR ? IS NULL)", (*obs_ids, el_id, el_id)).fetchone():
             continue
         key = f"INSTALL:{check['id']}:{f['capture_id']}:{f['status']}:{el_id or ''}"
         if conn.execute("SELECT 1 FROM flags WHERE dedupe_key = ?", (key,)).fetchone():
             continue
-        place = _place(conn, check) if f["status"] == "wrong_room" else None
+        place = _place(conn, check) if f["status"] in GHOSTS else None
         el = one(conn, "SELECT * FROM elements WHERE id = ?", (el_id,)) if el_id else None
         pos = element_position(conn, el) if el else None
         x, y, z = (place["x"], place["y"], check["zone_id"]) if place else ((pos["x"], pos["y"], pos["zone_id"]) if pos else (None, None, check["zone_id"]))
-        suggested = ("Don't connect it until it's sorted: move it to its planned room, or record the move so the drawing follows."
-                     if f["status"] == "wrong_room" else "Don't commission it. Check with procurement whether the wrong unit was shipped.")
+        suggested = {
+            "wrong_room": "Don't connect it until it's sorted: move it to its planned room, or record the move so the drawing follows.",
+            "wrong_item": "Don't commission it. Check with procurement whether the wrong unit was shipped.",
+            "against_decision": "Don't connect it yet: move it where the decision puts it, or reject the decision in the portal so "
+                                "the drawing stands.",
+        }[f["status"]]
+        severity = f.get("severity") or "critical"
         fid = next_id(conn, "FLG")
         conn.execute("INSERT INTO flags(id, project_id, code, severity, status, subject_type, subject_id, element_id, message, "
                      "suggested_action, subject_zone_id, subject_x, subject_y, confidence, needs_human, needs_human_reason, citations, "
-                     "run_id, created_at, dedupe_key) VALUES (?,?, 'WRONG_ITEM_AT_LOCATION', 'critical', 'open', 'install_check', ?,?,?,?,?,?,?,?,1, 'mismatch', ?,?,?,?)",
-                     (fid, pid, check["id"], el_id, f["message"], suggested, z, x, y, f["confidence"], dumps(f["citations"]),
-                      run_id, now_iso(), key))
+                     "run_id, created_at, dedupe_key) VALUES (?,?,?,?, 'open', 'install_check', ?,?,?,?,?,?,?,?,1,?,?,?,?,?)",
+                     (fid, pid, FLAG_CODES[f["status"]], severity, check["id"], el_id, f["message"], suggested, z, x, y, f["confidence"], f["needs_human_reason"] or "mismatch",
+                      dumps(f["citations"]), run_id, now_iso(), key))
         made.append(fid)
     return made

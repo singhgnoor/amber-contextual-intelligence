@@ -12,6 +12,43 @@ def _print(obj) -> None:
     print(json.dumps(obj, indent=2, ensure_ascii=False, default=str))
 
 
+def _start_map(backend_port: int):
+    """Start the 3D Ideal map (the repo-root `sitemap` project, port 8001) next to the backend, so `serve` gives
+    the dashboard, MCP and the 3D map in one command. The dashboard serves it at /map/. Skipped, with a hint, when
+    it is already running, when uv isn't on PATH, or outside a full checkout; the backend runs either way."""
+    import shutil
+    import socket
+    import subprocess
+
+    from .config import BACKEND_DIR
+    root = BACKEND_DIR.parent
+    if os.environ.get("SITEMAP_URL") or not (root / "src" / "sitemap").is_dir() or not (root / "pyproject.toml").is_file():
+        return None  # the map runs elsewhere (SITEMAP_URL), or this isn't a full checkout
+    port = int(os.environ.get("SITEMAP_PORT", "8001"))
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            print(f"3D map: something already runs on port {port}; /map/ will use it.", file=sys.stderr)
+            return None
+    uv = shutil.which("uv")
+    if not uv:
+        print("3D map not started: uv isn't on PATH. Run `uv run sitemap` from the repo root for /map/.", file=sys.stderr)
+        return None
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}  # the map has its own environment
+    env.update({"SITEMAP_PORT": str(port), "SITE_MEMORY_URL": f"http://127.0.0.1:{backend_port}"})
+    print(f"3D map: starting on port {port} (open http://127.0.0.1:{backend_port}/map/). Skip it with --no-map.", file=sys.stderr)
+    return subprocess.Popen([uv, "run", "--project", str(root), "sitemap"], cwd=root, env=env)
+
+
+def _stop(proc) -> None:
+    if proc is None or proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=5)
+    except Exception:  # noqa: BLE001 - make sure it goes
+        proc.kill()
+
+
 def main(argv: list[str] | None = None) -> None:
     for stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252, which can't print → or ≥
         if hasattr(stream, "reconfigure"):
@@ -21,6 +58,7 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("serve", help="API + dashboard + MCP at /mcp")
     s.add_argument("--host", default=os.environ.get("AMBER_HOST", "127.0.0.1"))
     s.add_argument("--port", type=int, default=int(os.environ.get("AMBER_PORT", "8000")))
+    s.add_argument("--no-map", action="store_true", help="Don't start the 3D Ideal map (served at /map/) alongside")
     sub.add_parser("mcp", help="MCP over stdio (for Claude Desktop)")
     from .camera_worker import configure_camera_cli
     configure_camera_cli(sub)
@@ -59,7 +97,11 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args.cmd == "serve":
         import uvicorn
-        uvicorn.run("amber_site.api:app", host=args.host, port=args.port, log_level="info")
+        map_proc = None if args.no_map else _start_map(args.port)
+        try:
+            uvicorn.run("amber_site.api:app", host=args.host, port=args.port, log_level="info")
+        finally:
+            _stop(map_proc)
         return
     if args.cmd == "mcp":
         from .mcp_server import run_stdio

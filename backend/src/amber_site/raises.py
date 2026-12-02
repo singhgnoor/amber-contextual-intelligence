@@ -35,6 +35,8 @@ AGENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:\- ]{0,59}")
 FLAG_TITLES = {
     "MOVE_TARGET_CONFLICT": "Planned move runs into something already planned there",
     "WRONG_ITEM_AT_LOCATION": "Wrong item at location",
+    "INSTALLED_IN_WRONG_ROOM": "Unit installed in a room it isn't planned for",
+    "INSTALLED_AGAINST_DECISION": "Unit installed from the old drawing, against a move decision",
     "DECISION_CONFLICTS_SPEC": "Site decision breaks the spec",
     "OBSERVED_SPEC_CONFLICT": "Installed unit breaks the spec",
     "NOT_IN_INVENTORY": "Needed item isn't in inventory",

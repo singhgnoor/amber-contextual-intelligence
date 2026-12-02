@@ -197,5 +197,7 @@ ul.events { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2
 .el-label.inst-wrong_item, .el-label.inst-wrong_room { color: var(--crit); border-color: var(--crit); }
 .seen-ghost { fill: var(--crit); fill-opacity: .12; stroke: var(--crit); stroke-width: 2; stroke-dasharray: 4 3; }
 .seen-ghost.seen-unknown_unit { fill: var(--warn); stroke: var(--warn); }
+.seen-ghost.sev-warning { fill: var(--warn); stroke: var(--warn); }
+.el-label.inst-against_decision { color: var(--warn); border-color: var(--warn); }
 .seen-label { color: var(--crit); border-style: dashed; }
 .legend .dot.seen { background: transparent; border: 2px dashed var(--crit); }
