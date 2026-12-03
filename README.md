@@ -267,3 +267,8 @@ RAG-assistant/   our earlier project (Oct 2026), kept for reference; parts porte
 ```
 
 **Team** (Student division): **Gurnoor Singh**, B.Tech CSE, IIT Ropar · **Parv Singla**, B.Tech AI, IIT Ropar
+
+## License
+
+Copyright © 2026 Gurnoor Singh and Parv Singla. All rights reserved.
+Shared publicly for evaluation in the Kaya AI Grand Challenge. Third-party components remain under their own licenses.
