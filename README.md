@@ -271,4 +271,4 @@ RAG-assistant/   our earlier project (Oct 2026), kept for reference; parts porte
 ## License
 
 Copyright © 2026 Gurnoor Singh and Parv Singla. All rights reserved.
-Shared publicly for evaluation in the Kaya AI Grand Challenge. Third-party components remain under their own licenses.
+Shared publicly for evaluation in the Kaya AI Grand Challenge: organisers and judges may download, build and run it to evaluate it. Any other use needs our written permission. To ask, [open an issue](https://github.com/singhgnoor/amber-contextual-intelligence/issues). Third-party components remain under their own licenses. Full terms are in [LICENSE](LICENSE).
