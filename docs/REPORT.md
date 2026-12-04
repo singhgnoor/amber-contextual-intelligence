@@ -779,6 +779,9 @@ Site Maps, phones, Claude Desktop and the sample-media tools are covered in the 
 
 ## 15. Design decisions and alternatives we rejected
 
+The story behind each decision, with the metric that forced it and the result afterwards, is in
+[DECISIONS.md](DECISIONS.md).
+
 | Decision | Alternative | Why we chose ours |
 |---|---|---|
 | **Code decides verdicts** | Ask the LLM "does this comply?" | A comparison like 35 ≥ 50 must be right every time and explainable. Models are used only where language is the problem |
