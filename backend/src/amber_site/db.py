@@ -175,6 +175,20 @@ def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def project_today(conn: sqlite3.Connection, project_id: str) -> str | None:
+    """The project's clock date (`demo_today` in project.yaml), or None to use the real date. A sample project's
+    story runs on its own calendar; without this, something captured live sorts before its scripted history."""
+    row = conn.execute("SELECT meta FROM projects WHERE id = ?", (project_id,)).fetchone()
+    day = loads(row[0]).get("demo_today") if row and row[0] else None
+    return str(day) if day else None
+
+
+def project_now(conn: sqlite3.Connection, project_id: str) -> str:
+    """Now on the project's clock: its date with the real time of day (so captures keep their order), or real now."""
+    day = project_today(conn, project_id)
+    return f"{day}T{datetime.now(UTC).strftime('%H:%M:%S')}+00:00" if day else now_iso()
+
+
 def connect(path: Path | str) -> sqlite3.Connection:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

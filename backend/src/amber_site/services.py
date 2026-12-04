@@ -22,7 +22,7 @@ from typing import Any
 from .camera_events import CameraEvent
 from .checks import MISMATCH_CODES
 from .config import Settings, get_settings
-from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
+from .db import connect, dumps, init_schema, next_id, now_iso, one, project_now, project_today, rows, tx
 from .llm import LLMUnavailable, build_llm, current_node, current_run
 from .media_meta import UnsupportedMedia, strip_metadata
 from .pipeline import CAPTURE_FLAGS, Ctx, Pipeline
@@ -157,6 +157,20 @@ def _project(app: App, project_id: str | None) -> str:
 EXT_BY_KIND = {"audio": ".m4a", "photo": ".jpg"}
 
 
+# Times that come from a script or a sensor (seeded walks and photos, eval cases, the camera) are kept as given.
+SCRIPTED_INPUT = {"seed", "eval", "camera"}
+
+
+def _when(app: App, pid: str, captured_at: str | None, uploaded_via: str,
+          meta: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None]:
+    """When a capture happened, on the project's clock (panel review B10). With `demo_today` set, anything sent live
+    (phone app, upload form, API, MCP) takes the project's time, so it lands after the scripted story instead of before
+    it; the device's own clock is kept in meta.device_captured_at. Scripted input keeps its time. No clock: as sent."""
+    if uploaded_via in SCRIPTED_INPUT or not project_today(app.conn, pid):
+        return captured_at or now_iso(), meta
+    return project_now(app.conn, pid), ({**(meta or {}), "device_captured_at": captured_at} if captured_at else meta)
+
+
 def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str | None = None, text: str | None = None,
                    media: bytes | None = None, filename: str | None = None, mime: str | None = None,
                    device_id: str | None = None, captured_at: str | None = None, marker_id: str | None = None,
@@ -189,6 +203,7 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
         return _process(app, existing["id"], uploaded_via, t0, duplicate=True)
 
     loc = capture_location(app.conn, pid, marker_id, zone_code, x, y)
+    captured_at, meta = _when(app, pid, captured_at, uploaded_via, meta)
     with app.lock, tx(app.conn):
         cid = next_id(app.conn, "CAP")
         media_path = None
@@ -796,6 +811,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     """Everything a person arriving at a room's door should know, in one answer: what's in it, open flags,
     pending approvals, what changed recently, notes left there, upcoming work and what is behind the walls.
     The summary is written by code from the records (no model), so it works offline and can't invent anything."""
+    from . import installs as I
     from .walls import list_hidden
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
@@ -841,6 +857,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
                            "ORDER BY start", (pid, z["id"]))
     walls = list_hidden(app.conn, pid, z)
     documented = z["id"] in walls["documented_zones"]
+    installed = I.element_statuses(app.conn, pid)[0]
     worst = min((SEVERITY_ORDER[f["severity"]] for f in flags), default=None)
     verdict = "ok" if not flags else ("stop" if worst == 0 else "check")
 
@@ -870,6 +887,9 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     if changes:
         c0 = changes[0]
         lines.append(f"Latest change ({(c0['at'] or '')[:10]}): {c0['summary']}")
+    seen = [(e["tag"], s) for e in here if (s := installed.get(e["id"])) and s["status"] == "installed"]
+    if seen:
+        lines.append("Seen installed: " + ", ".join(f"{tag} ({(s['captured_at'] or '')[:10]}, {s['check_id']})" for tag, s in seen) + ".")
     svc = walls["services"]
     if svc:
         crit_svc = [s_ for s_ in svc if s_["criticality"] == "critical"]
@@ -880,10 +900,13 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
         lines.append("Behind the walls: recorded before close-up, nothing found in them. Still scan before drilling.")
     else:
         lines.append("Behind the walls: no record of what went in before they were closed. Scan before drilling.")
-    upcoming = [t for t in tasks if (t["finish"] or "9999") >= now_iso()[:10]]
+    today = project_now(app.conn, pid)[:10]
+    upcoming = [t for t in tasks if (t["finish"] or "9999") >= today]
     if upcoming:
         t_ = upcoming[0]
         lines.append(f"Next work here: {t_['code']} {t_['name']} ({t_['start']} to {t_['finish']}).")
+    if project_today(app.conn, pid):  # say the clock out loud, so nobody mistakes the sample calendar for today
+        lines.append(f"Dates follow the project's own calendar; today on it is {today}.")
 
     result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"], "kind": z["kind"], "marker_id": z["marker_id"]},
               "verdict": verdict, "summary": lines, "summary_by": "code (from the records below; no model)",
@@ -1007,7 +1030,7 @@ def log_install_check(project_id: str | None = None, zone: str | None = None, ma
             app.conn.execute("INSERT INTO install_checks(id, project_id, client_check_id, zone_id, element_id, x, y, reported_by_role, "
                              "device_id, captured_at, note, capture_ids, uploaded_via, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?, '[]', ?,?)",
                              (ck, pid, client_check_id, z["id"], el["id"] if el else None, x, y, role, device_id,
-                              captured_at or now_iso(), note, uploaded_via, now_iso()))
+                              _when(app, pid, captured_at, uploaded_via, None)[0], note, uploaded_via, now_iso()))
             check = one(app.conn, "SELECT * FROM install_checks WHERE id = ?", (ck,))
     ids = list(check["capture_ids"] or [])
     for i, (data, name, mime) in enumerate(items, start=1):
