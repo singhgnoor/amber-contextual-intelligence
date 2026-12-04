@@ -25,7 +25,7 @@ CRITICAL_PHOTO_ATTRS = {"model_no", "sccr_kA", "rated_kVA", "rated_current_A", "
 # and any item carrying one of these always goes to a person (needs_human), however confident the reading is.
 MISMATCH_CODES = {"WRONG_ITEM_AT_LOCATION", "DECISION_CONFLICTS_SPEC", "OBSERVED_SPEC_CONFLICT", "CONTRADICTORY_DECISIONS",
                   "LOCATION_MISMATCH", "SHORT_DELIVERY", "OVER_DELIVERY", "UNMATCHED_DELIVERY_LINE",
-                  "INSTALLED_IN_WRONG_ROOM", "INSTALLED_AGAINST_DECISION"}
+                  "INSTALLED_IN_WRONG_ROOM", "INSTALLED_AGAINST_DECISION", "DELIVERY_LOCATION_MISMATCH"}
 
 
 @dataclass
@@ -638,7 +638,20 @@ def check_nameplate(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
         else:
             elsewhere = [h for h in find_codes(conn, cand["project_id"], model["value"], ("model",)) if "/" not in h["ref_id"]]
             target = expected or (candidates_here[0] if len(candidates_here) == 1 else None)
-            if elsewhere and (target is None or elsewhere[0]["ref_id"] != target["id"]):
+            if elsewhere and target is None and in_storage_area(conn, loc.get("zone_id")):
+                # a planned unit in the laydown is delivered and waiting, not installed in the wrong place
+                owners = [get_element(conn, h["ref_id"]) for h in elsewhere]
+                planned = set()
+                for o in owners:
+                    z = one(conn, "SELECT name, code FROM zones WHERE id = ?", (element_position(conn, o)["zone_id"],))
+                    planned.add(f"{z['name']} {z['code']}")
+                out.verdict = "in_storage"
+                if len(owners) == 1:
+                    out.link("element", owners[0]["id"], "identifies", "exact")
+                    out.citations.append(owners[0]["citation"])
+                out.notes.append(f"Model {model['value']} ({' or '.join(o['tag'] for o in owners)}) seen in storage: delivered, not "
+                                 f"installed. It is planned for {', '.join(sorted(planned))}.")
+            elif elsewhere and (target is None or elsewhere[0]["ref_id"] != target["id"]):
                 owners = [get_element(conn, h["ref_id"]) for h in elsewhere]
                 belongs = owners[0]
                 bz = one(conn, "SELECT name, code FROM zones WHERE id = ?", (element_position(conn, belongs)["zone_id"],))
@@ -794,6 +807,54 @@ def check_delivery_note(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outco
             out.verdict = "mismatch" if out.verdict == "ok" else out.verdict
             out.flag("OVER_DELIVERY", "info", f"{po_no} line(s) {refs}: {q:g} {unit} delivered, only {outstanding:g} outstanding.",
                      [*lev, *(ol["citation"] for ol in group)], "Confirm before accepting the extra quantity.")
+    loc = cand["delivery_location"] = delivery_location(conn, cand)
+    if loc.get("conflict"):
+        out.flag("DELIVERY_LOCATION_MISMATCH", "warning", loc["conflict"], [*ev, *loc["citations"]],
+                 "Check where the goods were put down, and correct the delivery record if they aren't there.")
+        out.reasons.append("location_unclear")
+    return out
+
+
+STORAGE_KINDS = {"laydown", "store", "storage"}
+
+
+def in_storage_area(conn: sqlite3.Connection, zone_id: str | None) -> bool:
+    """A laydown area or store: equipment found there is waiting to be installed, not installed in the wrong room."""
+    z = one(conn, "SELECT kind FROM zones WHERE id = ?", (zone_id,)) if zone_id else None
+    return bool(z and (z["kind"] or "") in STORAGE_KINDS)
+
+
+def receiving_zone(conn: sqlite3.Connection, pid: str) -> dict[str, Any] | None:
+    """The project's receiving point (`receiving_zone` in project.yaml): where a delivery is meant to go, not proof it did."""
+    meta = (one(conn, "SELECT meta FROM projects WHERE id = ?", (pid,)) or {}).get("meta") or {}
+    code = meta.get("receiving_zone")
+    return one(conn, "SELECT * FROM zones WHERE project_id = ? AND code = ?", (pid, str(code))) if code else None
+
+
+def delivery_location(conn: sqlite3.Connection, cand: dict[str, Any]) -> dict[str, Any]:
+    """Where a delivery note's goods were received, and how we know, strongest first:
+      photo_location  the room the note was photographed in (QR, tap or picked room): the worker is with the goods
+      delivery_note   the note's own "Deliver to:" line, read in both readings and matched to a room
+      order           the project's receiving point: intended, never confirmed
+    When the photo's room and the note disagree, the photo's room is kept and a person is asked (`conflict`)."""
+    from .resolve import resolve_zone
+    pid = cand["project_id"]
+    here = (cand.get("captured") or {}).get("zone_id")
+    said = cand.get("deliver_to") or {}
+    said_zone = resolve_zone(conn, pid, said["text"]).record if said.get("text") else None
+    planned = receiving_zone(conn, pid)
+    if here:
+        zone_id, by = here, "photo_location"
+    elif said_zone:
+        zone_id, by = said_zone["id"], "delivery_note"
+    else:
+        zone_id, by = (planned["id"], "order") if planned else (None, None)
+    out = {"zone_id": zone_id, "located_by": by, "citations": [said["citation"]] if said.get("citation") else [], "conflict": None}
+    if here and said_zone and said_zone["id"] != here:
+        hz = one(conn, "SELECT name, code FROM zones WHERE id = ?", (here,))
+        out["conflict"] = (f"Delivery note {cand.get('delivery_note_no') or ''} says \"deliver to {said['text']}\" "
+                           f"({said_zone['name']} {said_zone['code']}), but it was photographed in {hz['name']} {hz['code']}. "
+                           "Recorded where it was photographed; a person confirms where the goods are.").replace("  ", " ")
     return out
 
 

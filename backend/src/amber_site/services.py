@@ -421,6 +421,11 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
             pins.append({"type": "flag", "id": f["id"], "x": f["subject_x"], "y": f["subject_y"], "zone_id": f["subject_zone_id"],
                          "status": f["severity"], "summary": f["message"], "confidence": f["confidence"], "needs_human": True,
                          "element_id": None})
+    centres = {z["id"]: zone_point(z) for z in zones if z["polygon"]}
+    for p in pins:  # known room, no exact point (a delivery photographed at a marker): the room's centre, marked approximate
+        p["approximate"] = p["x"] is None and p["zone_id"] in centres
+        if p["approximate"]:
+            p["x"], p["y"] = centres[p["zone_id"]]
     placed = [p for p in pins if p["x"] is not None]
     unplaced = [p for p in pins if p["x"] is None]
     result = {"project": one(app.conn, "SELECT id, name, synthetic FROM projects WHERE id = ?", (pid,)), "plan": plan,
@@ -927,6 +932,19 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     seen = [(e["tag"], s) for e in here if (s := installed.get(e["id"])) and s["status"] == "installed"]
     if seen:
         lines.append("Seen installed: " + ", ".join(f"{tag} ({(s['captured_at'] or '')[:10]}, {s['check_id']})" for tag, s in seen) + ".")
+    # where the units are: waiting elsewhere for this room, or stored here for another (last record, never assumed)
+    from .inventory import where_is
+    places = list(where_is(app.conn, pid).values())
+    waiting = [w for w in places if w["move_to"] and w["planned_zone"] == label]
+    stored = [w for w in places if w["state"] != "installed" and w["zone_id"] == z["id"] and w["planned_zone"] != label]
+    def _w(w: dict[str, Any], to: bool) -> str:
+        m = w["move_to"]
+        return (f"{w['tag']} ({w['zone'] if not to else 'to ' + w['planned_zone']}, {w['at']}, {w['source'].split(',')[0]}"
+                + (f"; {m['task']} {'started' if m['overdue'] else 'starts'} {m['by']}" if m and m["task"] else "") + ")")
+    if waiting:
+        lines.append("Not seen here yet, last recorded elsewhere: " + "; ".join(_w(w, False) for w in waiting) + ".")
+    if stored:
+        lines.append("Last recorded here, not seen installed yet: " + "; ".join(_w(w, True) for w in stored) + ".")
     svc = walls["services"]
     if svc:
         crit_svc = [s_ for s_ in svc if s_["criticality"] == "critical"]
@@ -948,7 +966,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"], "kind": z["kind"], "marker_id": z["marker_id"]},
               "verdict": verdict, "summary": lines, "summary_by": "code (from the records below; no model)",
               "elements_here": [{k: e[k] for k in ("tag", "type", "model_no", "moved_by")} for e in here],
-              "moved_in": moved_in, "drawn_here_but_moved": moved_away,
+              "moved_in": moved_in, "drawn_here_but_moved": moved_away, "waiting_elsewhere": waiting, "stored_here": stored,
               "open_flags": [{k: f[k] for k in ("id", "code", "severity", "message", "suggested_action", "citations")} for f in flags],
               "pending_actions": [{k: a[k] for k in ("id", "type", "title", "status")} for a in acts],
               "recent_changes": changes[:limit], "notes": notes,

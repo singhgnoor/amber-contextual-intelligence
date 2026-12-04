@@ -271,7 +271,10 @@ def build_mcp() -> MCPServer:
         need.status is in_stock, insufficient, not_in_inventory, or needs_size / needs_quantity / unclear_item
         (then ask a person; don't order). result.message says the answer in one line. An empty list is never "we
         have none" on its own: an unknown tag or PO is needs_human_reason=not_found (did_you_mean is a hint only),
-        and unchecked_words lists words of the item (a brand, a series) the records can't confirm."""
+        and unchecked_words lists words of the item (a brand, a series) the records can't confirm. Each order line
+        has received_into (which room each delivery went to, and how that is known) and where: the unit's last recorded
+        place (received / in_storage / installed), never assumed past the record, and move_to (room, task, date)
+        when it still has to go where it is planned."""
         return await _in_thread(S.inventory, project_id, item, tag, po, qty, unit)
 
     @mcp.tool(annotations=READ_ONLY)

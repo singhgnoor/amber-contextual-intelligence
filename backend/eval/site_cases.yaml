@@ -68,6 +68,12 @@
   input: {kind: install_check, zone: "304", x: 15.5, y: 38.5, photos: [photos/np-db3c-correct.jpg]}
   expect: {status: installed, tag: DB-3C, needs_human: false, flags_exclude: [INSTALLED_AGAINST_DECISION]}
 
+- id: S10
+  title: Chiller nameplate photographed in Loading Bay 308 (the laydown) → in storage, not a wrong room
+  # before G2 this was wrong_room plus a critical WRONG_ITEM_AT_LOCATION: a delivered unit waiting to be installed
+  input: {kind: install_check, zone: "308", photos: [photos/np-ch1-correct.jpg]}
+  expect: {status: in_storage, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
+
 - id: R01
   title: "RFI: minimum fault rating for SB-2 → answered from the spec clause"
   input: {kind: rfi, question: "What is the minimum fault rating for SB-2?"}

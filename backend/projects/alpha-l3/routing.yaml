@@ -27,6 +27,8 @@ rules:
   # an order line that will arrive after the work that needs it starts, or is past its promised date: Amber's own job
   - {flag: LATE_DELIVERY, to: PROCUREMENT_LEAD, cc: [PLANNER], kind: heads_up}
   - {flag: SCHEDULE_ZONE_MISMATCH, to: PLANNER, kind: heads_up}
+  # a delivery note photographed in one room that says it was delivered to another: someone confirms where the goods are
+  - {flag: DELIVERY_LOCATION_MISMATCH, to: SITE_MANAGER, cc: [PROCUREMENT_LEAD], kind: heads_up}
   - {flag: WRONG_ITEM_AT_LOCATION, to: SITE_MANAGER, cc: [PROCUREMENT_LEAD], kind: heads_up}
   # install checks: a unit in a room it isn't planned for, or installed from the old drawing against a move decision
   - {flag: INSTALLED_IN_WRONG_ROOM, to: SITE_MANAGER, kind: heads_up}

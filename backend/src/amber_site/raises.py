@@ -43,6 +43,7 @@ FLAG_TITLES = {
     "INSUFFICIENT_STOCK": "Not enough stock for a site need",
     "CONTRADICTORY_DECISIONS": "Contradictory site decisions",
     "SHORT_DELIVERY": "Short delivery",
+    "DELIVERY_LOCATION_MISMATCH": "Delivery note and photo disagree on where the goods are",
     "SCHEDULE_ZONE_STALE": "Schedule task location out of date",
     "LATE_DELIVERY": "Delivery will miss the work that needs it",
     "SCHEDULE_ZONE_MISMATCH": "Schedule and drawing put an item in different rooms",
