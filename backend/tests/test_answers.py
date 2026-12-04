@@ -163,3 +163,39 @@ def test_lookup_spec_says_not_found_when_no_clause_answers(app):
     assert r["result"]["clauses"]  # clauses are found, but the model says they don't answer it
     assert r["result"]["answer"] is None and r["result"]["answer_found"] is False
     assert r["needs_human"] and r["needs_human_reason"] == "not_found" and r["confidence"] <= 0.3
+
+
+@pytest.mark.parametrize("question", ["What is the warranty period for the UPS batteries?",
+                                      "What refrigerant must the chillers use?",
+                                      "How many spare breakers must each distribution board have?"])
+def test_spec_question_it_does_not_cover_is_never_confident(app, question):
+    # panel review B3: a label hit ('UPS', 'chiller') used to give 0.90-0.95 with no handoff, on the MCP default path
+    app.llm.answer = lambda user: {"answer": "", "used_sources": [], "insufficient": True}
+    res = S.lookup_spec("alpha-l3", question=question)
+    assert res["needs_human"] and res["confidence"] <= 0.5
+    assert res["needs_human_reason"] in {"not_found", "low_confidence"}
+    if res["result"]["clauses"]:  # code found the gap; reading the closest clauses settles it as not in the spec
+        assert res["result"]["unanswered_words"] and res["result"]["answer_found"] is False
+        assert res["needs_human_reason"] == "not_found" and res["confidence"] <= 0.3
+
+
+def test_gap_without_a_model_stays_unsure_not_confident(app):
+    app.llm.answer = None  # like replay mode with no recording: the reading step is unavailable
+    res = S.lookup_spec("alpha-l3", question="What is the warranty period for the UPS batteries?")
+    assert res["needs_human"] and res["confidence"] <= 0.5 and "warranty" in res["result"]["unanswered_words"]
+
+
+def test_answer_in_other_words_is_confirmed_by_reading(app):
+    # 'maker' isn't in the spec ('manufacturer' is): code is unsure, the checked answer settles it
+    app.detector = StubDetector()
+    app.llm.answer = lambda user: {"answer": f"No. They must come from the same manufacturer [{_num_of(user, '§2.1.A')}].",
+                                   "used_sources": [], "insufficient": False}
+    res = S.lookup_spec("alpha-l3", question="can the panelboards come from a different maker than the switchboards")
+    assert res["result"]["answer_found"] is True and res["result"]["unanswered_words"]
+    assert res["confidence"] <= 0.85
+
+
+def test_answerable_questions_keep_their_confidence(app):
+    for q in ("what fault rating does SB-2 need?", "how much working space in front of the UPS?", "chiller cooling capacity"):
+        res = S.lookup_spec("alpha-l3", question=q)
+        assert not res["result"].get("unanswered_words") and res["confidence"] >= 0.8, q

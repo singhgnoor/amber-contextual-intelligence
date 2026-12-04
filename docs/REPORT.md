@@ -208,8 +208,12 @@ with status, latency, an output summary and the error, and it tags every model c
 
 **Every node is resumable.** [Pipeline](../backend/src/amber_site/pipeline.py#L859) compiles the graph with a
 `SqliteSaver` checkpointer, keyed by `thread_id = run_id`. `resume(run_id)` continues from the last finished node.
-When a run fails, it is marked `failed` and a `PROCESSING_FAILED` flag is opened. A later successful run of the same
-capture resolves that flag automatically ([pipeline.py:904](../backend/src/amber_site/pipeline.py#L904)).
+When no model could read a capture (no key, replay has no recording for it, or the model service didn't answer), the
+capture is marked `not_read` and an info flag `NOT_READ` says so in plain words: stored, nothing guessed, send it
+again or read it by hand. A real error marks it `failed` with a short `PROCESSING_FAILED` warning that names the run.
+The exception itself stays in the run log, never in front of people on site, and neither flag is ever a room's "most
+serious" issue. A later successful run of the same capture resolves either flag automatically
+([pipeline.py](../backend/src/amber_site/pipeline.py), `Pipeline._invoke`).
 
 ## 6. Grounding: how we stop invented values
 
@@ -288,7 +292,7 @@ the code-checked `spec_rules.json`, [§9.4](#94-spec-rules-extracted-by-the-llm-
 | Moves | `MOVE_TARGET_CONFLICT`: something is already planned in the target room on overlapping dates ([move_target_conflicts](../backend/src/amber_site/checks.py#L349)). `SCHEDULE_ZONE_STALE`: a task still plans the item in its old room. `MOVE_POSITION_APPROX`: a direction but no exact position. `LOCATION_MISMATCH`: "this one here", while the named item is elsewhere |
 | Deliveries and stock | `SHORT_DELIVERY` / `OVER_DELIVERY` / `UNMATCHED_DELIVERY_LINE`: a delivery note vs its PO lines. `NOT_IN_INVENTORY` / `INSUFFICIENT_STOCK` / `STOCK_AVAILABLE`: an install or quantity change vs the ledger ([_check_install](../backend/src/amber_site/checks.py#L447)) |
 | Install checks | `WRONG_ITEM_AT_LOCATION`: the nameplate photographed at a planned item is another model. `INSTALLED_IN_WRONG_ROOM`: an identified unit was photographed in a room it isn't planned for. `INSTALLED_AGAINST_DECISION`: a unit was photographed where the drawing puts it, but a recorded move decision puts it elsewhere (warning while the move waits for review, critical once approved) ([installs.py](../backend/src/amber_site/installs.py)) |
-| Flag, don't guess | `UNLINKED`, `AMBIGUOUS_REFERENCE`, `VAGUE_DECISION`, `DECISION_NEEDS_INFO` (each with a `clarify` action), `ILLEGIBLE`, `UNPLACED`, `PROCESSING_FAILED`, and `SPEC_RULE_UNCLEAR` / `SPEC_RULE_STALE` (a rule failed the code check, or its clause changed) |
+| Flag, don't guess | `UNLINKED`, `AMBIGUOUS_REFERENCE`, `VAGUE_DECISION`, `DECISION_NEEDS_INFO` (each with a `clarify` action), `ILLEGIBLE`, `UNPLACED`, `NOT_READ`, `PROCESSING_FAILED`, and `SPEC_RULE_UNCLEAR` / `SPEC_RULE_STALE` (a rule failed the code check, or its clause changed) |
 
 Codes in `MISMATCH_CODES` ([checks.py:26](../backend/src/amber_site/checks.py#L26)) **always** send the item to a
 person, however confident the reading. A confident reading of a mismatch is still a mismatch.
@@ -701,8 +705,8 @@ The eval feeds voice as timestamped segments, so Whisper (about $0.006 per audio
 - **Idempotency everywhere.** Captures have `client_capture_id`, defaulting to a hash of the content. Actions have
   `idem_key` (UNIQUE), flags have `dedupe_key` and raises have their own keys, so phones can retry freely and approvals
   can be clicked twice.
-- **Crash recovery.** Checkpoints are kept per node, and failed runs become `PROCESSING_FAILED` flags that resolve on
-  a later successful run. Logging can never break a run ([llm.py:122](../backend/src/amber_site/llm.py#L122)).
+- **Crash recovery.** Checkpoints are kept per node; unread captures become `NOT_READ` and failed runs
+  `PROCESSING_FAILED` flags, and both resolve on a later successful run. Logging can never break a run ([llm.py:122](../backend/src/amber_site/llm.py#L122)).
 - **Model outages.** Network errors, quota and refusals become `LLMUnavailable`, never an answer
   ([llm.py:142](../backend/src/amber_site/llm.py#L142)). The second extraction pass and the second photo reading are
   optional. Without them, agreement is *unknown*, not 1.0.
@@ -774,6 +778,9 @@ Site Maps, phones, Claude Desktop and the sample-media tools are covered in the 
 [README.sitemap.md](../README.sitemap.md) and [mobile/README.md](../mobile/README.md).
 
 ## 15. Design decisions and alternatives we rejected
+
+The story behind each decision, with the metric that forced it and the result afterwards, is in
+[DECISIONS.md](DECISIONS.md).
 
 | Decision | Alternative | Why we chose ours |
 |---|---|---|

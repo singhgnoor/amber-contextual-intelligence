@@ -80,7 +80,7 @@ Run these in `backend/` while `serve` is running (on another port? pass that URL
 |---|---|---|
 | Health | `curl http://127.0.0.1:8000/api/health` | `"ok":true,"llm_mode":"replay","llm_available":true` |
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` | Exit 0. `check_drill(18,33,1.15)` → `stop` (water pipe 37 mm away) · `lookup_spec` → `sccr_kA ≥ 50 kA` · `room_brief(QR-L3-304)` → `stop` · install check at CH-1 → `installed` · SB-2 fault-rating RFI answered by AMBER · riser-door RFI left open and raised to `SITE_MANAGER` |
-| Backend tests (offline, ~2 min) | `uv run pytest -q` | ~190 passed, 1–2 skipped |
+| Backend tests (offline, ~2 min) | `uv run pytest -q` | ~240 passed, 1–2 skipped |
 | Site map tests (from the **repo root**) | `uv run pytest -q tests` | 71 passed |
 | CLI | `uv run amber-site ask DB-3C` / `spot 304` / `flags` | JSON envelopes |
 

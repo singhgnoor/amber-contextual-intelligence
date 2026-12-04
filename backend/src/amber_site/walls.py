@@ -21,7 +21,7 @@ import re
 import sqlite3
 from typing import Any
 
-from .db import dumps, next_id, now_iso, one, rows
+from .db import dumps, next_id, now_iso, one, project_now, rows
 
 # kind -> (default criticality, plain words)
 SERVICE_KINDS: dict[str, tuple[str, str]] = {
@@ -316,11 +316,11 @@ def record_wall(conn: sqlite3.Connection, pid: str, zone: dict[str, Any], servic
     zl = _label(zone)
     quote = note or f"{len(clean)} service(s) recorded in the walls of {zl} before close-up"
     cite = {"source_type": "wall_record", "ref_id": rid, "doc": "Site Memory",
-            "locator": f"{rid}: {zl} walls recorded {closed_on or now_iso()[:10]} by {recorded_by_role.replace('_', ' ').lower()}",
+            "locator": f"{rid}: {zl} walls recorded {closed_on or project_now(conn, pid)[:10]} by {recorded_by_role.replace('_', ' ').lower()}",
             "quote": quote}
     conn.execute("INSERT INTO wall_records(id, project_id, zone_id, closed_on, recorded_by_role, method, capture_id, note, origin, "
                  "citation, created_at, dedupe_key) VALUES (?,?,?,?,?,?,?,?, 'site', ?,?,?)",
-                 (rid, pid, zone["id"], closed_on or now_iso()[:10], recorded_by_role, method, (capture or {}).get("id"), note,
+                 (rid, pid, zone["id"], closed_on or project_now(conn, pid)[:10], recorded_by_role, method, (capture or {}).get("id"), note,
                   dumps(cite), now_iso(), key))
     for s in clean:
         sid = next_id(conn, "HSV")

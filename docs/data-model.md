@@ -160,7 +160,8 @@ code made, in `confidence_breakdown.comparisons`:
 | **Behind the walls** | `DRILL_STRIKE_RISK` | `check_drill` with `flag_if_risky` found a recorded pipe or conduit within 400 mm of where someone wants to drill (critical within 150 mm). Raised to the site team |
 | **RFIs** | `RFI_OPEN` | An RFI Amber couldn't answer from the records (or the asker wanted a person). Raised to the site manager as a `request`; answering the RFI resolves it and closes the raise |
 | **Camera pilot** (experimental) | `CAMERA_POSSIBLE_OBSTRUCTION` | An object held still for 10 s or more in a zone opted in with `AMBER_CAMERA_OBSTRUCTION_ZONES`; a review flag for the site manager ([camera-pilot.md](camera-pilot.md)) |
-| **System** | `PROCESSING_FAILED` | A capture couldn't be processed (for example, the model was unavailable); a later successful run resolves it |
+| **System** | `NOT_READ` | Info: a capture was stored but no model could read it (no key, no replay recording, service down). Nothing was guessed; a later successful run resolves it |
+| **System** | `PROCESSING_FAILED` | Warning: processing stopped with a real error; the message names the run, the exception is in the run log; a later successful run resolves it |
 | | `SPEC_RULE_UNCLEAR` | A clause's extracted rule failed its check, or can't be expressed as a checkable rule; it is not used |
 | | `SPEC_RULE_STALE` | The clause changed after its rules were extracted; they aren't used until extraction runs again |
 

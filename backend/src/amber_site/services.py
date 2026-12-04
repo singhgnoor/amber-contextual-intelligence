@@ -12,6 +12,7 @@ import hmac
 import logging
 import mimetypes
 import re
+import sqlite3
 import threading
 import time
 from datetime import datetime
@@ -21,10 +22,11 @@ from typing import Any
 from .camera_events import CameraEvent
 from .checks import MISMATCH_CODES
 from .config import Settings, get_settings
-from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
+from .db import connect, dumps, init_schema, next_id, now_iso, one, project_now, project_today, rows, tx
 from .llm import LLMUnavailable, build_llm, current_node, current_run
 from .media_meta import UnsupportedMedia, strip_metadata
-from .pipeline import Ctx, Pipeline
+from .normalize import norm_code
+from .pipeline import CAPTURE_FLAGS, Ctx, Pipeline
 from . import raises as R
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
                       zone_at, zone_point)
@@ -43,17 +45,27 @@ class ServiceError(ValueError):
 
 
 class App:
-    """Process-wide state: settings, one shared read/write connection, the LLM client and the pipeline."""
+    """Process-wide state: settings, the database, the LLM client and the pipeline."""
 
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or get_settings()
         self.settings.var_dir.mkdir(parents=True, exist_ok=True)
-        self.conn = connect(self.settings.app_db)
+        self._local = threading.local()
         init_schema(self.conn)
         self.lock = threading.RLock()
         self.llm = build_llm(self.settings, sink=self._log_call)
         self.pipeline = Pipeline(self._ctx, self.settings.checkpoint_db)
         seed_all(self.conn, self.settings.projects_dir)
+
+    @property
+    def conn(self) -> sqlite3.Connection:
+        """This thread's connection. API and MCP calls run in a pool of worker threads; one shared connection let two
+        reads use the same cursor at once (500s, and 'not found' for rows that exist). WAL lets each thread read on
+        its own connection; writes still queue on `lock` and BEGIN IMMEDIATE."""
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = self._local.conn = connect(self.settings.app_db)
+        return conn
 
     def _log_call(self, row: dict[str, Any]) -> None:
         conn = connect(self.settings.app_db)
@@ -146,6 +158,20 @@ def _project(app: App, project_id: str | None) -> str:
 EXT_BY_KIND = {"audio": ".m4a", "photo": ".jpg"}
 
 
+# Times that come from a script or a sensor (seeded walks and photos, eval cases, the camera) are kept as given.
+SCRIPTED_INPUT = {"seed", "eval", "camera"}
+
+
+def _when(app: App, pid: str, captured_at: str | None, uploaded_via: str,
+          meta: dict[str, Any] | None) -> tuple[str, dict[str, Any] | None]:
+    """When a capture happened, on the project's clock (panel review B10). With `demo_today` set, anything sent live
+    (phone app, upload form, API, MCP) takes the project's time, so it lands after the scripted story instead of before
+    it; the device's own clock is kept in meta.device_captured_at. Scripted input keeps its time. No clock: as sent."""
+    if uploaded_via in SCRIPTED_INPUT or not project_today(app.conn, pid):
+        return captured_at or now_iso(), meta
+    return project_now(app.conn, pid), ({**(meta or {}), "device_captured_at": captured_at} if captured_at else meta)
+
+
 def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str | None = None, text: str | None = None,
                    media: bytes | None = None, filename: str | None = None, mime: str | None = None,
                    device_id: str | None = None, captured_at: str | None = None, marker_id: str | None = None,
@@ -178,6 +204,7 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
         return _process(app, existing["id"], uploaded_via, t0, duplicate=True)
 
     loc = capture_location(app.conn, pid, marker_id, zone_code, x, y)
+    captured_at, meta = _when(app, pid, captured_at, uploaded_via, meta)
     with app.lock, tx(app.conn):
         cid = next_id(app.conn, "CAP")
         media_path = None
@@ -245,9 +272,9 @@ def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None
                             f"({','.join('?' * len(src_ids))}) ORDER BY id", src_ids) if src_ids else []
     items = decisions + observations
     conf = min((i["confidence"] for i in items), default=0.0)
-    needs = any(i["needs_human"] for i in items) or cap["status"] == "failed" or not items
+    needs = any(i["needs_human"] for i in items) or cap["status"] in {"failed", "not_read"} or not items
     reason = next((i["needs_human_reason"] for i in items if i["needs_human"]), None) or \
-        ("processing_failed" if cap["status"] == "failed" else ("no_decision_found" if not items else None))
+        {"failed": "processing_failed", "not_read": "not_read"}.get(cap["status"]) or ("no_decision_found" if not items else None)
     sources = [s for i in items for s in i["citations"]]
     cap.pop("media_path", None)
     if cap["kind"] == "camera":
@@ -620,13 +647,28 @@ def check_spot(project_id: str | None = None, x: float | None = None, y: float |
     drawn here but were moved (or moved here)."""
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
-    el, z, how = _resolve_target(app, pid, element, x, y, zone, marker) if (element or x is not None or zone or marker) \
-        else (None, None, "")
+    # Edge cases (docs/DECISIONS.md, B11): nothing given or half a point -> request error; an unknown QR marker or
+    # room -> 404, never "no room here"; a point outside every room -> unplaced at confidence 0 with the point said
+    # back (a map tap off the plan is a real answer, not an error); otherwise the verdict plus a one-line message.
+    if (x is None) != (y is None):
+        raise ServiceError("Give both x and y for a point (metres on the site plan), or a zone, marker or element.")
+    if not (element or x is not None or zone or marker):
+        raise ServiceError("Give an element (tag or id), a point (x, y), a room (zone) or a QR marker.")
+    if marker and not element and x is None and not one(
+            app.conn, "SELECT 1 FROM codes WHERE project_id = ? AND code_norm = ? AND kind = 'marker'", (pid, norm_code(marker))):
+        raise ServiceError(f"No QR marker '{marker}' on this project. Not guessing which room was meant.", 404)
+    el, z, how = _resolve_target(app, pid, element, x, y, zone, marker)
     if el is not None:
         z = one(app.conn, "SELECT * FROM zones WHERE id = ?", (element_position(app.conn, el)["zone_id"],))
+    if z is None and zone and x is None and not element:
+        m = resolve_zone(app.conn, pid, zone)
+        raise ServiceError(m.reason or f"No room matches '{zone}'. Not guessing.", 409 if m.method == "ambiguous" else 404)
     if z is None:
-        return envelope(app, {"mismatches": [], "note": "No room found at that spot."}, confidence=0.0, needs_human=True,
-                        reason="unplaced", sources=[], t0=t0)
+        where = (f"The point ({x:g}, {y:g}) is outside every room on the plan" if x is not None
+                 else f"{el['tag'] if el else 'That spot'} has no room on the plan")
+        msg = f"{where}, so nothing can be checked there. A person should say where this is."
+        return envelope(app, {"mismatches": [], "verdict": None, "message": msg, "note": msg}, confidence=0.0,
+                        needs_human=True, reason="unplaced", sources=[], t0=t0)
     here, moved_away = [], []
     for e in rows(app.conn, "SELECT * FROM elements WHERE project_id = ?", (pid,)):
         pos = element_position(app.conn, e)
@@ -649,6 +691,15 @@ def check_spot(project_id: str | None = None, x: float | None = None, y: float |
               "elements_here": here, "drawn_here_but_moved": moved_away, "mismatches": mismatches,
               "other_open_flags": [f for f in flags if f["code"] not in MISMATCH_CODES], "pending_actions": actions,
               "verdict": "ok" if not flags else ("stop" if worst == 0 else "check")}
+    room = f"{z['name']} ({z['code']})" + (f", {el['tag']}" if el is not None else "")
+    if flags:
+        # an unread capture is a to-do, not the most serious thing in the room (same rule as room_brief)
+        top = next((f for f in flags if f["code"] not in CAPTURE_FLAGS), flags[0])
+        result["message"] = (f"{result['verdict']}: {len(flags)} open issue(s) at {room}"
+                             + (f", {len(mismatches)} of them mismatches" if mismatches else "")
+                             + f". Most serious: {top['code']} ({top['id']}): {top['message']}")
+    else:
+        result["message"] = f"ok: nothing open at {room}; {len(here)} element(s) recorded here."
     return envelope(app, result, confidence=min([f["confidence"] for f in mismatches] or [0.95]), needs_human=bool(mismatches),
                     reason="mismatch" if mismatches else None, sources=sources, t0=t0)
 
@@ -785,6 +836,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     """Everything a person arriving at a room's door should know, in one answer: what's in it, open flags,
     pending approvals, what changed recently, notes left there, upcoming work and what is behind the walls.
     The summary is written by code from the records (no model), so it works offline and can't invent anything."""
+    from . import installs as I
     from .walls import list_hidden
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
@@ -830,6 +882,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
                            "ORDER BY start", (pid, z["id"]))
     walls = list_hidden(app.conn, pid, z)
     documented = z["id"] in walls["documented_zones"]
+    installed = I.element_statuses(app.conn, pid)[0]
     worst = min((SEVERITY_ORDER[f["severity"]] for f in flags), default=None)
     verdict = "ok" if not flags else ("stop" if worst == 0 else "check")
 
@@ -842,17 +895,26 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
         lines.append(f"{m_['tag']} was moved here from {m_['from']} ({m_['moved_by']}).")
     for m_ in moved_away:
         lines.append(f"{m_['tag']} is drawn here but was moved to {m_['now_in']} ({m_['moved_by']}). Don't install it from the old drawing.")
-    crit = [f for f in flags if f["severity"] == "critical"]
-    if flags:
-        lines.append(f"{len(flags)} open flag{'s' * (len(flags) != 1)}" + (f", {len(crit)} critical" if crit else "") +
-                     f". Most serious: {flags[0]['message']}")
+    # site issues first; a capture nobody could read is said apart, never as the room's most serious problem
+    site = [f for f in flags if f["code"] not in CAPTURE_FLAGS]
+    unread = [f for f in flags if f["code"] in CAPTURE_FLAGS]
+    crit = [f for f in site if f["severity"] == "critical"]
+    if site:
+        lines.append(f"{len(site)} open flag{'s' * (len(site) != 1)}" + (f", {len(crit)} critical" if crit else "") +
+                     f". Most serious: {site[0]['message']}")
     else:
         lines.append("No open flags.")
+    if unread:
+        lines.append(f"{len(unread)} capture{'s' * (len(unread) != 1)} from here not read yet; a person should look "
+                     f"({', '.join(f['subject_id'] for f in unread)}).")
     if acts:
         lines.append(f"{len(acts)} change{'s' * (len(acts) != 1)} waiting for approval: " + "; ".join(a["title"] for a in acts[:3]) + ".")
     if changes:
         c0 = changes[0]
         lines.append(f"Latest change ({(c0['at'] or '')[:10]}): {c0['summary']}")
+    seen = [(e["tag"], s) for e in here if (s := installed.get(e["id"])) and s["status"] == "installed"]
+    if seen:
+        lines.append("Seen installed: " + ", ".join(f"{tag} ({(s['captured_at'] or '')[:10]}, {s['check_id']})" for tag, s in seen) + ".")
     svc = walls["services"]
     if svc:
         crit_svc = [s_ for s_ in svc if s_["criticality"] == "critical"]
@@ -863,10 +925,13 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
         lines.append("Behind the walls: recorded before close-up, nothing found in them. Still scan before drilling.")
     else:
         lines.append("Behind the walls: no record of what went in before they were closed. Scan before drilling.")
-    upcoming = [t for t in tasks if (t["finish"] or "9999") >= now_iso()[:10]]
+    today = project_now(app.conn, pid)[:10]
+    upcoming = [t for t in tasks if (t["finish"] or "9999") >= today]
     if upcoming:
         t_ = upcoming[0]
         lines.append(f"Next work here: {t_['code']} {t_['name']} ({t_['start']} to {t_['finish']}).")
+    if project_today(app.conn, pid):  # say the clock out loud, so nobody mistakes the sample calendar for today
+        lines.append(f"Dates follow the project's own calendar; today on it is {today}.")
 
     result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"], "kind": z["kind"], "marker_id": z["marker_id"]},
               "verdict": verdict, "summary": lines, "summary_by": "code (from the records below; no model)",
@@ -990,7 +1055,7 @@ def log_install_check(project_id: str | None = None, zone: str | None = None, ma
             app.conn.execute("INSERT INTO install_checks(id, project_id, client_check_id, zone_id, element_id, x, y, reported_by_role, "
                              "device_id, captured_at, note, capture_ids, uploaded_via, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?, '[]', ?,?)",
                              (ck, pid, client_check_id, z["id"], el["id"] if el else None, x, y, role, device_id,
-                              captured_at or now_iso(), note, uploaded_via, now_iso()))
+                              _when(app, pid, captured_at, uploaded_via, None)[0], note, uploaded_via, now_iso()))
             check = one(app.conn, "SELECT * FROM install_checks WHERE id = ?", (ck,))
     ids = list(check["capture_ids"] or [])
     for i, (data, name, mime) in enumerate(items, start=1):
@@ -1223,7 +1288,7 @@ def answer_rfi(rfi_id: str, answer: str, answered_by_role: str, note: str | None
     """A person answers an RFI (from the portal). Resolves its flag, which closes the raise to the outbox. Safe to call
     twice with the same answer; a different answer from another person is refused. Overrides an answer Amber gave."""
     app, t0 = get_app(), time.perf_counter()
-    role = _role_label(answered_by_role, "role", required=True)
+    role = _person_role(answered_by_role, "role")
     answer = (answer or "").strip()
     if not answer:
         raise ServiceError("Write the answer.")
@@ -1297,8 +1362,7 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
     app, t0 = get_app(), time.perf_counter()
     if decision not in {"approve", "reject"}:
         raise ServiceError("decision must be approve or reject")
-    if not role or not re.fullmatch(r"[A-Z][A-Z0-9_]{1,40}", role):
-        raise ServiceError("role must be a role label like ENGINEER_OF_RECORD (no personal names)")
+    role = _person_role(role, "role")
     new_status = "approved" if decision == "approve" else "rejected"
     with app.lock, tx(app.conn):
         act = one(app.conn, "SELECT * FROM actions WHERE id = ?", (action_id,))
@@ -1309,6 +1373,9 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
                 return envelope(app, {"action": act, "already_decided": True}, confidence=1.0, needs_human=False, reason=None,
                                 sources=act["citations"], t0=t0)
             raise ServiceError(f"{action_id} was already {act['status']}; not changing it.", 409)
+        blocked = _contested(app.conn, act) if decision == "approve" else None
+        if blocked:
+            raise ServiceError(blocked, 409)
         app.conn.execute("UPDATE actions SET status = ?, decided_by_role = ?, decided_at = ?, note = ? WHERE id = ?",
                          (new_status, role, now_iso(), note, action_id))
         _apply_decision(app, act, new_status)
@@ -1319,6 +1386,43 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
                   changed) if changed else []
     return envelope(app, {"action": act, "already_decided": False, "raises_changed": raised}, confidence=1.0, needs_human=False,
                     reason=None, sources=act["citations"], t0=t0)
+
+
+# Words that name software, not a person. People approve; agents (Amber included) draft and raise. A role is a label,
+# not a login, so this stops an agent from approving by mistake or by prompt, not an attacker (see docs/DECISIONS.md).
+AGENT_ROLE_WORDS = {"AMBER", "AGENT", "AGENTS", "MCP", "BOT", "SYSTEM", "AI", "LLM", "GPT", "CLAUDE", "ASSISTANT", "AUTO"}
+
+
+def _person_role(role: str | None, what: str) -> str:
+    """A role label that names a person's job. Used where only a person may act: approve, reject, answer an RFI."""
+    role = _role_label(role, what, required=True)
+    if AGENT_ROLE_WORDS & set(role.split("_")):
+        raise ServiceError(f"{what} {role} names an agent or a system. Only a person can do this: agents draft, "
+                           "a person decides.", 403)
+    return role
+
+
+def _contested(c: sqlite3.Connection, act: dict[str, Any]) -> str | None:
+    """Why approving `act` would commit a decision that's no longer settled, or None. A decision another one
+    contradicts waits until a person picks which stands (the resolve_contradiction action is the one way through);
+    a superseded or rejected decision can't come back through one of its old actions."""
+    did = act["decision_id"]
+    if not did or act["type"] in {"resolve_contradiction", "hold_install"}:
+        return None
+    dec = one(c, "SELECT status FROM decisions WHERE id = ?", (did,))
+    if dec and dec["status"] in {"superseded", "rejected"}:
+        return f"{did} was {dec['status']}, so {act['id']} can't be approved. Nothing was changed."
+    for r in rows(c, "SELECT id, decision_id, payload FROM actions WHERE project_id = ? AND type = 'resolve_contradiction' "
+                     "AND status = 'draft'", (act["project_id"],)):
+        older = r["payload"].get("older")
+        if did not in (older, r["decision_id"]):
+            continue
+        other = r["decision_id"] if did == older else older
+        o = one(c, "SELECT decided_by_role, observed_at FROM decisions WHERE id = ?", (other,)) or {}
+        who = ", ".join(x for x in (o.get("decided_by_role"), (o.get("observed_at") or "")[:10]) if x)
+        return (f"{other}{f' ({who})' if who else ''} contradicts {did}, and nobody has decided which one stands. "
+                f"Settle that first with {r['id']}. {act['id']} was not approved.")
+    return None
 
 
 def _apply_decision(app: App, act: dict[str, Any], status: str) -> None:
@@ -1466,7 +1570,10 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
                 element: str | None = None, answer: bool = False, limit: int = 5, trigger: str = "api") -> dict[str, Any]:
     """What does the spec say? Give a question, a clause number ('26 24 13 §2.3.C'), an element tag, or any mix.
     Returns the matching clauses (each with why it was found, its file and lines, and its checked rules), the rules
-    that apply to the element or type asked about, and, if `answer`, a short answer checked against those clauses."""
+    that apply to the element or type asked about, and, if `answer`, a short answer checked against those clauses.
+    A question whose topic words no clause speaks to is never answered confidently: the clauses come back as the
+    closest ones, and when a model is available it reads them to say "answered" or "not in the spec" (not_found)."""
+    from .rag.search import unanswered_words
     from .schemas import SPEC_SYSTEM
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
@@ -1488,7 +1595,20 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
     result: dict[str, Any] = {"query": q, "clauses": clauses, "rules": sr.records["rules"], "elements": sr.records["elements"],
                               "labels": sr.labels.summary(), "channels": sr.channels, "abstained": sr.abstained,
                               "reason": sr.reason, "answer": None, "answer_check": None}
-    if answer and clauses and app.llm.available:
+    # Is the question answered, not just matched? (panel review B3: a label hit gave 0.95 to 'UPS battery warranty'.)
+    # 1. code: no clause at all, or topic words no clause speaks to -> never confident, and say which words
+    asked_rule = any(r["attribute"] in sr.labels.get("attribute") for r in sr.records["rules"])
+    texts = [f"{c['title'] or ''} {c['lead_in'] or ''} {c['text']}" for c in clauses]
+    gaps = unanswered_words(question, sr.labels, texts) if question else []
+    if question and not clauses and not asked_rule:
+        result["answer_found"] = False
+        conf, reason = min(conf, 0.3), "not_found"
+    elif gaps:
+        result["unanswered_words"] = gaps
+        result["clauses_are"] = "the closest clauses; none was shown to answer the question"
+        conf, reason = min(conf, 0.5), "low_confidence"
+    # 2. model: asked for an answer, or code found a gap -> read the clauses; only reading can say "not in the spec"
+    if (answer or gaps) and clauses and app.llm.available:
         run_id = run_id or _start_query_run(app, pid, trigger, "lookup_spec")
         facts = "\n".join(f"{r['clause']}: {r['rule']} (applies because {', '.join(r['applies_because'])})"
                            for r in sr.records["rules"]) or "No checked rule applies directly."
@@ -1498,6 +1618,11 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
             # search returns the nearest clauses, but none of them answers the question: say so plainly
             result["answer_found"] = False
             conf, reason = min(conf, 0.3), "not_found"
+        elif a["status"] == "verified" and gaps:
+            # the clauses answer it in other words ('manufacturer' for 'maker'), and the answer passed the grounding check
+            result["answer_found"] = True
+            conf, reason = _search_confidence(sr)
+            conf = min(conf, 0.85)
         elif a["status"] != "verified" and conf > 0.6:
             conf, reason = 0.6, reason or "low_confidence"
     return envelope(app, result, confidence=conf, needs_human=reason is not None, reason=reason, sources=sources, t0=t0,
@@ -1644,36 +1769,147 @@ def raise_flag(flag_id: str, to_role: str, by_role: str, note: str | None = None
     return envelope(app, {"raise": r}, confidence=r["confidence"], needs_human=False, reason=None, sources=r["citations"], t0=t0)
 
 
+# check_inventory answers "what do we have?". An empty answer is never a confident "none": it says why it's empty
+# (unknown code, known code with nothing recorded, item type we don't know, no row at that size), and every answer
+# carries a one-line `message`. Each case below is documented in docs/DECISIONS.md (B11).
+_ITEM_FILLER = {"a", "an", "the", "of", "for", "and", "with", "x", "no", "nos", "pcs", "pc", "each", "ea", "some", "any",
+                "do", "we", "have", "how", "many", "much", "is", "are", "there", "in", "on", "store", "stock"}
+
+
 def inventory(project_id: str | None = None, item: str | None = None, tag: str | None = None, po: str | None = None,
               qty: float | None = None, unit: str | None = None) -> dict[str, Any]:
     """Inventory ledger: ordered, received, spoken for, free in the site store. Filter by an item ('25 mm conduit'),
-    an element tag or a PO. With item + qty it also answers "can we cover this?" the way a site capture would."""
-    from rapidfuzz import fuzz
+    an element tag or a PO. With item + qty it also answers "can we cover this?" the way a site capture would.
 
-    from .inventory import check_need, ledger, strip_count
-    from .normalize import norm_code, simplify_text
+    Edge cases, decided so an agent never reads an empty list as "we have none":
+      - no filter: the whole ledger.
+      - qty without item, qty <= 0, unit without qty: request error (400). Nothing to answer.
+      - item that is really a PO or a tag ('PO-1041', 'DB-3C'): looked up as that code; result.read_as says so.
+      - unknown tag or PO: not_found, confidence 0, a person checks; did_you_mean lists close codes (a hint only,
+        never used to answer).
+      - known tag/PO with no ledger rows, or a tag that isn't on that PO: empty at 0.8 with the reason in words.
+      - item type we don't know: unclear_item, needs_info, the same with or without qty.
+      - known type, no row at all: "none recorded on orders or in the store" (0.9).
+      - known type and size said, but no row has that size: empty at 0.9 with the sizes that are recorded.
+      - match found but some words weren't checked (a brand, a model series): unchecked_words lists them, 0.6.
+    A size in the item ('32 amp') must be on the row: fuzzy wording never matches a 63 A isolator to a 32 A ask."""
+    from rapidfuzz import fuzz, process
+
+    from .inventory import check_need, identify_item, item_types, ledger, numbers, strip_count
+    from .normalize import simplify_text
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
-    items = ledger(app.conn, pid)
+    if qty is not None and not item:
+        raise ServiceError("qty needs an item: say what it is a quantity of (e.g. item='32 amp isolator', qty=2).")
+    if qty is not None and qty <= 0:
+        raise ServiceError(f"qty must be more than 0 (got {qty:g}).")
+    if unit and qty is None:
+        raise ServiceError("unit needs a qty: give both (e.g. qty=15, unit='m'), or neither to list what is recorded.")
+
+    def say(r: dict[str, Any]) -> str:
+        return f"{r['description']}" + (f" ({r['model_no']})" if r["model_no"] else "")
+
+    tags_known = {norm_code(t[0]): t[0] for t in app.conn.execute(
+        "SELECT tag FROM elements WHERE project_id = ? UNION SELECT tag FROM order_lines WHERE project_id = ? AND tag IS NOT NULL",
+        (pid, pid))}
+    pos_known = {norm_code(t[0]): t[0] for t in app.conn.execute(
+        "SELECT DISTINCT po_number FROM order_lines WHERE project_id = ?", (pid,))}
+    read_as = None
+    if item and not tag and not po:
+        if norm_code(item) in pos_known:
+            read_as = f"'{item}' is a purchase order, so it was looked up as one."
+            po, item = item, None
+        elif norm_code(item) in tags_known:
+            read_as = f"'{item}' is an element tag, so it was looked up as one."
+            tag, item = item, None
+
+    def unknown(kind: str, code: str, known: dict[str, str]) -> dict[str, Any]:
+        close = [known[k] for k, score, _ in process.extract(norm_code(code), list(known), scorer=fuzz.ratio, limit=3) if score >= 70]
+        msg = f"No {kind} '{code}' on this project's orders or drawings. Not guessing which one was meant."
+        if close:
+            msg += f" Close: {', '.join(close)} (check before using)."
+        return envelope(app, {"items": [], "count": 0, "need": None, "message": msg, "read_as": read_as, "did_you_mean": close},
+                        confidence=0.0, needs_human=True, reason="not_found", sources=[], t0=t0)
+
+    if tag and norm_code(tag) not in tags_known:
+        return unknown("element tag", tag, tags_known)
+    if po and norm_code(po) not in pos_known:
+        return unknown("purchase order", po, pos_known)
+
+    all_items = ledger(app.conn, pid)
+    items = all_items
     if tag:
         items = [r for r in items if norm_code(tag) in {norm_code(t) for t in r["tags"]}]
     if po:
         items = [r for r in items if any(norm_code(ln["po_number"]) == norm_code(po) for ln in r["lines"])]
-    need = None
+    scoped = items
+    need, unchecked, itype, message, conf, reason = None, [], None, None, 1.0, None
     if item:
-        q = simplify_text(strip_count(item))
-        items = [r for r in items if fuzz.token_set_ratio(q, simplify_text(f"{r['description']} {r['model_no'] or ''}")) >= 80]
+        # a length or count said with the item ('20 m of 25 mm conduit') is how much, not which: only the rest is matched
+        q = simplify_text(re.sub(r"\b\d+(?:\.\d+)?\s*(?:m|metres?|meters?|nos?|pcs?|pieces?|ea|each|lengths?|rolls?)\b"
+                                 r"(?:\s+of\b)?", " ", simplify_text(strip_count(item))))
+        want = numbers(q)
+        found = identify_item(q)
+        itype = found[0] if found else None
+
+        def text(r: dict[str, Any]) -> str:
+            return simplify_text(f"{r['description']} {r['model_no'] or ''}")
+        items = [r for r in scoped if fuzz.token_set_ratio(q, text(r)) >= 80 and want <= numbers(text(r))]
+        if not items and itype:
+            items = [r for r in scoped if r["item_type"] == itype and want <= numbers(text(r))]
+        if items:
+            # words of the ask that no matched row carries (a brand, a series): said back, never silently dropped
+            spec = item_types().get(itype or "", {})
+            explained = set(simplify_text(" ".join([spec.get("label", ""), *spec.get("synonyms", [])])).split())
+            row_words = set(" ".join(text(r) for r in items).split())
+            unchecked = [w for w in q.split() if w not in row_words and w not in explained and w not in _ITEM_FILLER
+                         and not re.fullmatch(r"(?:\d+(?:\.\d+)?)?(?:mm2?|amps?|a|m|kva|kw|core|pole|way|gang|sq|metres?|meters?)?", w)
+                         and not any(rw.startswith(w) or w.startswith(rw) for rw in row_words if len(rw) >= 3 and len(w) >= 3)]
         if qty is not None:
             need = check_need(app.conn, pid, item, qty, unit)
-    sources = [c for r in items for c in r["citations"][:2]] + (need or {}).get("citations", [])
+        if itype is None and not items:
+            message = (f"'{item}' isn't an item type we know and matches nothing on the orders or in the store, so nothing "
+                       "is checked or ordered. A person should say what it is.")
+            conf, reason = 0.7, "needs_info"
+        elif not items:
+            same = [r for r in scoped if r["item_type"] == itype]
+            label = item_types()[itype]["label"]
+            where = f" on {po}" if po else (f" for {tag}" if tag else "")
+            if same:
+                message = (f"No {label} of that size is recorded{where}. Recorded: " + "; ".join(say(r) for r in same[:5]) + ".")
+            else:
+                message = f"No {label} recorded{where}, on orders or in the store."
+            conf = 0.9
+        elif unchecked:
+            message = (f"{len(items)} row(s) match by item type and size; " + ", ".join(f"'{w}'" for w in unchecked)
+                       + " not checked against them (the records don't say).")
+            conf = 0.6
+    if message is None:
+        if not items and (tag or po):
+            if tag and po and any(norm_code(tag) in {norm_code(t) for t in r["tags"]} for r in all_items):
+                message = f"{tags_known[norm_code(tag)]} is on order, but not on {pos_known[norm_code(po)]}."
+            else:
+                message = (f"{(tags_known.get(norm_code(tag or '')) or pos_known.get(norm_code(po or '')))} is known, but no "
+                           "order line or store row is recorded against it.")
+            conf = 0.8
+        elif items:
+            message = f"{len(items)} item(s): " + "; ".join(f"{say(r)}: {r['status'].replace('_', ' ')}" for r in items[:3]) \
+                + ("…" if len(items) > 3 else ".")
+        else:
+            message = "Nothing is recorded on orders or in the store."
+            conf = 0.9
     late = [r for r in items if r["status"] == "late_for_need"]
-    reason = None
     if need and need["status"] in {"unclear_item", "needs_size", "needs_quantity"}:
-        reason = "needs_info"
-    elif late:
-        reason = "late_for_need"
-    return envelope(app, {"items": items, "count": len(items), "need": need}, confidence=1.0 if not reason else 0.7,
-                    needs_human=reason is not None, reason=reason, sources=sources, t0=t0)
+        reason, conf = "needs_info", min(conf, 0.7)
+        message = need.get("message") or message
+    elif need:
+        message = f"{message} Need: {need['status'].replace('_', ' ')}" + (f", short {need['short']:g} {need['unit']}." if need.get("short") else ".")
+    if reason is None and late:
+        reason, conf = "late_for_need", min(conf, 0.7)
+    sources = [c for r in items for c in r["citations"][:2]] + (need or {}).get("citations", [])
+    return envelope(app, {"items": items, "count": len(items), "need": need, "message": message, "read_as": read_as,
+                          "unchecked_words": unchecked}, confidence=conf, needs_human=reason is not None, reason=reason,
+                    sources=sources, t0=t0)
 
 
 def change_impact(project_id: str | None = None, element: str | None = None, target_zone: str | None = None) -> dict[str, Any]:
@@ -1690,7 +1926,7 @@ def change_impact(project_id: str | None = None, element: str | None = None, tar
     if m.record is None:
         raise ServiceError(m.reason or f"No room matches '{target_zone}'. Not guessing.", 409 if m.method == "ambiguous" else 404)
     tz = m.record
-    findings = move_target_conflicts(app.conn, el, tz, on_date=now_iso())
+    findings = move_target_conflicts(app.conn, el, tz, on_date=project_now(app.conn, pid))
     pos = element_position(app.conn, el)
     stale = [{"task": t["code"], "name": t["name"], "start": t["start"], "citation": t["citation"]}
              for t in schedule_context(app.conn, el) if t["zone_id"] and t["zone_id"] != tz["id"]]

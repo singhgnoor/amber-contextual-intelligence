@@ -62,22 +62,39 @@ def test_different_attribute_is_not_a_contradiction(app):
 
 # ------------------------------------------------------------------ gap 2: a later success closes the failure flag
 
-def test_processing_failed_flag_closes_after_a_successful_retry(app):
+def test_not_read_flag_closes_after_a_successful_retry(app):
     real = app.llm.structured
 
     def broken(*a, **k):
         raise LLMUnavailable("model down")
     app.llm.structured = broken
     r1 = _text(app, "Fit two 63 amp isolators by the chiller control panel, agreed.", "307", "retry-1")
-    assert r1["result"]["capture"]["status"] == "failed"
-    f = one(app.conn, "SELECT * FROM flags WHERE code = 'PROCESSING_FAILED'")
-    assert f["status"] == "open"
+    cap = r1["result"]["capture"]
+    assert cap["status"] == "not_read" and r1["needs_human_reason"] == "not_read"
+    assert "model down" not in cap["error"] and "Nothing was guessed" in cap["error"]  # plain words, not the exception
+    f = one(app.conn, "SELECT * FROM flags WHERE code = 'NOT_READ'")
+    assert f["status"] == "open" and f["severity"] == "info" and "LLMUnavailable" not in f["message"]
+    brief = S.room_brief("alpha-l3", zone="307")["result"]["summary"]
+    assert not any("Most serious: Stored" in line for line in brief)
+    assert any("not read yet" in line for line in brief)
     step = one(app.conn, "SELECT * FROM run_steps WHERE node = 'extract_decisions' AND status = 'error'")
     assert "LLMUnavailable" in step["error"]  # the real cause is logged, not an UnboundLocalError
     app.llm.structured = real
     r2 = _text(app, "Fit two 63 amp isolators by the chiller control panel, agreed.", "307", "retry-1")
     assert r2["result"]["capture"]["status"] == "processed"
     assert one(app.conn, "SELECT status FROM flags WHERE id = ?", (f["id"],))["status"] == "resolved"
+
+
+def test_a_real_error_is_a_short_warning_with_the_run_and_the_detail_in_the_log(app):
+    def crash(*a, **k):
+        raise ValueError("bad shape in node output")
+    app.llm.structured = crash
+    r = _text(app, "Fit two 63 amp isolators by the chiller control panel, agreed.", "307", "crash-1")
+    cap = r["result"]["capture"]
+    assert cap["status"] == "failed" and r["needs_human_reason"] == "processing_failed"
+    f = one(app.conn, "SELECT * FROM flags WHERE code = 'PROCESSING_FAILED'")
+    assert f["severity"] == "warning" and cap["run_id"] in f["message"] and "bad shape" not in f["message"]
+    assert "bad shape" in one(app.conn, "SELECT error FROM runs WHERE id = ?", (cap["run_id"],))["error"]
 
 
 # ------------------------------------------------------------------ move into a spot where something is planned

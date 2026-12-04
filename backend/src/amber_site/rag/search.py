@@ -349,6 +349,45 @@ def coverage(words: list[str], text: str) -> int:
     return sum(1 for w in {_stem(x) for x in words} if w in have)
 
 
+# Words that frame a spec question without naming what it is about ('minimum clearance', 'is 35 kA ok', 'clause 3.4.D').
+QUESTION_FRAME = {"minimum", "maximum", "min", "max", "least", "most", "allowed", "permitted", "use", "used", "using",
+                  "value", "ok", "okay", "enough", "right", "correct", "mean", "means", "like", "kind", "type", "sort",
+                  "should", "would", "could", "may", "might", "make", "allow", "permit", "acceptable", "accepted", "go",
+                  "put", "needed", "requirements", "rule", "rules", "apply", "applies", "standard", "our", "their", "its",
+                  "if", "not", "no", "yes", "than", "less", "more", "over", "under", "all", "some", "one", "two", "only",
+                  "section", "clause", "article", "paragraph", "part", "page", "document", "doc"}
+
+
+def _said(word: str, tokens: set[str]) -> bool:
+    """A question word is in a text if a token shares its stem or starts with it ('pad' / 'pads', 'test' / 'tested')."""
+    w = _stem(word)
+    return w in tokens or (len(w) >= 3 and any(t.startswith(w) for t in tokens))
+
+
+def unanswered_words(question: str, lab: Labels, texts: list[str]) -> list[str]:
+    """The question's topic words that the returned clauses don't speak to (panel review B3).
+
+    Search finds the nearest clauses, and a label hit ('UPS', 'chiller') ranks them high, but that's how a clause
+    was found, not whether it answers. So: drop stopwords, framing words and every word a label already accounts for
+    (tags, types, attributes, units). What's left is what the question is really about ('warranty', 'refrigerant',
+    'spare breakers'). The best single clause must contain more than half of those words, or the only one; if not,
+    they're returned. Words can't tell 'warranty' (absent) from 'maker' (the spec says 'manufacturer'), so callers
+    treat a gap as "not sure, read it" and never as a confident answer; only reading the clauses can say "not in
+    the spec". Code only, no model: it works the same with or without a key."""
+    explained = {_stem(w) for vals in lab.found.values() for said in vals.values()
+                 for w in re.findall(r"[A-Za-z0-9]+", words_to_numbers(said))}
+    topic = [w for w in query_words(question)
+             if w.lower() not in QUESTION_FRAME and _stem(w) not in explained and not w.isdigit()]
+    if not topic:
+        return []
+    token_sets = [{_stem(t) for t in re.findall(r"[A-Za-z0-9]+", text)} for text in texts]
+    best = max((sum(_said(w, ts) for w in topic) for ts in token_sets), default=0)
+    if best * 2 > len(topic) or (len(topic) == 1 and best == 1):
+        return []
+    every = set().union(*token_sets) if token_sets else set()
+    return [w for w in topic if not _said(w, every)] or topic
+
+
 def _fts_terms(query: str, lab: Labels) -> list[str]:
     terms = query_words(query)
     for attr in lab.get("attribute"):  # bridge 'fault rating' to the words a spec uses

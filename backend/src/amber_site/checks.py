@@ -150,6 +150,20 @@ def schedule_context(conn: sqlite3.Connection, element: dict[str, Any]) -> list[
 
 # ------------------------------------------------------------------ decisions
 
+_DIRECTION = re.compile(r"\b(?:north|south|east|west|left|right|forwards?|backwards?|up|down)\b|"
+                        r"\b\d+(?:\.\d+)?\s*(?:mm|cm|m|metres?|meters?)\b|\b(?:a|one|half a|two)\s+(?:metre|meter|bit)\b", re.I)
+# a room code is three digits, unless a distance unit follows ('300 mm to the left' is a distance, '303' is a room)
+_PLACE = re.compile(r"\b(?:room|hall|corridor|bay|plant|riser|store|zone|level|floor|area|yard|laydown|office)\b|"
+                    r"\b\d{3}\b(?!\s*(?:mm|cm|m|metres?|meters?)\b)", re.I)
+
+
+def _within_room(target_text: str) -> bool:
+    """'north to clear the PDU row', 'one metre towards the door': a direction or distance and no place on the plan
+    is a move within the element's room, not an unplaced destination. Any place word ('corridor', '303') keeps it a
+    destination, so a real place that didn't resolve still goes to a person as UNPLACED."""
+    return bool(_DIRECTION.search(target_text)) and not _PLACE.search(target_text)
+
+
 def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
     out = Outcome()
     el = cand.get("element")
@@ -237,7 +251,7 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
         tz = cand.get("target_zone")
         if el is None:
             out.verdict = "needs_info"
-        elif tz is None and cand.get("target_zone_ref_raw"):
+        elif tz is None and cand.get("target_zone_ref_raw") and not _within_room(cand["target_zone_ref_raw"]):
             out.verdict = "needs_info"
             out.flag("UNPLACED", "warning", f"Move of {el['tag']} to '{cand['target_zone_ref_raw']}' recorded, but that place "
                                             "couldn't be found on the plan.", ev, "Drag the decision onto the plan.", el["id"])

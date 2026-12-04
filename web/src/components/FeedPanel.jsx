@@ -44,6 +44,7 @@ function FeedItem({ c, project }) {
   const review = items.some((i) => i.needs_human) || c.flags.length > 0;
   const status = c.status === "processed"
     ? (items.length ? (review ? <Chip status="needs_review" /> : <Chip status="recorded" />) : <Chip status="superseded">No decision found</Chip>)
+    : c.status === "not_read" ? <Chip status="info">Not read</Chip>
     : c.status === "failed" ? <Chip status="critical">Failed</Chip> : <Chip status="warning">Processing…</Chip>;
   return (
     <div className="card feed">
@@ -68,7 +69,8 @@ function FeedItem({ c, project }) {
       {c.transcript && <p className="feed-text">“{c.transcript}”</p>}
       {items.map((i) => <p key={i.id} className="feed-item"><span className="mono">{i.id}</span> {i.summary}</p>)}
       {c.flags.map((f) => <p key={f.id} className="feed-item"><Chip status={f.severity}>{f.code}</Chip> {f.message}</p>)}
-      {c.error && <p className="err">{c.error}</p>}
+      {c.error && !c.flags.some((f) => f.message === c.error) &&
+        <p className={c.status === "not_read" ? "sub" : "err"}>{c.error}</p>}
     </div>
   );
 }

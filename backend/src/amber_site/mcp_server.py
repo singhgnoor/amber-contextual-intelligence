@@ -203,7 +203,8 @@ def build_mcp() -> MCPServer:
                          marker_id: str | None = None, element: str | None = None, project_id: str | None = None) -> dict[str, Any]:
         """Before working at a spot: mismatches (wrong item, spec conflicts, contradictory decisions, short
         deliveries), other open flags, pending approvals, and elements moved into or out of the room.
-        verdict is ok / check / stop."""
+        verdict is ok / check / stop; result.message says it in one line. An unknown marker or room is an error,
+        a point outside the plan is needs_human_reason=unplaced."""
         return await _in_thread(S.check_spot, project_id, x, y, zone, marker_id, element)
 
     @mcp.tool(annotations=READ_ONLY)
@@ -225,7 +226,9 @@ def build_mcp() -> MCPServer:
         why each was found (exact clause number, tag, attribute, keyword, meaning), file and lines, the
         checked rules that apply (e.g. 'sccr_kA ≥ 50 kA, because SB-2 is a switchboard'), and, with
         answer=true, a short answer checked against those clauses. abstained=true means nothing matched:
-        don't fill the gap."""
+        don't fill the gap. unanswered_words lists what the question asks about that no clause mentions; the
+        clauses are then only the closest ones and confidence stays low. answer_found=false with
+        needs_human_reason=not_found means the clauses were read and the spec doesn't cover it: ask a person."""
         return await _in_thread(S.lookup_spec, project_id, question, clause, element, answer, trigger="mcp")
 
     @mcp.tool(annotations=READ_ONLY)
@@ -266,7 +269,9 @@ def build_mcp() -> MCPServer:
         """What we have: ordered, received, allocated and free in the site store, per item. Filter by item
         ('25 mm conduit'), element tag or PO. Give item + qty (+ unit) to ask whether a need can be covered:
         need.status is in_stock, insufficient, not_in_inventory, or needs_size / needs_quantity / unclear_item
-        (then ask a person; don't order)."""
+        (then ask a person; don't order). result.message says the answer in one line. An empty list is never "we
+        have none" on its own: an unknown tag or PO is needs_human_reason=not_found (did_you_mean is a hint only),
+        and unchecked_words lists words of the item (a brand, a series) the records can't confirm."""
         return await _in_thread(S.inventory, project_id, item, tag, po, qty, unit)
 
     @mcp.tool(annotations=READ_ONLY)

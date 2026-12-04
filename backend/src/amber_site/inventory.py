@@ -58,6 +58,24 @@ def identify_item(text: str | None) -> tuple[str, str] | None:
     return None
 
 
+_RATING = re.compile(r"\b(\d+(?:\.\d+)?)\s*(amps?|a|kva|kw|mm2?|sq\s?mm|core|pole|way|gang)\b")
+
+
+def item_in_line(text: str | None) -> str | None:
+    """The item an install names, read from the spoken line when the model left it out. Only one known item type may
+    be in the line ('2 socket outlets ..., 16 amp wale' -> '16 amp socket outlet'), else None. The rating is kept
+    only when exactly one is said, and only if its digits are in the line as spoken ('one thirty two amp' is left for
+    check_need to ask about, not read as 33 A), so a size is never picked for the speaker."""
+    simple = simplify_text(text or "")
+    keys = {key for _, key, pat in _synonyms() if pat.search(simple)}
+    if len(keys) != 1:
+        return None
+    label = item_types()[keys.pop()]["label"]
+    said = set(re.findall(r"\d+(?:\.\d+)?", text or ""))
+    ratings = {f"{n} {u}" for n, u in _RATING.findall(simple) if n in said}
+    return f"{ratings.pop()} {label}" if len(ratings) == 1 else label
+
+
 def strip_count(text: str) -> str:
     """'two 32 amp isolators' -> '32 amp isolators': a leading count isn't part of the item's size. A leading
     number followed by a unit ('32 amp isolator', '300 mm tray') is the size and stays."""

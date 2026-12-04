@@ -161,7 +161,7 @@ frames with the bundled ffmpeg; frames from a new video have no recorded reading
 **Check it works** (in `backend/`):
 
 ```bash
-uv run pytest -q                                            # backend: 190 tests, offline
+uv run pytest -q                                            # backend: ~240 tests, offline
 uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp  # call the MCP tools like Amber would
 uv run python eval/run_eval.py                              # 30 labelled cases (needs a key)
 uv run python eval/run_eval.py --suite site                 # 14 install-check and RFI cases (8 run with no key)
@@ -258,6 +258,7 @@ tests your key against each one.
 |---|---|
 | **[Technical report](docs/REPORT.md)** ([PDF, 14 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
 | [Architecture](docs/architecture.md) · [Data model](docs/data-model.md) | The decisions we locked in, and the SQLite schema |
+| [Decision log](docs/DECISIONS.md) | Every gap we found, the number that made it critical, what we changed and what it measured afterwards, from the first commit to the panel-review fixes |
 | [Site Maps](README.sitemap.md) · [Eyes of Amber](mobile/README.md) | The Ideal map, 3D view, photos on walls, new-site setup · the Android app |
 | [Camera pilot](docs/camera-pilot.md) | Experimental fixed-camera input (pending a team decision) |
 

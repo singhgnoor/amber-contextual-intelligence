@@ -52,10 +52,15 @@ def _llm():
 # ------------------------------------------------------------------ rag
 
 def _score_case(case: dict[str, Any], r) -> dict[str, Any]:
+    from amber_site.rag.search import unanswered_words
     got = [h.citation["locator"] for h in r.hits if h.citation]
     gold = case.get("gold") or []
+    # what lookup_spec does with these hits before any model reads them: not confident if search found no clause or
+    # the question's topic words aren't in the clauses (then a model, when there is one, reads them to decide)
+    missing = unanswered_words(case["q"], r.labels, [h.text for h in r.hits])
     out: dict[str, Any] = {"id": case["id"], "q": case["q"], "tags": case.get("tags", []), "got": got[:3],
-                           "abstained": r.abstained, "errors": []}
+                           "abstained": r.abstained, "not_confident": bool(r.abstained or not r.hits or missing),
+                           "unanswered": missing, "errors": []}
     if gold:
         out["hit1"], out["hit3"], out["mrr"] = hit_at_k(got, gold, 1), hit_at_k(got, gold, 3), mrr(got, gold)
         if r.abstained:
@@ -66,8 +71,9 @@ def _score_case(case: dict[str, Any], r) -> dict[str, Any]:
             out["errors"].append("gold not in the top 3")
     if case.get("abstain"):
         out["abstain_ok"] = int(r.abstained)
-        if not r.abstained:
-            out["errors"].append(f"should abstain, returned {got[:2]}")
+        out["not_confident_ok"] = int(out["not_confident"])
+        if not out["not_confident"]:
+            out["errors"].append(f"not in the spec, but lookup_spec would be confident on {got[:2]}")
     for kind, want in (case.get("records") or {}).items():
         have = [x["citation"]["locator"] for x in r.records.get(kind, [])]
         ok = sorted(have) == sorted(want)
@@ -97,6 +103,8 @@ def _summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "hit@1": rate_ci(vals("hit1")), "hit@3": rate_ci(vals("hit3")), "mrr": rate_ci(vals("mrr")),
             "abstain_on_unanswerable": rate_ci(vals("abstain_ok")),
             "false_abstain": sum(1 for r in rows if r.get("hit1") is not None and r["abstained"]),
+            "never_confident_when_not_in_spec": rate_ci(vals("not_confident_ok")),
+            "unsure_on_answerable": sum(1 for r in rows if r.get("hit1") is not None and r["not_confident"]),
             "records": rate_ci(recs), "rules": rate_ci(vals("rules_ok")), "near_miss_labels": rate_ci(vals("no_label_ok"))}
 
 
@@ -185,10 +193,11 @@ def rag_markdown(res: dict[str, Any]) -> str:
         lines.append(f"| {name} | skipped: {why} | | | | | | | |")
     if res.get("split"):
         lines += ["", "Full config, development cases vs held-out cases (written after tuning, never tuned on):", "",
-                  "| Set | fully correct | hit@1 | hit@3 | abstains when it should |", "|---|---|---|---|---|"]
+                  "| Set | fully correct | hit@1 | hit@3 | search abstains when it should | lookup_spec never confident "
+                  "when not in spec | lookup_spec unsure on answerable (a model then reads) |", "|---|---|---|---|---|---|---|"]
         for name, s in res["split"].items():
             lines.append(f"| {name} | {s['fully_correct']}/{s['cases']} | {f(s['hit@1'])} | {f(s['hit@3'])} | "
-                         f"{f(s['abstain_on_unanswerable'])} |")
+                         f"{f(s['abstain_on_unanswerable'])} | {f(s['never_confident_when_not_in_spec'])} | {s['unsure_on_answerable']} |")
     lines += ["", "Full vs single channel (exact McNemar on fully-correct cases):", ""]
     for name, t in res["full_vs"].items():
         lines.append(f"- full vs {name}: full-only wins {t['n10']}, {name}-only wins {t['n01']}, p = {t['p_value']}")
