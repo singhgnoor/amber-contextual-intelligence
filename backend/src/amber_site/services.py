@@ -1234,7 +1234,7 @@ def answer_rfi(rfi_id: str, answer: str, answered_by_role: str, note: str | None
     """A person answers an RFI (from the portal). Resolves its flag, which closes the raise to the outbox. Safe to call
     twice with the same answer; a different answer from another person is refused. Overrides an answer Amber gave."""
     app, t0 = get_app(), time.perf_counter()
-    role = _role_label(answered_by_role, "role", required=True)
+    role = _person_role(answered_by_role, "role")
     answer = (answer or "").strip()
     if not answer:
         raise ServiceError("Write the answer.")
@@ -1308,8 +1308,7 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
     app, t0 = get_app(), time.perf_counter()
     if decision not in {"approve", "reject"}:
         raise ServiceError("decision must be approve or reject")
-    if not role or not re.fullmatch(r"[A-Z][A-Z0-9_]{1,40}", role):
-        raise ServiceError("role must be a role label like ENGINEER_OF_RECORD (no personal names)")
+    role = _person_role(role, "role")
     new_status = "approved" if decision == "approve" else "rejected"
     with app.lock, tx(app.conn):
         act = one(app.conn, "SELECT * FROM actions WHERE id = ?", (action_id,))
@@ -1320,6 +1319,9 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
                 return envelope(app, {"action": act, "already_decided": True}, confidence=1.0, needs_human=False, reason=None,
                                 sources=act["citations"], t0=t0)
             raise ServiceError(f"{action_id} was already {act['status']}; not changing it.", 409)
+        blocked = _contested(app.conn, act) if decision == "approve" else None
+        if blocked:
+            raise ServiceError(blocked, 409)
         app.conn.execute("UPDATE actions SET status = ?, decided_by_role = ?, decided_at = ?, note = ? WHERE id = ?",
                          (new_status, role, now_iso(), note, action_id))
         _apply_decision(app, act, new_status)
@@ -1330,6 +1332,43 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
                   changed) if changed else []
     return envelope(app, {"action": act, "already_decided": False, "raises_changed": raised}, confidence=1.0, needs_human=False,
                     reason=None, sources=act["citations"], t0=t0)
+
+
+# Words that name software, not a person. People approve; agents (Amber included) draft and raise. A role is a label,
+# not a login, so this stops an agent from approving by mistake or by prompt, not an attacker (see docs/DECISIONS.md).
+AGENT_ROLE_WORDS = {"AMBER", "AGENT", "AGENTS", "MCP", "BOT", "SYSTEM", "AI", "LLM", "GPT", "CLAUDE", "ASSISTANT", "AUTO"}
+
+
+def _person_role(role: str | None, what: str) -> str:
+    """A role label that names a person's job. Used where only a person may act: approve, reject, answer an RFI."""
+    role = _role_label(role, what, required=True)
+    if AGENT_ROLE_WORDS & set(role.split("_")):
+        raise ServiceError(f"{what} {role} names an agent or a system. Only a person can do this: agents draft, "
+                           "a person decides.", 403)
+    return role
+
+
+def _contested(c: sqlite3.Connection, act: dict[str, Any]) -> str | None:
+    """Why approving `act` would commit a decision that's no longer settled, or None. A decision another one
+    contradicts waits until a person picks which stands (the resolve_contradiction action is the one way through);
+    a superseded or rejected decision can't come back through one of its old actions."""
+    did = act["decision_id"]
+    if not did or act["type"] in {"resolve_contradiction", "hold_install"}:
+        return None
+    dec = one(c, "SELECT status FROM decisions WHERE id = ?", (did,))
+    if dec and dec["status"] in {"superseded", "rejected"}:
+        return f"{did} was {dec['status']}, so {act['id']} can't be approved. Nothing was changed."
+    for r in rows(c, "SELECT id, decision_id, payload FROM actions WHERE project_id = ? AND type = 'resolve_contradiction' "
+                     "AND status = 'draft'", (act["project_id"],)):
+        older = r["payload"].get("older")
+        if did not in (older, r["decision_id"]):
+            continue
+        other = r["decision_id"] if did == older else older
+        o = one(c, "SELECT decided_by_role, observed_at FROM decisions WHERE id = ?", (other,)) or {}
+        who = ", ".join(x for x in (o.get("decided_by_role"), (o.get("observed_at") or "")[:10]) if x)
+        return (f"{other}{f' ({who})' if who else ''} contradicts {did}, and nobody has decided which one stands. "
+                f"Settle that first with {r['id']}. {act['id']} was not approved.")
+    return None
 
 
 def _apply_decision(app: App, act: dict[str, Any], status: str) -> None:
