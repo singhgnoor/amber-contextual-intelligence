@@ -48,7 +48,7 @@ cloud session didn't have. Raw outputs are in [panel-rerun-2026-12-04/](panel-re
 ### 0.1 Bottom line
 
 **Everything that could be tested from this machine has now been tested.** What's left is (a) the bugs and gaps below,
-which are all still open, and (b) [six things only a person can do](#04-only-you-can-do-these).
+which are all still open, and (b) [seven things only a person can do](#04-only-you-can-do-these).
 
 The live run is **good news for Accuracy**. Every number the README and REPORT quote reproduces on today's code. That
 includes the headline feature, which the cloud review couldn't run at all: **S06–S08 "installed against a move
@@ -88,7 +88,7 @@ live as offline. **B3 is a little worse live** (the MCP default answers 0.95 to 
 | **B1** concurrent reads → 500 | ❌ | 3 × 201 parallel reads: **26–31 × 500 in replay, 42–51 × 500 live (~23%)**. 🆕 It also returns **404 on valid URLs** (5–7 per run): the project lookup comes back empty on the shared cursor, so the API says *"not found"* about a project that exists. That's a silent wrong answer as well as an error. Server log: `TypeError: 'NoneType' object is not subscriptable` (46), `InterfaceError` (33), `IndexError` (9) |
 | **B2** anyone approves anything | ❌ | `POST /api/actions/ACT-0003/approve {"role":"AMBER_AGENT"}` → approved; the critical `DECISION_CONFLICTS_SPEC` flag closed (1 → 0); `ask_why SB-2` says *"DEC-0003 was approved"*; **Ideal map moved to v2 "ACT-0003: set_requirement on SB-2"** |
 | **B3** `lookup_spec` confident on uncovered questions | ❌, and wider | MCP default (`answer=false`): warranty **0.95**, refrigerant **0.90 replay / 0.95 live**, 🆕 *"how many spare breakers per distribution board?"* (not in the spec either) **0.90 / 0.95**, all with `needs_human: false`. With `answer=true` (live) all three correctly give **0.3, `not_found`**. So the model path is right and the default is wrong. The fix can be as small as making the gate run on the no-answer path too, or defaulting `answer=true` over MCP. Search eval *abstains when it should* is 2/6 for the same reason |
-| **B4** private repo, no licence | ✅ | `gh api` → `"private": false`. LICENSE added on `main` (evaluation-only terms; GitHub shows it as **"Other" / NOASSERTION**, which is expected for a custom licence). History is clean of keys. The APK is now on a public repo too |
+| **B4** private repo, no licence | ✅ | `gh api` → `"private": false`. LICENSE added on `main` (evaluation-only terms; GitHub shows it as **"Other" / NOASSERTION**, which is expected for a custom licence). History is clean of keys. The **APK release `v0.1-round1` downloads anonymously** (HTTP 200, 12.7 MB, the same build tested on the emulator). ⚠️ All branches are public too, **this review included** (see U7) |
 | **B5** headline story can't run offline | ❌, **now proven live** | S06–S08 pass live. Still no recordings, so offline judges can't see it. Fix as planned: `AMBER_RECORD=1` on the frozen commit |
 | **B6** raw errors on site | ❌ (replay only) | Replay: `PROCESSING_FAILED … LLMUnavailable…` is the *Most serious* line on the 307 brief and sits in the Unplaced tray. Live: the same note becomes an honest `UNLINKED` flag ("'307 isolator' matches nothing"). **Kaya's automated eval runs in replay (AGENTS.md), so this is what they'll see** |
 | **B7** numbers from older code | ❌ (risk ↓) | Live today = 28/30 with the same misses, 12/15 held-out, 35/35 grounding, 6/7 rules. Nothing regressed, but the README still says "final code, 2026-11-30". Re-run once after the P0 fixes and quote that run |
@@ -122,15 +122,17 @@ live as offline. **B3 is a little worse live** (the MCP default answers 0.95 to 
   [113259](panel-rerun-2026-12-04/eval-results/20261204-113259-site.md) ✓.
 - **N4 (P1, part of G6).** The voice version of walk 01 raised a **`VAGUE_DECISION`** on top of the move and its
   conflicts (*"doesn't say which element or what exactly changes"*). The text version of the same walk (eval C01) doesn't.
-  It could be a false flag from the transcript, or a real vague line that the script handles differently. The G6
-  audio eval will tell.
+  **Not like for like, though:** the audio went into a database where the live seed had *already* processed the text
+  of walk 01, so the extra flag may come from the duplicate context rather than the transcript. The G6 audio eval
+  (fresh database per case, like C01) settles it. Don't read this as a voice-path bug yet.
 - **N5 (P1, part of B11).** `check_inventory(item=<unknown type>)` without `qty` is confidently empty (1.0). An unknown
   item type should hand off whether or not `qty` is given.
 - **N6 (P2). Android app wording.** A connect timeout on the *Connect* screen says *"Tap Send again (it won't be stored
   twice)"*. There's no Send button on that screen; it should say *"Tap Connect again"*. The server also records app
   uploads as `uploaded_via: "api"`, so the Feed can't tell app captures from scripts.
 - **N7 (P2). Cost shown on free runs.** In replay, envelopes and the offline site suite report the **recorded** cost
-  (`lookup_spec` $0.000269, site suite $0.0196) although nothing was spent. A judge comparing *"cost per run"* will be
+  (`lookup_spec` $0.000269, site suite $0.0196) although nothing was spent. (Checked: the Dec 2 cloud run, with no key
+  at all, reports the same $0.01961, so replay makes no hidden live calls when a key is present.) A judge comparing *"cost per run"* will be
   confused. Label it `recorded_cost_usd` in replay, or report 0 plus a note.
 - **N8 (P2, docs). `serve` doesn't notice another server on `0.0.0.0:8000`.** On this machine an old `python -m
   http.server` held `0.0.0.0:8000`. `serve` still bound `127.0.0.1:8000` without a warning, and `localhost:8000` then
@@ -148,7 +150,8 @@ None of these can be done from a terminal, or they need your OK because they cha
 | U3 | **cloudflared quick tunnel** | It publishes an **unauthenticated** server on the internet. In live mode, strangers could spend your key | Installed at `C:\Program Files (x86)\cloudflared`. Run it **with `AMBER_LLM_MODE=replay`** unless you're actively demoing, and stop it afterwards: `cloudflared tunnel --protocol http2 --url localhost:8000` (or `127.0.0.1:8000` given N8) |
 | U4 | **G5: photograph 10–15 real nameplates** (equipment only, no people, no faces) | Needs a person on campus | Then Claude can run them as live install checks and write the *"N read, 0 invented, M sent to a person"* line |
 | U5 | **Decide B8/Q7** (drop plate reading, move the camera pilot to a branch) and **confirm `RAG-assistant/` disclosure** with the organizers (repo-state §6 item 3) | Team and organizer calls | Discord |
-| U6 | **Stop the old `python -m http.server`** on port 8000 (PID 33272, started 1:54 AM today) | It's your process, so I didn't touch it | `Stop-Process -Id 33272` |
+| U6 | **Stop the old `python -m http.server`** on port 8000 (PID 33272, started 1:54 AM today). **Do it now:** it listens on `0.0.0.0`, so it serves the folder it was started in to everyone on your network | It's your process, so I didn't touch it | `Stop-Process -Id 33272` |
+| U7 | **Decide where this review lives.** The repo is public, so judges can browse this branch, including this list of P0 trust bugs | Your call; nothing was moved | Options: leave it (it shows rigour, and the bugs will be fixed), or after the fixes land move `guide/panel-review-*` and `guide/panel-rerun-*` to a private fork or out of the repo |
 
 ### 0.5 What this changes in the fix plan (§6)
 
