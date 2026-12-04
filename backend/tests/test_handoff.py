@@ -122,6 +122,12 @@ def test_direction_with_a_reason_is_still_a_move_within_the_room(app):
     assert "MOVE_POSITION_APPROX" in codes and "UNPLACED" not in codes
 
 
+def test_within_room_reads_distances_and_keeps_places():
+    from amber_site.checks import _within_room
+    assert _within_room("300 mm to the left") and _within_room("one metre north") and _within_room("left")
+    assert not _within_room("room 303") and not _within_room("the spine corridor north of the riser")
+
+
 def test_a_place_that_does_not_resolve_stays_unplaced(app):
     # a direction next to a place word is a destination we couldn't find, so it goes to a person, never 'in the room'
     r = _text(app, "Move CRAH-A2 to the chiller yard on the west roof.", "309", "move-unknown-place", decision(
@@ -139,6 +145,7 @@ def test_install_item_left_out_by_the_model_is_read_from_the_line(app):
         summary="Install 2 units near the rack.", change_kind="install", attribute="quantity", to_value="2",
         value_evidence=ev("S1", "2 socket outlets lagane padenge")))
     assert "VAGUE_DECISION" not in {f["code"] for f in r["result"]["flags"]}
+    assert r["result"]["decisions"][0]["confidence_breakdown"]["material_from"] == "quoted_line"
     assert "NOT_IN_INVENTORY" in {f["code"] for f in r["result"]["flags"]}
     assert "procurement_request" in {a["type"] for a in r["result"]["actions"]}
 

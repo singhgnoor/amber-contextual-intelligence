@@ -766,7 +766,7 @@ def persist(state: State, ctx: Ctx):
                      c["target_zone"]["id"] if c.get("target_zone") else None, c.get("reason"), c.get("decided_by_role"),
                      cap["captured_at"], c["status"], o["verdict"], c["summary"], subj.get("zone_id"), subj.get("x"),
                      subj.get("y"), subj.get("source"), sc["confidence"],
-                     dumps({**sc["breakdown"], "cleared_fields": c["cleared"], "notes": o["notes"],
+                     dumps({**sc["breakdown"], "cleared_fields": c["cleared"], "material_from": c.get("material_from"), "notes": o["notes"],
                             "comparisons": o.get("comparisons", [])}),
                      int(sc["needs_human"]), sc["reason"], dumps(cites), run_id, now_iso(), key))
                 made["decisions"].append(did)

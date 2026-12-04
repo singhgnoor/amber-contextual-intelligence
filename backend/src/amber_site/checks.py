@@ -152,7 +152,9 @@ def schedule_context(conn: sqlite3.Connection, element: dict[str, Any]) -> list[
 
 _DIRECTION = re.compile(r"\b(?:north|south|east|west|left|right|forwards?|backwards?|up|down)\b|"
                         r"\b\d+(?:\.\d+)?\s*(?:mm|cm|m|metres?|meters?)\b|\b(?:a|one|half a|two)\s+(?:metre|meter|bit)\b", re.I)
-_PLACE = re.compile(r"\b(?:room|hall|corridor|bay|plant|riser|store|zone|level|floor|area|yard|laydown|office)\b|\b\d{3}\b", re.I)
+# a room code is three digits, unless a distance unit follows ('300 mm to the left' is a distance, '303' is a room)
+_PLACE = re.compile(r"\b(?:room|hall|corridor|bay|plant|riser|store|zone|level|floor|area|yard|laydown|office)\b|"
+                    r"\b\d{3}\b(?!\s*(?:mm|cm|m|metres?|meters?)\b)", re.I)
 
 
 def _within_room(target_text: str) -> bool:
