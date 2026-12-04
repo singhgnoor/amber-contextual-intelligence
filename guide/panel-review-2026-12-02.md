@@ -153,6 +153,18 @@ None of these can be done from a terminal, or they need your OK because they cha
 | U6 | **Stop the old `python -m http.server`** on port 8000 (PID 33272, started 1:54 AM today). **Do it now:** it listens on `0.0.0.0`, so it serves the folder it was started in to everyone on your network | It's your process, so I didn't touch it | `Stop-Process -Id 33272` |
 | U7 | **Decide where this review lives.** The repo is public, so judges can browse this branch, including this list of P0 trust bugs | Your call; nothing was moved | Options: leave it (it shows rigour, and the bugs will be fixed), or after the fixes land move `guide/panel-review-*` and `guide/panel-rerun-*` to a private fork or out of the repo |
 
+### 0.4b Decisions (Gurnoor, Dec 4)
+
+- **B8 (plate reading): on hold.** Keep it in the code for now; Gurnoor will decide with Parv.
+- **G1 (late deliveries), G2 (where delivered goods are), G3 (generator): decided, we build them.** Each must reach
+  Amber over MCP as flags and answers (`list_open_flags`, `room_brief`, `check_inventory`, RFIs answered from the
+  ledger), not only on the map.
+- **C17 and C30 are flaky, not fixed misses.** Re-run live twice on Dec 4: each failed once and passed once
+  ([133711](panel-rerun-2026-12-04/eval-results/20261204-133711.md) ✗✗, [133800](panel-rerun-2026-12-04/eval-results/20261204-133800.md) ✓✓).
+  C17: the model sometimes drops "north" (`to_value: "1 m"`), so the bare-direction rule never fires. C30: the model
+  sometimes leaves out the material ("socket outlets") from the Hinglish line, so nothing matches inventory. REPORT §11
+  says C17 "passes live on its own", which is only half true; correct it after the fix.
+
 ### 0.5 What this changes in the fix plan (§6)
 
 The order in §6 still holds. Three adjustments:
