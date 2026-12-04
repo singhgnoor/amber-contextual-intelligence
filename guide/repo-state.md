@@ -23,6 +23,11 @@ _Deadline: **Sunday, Dec 6, 2026, 11:45 PM IST** (Round 1 closes). Finale in Mum
 > correct, 6 need a live run with a key); the README key table and "no hosted demo" note (G4/Q5); `serve` starts the
 > 3D map (G2). Backend **190 passed, 2 skipped**. Still open: the live site-eval run, Q7 (camera pilot).
 
+> **Dec 2 (night): judge panel review.** See [panel-review-2026-12-02.md](panel-review-2026-12-02.md). Re-checked on a
+> fresh no-key clone at `a799526`: 190 + 2 skipped and 71 tests pass, seed, site eval (8/8 runnable) and MCP smoke
+> (21 tools) all reproduce. New P0 findings: concurrent-read 500s (B1), open REST approvals (B2), overconfident
+> `lookup_spec` (B3), private repo with no licence (B4), plus B5–B8. Deck and video are still not started.
+
 ---
 
 ## 1. Snapshot

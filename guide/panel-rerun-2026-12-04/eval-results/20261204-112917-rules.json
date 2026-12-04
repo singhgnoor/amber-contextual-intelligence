@@ -1,0 +1,16 @@
+{
+ "model": "gpt-6.1-terra",
+ "expected_rules": 7,
+ "found": 6,
+ "missing": [
+  "26 24 13 §2.3.C: voltage_V eq 480 V"
+ ],
+ "invented_active_rules": [],
+ "rejected_by_code_check": [],
+ "none_clauses_clean": "7/7",
+ "unclear": [
+  "26 05 19 §1.1.A: The 600 V rating concerns wire and cable, which are not allowed equipment types."
+ ],
+ "model_calls": 13,
+ "clauses": 51
+}

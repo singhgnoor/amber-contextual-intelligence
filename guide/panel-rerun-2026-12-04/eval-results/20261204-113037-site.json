@@ -1,0 +1,54 @@
+{
+ "meta": {
+  "llm_mode": "openai",
+  "models": {
+   "extract": "gpt-6.1-terra",
+   "vision": "gpt-6.1-terra",
+   "answer": "gpt-6.1-terra",
+   "transcribe": "whisper-1",
+   "embed": "text-embedding-3-large",
+   "rules": "gpt-6.1-terra",
+   "labels": "gpt-6-luna"
+  }
+ },
+ "summary": {
+  "cases": 1,
+  "ran": 1,
+  "needs_key": [],
+  "cases_fully_correct": 0,
+  "outcome_accuracy": 0.0,
+  "handoff_accuracy": 1.0,
+  "confidently_wrong": 0,
+  "false_flags": 0,
+  "cost_usd_total": 0.00401,
+  "latency_ms_median": 27941
+ },
+ "results": [
+  {
+   "id": "R03",
+   "title": "RFI: why was DB-3C moved → answered from the site walk, with sources",
+   "kind": "rfi",
+   "cost_usd": 0.004009,
+   "latency_ms": 27941,
+   "got": {
+    "status": "open",
+    "answered_by": null,
+    "amber_status": "unverified",
+    "raised_to": [
+     "SITE_MANAGER"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "rfi_open",
+   "outcome_ok": false,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": [
+    "status: got open (unverified), want answered",
+    "answered_by: got None, want model",
+    "answer mentions none of ['tray', 'corridor']"
+   ]
+  }
+ ]
+}

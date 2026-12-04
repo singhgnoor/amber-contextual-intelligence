@@ -1,0 +1,178 @@
+{
+ "meta": {
+  "started": "20261204-133711",
+  "llm_mode": "openai",
+  "models": {
+   "extract": "gpt-6.1-terra",
+   "vision": "gpt-6.1-terra",
+   "answer": "gpt-6.1-terra",
+   "transcribe": "whisper-1",
+   "embed": "text-embedding-3-large",
+   "rules": "gpt-6.1-terra",
+   "labels": "gpt-6-luna"
+  }
+ },
+ "summary": {
+  "cases": 2,
+  "cases_fully_correct": 0,
+  "decision_recall": 0.667,
+  "decision_precision": 0.75,
+  "field_accuracy": 1.0,
+  "flag_recall": 0.0,
+  "false_alarm_flags": 0,
+  "action_recall": 0.0,
+  "false_actions": 0,
+  "handoff_accuracy": null,
+  "confidently_wrong": 0,
+  "invented_values": 0,
+  "calibration": {
+   "0.00-0.50": {
+    "n": 0,
+    "accuracy": null
+   },
+   "0.50-0.85": {
+    "n": 1,
+    "accuracy": 1.0
+   },
+   "0.85-1.00": {
+    "n": 2,
+    "accuracy": 1.0
+   }
+  },
+  "cost_usd_total": 0.01664,
+  "cost_usd_per_case_avg": 0.00832,
+  "latency_ms_median": 23144,
+  "latency_ms_p90": 17349
+ },
+ "results": [
+  {
+   "id": "C17",
+   "title": "Meeting with several decisions",
+   "errors": [
+    "missing flag MOVE_POSITION_APPROX"
+   ],
+   "cost_usd": 0.010093,
+   "latency_ms": 28940,
+   "confidence": 0.5,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:CRAH-A2",
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": "1 m",
+     "target_zone_id": null,
+     "verdict": "needs_info",
+     "status": "needs_review",
+     "confidence": 0.925,
+     "needs_human": true
+    },
+    {
+     "id": "DEC-0002",
+     "element_id": null,
+     "change_kind": "quantity",
+     "attribute": "quantity",
+     "to_value": "15 m",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.96,
+     "needs_human": false
+    },
+    {
+     "id": "DEC-0003",
+     "element_id": "alpha-l3:PDU-A2",
+     "change_kind": "other",
+     "attribute": "location",
+     "to_value": null,
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "needs_review",
+     "confidence": 0.5,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "INSUFFICIENT_STOCK",
+    "UNPLACED"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.925,
+     "correct": true
+    },
+    {
+     "confidence": 0.96,
+     "correct": true
+    },
+    {
+     "confidence": 0.5,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 2,
+   "decisions_found": 2,
+   "decisions_produced": 3,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0002.to_value": true
+   },
+   "flag_hits": 0,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "order_change"
+   ],
+   "false_actions": [],
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C30",
+   "title": "Hinglish install, item not in inventory",
+   "errors": [
+    "missing decision socket install",
+    "unexpected decision DEC-0001 (install None)",
+    "missing flag NOT_IN_INVENTORY",
+    "missing action procurement_request"
+   ],
+   "cost_usd": 0.006545,
+   "latency_ms": 17349,
+   "confidence": 0.3,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "install",
+     "attribute": "quantity",
+     "to_value": "2",
+     "target_zone_id": null,
+     "verdict": "needs_info",
+     "status": "needs_review",
+     "confidence": 0.3,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "VAGUE_DECISION"
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 0,
+   "decisions_produced": 1,
+   "decisions_unexpected": 1,
+   "fields": {},
+   "flag_hits": 0,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "clarify"
+   ],
+   "action_expected": 1,
+   "false_actions": [],
+   "invented": [],
+   "status": "processed"
+  }
+ ]
+}

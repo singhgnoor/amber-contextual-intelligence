@@ -41,6 +41,11 @@ _Track 02 · Contextual Intelligence · Students division_
 > - ❓ **New: Q7, the camera pilot** ([§8](#8-open-questions)). Moved out of the README into
 >   [docs/camera-pilot.md](../docs/camera-pilot.md) until the team decides.
 > - Still open: the live site-eval run above, Q7.
+>
+> **Dec 2 (night): judge panel review → [panel-review-2026-12-02.md](panel-review-2026-12-02.md).** Reproduced on a
+> fresh clone: concurrent reads give HTTP 500s (B1), REST approval takes any role and approves a reversed deviation
+> (B2), `lookup_spec` gives 0.9–0.95 for questions the spec doesn't cover (B3), the repo is private (B4). Its §6 has
+> the fix plan for Dec 3–6 and recommends settling Q7 by dropping plate reading (B8).
 
 ---
 
