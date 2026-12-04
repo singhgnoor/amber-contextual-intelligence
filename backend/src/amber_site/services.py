@@ -28,6 +28,7 @@ from .media_meta import UnsupportedMedia, strip_metadata
 from .normalize import norm_code
 from .pipeline import CAPTURE_FLAGS, Ctx, Pipeline
 from . import raises as R
+from .record_checks import PLAN_FLAGS, sync_record_flags
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
                       zone_at, zone_point)
 from .schemas import WHY_SYSTEM
@@ -56,6 +57,9 @@ class App:
         self.llm = build_llm(self.settings, sink=self._log_call)
         self.pipeline = Pipeline(self._ctx, self.settings.checkpoint_db)
         seed_all(self.conn, self.settings.projects_dir)
+        with tx(self.conn):  # the clock moves on between runs, so lateness is recomputed at every start
+            for (pid,) in self.conn.execute("SELECT id FROM projects").fetchall():
+                sync_record_flags(self.conn, pid)
 
     @property
     def conn(self) -> sqlite3.Connection:
@@ -686,15 +690,14 @@ def check_spot(project_id: str | None = None, x: float | None = None, y: float |
     ids = [f["id"] for f in flags]
     actions = rows(app.conn, f"SELECT * FROM actions WHERE status = 'draft' AND flag_id IN ({','.join('?' * len(ids))})", ids) if ids else []
     sources = [z["citation"]] + [c for f in flags for c in f["citations"][:2]]
-    worst = min((SEVERITY_ORDER[f["severity"]] for f in flags), default=None)
     result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"]}, "element": el and el["tag"], "resolved_by": how,
               "elements_here": here, "drawn_here_but_moved": moved_away, "mismatches": mismatches,
               "other_open_flags": [f for f in flags if f["code"] not in MISMATCH_CODES], "pending_actions": actions,
-              "verdict": "ok" if not flags else ("stop" if worst == 0 else "check")}
+              "verdict": spot_verdict(flags)}
     room = f"{z['name']} ({z['code']})" + (f", {el['tag']}" if el is not None else "")
     if flags:
         # an unread capture is a to-do, not the most serious thing in the room (same rule as room_brief)
-        top = next((f for f in flags if f["code"] not in CAPTURE_FLAGS), flags[0])
+        top = next((f for f in flags if f["code"] not in (*CAPTURE_FLAGS, *PLAN_FLAGS)), flags[0])
         result["message"] = (f"{result['verdict']}: {len(flags)} open issue(s) at {room}"
                              + (f", {len(mismatches)} of them mismatches" if mismatches else "")
                              + f". Most serious: {top['code']} ({top['id']}): {top['message']}")
@@ -831,6 +834,13 @@ def record_wall_contents(project_id: str | None = None, zone: str | None = None,
 
 # ------------------------------------------------------------------ room brief (the QR on each door)
 
+def spot_verdict(flags: list[dict[str, Any]]) -> str:
+    """stop / check / ok for a room or spot. A planning issue (a late delivery, a schedule that disagrees with the
+    drawing) is a reason to check, never to stop at the door."""
+    worst = min((SEVERITY_ORDER[f["severity"]] for f in flags if f["code"] not in PLAN_FLAGS), default=None)
+    return "ok" if not flags else ("stop" if worst == 0 else "check")
+
+
 def room_brief(project_id: str | None = None, zone: str | None = None, marker: str | None = None,
                limit: int = 5) -> dict[str, Any]:
     """Everything a person arriving at a room's door should know, in one answer: what's in it, open flags,
@@ -883,8 +893,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     walls = list_hidden(app.conn, pid, z)
     documented = z["id"] in walls["documented_zones"]
     installed = I.element_statuses(app.conn, pid)[0]
-    worst = min((SEVERITY_ORDER[f["severity"]] for f in flags), default=None)
-    verdict = "ok" if not flags else ("stop" if worst == 0 else "check")
+    verdict = spot_verdict(flags)
 
     # the summary: plain sentences built from the rows above
     label = f"{z['name']} {z['code']}"
@@ -896,14 +905,17 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     for m_ in moved_away:
         lines.append(f"{m_['tag']} is drawn here but was moved to {m_['now_in']} ({m_['moved_by']}). Don't install it from the old drawing.")
     # site issues first; a capture nobody could read is said apart, never as the room's most serious problem
-    site = [f for f in flags if f["code"] not in CAPTURE_FLAGS]
+    site = [f for f in flags if f["code"] not in (*CAPTURE_FLAGS, *PLAN_FLAGS)]
     unread = [f for f in flags if f["code"] in CAPTURE_FLAGS]
+    planning = [f for f in flags if f["code"] in PLAN_FLAGS]
     crit = [f for f in site if f["severity"] == "critical"]
     if site:
         lines.append(f"{len(site)} open flag{'s' * (len(site) != 1)}" + (f", {len(crit)} critical" if crit else "") +
                      f". Most serious: {site[0]['message']}")
     else:
-        lines.append("No open flags.")
+        lines.append("No open site issues." if planning else "No open flags.")
+    for f in planning[:3]:  # said apart: they don't make the room unsafe, but the work here depends on them
+        lines.append(f"{'Delivery' if f['code'] == 'LATE_DELIVERY' else 'Schedule'}: {f['message']}")
     if unread:
         lines.append(f"{len(unread)} capture{'s' * (len(unread) != 1)} from here not read yet; a person should look "
                      f"({', '.join(f['subject_id'] for f in unread)}).")
@@ -1199,7 +1211,7 @@ def raise_rfi(project_id: str | None = None, question: str | None = None, raised
         sources = _dedupe_sources(why["sources"] + sources)
 
     answer, status, reason = None, None, None
-    code = None if ask_person else Q.code_answer(sr, question)
+    code = None if ask_person else (Q.code_answer(sr, question) or Q.delivery_answer(app.conn, pid, sr, question, el))
     if ask_person:
         status, reason = "asked_for_person", f"{role} asked for a person to answer"
     elif code:
@@ -1380,6 +1392,7 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
                          (new_status, role, now_iso(), note, action_id))
         _apply_decision(app, act, new_status)
         changed = R.sync_raises(app.conn, act["project_id"])  # held -> queued on approve; closes what this settled
+        sync_record_flags(app.conn, act["project_id"])  # an approved order change can make a line late or on time
     kick_webhooks(app)
     act = one(app.conn, "SELECT * FROM actions WHERE id = ?", (action_id,))
     raised = rows(app.conn, f"SELECT id, to_role, status, closed_reason, subject FROM raises WHERE id IN ({','.join('?' * len(changed))})",
@@ -1898,14 +1911,14 @@ def inventory(project_id: str | None = None, item: str | None = None, tag: str |
         else:
             message = "Nothing is recorded on orders or in the store."
             conf = 0.9
-    late = [r for r in items if r["status"] == "late_for_need"]
+    late = [r for r in items if r["status"] in {"late_for_need", "overdue"}]
     if need and need["status"] in {"unclear_item", "needs_size", "needs_quantity"}:
         reason, conf = "needs_info", min(conf, 0.7)
         message = need.get("message") or message
     elif need:
         message = f"{message} Need: {need['status'].replace('_', ' ')}" + (f", short {need['short']:g} {need['unit']}." if need.get("short") else ".")
     if reason is None and late:
-        reason, conf = "late_for_need", min(conf, 0.7)
+        reason, conf = ("late_for_need" if any(r["status"] == "late_for_need" for r in late) else "overdue"), min(conf, 0.7)
     sources = [c for r in items for c in r["citations"][:2]] + (need or {}).get("citations", [])
     return envelope(app, {"items": items, "count": len(items), "need": need, "message": message, "read_as": read_as,
                           "unchecked_words": unchecked}, confidence=conf, needs_human=reason is not None, reason=reason,

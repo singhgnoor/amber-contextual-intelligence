@@ -3,7 +3,9 @@
 Amber answers first, from what the project already holds, and only when it can show where the answer comes from:
 
   1. code   a checked spec rule that applies to the element or type asked about, on the attribute asked about
-            (and, if the question gives a value, whether that value meets it). Built by code, works offline.
+            (and, if the question gives a value, whether that value meets it); or, for "is it late / when does it
+            arrive / how many have we received", the order line, its deliveries and the schedule task that needs it.
+            Built by code, works offline.
   2. model  a short answer written only from the numbered records found (decision trail, spec clauses, transcript
             lines, orders), then grounding-checked; anything short of `verified` isn't used.
   3. person when neither holds (nothing found, nothing checkable, no model available), the RFI goes to the site
@@ -33,6 +35,57 @@ REQUIREMENT_CUE = re.compile(r"\b(min(imum)?|max(imum)?|at least|at most|not les
                              r"ok(ay)?)\b", re.I)
 NOT_A_REQUIREMENT = re.compile(r"\b(who|whom|why|when|where|how come|approv\w*|decid\w*|decision|mov(e|ed|ing)|chang\w*|"
                                r"reason|happened)\b", re.I)
+
+
+# "is SB-2 late?", "when do the UPS modules arrive?", "how many PDUs have we received?": the records answer these.
+# "why is it late?", "who agreed the date?" they don't, so those still go to a person.
+DELIVERY_CUE = re.compile(r"\b(late|delay\w*|arriv\w*|deliver\w*|receiv\w*|ship\w*|dispatch\w*|due|eta|promis\w*|on order|"
+                          r"outstanding|overdue|on time|(get|be|come) here)\b", re.I)
+NOT_DELIVERY_STATUS = re.compile(r"\b(why|who|whom|how come|approv\w*|decid\w*|reason|blame|penalt\w*|cost|price|instead|"
+                                 r"substitut\w*|spec\w*|requir\w*)\b", re.I)
+_PO = re.compile(r"\bPO[\s-]?(\d{3,})\b", re.I)
+
+
+def asks_delivery(question: str) -> bool:
+    return bool(DELIVERY_CUE.search(question)) and not NOT_DELIVERY_STATUS.search(question)
+
+
+def delivery_answer(conn: sqlite3.Connection, pid: str, sr: Any, question: str, element: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Answer a delivery-status question from the order lines it names (by tag, by PO, else by equipment type), what
+    has arrived against them, and the schedule task that needs them. None when the question asks something else, or
+    names nothing the records can tie to an order line (a suggested label is never enough)."""
+    if not asks_delivery(question) or sr.labels.suggested:
+        return None
+    from .normalize import norm_code
+    from .record_checks import delivery_status, late_sentence
+    tag_ids = ({element["id"]} if element else set()) | set(sr.labels.get("tag"))
+    tags = {norm_code(r[0]) for r in conn.execute(f"SELECT tag FROM elements WHERE id IN ({','.join('?' * len(tag_ids)) or "''"})",
+                                                  list(tag_ids))}
+    pos = {norm_code(f"PO-{n}") for n in _PO.findall(question)}
+    if not tags and not pos and sr.labels.get("type"):
+        types = list(sr.labels.get("type"))
+        tags = {norm_code(r[0]) for r in conn.execute(f"SELECT tag FROM elements WHERE project_id = ? AND type IN "
+                                                      f"({','.join('?' * len(types))})", [pid, *types])}
+    picked = [s for s in delivery_status(conn, pid) if (s["order_line"]["tag"] and norm_code(s["order_line"]["tag"]) in tags)
+              or norm_code(s["order_line"]["po_number"]) in pos]
+    if not picked:
+        return None
+    sentences, sources = [], []
+    for s in picked:
+        ol, task, u = s["order_line"], s["task"], s["order_line"]["unit"] or ""
+        what = f"{ol['tag'] or ol['description']} ({ol['po_number']} line {ol['line_no']}, {ol['vendor']})"
+        notes = ", ".join(dict.fromkeys(f"{d['note_no']} on {(d['received_at'] or '')[:10]}" for d in s["deliveries"]))
+        if s["late"]:
+            sentences.append(late_sentence(s) + " Raised to procurement as LATE_DELIVERY.")
+        elif s["outstanding"] <= 1e-9:
+            sentences.append(f"{what}: all {s['ordered']:g} {u} received ({notes}).".replace("  ", " "))
+        else:
+            got = f"{s['received']:g} of {s['ordered']:g} {u} received" + (f" ({notes})" if notes else "")
+            on_time = f"; {task['code']} {task['name']} needs it from {task['start']}, so it is on time for that work" if task else ""
+            sentences.append(f"{what} is promised {ol['promised_date'] or '(no date on record)'}, {got}{on_time}.".replace("  ", " "))
+        sources += [ol["citation"], *(d["citation"] for d in s["deliveries"]), *([task["citation"]] if task else [])]
+    return {"text": " ".join(sentences), "by": "code", "status": "verified", "confidence": 0.9,
+            "sources": list({(c.get("ref_id"), c.get("locator")): c for c in sources}.values())}
 
 
 def _num(v: float) -> str:

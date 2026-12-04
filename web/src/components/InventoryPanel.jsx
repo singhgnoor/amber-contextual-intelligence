@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Sources } from "./Bits.jsx";
 
-const STATUS = { late_for_need: ["Late for the schedule", "crit"], awaiting_delivery: ["Awaiting delivery", "warn"],
+const STATUS = { late_for_need: ["Late for the schedule", "crit"], overdue: ["Overdue, no new date", "crit"], awaiting_delivery: ["Awaiting delivery", "warn"],
   received: ["Received", "ok"], site_stock: ["Site store", "info"] };
 const NEED = { in_stock: ["Covered by the site store", "ok"], insufficient: ["Not enough", "warn"],
   not_in_inventory: ["Not in inventory", "crit"], needs_size: ["Say the size or rating", "muted"],
@@ -29,7 +29,7 @@ export default function InventoryPanel({ project, version }) {
 
   if (err) return <p className="err">{err}</p>;
   if (!items) return <p className="sub">Loading inventory…</p>;
-  const issue = (r) => r.status === "late_for_need" || r.reserved > 0 || r.pending_to != null || (r.lines.length && r.outstanding > 0);
+  const issue = (r) => r.status === "late_for_need" || r.status === "overdue" || r.reserved > 0 || r.pending_to != null || (r.lines.length && r.outstanding > 0);
   const shown = onlyIssues ? items.filter(issue) : items;
 
   return (
@@ -76,8 +76,10 @@ function Item({ r }) {
       </div>
       {r.pending_to != null && <p className="sub">An order change of {r.pending_to > 0 ? "+" : ""}{n(r.pending_to)} {u} is waiting for approval.</p>}
       {r.tags.length > 0 && <p className="sub">For {r.tags.join(", ")}{r.needed_by ? ` · needed by ${r.needed_by.start} (${r.needed_by.task})` : ""}</p>}
-      {r.lines.filter((l) => l.late_for_need).map((l) => (
-        <p key={l.order_line_id} className="callout crit">{l.po_number} line {l.line_no} is promised {l.promised_date}, after {r.needed_by?.task} starts on {r.needed_by?.start}.</p>
+      {r.lines.filter((l) => l.late).map((l) => (
+        <p key={l.order_line_id} className="callout crit">{l.po_number} line {l.line_no}{l.tag ? ` (${l.tag})` : ""} {l.late.days_overdue
+          ? `was promised ${l.promised_date} and is ${l.late.days_overdue} day(s) overdue; no new date is on record.`
+          : `is promised ${l.promised_date}, ${l.late.days_late_for_need} day(s) after ${r.needed_by?.task} starts on ${r.needed_by?.start}.`} Raised to procurement.</p>
       ))}
       <details className="breakdown"><summary>Sources ({r.citations.length})</summary><Sources sources={r.citations} /></details>
     </div>

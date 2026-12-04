@@ -36,6 +36,7 @@ from .normalize import norm_code, parse_value, simplify_text
 from .rag.labels import extract_labels, store_labels
 from .rag.vectors import text_hash
 from .raises import raise_for_candidate, sync_raises
+from .record_checks import sync_record_flags
 from .resolve import (element_position, get_element, nearest_elements, resolve_element, resolve_material,
                       resolve_zone, zone_point)
 from .schemas import (EXTRACT_SYSTEM, EXTRACT_SYSTEM_B, PHOTO_EXTRACT_SYSTEM, SECOND_READING_PROMPT, VERBATIM_PROMPT,
@@ -855,7 +856,7 @@ def persist(state: State, ctx: Ctx):
             conn.execute("INSERT OR IGNORE INTO links(project_id, from_type, from_id, to_type, to_id, relation, method, score) "
                          "VALUES (?,?,?,?,?,?,?,?)", (pid, subject_type, subject_id, "capture", cap["id"], "evidenced_by", "exact", 1.0))
         conn.execute("UPDATE captures SET status = 'processed', error = NULL WHERE id = ?", (cap["id"],))
-        sync_raises(conn, pid)
+        sync_record_flags(conn, pid)  # a delivery read from this capture can make an order line late or on time; syncs raises too
     return {"result": made}
 
 

@@ -24,8 +24,9 @@ from typing import Any
 
 import yaml
 
-from .db import one, rows
+from .db import now_iso, one, project_today, rows
 from .normalize import norm_code, simplify_text
+from .record_checks import lateness, need_tasks
 from .vocab import convert
 
 _ITEMS = Path(__file__).parent / "vocab" / "items.yaml"
@@ -140,15 +141,6 @@ def _received(conn: sqlite3.Connection, pid: str) -> dict[tuple[str, int], float
     return out
 
 
-def _needed_by_tags(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
-    """Earliest schedule task per element tag."""
-    out: dict[str, dict[str, Any]] = {}
-    for t in rows(conn, "SELECT * FROM schedule_tasks WHERE project_id = ? ORDER BY start", (pid,)):
-        for tag in t["tags"]:
-            out.setdefault(norm_code(tag), t)
-    return out
-
-
 def _key(model_no: str | None, description: str, unit: str | None) -> str:
     return norm_code(model_no) if model_no else f"{simplify_text(description)}|{unit or ''}"
 
@@ -158,7 +150,8 @@ def ledger(conn: sqlite3.Connection, pid: str, *, exclude_subject: str | None = 
     approved, pending = _order_changes(conn, pid)
     received = _received(conn, pid)
     reserved = _reservations(conn, pid, exclude_subject)
-    need = _needed_by_tags(conn, pid)
+    need = need_tasks(conn, pid)
+    today = project_today(conn, pid) or now_iso()[:10]
     items: dict[str, dict[str, Any]] = {}
 
     def item(model_no: str | None, description: str, unit: str | None) -> dict[str, Any]:
@@ -178,7 +171,7 @@ def ledger(conn: sqlite3.Connection, pid: str, *, exclude_subject: str | None = 
         qty = approved[k]["to_qty"] if k in approved else orig
         got = received.get(k, 0.0)
         task = need.get(norm_code(ol["tag"])) if ol["tag"] else None
-        late = bool(task and task["start"] and ol["promised_date"] and ol["promised_date"] > task["start"] and got < qty)
+        late = lateness(ol["promised_date"], task["start"] if task else None, max(0.0, qty - got), today)
         it["ordered"] += qty
         it["ordered_original"] += orig
         it["received"] += got
@@ -191,7 +184,9 @@ def ledger(conn: sqlite3.Connection, pid: str, *, exclude_subject: str | None = 
             it["needed_by"] = {"task": task["code"], "name": task["name"], "start": task["start"], "citation": task["citation"]}
         it["lines"].append({"order_line_id": ol["id"], "po_number": ol["po_number"], "line_no": ol["line_no"], "tag": ol["tag"],
                             "vendor": ol["vendor"], "ordered": qty, "ordered_original": orig, "received": got,
-                            "outstanding": max(0.0, qty - got), "promised_date": ol["promised_date"], "late_for_need": late,
+                            "outstanding": max(0.0, qty - got), "promised_date": ol["promised_date"],
+                            "late_for_need": bool(late and late["days_late_for_need"]), "overdue": bool(late and late["days_overdue"]),
+                            "late": late,
                             "approved_change": approved.get(k, {}).get("action_id"),
                             "pending_change": pending.get(k, {}).get("action_id"), "citation": ol["citation"]})
         it["citations"].append(ol["citation"])
@@ -215,6 +210,8 @@ def ledger(conn: sqlite3.Connection, pid: str, *, exclude_subject: str | None = 
         it["free"] = it["free_stock"] + it["spare_received"]
         if any(ln["late_for_need"] for ln in it["lines"]):
             it["status"] = "late_for_need"
+        elif any(ln["overdue"] for ln in it["lines"]):
+            it["status"] = "overdue"
         elif it["lines"] and it["outstanding"] > 0:
             it["status"] = "awaiting_delivery"
         elif it["lines"]:
