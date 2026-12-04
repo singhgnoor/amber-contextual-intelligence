@@ -148,8 +148,9 @@ async def why(project_id: str, element: str | None = None, x: float | None = Non
 
 @app.get("/api/projects/{project_id}/spot")
 async def spot(project_id: str, x: float | None = None, y: float | None = None, zone: str | None = None,
-               marker: str | None = None, element: str | None = None):
-    return await _t(S.check_spot, project_id, x, y, zone, marker, element)
+               marker: str | None = None, element: str | None = None, marker_id: str | None = None):
+    # marker_id is the MCP tool's name for the same thing; both work so a REST caller copying MCP args isn't refused
+    return await _t(S.check_spot, project_id, x, y, zone or None, marker or marker_id or None, element or None)
 
 
 @app.get("/api/projects/{project_id}/flags")
