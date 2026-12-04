@@ -1,0 +1,16 @@
+tools: 21
+lookup_spec answer=False | What is the warranty period for the UPS batteries? -> {'confidence': 0.95, 'needs_human': False, 'needs_human_reason': None, 'cost': 0} | answer_found: None | abstained: False | text: 
+lookup_spec answer=False | What refrigerant must the chillers use? -> {'confidence': 0.9, 'needs_human': False, 'needs_human_reason': None, 'cost': 0} | answer_found: None | abstained: True | text: 
+lookup_spec answer=False | What concrete grade for the slab? -> {'confidence': 0.0, 'needs_human': True, 'needs_human_reason': 'not_found', 'cost': 0} | answer_found: None | abstained: True | text: 
+lookup_spec answer=False | What is the minimum clearance in front of a switchboard? -> {'confidence': 0.95, 'needs_human': False, 'needs_human_reason': None, 'cost': 0} | answer_found: None | abstained: False | text: 
+lookup_spec answer=False | How many spare breakers must each distribution board have? -> {'confidence': 0.9, 'needs_human': False, 'needs_human_reason': None, 'cost': 0} | answer_found: None | abstained: True | text: 
+lookup_spec answer=False | What paint colour are the generator enclosures? -> {'confidence': 0.0, 'needs_human': True, 'needs_human_reason': 'not_found', 'cost': 0} | answer_found: None | abstained: True | text: 
+check_inventory {'item': 'PO-1080'} -> {'confidence': 1.0, 'needs_human': False, 'needs_human_reason': None, 'cost': 0.0} | msg: 
+check_inventory {'po': 'PO-1080'} -> {'confidence': 1.0, 'needs_human': False, 'needs_human_reason': None, 'cost': 0.0} | msg: 
+check_inventory {'tag': 'SB-2'} -> {'confidence': 0.7, 'needs_human': True, 'needs_human_reason': 'late_for_need', 'cost': 0.0} | msg: 
+   orders: []
+check_inventory {'item': 'generator'} -> {'confidence': 1.0, 'needs_human': False, 'needs_human_reason': None, 'cost': 0.0} | msg: 
+check_inventory {'item': 'Siemens 3VA breaker'} -> {'confidence': 1.0, 'needs_human': False, 'needs_human_reason': None, 'cost': 0.0} | msg: 
+check_spot message: None
+open flags: 14 {'DECISION_CONFLICTS_SPEC': 1, 'WRONG_ITEM_AT_LOCATION': 2, 'OBSERVED_SPEC_CONFLICT': 2, 'MOVE_TARGET_CONFLICT': 1, 'INSUFFICIENT_STOCK': 1, 'CONTRADICTORY_DECISIONS': 1, 'VAGUE_DECISION': 1, 'NOT_IN_INVENTORY': 1, 'SHORT_DELIVERY': 1, 'RFI_OPEN': 1, 'SCHEDULE_ZONE_STALE': 1, 'STOCK_AVAILABLE': 1}
+RFI 'Is SB-2 late?' -> open | answered_by: None | to: None | {'confidence': 0.5, 'needs_human': True, 'needs_human_reason': 'rfi_open', 'cost': 0}

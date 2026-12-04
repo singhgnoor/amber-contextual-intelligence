@@ -16,6 +16,7 @@ _Written by Claude at Gurnoor's request, for Gurnoor and Parv. Round 1 closes **
 
 ## Contents
 
+0. [Dec 4 re-run on Gurnoor's machine, with a key](#0-dec-4-re-run-on-gurnoors-machine-with-a-key) ← **start here**
 1. [Verdict on one screen](#1-verdict-on-one-screen)
 2. [What we tested, and how](#2-what-we-tested-and-how)
 3. [The panel: five judges, what each would love and attack](#3-the-panel-five-judges-what-each-would-love-and-attack)
@@ -29,6 +30,136 @@ _Written by Claude at Gurnoor's request, for Gurnoor and Parv. Round 1 closes **
 11. [What we got right (keep it front and centre)](#11-what-we-got-right-keep-it-front-and-centre)
 - [Appendix A: reproduce every finding](#appendix-a-reproduce-every-finding)
 - [Appendix B: the Track 02 brief, as given](#appendix-b-the-track-02-brief-as-given)
+
+---
+
+## 0. Dec 4 re-run on Gurnoor's machine, with a key
+
+_Run by Claude on Fri Dec 4, 11:00–11:40 IST, on Windows 11 with uv 0.13.7, at merge commit `e9fcc00` (this branch +
+`main` up to `73b8098`: LICENSE, AGENTS.md). **No product code changed between the Dec 2 review and this run**, so every
+Dec 2 finding was re-tested on the same code, this time **with the OpenAI key and the LettuceDetect model** that the
+cloud session didn't have. Raw outputs are in [panel-rerun-2026-12-04/](panel-rerun-2026-12-04/)._
+
+> **The live numbers below are a check, not the submission run.** The README and the deck should still quote **one**
+> run on the frozen code after the P0 fixes (B7). Nothing was recorded (`AMBER_RECORD` off), so `backend/replay/` is
+> unchanged. Total spend on the key: **about $0.40** (live seed and probes $0.11 by the server's cost log, eval suites
+> about $0.25, plus `models-check` and one TTS clip).
+
+### 0.1 Bottom line
+
+**Everything that could be tested from this machine has now been tested.** What's left is (a) the bugs and gaps below,
+which are all still open, and (b) [six things only a person can do](#04-only-you-can-do-these).
+
+The live run is **good news for Accuracy**. Every number the README and REPORT quote reproduces on today's code. That
+includes the headline feature, which the cloud review couldn't run at all: **S06–S08 "installed against a move
+decision" pass live.** The code changes since Nov 30 didn't break anything (B7 risk ↓). The trust bugs are just as real
+live as offline. **B3 is a little worse live** (the MCP default answers 0.95 to all three uncovered questions).
+
+### 0.2 What ran, and what came out
+
+| Check | Mode | Result | Same as the README / REPORT? |
+|---|---|---|---|
+| `models-check` | live | All 7 models reachable on the key (`gpt-6.1-terra`, `gpt-6-luna`, `text-embedding-3-large`, Whisper); LettuceDetect loads from the local cache | — |
+| Backend tests | replay | **191 passed, 1 skipped** (77 s). Only `test_camera` skips (no OpenCV). **`test_lettuce_integration` now runs and passes**, unlike in the cloud | ✅ |
+| Site map tests (root) | — | **71 passed** | ✅ |
+| `seed --reset --captures` | replay | 9/9 processed, 3 s | ✅ |
+| `seed --reset --captures` | **live** | **9/9 processed**, 140 s | ✅ (first live seed on record) |
+| Fresh `git clone` over anonymous HTTPS (no credentials) + AGENTS.md one-command seed | replay | Clone works (repo is public), 9/9 processed in 49 s on a warm uv cache | ✅ |
+| `mcp_smoke.py` over HTTP | replay + live | Exit 0 both ways. Live: the riser-door RFI stays open with *"the records found don't answer it"* (better than replay's *"unavailable"*) | ✅ |
+| MCP over **stdio** (`amber-site mcp`, the transport Claude Desktop uses) | replay | 21 tools, every probe answers as over HTTP | ✅ |
+| **Capture eval, 30 cases** | **live** | **28/30**, the **same two misses as Nov 30** (C17 `MOVE_POSITION_APPROX`, C30 Hinglish socket). Recall 0.955 / precision 0.962, field accuracy 1.0, handoff 1.0, **0 confidently wrong, 0 invented**, $0.189 total, $0.0063 per case, median 11.1 s, p90 19.7 s | ✅ identical |
+| **Site suite, 14 cases** | replay | 8/8 runnable correct; S05–S09, R03 need a key | ✅ |
+| **Site suite, 14 cases** | **live** | **13/14**: **S05–S09 all pass**, including S06–S08 *installed against a move decision*. R03 missed (see N3). 0 confidently wrong, 0 false flags, $0.045 | new |
+| Search eval (`--suite rag`) | live | Full: **45/50**; dev 33/35, **held-out 12/15, hit@1 0.92**; full beats every single channel (McNemar p ≤ 0.012). *Abstains when it should*: **2/6** (held-out **0/2**), which is B3 showing up in our own metrics | ✅ (abstention not quoted anywhere) |
+| Rule extraction (`--suite rules`) | live | 6/7 rules (misses the 480 V half of §2.3.C), **0 invented**, 7/7 no-rule clauses clean | ✅ same as REPORT §11 |
+| Grounding (`--suite grounding`) | live | **35/35**, with both the code check and LettuceDetect | ✅ |
+| **Voice** (Whisper → pipeline), 1 synthetic walk (`make_audio.py --only 01`, 39 s, 2 TTS voices) | live | Processed in 29 s for $0.015 (`whisper-1` + `gpt-6.1-terra`): DB-3C → Spine Corridor, `MOVE_TARGET_CONFLICT` (A-315 fire-stopping), `SCHEDULE_ZONE_STALE`, plus a `VAGUE_DECISION` (see N4) | first live voice run on record |
+| **Android app** (`mobile/dist/eyes-of-amber.apk`) on the local emulator (API 37) | replay | Installs, launches, connects by typed link, **sends a note**; the server stores it with device ID `EOA-FD9BACA3` and no name. Screens: [connected](panel-rerun-2026-12-04/screens/android-connected.png), [sent](panel-rerun-2026-12-04/screens/android-note-sent.png) | ✅ (camera and mic not tested, see §0.4) |
+| Dashboard and `/map/` in a browser | replay | Both load; the 3D map compiles from the backend. Dashboard first load was fine this time, but B1 still fails under load | ✅ / ❌ B1 |
+| Door-QR brief, phone width | replay | Raw `LLMUnavailable` text is the *"Most serious"* issue ([screenshot](panel-rerun-2026-12-04/screens/room-307-brief-raw-error.jpg)) | ❌ B6 |
+| Secret scan of the whole history (all refs) for `sk-…`; `.env` tracked? | — | **No key in any commit; `.env` was never tracked.** Safe to stay public | ✅ |
+
+### 0.3 Status of every Dec 2 item
+
+✅ done · ❌ still open (re-confirmed today) · 🆕 new today · 👤 needs a person
+
+| Item | Status | What today's run showed |
+|---|---|---|
+| **B1** concurrent reads → 500 | ❌ | 3 × 201 parallel reads: **26–31 × 500 in replay, 42–51 × 500 live (~23%)**. 🆕 It also returns **404 on valid URLs** (5–7 per run): the project lookup comes back empty on the shared cursor, so the API says *"not found"* about a project that exists. That's a silent wrong answer as well as an error. Server log: `TypeError: 'NoneType' object is not subscriptable` (46), `InterfaceError` (33), `IndexError` (9) |
+| **B2** anyone approves anything | ❌ | `POST /api/actions/ACT-0003/approve {"role":"AMBER_AGENT"}` → approved; the critical `DECISION_CONFLICTS_SPEC` flag closed (1 → 0); `ask_why SB-2` says *"DEC-0003 was approved"*; **Ideal map moved to v2 "ACT-0003: set_requirement on SB-2"** |
+| **B3** `lookup_spec` confident on uncovered questions | ❌, and wider | MCP default (`answer=false`): warranty **0.95**, refrigerant **0.90 replay / 0.95 live**, 🆕 *"how many spare breakers per distribution board?"* (not in the spec either) **0.90 / 0.95**, all with `needs_human: false`. With `answer=true` (live) all three correctly give **0.3, `not_found`**. So the model path is right and the default is wrong. The fix can be as small as making the gate run on the no-answer path too, or defaulting `answer=true` over MCP. Search eval *abstains when it should* is 2/6 for the same reason |
+| **B4** private repo, no licence | ✅ | `gh api` → `"private": false`. LICENSE added on `main` (evaluation-only terms; GitHub shows it as **"Other" / NOASSERTION**, which is expected for a custom licence). History is clean of keys. The APK is now on a public repo too |
+| **B5** headline story can't run offline | ❌, **now proven live** | S06–S08 pass live. Still no recordings, so offline judges can't see it. Fix as planned: `AMBER_RECORD=1` on the frozen commit |
+| **B6** raw errors on site | ❌ (replay only) | Replay: `PROCESSING_FAILED … LLMUnavailable…` is the *Most serious* line on the 307 brief and sits in the Unplaced tray. Live: the same note becomes an honest `UNLINKED` flag ("'307 isolator' matches nothing"). **Kaya's automated eval runs in replay (AGENTS.md), so this is what they'll see** |
+| **B7** numbers from older code | ❌ (risk ↓) | Live today = 28/30 with the same misses, 12/15 held-out, 35/35 grounding, 6/7 rules. Nothing regressed, but the README still says "final code, 2026-11-30". Re-run once after the P0 fixes and quote that run |
+| **B8** licence-plate reading | ❌ 👤 | `camera_worker.py:26 PLATE_LABEL = "license_plate"` still on the branch. Q7 is a team call (Parv) |
+| **B9** CDNs | ❌ | `index.html:10`, `view3d.js:2`, `setup.js:5-6` still load Three.js, OrbitControls and pdf.js from cdnjs/jsDelivr |
+| **B10** live captures sort before the seeded story | ❌ | After a live note and a live CH-1 install check, the 307 brief still says *"Latest change (2027-01-26)"* and doesn't mention *seen installed* |
+| **B11** API sharp edges | ❌, and wider | `check_inventory(item="PO-1080")` → empty at **1.0**; `check_spot` has no `message`; REST `marker_id=` (the MCP name) → *"No room found at that spot"*. 🆕 `check_inventory(item="generator")` with **no `qty`** → empty, **confidence 1.0, no handoff**; with `qty=1` it correctly says *"isn't an item type we know"* (0.7, `needs_info`) |
+| **B12** two maps, two flag lists | ❌ | Unchanged code (compiler still raises `LATE_DELIVERY`/`SCHEDULE_ZONE_MISMATCH`, backend doesn't) |
+| **G1** late deliveries invisible to Amber | ❌ | `check_inventory(tag="SB-2")` → PO-1042, promised 2027-02-24, `late_for_need: true`. But there's no flag, and the RFI *"Is the SB-2 delivery late?"* is **raised to a person even with the model on** (live, $0.003) |
+| **G2** delivered goods have no location | ❌ | DN-7734 still in the dashboard's **Unplaced** tray |
+| **G3** no generator | ❌ | See B11: *"'generator' isn't an item type we know"* |
+| **G4** say "right thing, right place" in the brief's words | ⏳ deck | No code needed; S03 wrong-room passes live |
+| **G5** real photos | ❌ 👤 | Needs someone to photograph 10–15 real nameplates |
+| **G6** voice not measured | ❌ (unblocked) | 🆕 The voice path **works live** (one walk, above). The 5-case audio eval is still to do: `make_audio.py` (≈ 2,000 TTS characters) + a small eval loop |
+| **G7, G8** generalisation, forecast ranges | P2 | Unchanged; roadmap slide |
+
+**New findings today (not in the Dec 2 list):**
+
+- **N1 (P0, part of B1).** Concurrent reads also return **404 for a project that exists**, as above. The B1 test should
+  assert *no 404s and no 500s*.
+- **N2 (P0, part of B3).** A third uncovered question is confident, and live the default path scores all three at 0.95.
+  Add *"spare breakers per DB"* to the held-out "not in spec" set with the other two.
+- **N3 (P1). R03, *"why was DB-3C moved?"*, is flaky live: 2 passes in 4 runs.** The failures came back as
+  `open (insufficient)` once and `open (unverified)` once: retrieval missed the walk, then LettuceDetect rejected the
+  answer. Both fail safe (raised to the site manager, never wrong), but this is the **demo's own story question**, so
+  in a live demo or a judge's run it's a coin flip. Look at which sources the RFI path pulls for a *why* question about
+  an element with a recorded decision. `ask_why(element="DB-3C")` itself answers reliably, so the RFI path could reuse it
+  for *why* questions about a known element. Runs: [112033](panel-rerun-2026-12-04/eval-results/20261204-112033-site.md) ✗,
+  [112842](panel-rerun-2026-12-04/eval-results/20261204-112842-site.md) ✓,
+  [113037](panel-rerun-2026-12-04/eval-results/20261204-113037-site.md) ✗,
+  [113259](panel-rerun-2026-12-04/eval-results/20261204-113259-site.md) ✓.
+- **N4 (P1, part of G6).** The voice version of walk 01 raised a **`VAGUE_DECISION`** on top of the move and its
+  conflicts (*"doesn't say which element or what exactly changes"*). The text version of the same walk (eval C01) doesn't.
+  It could be a false flag from the transcript, or a real vague line that the script handles differently. The G6
+  audio eval will tell.
+- **N5 (P1, part of B11).** `check_inventory(item=<unknown type>)` without `qty` is confidently empty (1.0). An unknown
+  item type should hand off whether or not `qty` is given.
+- **N6 (P2). Android app wording.** A connect timeout on the *Connect* screen says *"Tap Send again (it won't be stored
+  twice)"*. There's no Send button on that screen; it should say *"Tap Connect again"*. The server also records app
+  uploads as `uploaded_via: "api"`, so the Feed can't tell app captures from scripts.
+- **N7 (P2). Cost shown on free runs.** In replay, envelopes and the offline site suite report the **recorded** cost
+  (`lookup_spec` $0.000269, site suite $0.0196) although nothing was spent. A judge comparing *"cost per run"* will be
+  confused. Label it `recorded_cost_usd` in replay, or report 0 plus a note.
+- **N8 (P2, docs). `serve` doesn't notice another server on `0.0.0.0:8000`.** On this machine an old `python -m
+  http.server` held `0.0.0.0:8000`. `serve` still bound `127.0.0.1:8000` without a warning, and `localhost:8000` then
+  reached the *other* server (the Appendix A `curl localhost…` commands got `501 Unsupported method`). Add a row to
+  AGENTS.md's troubleshooting table, and use `127.0.0.1` rather than `localhost` in Appendix A and the README.
+
+### 0.4 Only you can do these
+
+None of these can be done from a terminal, or they need your OK because they change something outside the repo.
+
+| # | What | Why it's yours | How (about 10 min each) |
+|---|---|---|---|
+| U1 | **Claude Desktop end to end** | It means editing your Claude Desktop config. The stdio server itself is verified above | Copy [docs/claude_desktop_config.example.json](../docs/claude_desktop_config.example.json) into Claude Desktop's config, with `AMBER_LLM_MODE=replay` in its `env`. Restart, then ask *"what's behind the wall at 18, 33, 1.15 m?"* and *"why is DB-3C where it is?"* Screen-record it for the video (§7, 3:35) |
+| U2 | **Real phone**: install the APK from `/app.apk`, scan a **door QR** with the phone camera, **Take photo** and **Record voice** in the app | The emulator has no real camera or mic, and the QR scanner needs Google Play services | Do it during the dry run (§6 item 17) over the tunnel (U3) |
+| U3 | **cloudflared quick tunnel** | It publishes an **unauthenticated** server on the internet. In live mode, strangers could spend your key | Installed at `C:\Program Files (x86)\cloudflared`. Run it **with `AMBER_LLM_MODE=replay`** unless you're actively demoing, and stop it afterwards: `cloudflared tunnel --protocol http2 --url localhost:8000` (or `127.0.0.1:8000` given N8) |
+| U4 | **G5: photograph 10–15 real nameplates** (equipment only, no people, no faces) | Needs a person on campus | Then Claude can run them as live install checks and write the *"N read, 0 invented, M sent to a person"* line |
+| U5 | **Decide B8/Q7** (drop plate reading, move the camera pilot to a branch) and **confirm `RAG-assistant/` disclosure** with the organizers (repo-state §6 item 3) | Team and organizer calls | Discord |
+| U6 | **Stop the old `python -m http.server`** on port 8000 (PID 33272, started 1:54 AM today) | It's your process, so I didn't touch it | `Stop-Process -Id 33272` |
+
+### 0.5 What this changes in the fix plan (§6)
+
+The order in §6 still holds. Three adjustments:
+
+1. **B3 is cheaper than planned.** The `answer=true` path already gets `not_found` right live, so the gate mainly has to
+   cover the default path. Add the three questions from §0.3 to the held-out set.
+2. **Add N3 to Thursday's P0 list (1 h).** The *why was DB-3C moved* RFI is the story we tell on stage.
+3. **B5 + B7 are one command away** and known to pass (13/14 site, 28/30 capture today). After the P0 fixes, run
+   `AMBER_RECORD=1` once for all suites (about $0.30 at today's prices), commit `backend/replay/` and the results, and
+   update the README with that run's commit hash.
 
 ---
 
