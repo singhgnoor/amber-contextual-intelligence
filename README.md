@@ -161,7 +161,7 @@ frames with the bundled ffmpeg; frames from a new video have no recorded reading
 **Check it works** (in `backend/`):
 
 ```bash
-uv run pytest -q                                            # backend: 190 tests, offline
+uv run pytest -q                                            # backend: ~240 tests, offline
 uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp  # call the MCP tools like Amber would
 uv run python eval/run_eval.py                              # 30 labelled cases (needs a key)
 uv run python eval/run_eval.py --suite site                 # 14 install-check and RFI cases (8 run with no key)

@@ -154,7 +154,7 @@ trust bug live**. The panel's own estimate was about **7.1 / 10 weighted now, 8.
 estimate, not a measurement.
 
 The fixes below are on branch `fix/panel-review-bugs`, one commit per fix, each with tests. Backend tests went from
-**191 passed** (Dec 4) to **238 passed, 1 skipped** (Dec 5). The site-map tests are unchanged at 71.
+**191 passed** (Dec 4) to **241 passed, 1 skipped** (Dec 5). The site-map tests are unchanged at 71.
 
 ### B4. The repo was private and had no licence · Build quality (blocker)
 **Gap.** A Devpost link that opens on a 404 scores nothing.
@@ -209,7 +209,9 @@ approved the 35 kA deviation that the consultant had **already reversed**. The c
 **Deliberately left open.** **Escalating** (raising an issue to a person) stays open to agents. Asking a human for help
 is exactly what we want an agent to do, and it commits nothing.
 **After.** Live: the agent approval → 403, the reversed-decision approval → 409. Nothing is applied: the flag stays
-open and the map isn't revised. Tests in `tests/test_approvals.py`.
+open and the map isn't revised. Tests in `tests/test_approvals.py`. Matching is by whole words of the role, and
+every role used in the project data, the routing file, the eval cases and the dashboard was checked against the
+refusal: none is refused.
 **Future decision (documented, not built).** A role string is still self-declared: a person can type any role. For a
 real site, approvals need **signed-in staff identities and a per-decision approver** (who may approve a deviation on
 SB-2), optionally with a short approver PIN on the dashboard. This does not conflict with Track 02's no-tracking rule:
@@ -241,7 +243,7 @@ case, *fully correct* now means "not confident". The held-out set went from 15 t
 confident (dev 1, held-out 6). Offline, those stay at ≤ 0.5. We accept that: an unsure right answer is safe; a
 confident wrong one is not.
 
-### B6. Raw errors reached the people on site · Trust, Customer value (`991f03e`)
+### B6. Raw errors reached the people on site · Trust, Customer value (`991f03e`; `check_spot` part in `3221b58`)
 **Gap.** In replay mode, which is how Kaya's automated eval runs (AGENTS.md), a capture with no recorded response showed
 `PROCESSING_FAILED … LLMUnavailable…` as **the room's "Most serious" issue** on the door-QR brief, and sat in the
 Unplaced tray.
@@ -258,7 +260,7 @@ that a flag's code must say what it means.
 **After.** Replay brief for room 307: no exception text; the not-read capture is listed as a to-do; the dashboard Feed
 shows a "Not read" chip. Tests in `tests/test_raises_inventory.py`.
 
-### B10. Live captures sorted before the sample story · Customer value, Accuracy (`ec13b3e`)
+### B10. Live captures sorted before the sample story · Customer value, Accuracy (`ec13b3e`; `check_change_impact` part in `3221b58`)
 **Gap.** The sample project's story runs Jan–Feb 2027, but anything captured live was stamped with the real date
 (Dec 2026).
 **Metric that forced it.** After a live note and a live CH-1 install check, room 307's brief still said *"Latest change
@@ -271,7 +273,7 @@ check ID)"*. Upcoming work, wall closing dates and `check_change_impact` use the
 **After.** A fresh seed gives the same 9/9 captures and the same 13 flags (5 critical) as Dec 4; the offline site suite is
 still 8/8. Tests in `tests/test_project_clock.py`.
 
-### B11. Empty answers read as "we have none" · Trust, Accuracy (`3221b58`)
+### B11. Empty answers read as "we have none" · Trust, Accuracy (`3221b58` and the follow-up after it)
 **Gap.** `check_inventory` returned `{"items": [], "count": 0}` at **confidence 1.0** for an unknown tag, an unknown
 PO, a misspelt item, an unknown item type, or a PO written in the item field. An agent reads that as "we have none" and
 may order, or tell a foreman it isn't coming. `check_spot` said *"No room found at that spot"* for an unknown QR
@@ -295,7 +297,7 @@ one-line `message`.
 | Tag not on that PO | *"DB-3C is on order, but not on PO-1080"* | 0.8 | Tells the caller which half of the question failed |
 | Item type we don't know | `needs_info`, the same with or without `qty` | 0.7 | Was 1.0 without `qty`; now consistent |
 | Known type, nothing at all | *"No isolator recorded, on orders or in the store"* | 0.9 | A real "none" for a type we track |
-| Known type, size said, no row at that size | Empty, naming the sizes that are recorded | 0.9 | A 32 A ask is **never** matched to the 63 A isolator on wording alone (it used to be possible by fuzzy match) |
+| Known type, size said, no row at that size | Empty, naming the sizes that are recorded | 0.9 | A 32 A ask is **never** matched to the 63 A isolator on wording alone (it used to be possible by fuzzy match). A length or count said with the item ("20 m of 25 mm conduit") is how much, not which size, so it is left out of this check |
 | Match found, but some words can't be checked (a brand, a series) | Rows returned; `unchecked_words` lists them (`['siemens']`) | 0.6 | The records don't say who made it; we say so instead of dropping the word |
 | Item + `qty` | `need.status` as before (in_stock / insufficient / not_in_inventory / needs_size / needs_quantity / unclear_item), added to the message | as before | Unchanged behaviour, now said in words |
 
@@ -309,7 +311,7 @@ one-line `message`.
 | A room or element found | Verdict plus one line: *"stop: 7 open issue(s) at Electrical Room (304), 4 of them mismatches. Most serious: …"* | An agent can relay it without parsing the lists |
 | REST `marker_id=` | Accepted as well as `marker=` | It is the MCP tool's name; a caller copying MCP arguments shouldn't be refused |
 
-**After.** All the probe cases above now answer as in the tables; 21 tests in `tests/test_edge_answers.py`. The
+**After.** All the probe cases above now answer as in the tables; 24 tests in `tests/test_edge_answers.py`. The
 dashboard's calls (the full ledger, item + qty, a map tap) are unchanged.
 
 ---
@@ -326,7 +328,7 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 2. Commit `backend/replay/` and the result files.
 3. Update README and REPORT §11 with that run's commit hash: the capture result (including C17's real status), the rag
    numbers (see Part 5), the site suite with S05–S09 and R03 recorded.
-4. Update AGENTS.md: the test count (now 238 + 71) and the expected offline site result.
+4. Update AGENTS.md with the expected offline site result (the test count, about 240 + 71, is already updated).
 B5 is done when step 2 lands; the offline site suite should then run 13 or 14 of 14 cases instead of 8. No offline
 story check for S05–S09 exists before that: commit `73b8098` added documentation only.
 
@@ -393,8 +395,9 @@ so judges need no setup, and unfit for a real site); the "Current" map is roadma
 - **Search:** the held-out set changed on Dec 5 from 15 to 25 cases, and for "not in the spec" cases *fully correct* now
   means "not confident". **Don't put 12/15 (old set) next to 23/25 (new set)** as if one improved into the other. Quote
   either the Nov 30 result on its own terms, or the Dec 5 result: dev 35/35, held-out 23/25, never confident when it's
-  not in the spec 11/11.
+  not in the spec 11/11. **These Dec 5 figures are live.** H16–H25 have no recorded embeddings or answers yet, so a
+  replay run of `--suite rag` shows lower numbers until the freeze run records them.
 - **Site suite:** offline 8/8 runnable; live 13/14 (Dec 4, before these fixes). Re-quote from the freeze run.
 - **Grounding** 35/35 and **rules** 6/7 with 0 invented: unchanged by these fixes.
-- **Tests:** backend 238 passed, 1 skipped; site map 71 passed (Dec 5).
+- **Tests:** backend 241 passed, 1 skipped; site map 71 passed (Dec 5).
 - **Cost:** live spend for the whole Dec 4 re-run was about $0.40; the fixes added a few cents of live checks.

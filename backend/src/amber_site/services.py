@@ -1845,7 +1845,9 @@ def inventory(project_id: str | None = None, item: str | None = None, tag: str |
     scoped = items
     need, unchecked, itype, message, conf, reason = None, [], None, None, 1.0, None
     if item:
-        q = simplify_text(strip_count(item))
+        # a length or count said with the item ('20 m of 25 mm conduit') is how much, not which: only the rest is matched
+        q = simplify_text(re.sub(r"\b\d+(?:\.\d+)?\s*(?:m|metres?|meters?|nos?|pcs?|pieces?|ea|each|lengths?|rolls?)\b"
+                                 r"(?:\s+of\b)?", " ", simplify_text(strip_count(item))))
         want = numbers(q)
         found = identify_item(q)
         itype = found[0] if found else None

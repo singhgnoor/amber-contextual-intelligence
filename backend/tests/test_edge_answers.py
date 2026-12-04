@@ -70,6 +70,12 @@ def test_words_the_records_cannot_check_are_said_back(app):
     assert r["result"]["unchecked_words"] == ["siemens"] and r["confidence"] == 0.6
 
 
+@pytest.mark.parametrize("item", ["20 m of 25 mm conduit", "25 mm conduit 20 m", "15 m of cable tray"])
+def test_a_length_said_with_the_item_is_not_read_as_its_size(app, item):
+    r = inv(item=item)
+    assert r["result"]["count"] == 1 and r["confidence"] == 1.0
+
+
 def test_plain_match_and_full_listing_still_work(app):
     r = inv(item="25 mm conduit")
     assert r["result"]["count"] == 1 and r["confidence"] == 1.0 and r["result"]["unchecked_words"] == []
