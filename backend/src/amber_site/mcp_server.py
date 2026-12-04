@@ -225,7 +225,9 @@ def build_mcp() -> MCPServer:
         why each was found (exact clause number, tag, attribute, keyword, meaning), file and lines, the
         checked rules that apply (e.g. 'sccr_kA ≥ 50 kA, because SB-2 is a switchboard'), and, with
         answer=true, a short answer checked against those clauses. abstained=true means nothing matched:
-        don't fill the gap."""
+        don't fill the gap. unanswered_words lists what the question asks about that no clause mentions; the
+        clauses are then only the closest ones and confidence stays low. answer_found=false with
+        needs_human_reason=not_found means the clauses were read and the spec doesn't cover it: ask a person."""
         return await _in_thread(S.lookup_spec, project_id, question, clause, element, answer, trigger="mcp")
 
     @mcp.tool(annotations=READ_ONLY)

@@ -75,3 +75,17 @@
 - {id: H13, q: "minimum cooling of CRAH-B2 in kW", gold: ["Spec 23 81 23 §2.4.A"], tags: [held_out, tag, unit]}
 - {id: H14, q: "what is the noise limit for the standby generators", gold: [], abstain: true, tags: [held_out, unanswerable]}
 - {id: H15, q: "required paint finish for the cable tray", gold: [], abstain: true, tags: [held_out, unanswerable, keyword-trap]}
+
+# ---- held out, round 2 (added Dec 5, after the panel review found lookup_spec confident on questions the spec doesn't
+# cover, and written BEFORE the "unanswered words" gate was run against them). H16-H20 aren't in the spec (three are
+# the panel's own questions); H21-H25 are, in wording not used above. Same rule: report, never tune to them.
+- {id: H16, q: "what is the warranty period for the UPS batteries?", gold: [], abstain: true, tags: [held_out, unanswerable, type-trap, panel]}
+- {id: H17, q: "what refrigerant must the chillers use?", gold: [], abstain: true, tags: [held_out, unanswerable, type-trap, panel]}
+- {id: H18, q: "how many spare breakers must each distribution board have?", gold: [], abstain: true, tags: [held_out, unanswerable, panel]}
+- {id: H19, q: "what IP rating do the CRAH unit enclosures need", gold: [], abstain: true, tags: [held_out, unanswerable, type-trap]}
+- {id: H20, q: "how long is the burn-in test for the switchboards", gold: [], abstain: true, tags: [held_out, unanswerable, keyword-trap]}
+- {id: H21, q: "is storage allowed in the working space of a panelboard", gold: ["Spec 26 05 00 §3.4.B"], tags: [held_out, prose]}
+- {id: H22, q: "do the chillers need variable speed compressors", gold: ["Spec 23 64 26 §2.2.A"], top: true, tags: [held_out, type, prose]}
+- {id: H23, q: "what tag goes on each piece of equipment", gold: ["Spec 26 05 00 §3.4.C"], tags: [held_out, prose]}
+- {id: H24, q: "which test reports are submitted for the UPS modules", gold: ["Spec 26 33 53 §1.2.B"], tags: [held_out, type, prose]}
+- {id: H25, q: "where do the UPS modules get installed", gold: ["Spec 26 33 53 §3.1.A"], tags: [held_out, type, prose]}

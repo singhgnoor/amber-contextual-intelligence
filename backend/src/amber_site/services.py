@@ -1516,7 +1516,10 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
                 element: str | None = None, answer: bool = False, limit: int = 5, trigger: str = "api") -> dict[str, Any]:
     """What does the spec say? Give a question, a clause number ('26 24 13 §2.3.C'), an element tag, or any mix.
     Returns the matching clauses (each with why it was found, its file and lines, and its checked rules), the rules
-    that apply to the element or type asked about, and, if `answer`, a short answer checked against those clauses."""
+    that apply to the element or type asked about, and, if `answer`, a short answer checked against those clauses.
+    A question whose topic words no clause speaks to is never answered confidently: the clauses come back as the
+    closest ones, and when a model is available it reads them to say "answered" or "not in the spec" (not_found)."""
+    from .rag.search import unanswered_words
     from .schemas import SPEC_SYSTEM
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
@@ -1538,7 +1541,20 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
     result: dict[str, Any] = {"query": q, "clauses": clauses, "rules": sr.records["rules"], "elements": sr.records["elements"],
                               "labels": sr.labels.summary(), "channels": sr.channels, "abstained": sr.abstained,
                               "reason": sr.reason, "answer": None, "answer_check": None}
-    if answer and clauses and app.llm.available:
+    # Is the question answered, not just matched? (panel review B3: a label hit gave 0.95 to 'UPS battery warranty'.)
+    # 1. code: no clause at all, or topic words no clause speaks to -> never confident, and say which words
+    asked_rule = any(r["attribute"] in sr.labels.get("attribute") for r in sr.records["rules"])
+    texts = [f"{c['title'] or ''} {c['lead_in'] or ''} {c['text']}" for c in clauses]
+    gaps = unanswered_words(question, sr.labels, texts) if question else []
+    if question and not clauses and not asked_rule:
+        result["answer_found"] = False
+        conf, reason = min(conf, 0.3), "not_found"
+    elif gaps:
+        result["unanswered_words"] = gaps
+        result["clauses_are"] = "the closest clauses; none was shown to answer the question"
+        conf, reason = min(conf, 0.5), "low_confidence"
+    # 2. model: asked for an answer, or code found a gap -> read the clauses; only reading can say "not in the spec"
+    if (answer or gaps) and clauses and app.llm.available:
         run_id = run_id or _start_query_run(app, pid, trigger, "lookup_spec")
         facts = "\n".join(f"{r['clause']}: {r['rule']} (applies because {', '.join(r['applies_because'])})"
                            for r in sr.records["rules"]) or "No checked rule applies directly."
@@ -1548,6 +1564,11 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
             # search returns the nearest clauses, but none of them answers the question: say so plainly
             result["answer_found"] = False
             conf, reason = min(conf, 0.3), "not_found"
+        elif a["status"] == "verified" and gaps:
+            # the clauses answer it in other words ('manufacturer' for 'maker'), and the answer passed the grounding check
+            result["answer_found"] = True
+            conf, reason = _search_confidence(sr)
+            conf = min(conf, 0.85)
         elif a["status"] != "verified" and conf > 0.6:
             conf, reason = 0.6, reason or "low_confidence"
     return envelope(app, result, confidence=conf, needs_human=reason is not None, reason=reason, sources=sources, t0=t0,
