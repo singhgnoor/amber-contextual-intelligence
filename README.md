@@ -109,8 +109,11 @@ the dashboard flow there). The first start sets up its environment with uv, so g
 `uv run sitemap` from the repo root still runs it on its own.
 
 **No API key?** It switches to `replay` mode on its own and serves the recorded model responses for the sample walks, so
-the whole demo runs offline. A new input that has no recording gets `needs_human`, never a guess. The first *"why?"* answer
+the whole demo runs offline. If `OPENAI_API_KEY` is set in your shell but you want the recorded demo, set
+`AMBER_LLM_MODE=replay`. Otherwise every model call goes live on that key. A new input that has no recording gets `needs_human`, never a guess. The first *"why?"* answer
 downloads the LettuceDetect grounding model (about 600 MB). Set `AMBER_GROUNDING=off` to skip it.
+
+**Running it with an AI agent?** Point it at [AGENTS.md](AGENTS.md): a one-command start, expected outputs and a fix for each failure we know of.
 
 ### What needs a key
 
@@ -267,3 +270,8 @@ RAG-assistant/   our earlier project (Oct 2026), kept for reference; parts porte
 ```
 
 **Team** (Student division): **Gurnoor Singh**, B.Tech CSE, IIT Ropar · **Parv Singla**, B.Tech AI, IIT Ropar
+
+## License
+
+Copyright © 2026 Gurnoor Singh and Parv Singla. All rights reserved.
+Shared publicly for evaluation in the Kaya AI Grand Challenge: organisers and judges may download, build and run it to evaluate it. Any other use needs our written permission. To ask, [open an issue](https://github.com/singhgnoor/amber-contextual-intelligence/issues). Third-party components remain under their own licenses. Full terms are in [LICENSE](LICENSE).
