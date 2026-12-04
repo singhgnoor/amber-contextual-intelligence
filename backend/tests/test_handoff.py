@@ -110,3 +110,42 @@ def test_direction_is_a_move_within_the_room_not_an_unknown_place(app):
         target_zone_ref="north", target_evidence=ev("S1", "one metre north")))
     codes = {f["code"] for f in r["result"]["flags"]}
     assert "MOVE_POSITION_APPROX" in codes and "UNPLACED" not in codes
+
+
+def test_direction_with_a_reason_is_still_a_move_within_the_room(app):
+    # eval C17, live failure: the model wrote the whole phrase as the target and dropped 'north' from to_value
+    r = _text(app, "CRAH-A2 moves one metre north to clear the PDU row.", "309", "move-north-reason", decision(
+        summary="CRAH-A2 moves 1 m.", element_ref="CRAH-A2", element_evidence=ev("S1", "CRAH-A2 moves"),
+        change_kind="move", attribute="location", to_value="1 m", value_evidence=ev("S1", "moves one metre"),
+        target_zone_ref="north to clear the PDU row", target_evidence=ev("S1", "north to clear the PDU row")))
+    codes = {f["code"] for f in r["result"]["flags"]}
+    assert "MOVE_POSITION_APPROX" in codes and "UNPLACED" not in codes
+
+
+def test_a_place_that_does_not_resolve_stays_unplaced(app):
+    # a direction next to a place word is a destination we couldn't find, so it goes to a person, never 'in the room'
+    r = _text(app, "Move CRAH-A2 to the chiller yard on the west roof.", "309", "move-unknown-place", decision(
+        summary="Move CRAH-A2.", element_ref="CRAH-A2", element_evidence=ev("S1", "Move CRAH-A2"),
+        change_kind="move", attribute="location",
+        target_zone_ref="the chiller yard on the west roof", target_evidence=ev("S1", "the chiller yard on the west roof")))
+    codes = {f["code"] for f in r["result"]["flags"]}
+    assert "UNPLACED" in codes and "MOVE_POSITION_APPROX" not in codes
+
+
+def test_install_item_left_out_by_the_model_is_read_from_the_line(app):
+    # eval C30, live failure: Hinglish line, the model gave the quantity but no item; code reads it from the same line
+    said = "Hall B mein rack ke paas 2 socket outlets lagane padenge, 16 amp wale. Final hai."
+    r = _text(app, said, "302", "hinglish-socket", decision(
+        summary="Install 2 units near the rack.", change_kind="install", attribute="quantity", to_value="2",
+        value_evidence=ev("S1", "2 socket outlets lagane padenge")))
+    assert "VAGUE_DECISION" not in {f["code"] for f in r["result"]["flags"]}
+    assert "NOT_IN_INVENTORY" in {f["code"] for f in r["result"]["flags"]}
+    assert "procurement_request" in {a["type"] for a in r["result"]["actions"]}
+
+
+def test_two_item_types_in_the_line_stay_unclear(app):
+    r = _text(app, "Fit 2 isolators and a socket here.", "306", "two-items", decision(
+        summary="Install 2 units.", change_kind="install", attribute="quantity", to_value="2",
+        value_evidence=ev("S1", "Fit 2 isolators")))
+    assert "procurement_request" not in {a["type"] for a in r["result"]["actions"]}
+    assert r["needs_human"]

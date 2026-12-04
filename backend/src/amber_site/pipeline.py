@@ -30,7 +30,7 @@ from .camera_events import OBSTRUCTION_CLASSES
 from .confidence import ScoreInput, method_score, score
 from .db import dumps, next_id, now_iso, one, rows, tx
 from .grounding import appears_in_reading, code_in_text, ground_evidence, ground_value
-from .inventory import identify_item, strip_count
+from .inventory import identify_item, item_in_line, strip_count
 from .llm import LLM, LLMUnavailable, current_node, current_run
 from .normalize import norm_code, parse_value, simplify_text
 from .rag.labels import extract_labels, store_labels
@@ -345,7 +345,7 @@ def ground_decisions(state: State, ctx: Ctx):
         target_ok = check("target_zone_ref", "target_evidence")
         reason_ok = check("reason", "reason_evidence")
         role_ok = check("decided_by_role", "role_evidence")
-        to_parsed = None
+        to_parsed, value_span = None, None
         # a move's destination is target_zone_ref; a to_value with no number in it ('the spine corridor, by the riser
         # door') is the model restating the target, not a value, so it is neither checked nor counted against the move
         move_text = d["change_kind"] == "move" and d.get("to_value") and parse_value(d["to_value"], None) is None
@@ -356,7 +356,8 @@ def ground_decisions(state: State, ctx: Ctx):
             if g.ok and pv is not None:
                 grounded += 1
                 to_parsed = {"value": pv.value, "unit": pv.unit, "raw": pv.raw}
-                cites.append(span_citation(spans[g.span_id], cap, g.quote))
+                value_span = spans[g.span_id]
+                cites.append(span_citation(value_span, cap, g.quote))
             else:
                 cleared.append({"field": "to_value", "value": d["to_value"], "why": g.reason})
         # a product change with a verified value but no attribute: the unit heard in the recording names the
@@ -371,6 +372,12 @@ def ground_decisions(state: State, ctx: Ctx):
             first = next((c for c in cites if c.get("speaker_role")), None)
             if first and d.get("decided_by_role") and norm_code(first["speaker_role"]) == norm_code(d["decided_by_role"]):
                 role_ok = True
+        # an install whose item the model left out ('2 socket outlets lagane padenge, 16 amp wale'): code reads it from
+        # the line that holds the verified quantity, from the closed item list only. Two item types there -> still unclear.
+        material, material_from = (d.get("material_ref"), "model") if material_ok else (None, None)
+        if d["change_kind"] == "install" and not material and not element_ok and value_span is not None:
+            material = item_in_line(value_span["text"])
+            material_from = "quoted_line" if material else None
         uniq = {c["ref_id"] + (c["quote"] or ""): c for c in cites}
         cands.append({
             "type": "decision", "idx": i, "capture_id": cap["id"], "project_id": cap["project_id"],
@@ -378,7 +385,7 @@ def ground_decisions(state: State, ctx: Ctx):
             "summary": d["summary"], "change_kind": d["change_kind"], "attribute": attr,
             "element_ref": d.get("element_ref") if element_ok else None,
             "element_ref_raw": d.get("element_ref"),
-            "material_ref": d.get("material_ref") if material_ok else None,
+            "material_ref": material, "material_from": material_from,
             "target_zone_ref": d.get("target_zone_ref") if target_ok else None,
             "target_zone_ref_raw": d.get("target_zone_ref") if target_ok else None,
             "from_value": d.get("from_value"), "to_value": d.get("to_value") if to_parsed else None, "to_parsed": to_parsed,
