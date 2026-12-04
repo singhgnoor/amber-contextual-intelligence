@@ -12,6 +12,7 @@ import hmac
 import logging
 import mimetypes
 import re
+import sqlite3
 import threading
 import time
 from datetime import datetime
@@ -43,17 +44,27 @@ class ServiceError(ValueError):
 
 
 class App:
-    """Process-wide state: settings, one shared read/write connection, the LLM client and the pipeline."""
+    """Process-wide state: settings, the database, the LLM client and the pipeline."""
 
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or get_settings()
         self.settings.var_dir.mkdir(parents=True, exist_ok=True)
-        self.conn = connect(self.settings.app_db)
+        self._local = threading.local()
         init_schema(self.conn)
         self.lock = threading.RLock()
         self.llm = build_llm(self.settings, sink=self._log_call)
         self.pipeline = Pipeline(self._ctx, self.settings.checkpoint_db)
         seed_all(self.conn, self.settings.projects_dir)
+
+    @property
+    def conn(self) -> sqlite3.Connection:
+        """This thread's connection. API and MCP calls run in a pool of worker threads; one shared connection let two
+        reads use the same cursor at once (500s, and 'not found' for rows that exist). WAL lets each thread read on
+        its own connection; writes still queue on `lock` and BEGIN IMMEDIATE."""
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = self._local.conn = connect(self.settings.app_db)
+        return conn
 
     def _log_call(self, row: dict[str, Any]) -> None:
         conn = connect(self.settings.app_db)
