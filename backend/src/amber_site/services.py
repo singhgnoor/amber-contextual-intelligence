@@ -25,7 +25,7 @@ from .config import Settings, get_settings
 from .db import connect, dumps, init_schema, next_id, now_iso, one, rows, tx
 from .llm import LLMUnavailable, build_llm, current_node, current_run
 from .media_meta import UnsupportedMedia, strip_metadata
-from .pipeline import Ctx, Pipeline
+from .pipeline import CAPTURE_FLAGS, Ctx, Pipeline
 from . import raises as R
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
                       zone_at, zone_point)
@@ -256,9 +256,9 @@ def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None
                             f"({','.join('?' * len(src_ids))}) ORDER BY id", src_ids) if src_ids else []
     items = decisions + observations
     conf = min((i["confidence"] for i in items), default=0.0)
-    needs = any(i["needs_human"] for i in items) or cap["status"] == "failed" or not items
+    needs = any(i["needs_human"] for i in items) or cap["status"] in {"failed", "not_read"} or not items
     reason = next((i["needs_human_reason"] for i in items if i["needs_human"]), None) or \
-        ("processing_failed" if cap["status"] == "failed" else ("no_decision_found" if not items else None))
+        {"failed": "processing_failed", "not_read": "not_read"}.get(cap["status"]) or ("no_decision_found" if not items else None)
     sources = [s for i in items for s in i["citations"]]
     cap.pop("media_path", None)
     if cap["kind"] == "camera":
@@ -853,12 +853,18 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
         lines.append(f"{m_['tag']} was moved here from {m_['from']} ({m_['moved_by']}).")
     for m_ in moved_away:
         lines.append(f"{m_['tag']} is drawn here but was moved to {m_['now_in']} ({m_['moved_by']}). Don't install it from the old drawing.")
-    crit = [f for f in flags if f["severity"] == "critical"]
-    if flags:
-        lines.append(f"{len(flags)} open flag{'s' * (len(flags) != 1)}" + (f", {len(crit)} critical" if crit else "") +
-                     f". Most serious: {flags[0]['message']}")
+    # site issues first; a capture nobody could read is said apart, never as the room's most serious problem
+    site = [f for f in flags if f["code"] not in CAPTURE_FLAGS]
+    unread = [f for f in flags if f["code"] in CAPTURE_FLAGS]
+    crit = [f for f in site if f["severity"] == "critical"]
+    if site:
+        lines.append(f"{len(site)} open flag{'s' * (len(site) != 1)}" + (f", {len(crit)} critical" if crit else "") +
+                     f". Most serious: {site[0]['message']}")
     else:
         lines.append("No open flags.")
+    if unread:
+        lines.append(f"{len(unread)} capture{'s' * (len(unread) != 1)} from here not read yet; a person should look "
+                     f"({', '.join(f['subject_id'] for f in unread)}).")
     if acts:
         lines.append(f"{len(acts)} change{'s' * (len(acts) != 1)} waiting for approval: " + "; ".join(a["title"] for a in acts[:3]) + ".")
     if changes:

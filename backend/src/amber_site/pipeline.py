@@ -642,6 +642,25 @@ REQUIRED = {"move": ["element_or_material", "target_zone"], "substitute": ["elem
             "install": ["item", "to_value"],
             "requirement": ["element_or_material", "attribute", "to_value"], "quantity": ["element_or_material", "to_value"],
             "other": ["element_or_material"]}
+# Flags about a capture itself rather than the site: the room brief and counts keep them apart from site issues.
+CAPTURE_FLAGS = ("NOT_READ", "PROCESSING_FAILED")
+
+
+def _not_read_reason(exc: BaseException) -> str | None:
+    """Plain words for 'no model could read this', or None for a real error. LLMUnavailable covers a missing key,
+    AMBER_LLM_MODE=off, a replay miss and a model service that didn't answer (llm.py wraps those)."""
+    while exc is not None and not isinstance(exc, LLMUnavailable):
+        exc = exc.__cause__ or exc.__context__
+    if exc is None:
+        return None
+    text = str(exc)
+    if "replay mode" in text:
+        return "this server runs on recorded model answers (replay mode) and has none for this input"
+    if "not set" in text or "turned off" in text:
+        return "no model is set up on this server"
+    return "the model service didn't answer (key, quota or network)"
+
+
 LOC_SCORE = {"element_ref": 1.0, "zone_ref": 0.85, "qr": 1.0, "tap": 0.8, "picker": 0.7, "capture": 0.6, "none": 0.0}
 
 
@@ -894,35 +913,51 @@ class Pipeline:
     def _invoke(self, ctx: Ctx, run_id: str, inp: dict[str, Any] | None) -> dict[str, Any]:
         _CTX[run_id] = ctx
         config = {"configurable": {"thread_id": run_id}}
+        unread = None
         try:
             final = self.graph.invoke(inp, config)
             status, err = "done", None
         except Exception as exc:
             final, status, err = {}, "failed", f"{type(exc).__name__}: {exc}"
-            log.exception("run %s failed", run_id)
+            unread = _not_read_reason(exc)
+            log.log(logging.WARNING if unread else logging.ERROR, "run %s %s: %s", run_id,
+                    "not read" if unread else "failed", err, exc_info=unread is None)
         finally:
             _CTX.pop(run_id, None)
         run = one(ctx.conn, "SELECT capture_id, project_id FROM runs WHERE id = ?", (run_id,))
+        keys = [f"{code}:{run['capture_id']}" for code in CAPTURE_FLAGS]
         with tx(ctx.conn):
+            # the full exception stays in the run log (runs.error, run_steps); people get plain words below
             ctx.conn.execute("UPDATE runs SET status = ?, finished_at = ?, error = ? WHERE id = ?", (status, now_iso(), err, run_id))
             if status == "done":
-                # a later successful run settles the failure flag an earlier run of the same capture left open
-                ctx.conn.execute("UPDATE flags SET status = 'resolved' WHERE dedupe_key = ? AND status = 'open'",
-                                 (f"PROCESSING_FAILED:{run['capture_id']}",))
+                # a later successful run settles the flag an earlier run of the same capture left open
+                ctx.conn.execute(f"UPDATE flags SET status = 'resolved' WHERE dedupe_key IN ({','.join('?' * len(keys))}) "
+                                 "AND status = 'open'", keys)
                 sync_raises(ctx.conn, run["project_id"])
             if status == "failed":
-                ctx.conn.execute("UPDATE captures SET status = 'failed', error = ? WHERE id = ?", (err, run["capture_id"]))
-                key = f"PROCESSING_FAILED:{run['capture_id']}"
-                if not ctx.conn.execute("SELECT 1 FROM flags WHERE dedupe_key = ?", (key,)).fetchone():
+                # Not read: no model could read it (none configured, replay has no recording, the service didn't answer).
+                # Nothing is wrong with the capture and nothing was guessed. Failed: a real error, kept for a person.
+                code, sev = ("NOT_READ", "info") if unread else ("PROCESSING_FAILED", "warning")
+                said = (f"Stored, not read: {unread}. Nothing was guessed from it." if unread else
+                        f"Stored, but processing stopped with an error (run {run_id}). Nothing was taken from it.")
+                todo = ("Send it again once a model is available, or read it and record what it says."
+                        if unread else "Send it again, or review it by hand. The error is in the run log.")
+                ctx.conn.execute("UPDATE captures SET status = ?, error = ? WHERE id = ?",
+                                 ("not_read" if unread else "failed", said, run["capture_id"]))
+                key = f"{code}:{run['capture_id']}"
+                if ctx.conn.execute("SELECT 1 FROM flags WHERE dedupe_key = ?", (key,)).fetchone():
+                    # seen before (a retry that didn't help): reopen the same flag rather than lose its history
+                    ctx.conn.execute("UPDATE flags SET status = 'open', message = ?, run_id = ? WHERE dedupe_key = ?",
+                                     (said, run_id, key))
+                else:
                     fid = next_id(ctx.conn, "FLG")
                     cap = one(ctx.conn, "SELECT * FROM captures WHERE id = ?", (run["capture_id"],))
                     ctx.conn.execute(
                         "INSERT INTO flags(id, project_id, code, severity, status, subject_type, subject_id, message, suggested_action, "
                         "subject_zone_id, subject_x, subject_y, confidence, needs_human, needs_human_reason, citations, run_id, created_at, "
-                        "dedupe_key) VALUES (?,?, 'PROCESSING_FAILED', 'warning', 'open', 'capture', ?,?,?,?,?,?, 0, 1, 'low_confidence', ?,?,?,?)",
-                        (fid, run["project_id"], run["capture_id"], f"This capture couldn't be processed: {err}",
-                         "Retry when the model is available, or review the capture by hand.", cap["captured_zone_id"],
-                         cap["captured_x"], cap["captured_y"],
+                        "dedupe_key) VALUES (?,?,?,?, 'open', 'capture', ?,?,?,?,?,?, 0, 1, ?, ?,?,?,?)",
+                        (fid, run["project_id"], code, sev, run["capture_id"], said, todo, cap["captured_zone_id"],
+                         cap["captured_x"], cap["captured_y"], "not_read" if unread else "processing_failed",
                          dumps([{"source_type": "capture", "ref_id": cap["id"], "locator": cap.get("title") or cap["id"],
                                  "quote": cap.get("title") or cap["id"]}]), run_id, now_iso(), key))
         return {"run_id": run_id, "status": status, "error": err, "result": (final or {}).get("result")}

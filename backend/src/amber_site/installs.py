@@ -162,9 +162,9 @@ def capture_finding(conn: sqlite3.Connection, check: dict[str, Any], cap: dict[s
     pid, zone_id = check["project_id"], check["zone_id"]
     here = zone_label(conn, zone_id)
     if cap["status"] != "processed":
-        why = cap.get("error") or cap["status"]
-        unavailable = "LLMUnavailable" in (cap.get("error") or "")
-        return _finding("not_processed", cap, message=f"This photo couldn't be read ({why}). Nothing is concluded from it.",
+        why = cap.get("error") or f"This photo is still {cap['status']}."
+        unavailable = cap["status"] == "not_read"
+        return _finding("not_processed", cap, message=f"{why} Nothing is concluded from it about the install.",
                         citations=[], confidence=0.0, needs_human=True,
                         reason="model_unavailable" if unavailable else "processing_failed")
     obs = one(conn, "SELECT * FROM observations WHERE capture_id = ? ORDER BY id LIMIT 1", (cap["id"],))
