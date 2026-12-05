@@ -50,14 +50,18 @@ def _synonyms() -> list[tuple[str, str, re.Pattern]]:
 
 
 def identify_item(text: str | None) -> tuple[str, str] | None:
-    """'one 32 amp isolator' -> ('isolator', 'isolator'). Longest synonym wins; unknown -> None (never guessed)."""
+    """'one 32 amp isolator' -> ('isolator', 'isolator'). A longer synonym covers the words inside it ('cable tray' is
+    not also 'cable'); two different item types named apart ('generator cable', 'socket outlet cable') -> None, as is
+    an unknown item: which one is meant is never guessed."""
     if not text:
         return None
-    simple = simplify_text(text)
-    for syn, key, pat in _synonyms():
-        if pat.search(simple):
-            return key, syn
-    return None
+    simple, found, taken = simplify_text(text), [], []
+    for syn, key, pat in _synonyms():  # longest first
+        for m in pat.finditer(simple):
+            if not any(a <= m.start() and m.end() <= b for a, b in taken):
+                taken.append((m.start(), m.end()))
+                found.append((key, syn))
+    return found[0] if len({k for k, _ in found}) == 1 else None
 
 
 _RATING = re.compile(r"\b(\d+(?:\.\d+)?)\s*(amps?|a|kva|kw|mm2?|sq\s?mm|core|pole|way|gang)\b")

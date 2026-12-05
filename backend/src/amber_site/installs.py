@@ -31,7 +31,7 @@ from typing import Any
 from .db import dumps, next_id, now_iso, one, rows
 from .grounding import appears_in_reading
 from .normalize import compare_codes, norm_code
-from .checks import in_storage_area
+from .checks import in_storage_area, storage_note
 from .resolve import element_position, find_codes, order_lines_for_element, zone_point
 
 # a mismatch flag still open on the unit stops it showing as a clean ✓
@@ -300,7 +300,7 @@ def _in_storage(conn: sqlite3.Connection, cap: dict[str, Any], here: str, units:
     planned = ", ".join(f"{el['tag']} ({zone_label(conn, element_position(conn, el)['zone_id'])})" for el in units)
     read = f"Model {model['value']}" if model else units[0]["tag"]
     return _finding("in_storage", cap, element=units[0] if len(units) == 1 else None, how=how,
-                    message=f"{read} is in {here}, a storage area: delivered, not installed. It is planned for {planned}.",
+                    message=f"{read} is in {here}, a storage area: delivered, not installed. {storage_note(conn, units)}",
                     citations=evidence, confidence=0.85, needs_human=False, reason=None,
                     candidates=[el["tag"] for el in units], model_read=model["value"] if model else None)
 

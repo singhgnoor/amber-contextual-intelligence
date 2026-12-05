@@ -641,16 +641,11 @@ def check_nameplate(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
             if elsewhere and target is None and in_storage_area(conn, loc.get("zone_id")):
                 # a planned unit in the laydown is delivered and waiting, not installed in the wrong place
                 owners = [get_element(conn, h["ref_id"]) for h in elsewhere]
-                planned = set()
-                for o in owners:
-                    z = one(conn, "SELECT name, code FROM zones WHERE id = ?", (element_position(conn, o)["zone_id"],))
-                    planned.add(f"{z['name']} {z['code']}")
                 out.verdict = "in_storage"
                 if len(owners) == 1:
                     out.link("element", owners[0]["id"], "identifies", "exact")
                     out.citations.append(owners[0]["citation"])
-                out.notes.append(f"Model {model['value']} ({' or '.join(o['tag'] for o in owners)}) seen in storage: delivered, not "
-                                 f"installed. It is planned for {', '.join(sorted(planned))}.")
+                out.notes.append(f"Model {model['value']} seen in storage: delivered, not installed. {storage_note(conn, owners)}")
             elif elsewhere and (target is None or elsewhere[0]["ref_id"] != target["id"]):
                 owners = [get_element(conn, h["ref_id"]) for h in elsewhere]
                 belongs = owners[0]
@@ -816,6 +811,20 @@ def check_delivery_note(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outco
 
 
 STORAGE_KINDS = {"laydown", "store", "storage"}
+
+
+def storage_note(conn: sqlite3.Connection, units: list[dict[str, Any]]) -> str:
+    """For a unit seen in storage: its order line, where it is planned and the work that needs it there, by when.
+    ("GEN-1 is PO-1090 line 1; it goes to Hoist Landing 311, where A-370 Set standby generator starts 2027-02-15.")"""
+    from .record_checks import need_tasks
+    need, out = need_tasks(conn, units[0]["project_id"]) if units else {}, []
+    for el in units:
+        z = one(conn, "SELECT name, code FROM zones WHERE id = ?", (element_position(conn, el)["zone_id"],))
+        po = ", ".join(f"{ol['po_number']} line {ol['line_no']}" for ol in order_lines_for_element(conn, el))
+        task = need.get(norm_code(el["tag"]))
+        out.append(f"{el['tag']}" + (f" is {po};" if po else ":") + f" it goes to {z['name']} {z['code']}"
+                   + (f", where {task['code']} {task['name']} starts {task['start']}." if task else "."))
+    return " ".join(out) if len(out) <= 1 else "It is one of these: " + " ".join(out)
 
 
 def in_storage_area(conn: sqlite3.Connection, zone_id: str | None) -> bool:

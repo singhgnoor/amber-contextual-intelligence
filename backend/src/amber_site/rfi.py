@@ -70,7 +70,8 @@ def delivery_answer(conn: sqlite3.Connection, pid: str, sr: Any, question: str, 
               or norm_code(s["order_line"]["po_number"]) in pos]
     if not picked:
         return None
-    sentences, sources = [], []
+    from .inventory import where_is
+    sentences, sources, places = [], [], where_is(conn, pid)
     for s in picked:
         ol, task, u = s["order_line"], s["task"], s["order_line"]["unit"] or ""
         what = f"{ol['tag'] or ol['description']} ({ol['po_number']} line {ol['line_no']}, {ol['vendor']})"
@@ -79,6 +80,9 @@ def delivery_answer(conn: sqlite3.Connection, pid: str, sr: Any, question: str, 
             sentences.append(late_sentence(s) + " Raised to procurement as LATE_DELIVERY.")
         elif s["outstanding"] <= 1e-9:
             sentences.append(f"{what}: all {s['ordered']:g} {u} received ({notes}).".replace("  ", " "))
+            w = places.get(norm_code(ol["tag"])) if ol["tag"] else None
+            if w:  # where it was last recorded, and the work that needs it where it is planned
+                sentences.append(w["sentence"].split(": ", 1)[1])
         else:
             got = f"{s['received']:g} of {s['ordered']:g} {u} received" + (f" ({notes})" if notes else "")
             on_time = f"; {task['code']} {task['name']} needs it from {task['start']}, so it is on time for that work" if task else ""

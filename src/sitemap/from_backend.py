@@ -32,6 +32,7 @@ GEOMETRY = {
     "chiller": ([3.8, 1.6], 2.3),
     "crah": ([1.8, 0.9], 2.0),
     "pdu": ([1.0, 0.8], 1.8),
+    "generator": ([6.0, 2.4], 2.6),  # containerised 2.5 MVA set, fits the 10 m x 14 m terrace (311)
 }
 
 

@@ -61,6 +61,14 @@ exhaust_fan:
   rating: null
   synonyms: [exhaust fan, extract fan, ventilation fan, hydrogen exhaust fan]
   spec_terms: [exhaust, ventilation]
+# Tagged plant that people on site name by kind rather than by tag ("the genset", "the DG set"): the type lets those
+# words find the order line, and the rating keeps a 500 kVA ask from matching a 2500 kVA unit.
+generator:
+  label: generator
+  unit: ea
+  rating: rated_kVA
+  synonyms: [generator, genset, gen set, generating set, dg set, diesel generator, standby generator, diesel genset]
+  spec_terms: [generator, engine generator, standby power]
 cable_gland:
   label: cable gland
   unit: ea

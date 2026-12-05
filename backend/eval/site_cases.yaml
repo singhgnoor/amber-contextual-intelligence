@@ -15,7 +15,7 @@
 # expect (rfi): status (answered/open), answered_by (code/model), answer_contains, raised_to, needs_human
 #
 # Photos np-ch1-correct and np-crah-a1-wrong-model have recorded model readings in replay/, so their cases run with
-# no key. np-db3c-correct and np-crah-blurred are new: their readings, and every model-written RFI answer, need a
+# no key. np-db3c-correct, np-crah-blurred and np-gen1-laydown are new: their readings, and every model-written RFI answer, need a
 # live model (OPENAI_API_KEY) the first time; run with AMBER_RECORD=1 to save them for later replay runs.
 
 - id: S01
@@ -74,6 +74,13 @@
   input: {kind: install_check, zone: "308", photos: [photos/np-ch1-correct.jpg]}
   expect: {status: in_storage, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
 
+- id: S11
+  title: Generator nameplate photographed in Loading Bay 308 → GEN-1 in storage, with its order line and the work that needs it
+  # the organisers' example (panel review G3): a delivered generator matched to its order line, its laydown area and
+  # the work that needs it. A new photo: its reading needs a live model the first time
+  input: {kind: install_check, zone: "308", photos: [photos/np-gen1-laydown.jpg]}
+  expect: {status: in_storage, tag: GEN-1, needs_human: false, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
+
 - id: R01
   title: "RFI: minimum fault rating for SB-2 → answered from the spec clause"
   input: {kind: rfi, question: "What is the minimum fault rating for SB-2?"}
@@ -122,3 +129,8 @@
   title: "RFI: why is the SB-2 delivery late (not in the records) → raised to the site manager"
   input: {kind: rfi, question: "Why is the SB-2 delivery late?", element: SB-2}
   expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}
+
+- id: R10
+  title: "RFI: has the generator arrived → yes, DN-7741, last recorded in Loading Bay 308; A-370 needs it in 311 (code)"
+  input: {kind: rfi, question: "Has the generator arrived?"}
+  expect: {status: answered, answered_by: code, answer_contains: ["PO-1090", "DN-7741", "Loading Bay 308", "A-370"]}
