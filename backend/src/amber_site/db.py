@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS order_lines (id TEXT PRIMARY KEY, project_id TEXT NOT
     qty REAL, unit TEXT, promised_date TEXT, attributes TEXT NOT NULL DEFAULT '{}', citation TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS delivery_lines (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, note_no TEXT NOT NULL,
     po_number TEXT, line_no INTEGER, model_no TEXT, description TEXT, qty_received REAL, unit TEXT,
-    received_at TEXT, capture_id TEXT, citation TEXT NOT NULL);
+    received_at TEXT, capture_id TEXT, citation TEXT NOT NULL, zone_id TEXT, located_by TEXT);
 CREATE TABLE IF NOT EXISTS schedule_tasks (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, code TEXT NOT NULL,
     name TEXT, zone_id TEXT, tags TEXT NOT NULL DEFAULT '[]', start TEXT, finish TEXT, citation TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS codes (project_id TEXT NOT NULL, code_norm TEXT NOT NULL, kind TEXT NOT NULL,
@@ -210,6 +210,8 @@ MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "requirements": [("status", "TEXT NOT NULL DEFAULT 'active'"), ("quote", "TEXT"),
                      ("problems", "TEXT NOT NULL DEFAULT '[]'")],
     "chunks": [("embedding_model", "TEXT"), ("text_hash", "TEXT")],
+    # where a delivery was received, and how we know: photo_location | delivery_note | recorded | order (intended only)
+    "delivery_lines": [("zone_id", "TEXT"), ("located_by", "TEXT")],
 }
 
 

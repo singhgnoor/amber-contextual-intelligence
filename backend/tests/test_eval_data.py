@@ -42,5 +42,5 @@ def test_site_cases_are_well_formed():
         for p in inp.get("photos", []):
             assert (site_eval.BACKEND / "projects" / site_eval.PROJECT / p).is_file(), (c["id"], p)
         for step in c.get("setup") or []:
-            assert step == "seed_captures" or set(step) == {"approve", "element"}, c["id"]
+            assert step in ("seed_captures", "seed_captures_and_photos") or set(step) == {"approve", "element"}, c["id"]
         assert c["expect"].get("status"), c["id"]

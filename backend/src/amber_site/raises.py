@@ -43,7 +43,10 @@ FLAG_TITLES = {
     "INSUFFICIENT_STOCK": "Not enough stock for a site need",
     "CONTRADICTORY_DECISIONS": "Contradictory site decisions",
     "SHORT_DELIVERY": "Short delivery",
+    "DELIVERY_LOCATION_MISMATCH": "Delivery note and photo disagree on where the goods are",
     "SCHEDULE_ZONE_STALE": "Schedule task location out of date",
+    "LATE_DELIVERY": "Delivery will miss the work that needs it",
+    "SCHEDULE_ZONE_MISMATCH": "Schedule and drawing put an item in different rooms",
     "DRILL_STRIKE_RISK": "Planned drilling is close to a pipe or conduit inside the wall",
     "RFI_OPEN": "Request for information",
 }
@@ -57,6 +60,7 @@ DEFAULT_ROUTING: dict[str, Any] = {
         {"action": "vendor_notice", "to": "PROCUREMENT_LEAD", "kind": "notice"},
         {"action": "deviation_request", "to": "ENGINEER_OF_RECORD", "cc": ["SITE_MANAGER"], "kind": "request"},
         {"action": "drawing_revision", "to": "MEP_COORDINATOR", "kind": "request"},
+        {"flag": "LATE_DELIVERY", "to": "PROCUREMENT_LEAD", "kind": "heads_up"},
         {"flag": "RFI_OPEN", "to": "SITE_MANAGER", "kind": "request"},
     ],
     "default": {"to": "SITE_MANAGER", "kind": "heads_up", "min_severity": "critical"},

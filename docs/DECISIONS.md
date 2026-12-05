@@ -2,7 +2,8 @@
 
 _Site Memory for Amber · Kaya AI Grand Challenge, Track 02 (Contextual Intelligence) · Gurnoor Singh and Parv Singla, IIT Ropar._
 
-This file covers every product decision we made, from the first commit (Nov 28, 2026) to the panel-review fixes (Dec 5).
+This file covers every product decision we made, from the first commit (Nov 28, 2026) to the panel-review fixes and the
+procurement-context gaps (Dec 5).
 For each one it gives the gap we saw, why we treated it as critical, **the number that forced it**, what we chose
 (and what we chose against), and what the number was afterwards. Where we deliberately left something undone, it is
 listed in [Part 4](#part-4-held-deferred-and-known-limits), so no decision goes unrecorded.
@@ -314,6 +315,181 @@ one-line `message`.
 **After.** All the probe cases above now answer as in the tables; 24 tests in `tests/test_edge_answers.py`. The
 dashboard's calls (the full ledger, item + qty, a map tap) are unchanged.
 
+### The procurement-context gaps (G1–G3), Dec 5
+
+The bugs above were about trust. These three were about **what Amber can know**. Amber is Kaya's procurement agent, so
+for Amber "contextual intelligence" means three things:
+- a delivery that will miss the work it is for;
+- where delivered goods actually are;
+- matching a delivered unit to its order and its work.
+
+On Dec 4 the panel found that our site knew most of this, but kept it where Amber couldn't reach it: on the map, or
+not recorded at all. The fixes are on branch `gaps/procurement-context`, one commit per gap, each with tests.
+
+- **Backend tests:** 241 → **298 passed**, 1 skipped.
+- **Site-map tests:** 71, unchanged.
+- **Offline site suite:** 8/8 → **14/14** runnable cases (21 cases in all; the other 7 need a key, see B5).
+
+### G1 (with B12). A late delivery was visible on the map and nowhere else · Customer value, Accuracy (`f998296`)
+**Gap.** SB-2's switchboard (PO-1042) is promised on 2027-02-24, but task A-310 needs it from 2027-02-01.
+- `check_inventory(tag="SB-2")` already worked this out (`late_for_need: true`).
+- The Ideal map showed it as a critical `LATE_DELIVERY`.
+- Everything Amber actually calls said nothing: `list_open_flags`, `room_brief`, `check_spot` and the outbox.
+
+B12 was the same problem from the other side. The map compiler raised two flags the backend didn't, so the map and the
+dashboard disagreed on how many critical issues the site had.
+
+**Why it was critical.** For a procurement agent, "this delivery will miss its work" is the single most useful thing
+the site records can say. It was the one thing we computed and then didn't tell Amber. A tool Kaya plugs in on day 0
+has to say it over MCP, with sources, without a person looking at a map first.
+
+**Metric that forced it.** Dec 4 and Dec 5, on a fresh seed:
+- `list_open_flags` returned **0** `LATE_DELIVERY` flags.
+- The RFI *"Is the SB-2 delivery late?"* was raised to a person. That happened even **live**, where it spent $0.003 for
+  a model to say it couldn't tell, although the answer was two rows away in the order lines.
+- The map's critical count was higher than the dashboard's.
+
+**Decision.**
+1. **One lateness rule, in one place** (`record_checks.py`), used by the flag, `check_inventory`, RFI answers and room
+   briefs. A line is late in one of two ways:
+   - **Late for need:** promised after the earliest task that needs its tag starts. It is a warning up to 14 days and
+     critical beyond. 14 days is the map compiler's own threshold, so the two maps now agree by construction.
+   - **Overdue:** past its promised date on the project's clock. It is a warning until the work that needs it starts,
+     then critical.
+2. **Never make up an arrival date.** An overdue line says *"No new delivery date is on record"* and asks procurement
+   for one. Guessing a date would be the confident-wrong answer this project exists to avoid.
+3. **Flags, not just answers.** `LATE_DELIVERY` and `SCHEDULE_ZONE_MISMATCH` are real rows in the flags table, keyed
+   per order line or per task and element.
+   - They are raised to roles through `routing.yaml`: procurement lead (cc planner) and planner.
+   - They are recomputed after every write (seed, each processed capture, each approval, server start), never on a read.
+   - They resolve when a delivery arrives and reopen if it is lost.
+4. **Planning issues never make a room "stop".** A late board doesn't make room 304 unsafe to enter. So these flags
+   make a spot `check`, never `stop`, and never become the room's "most serious" site issue. They get their own
+   *"Delivery: …"* line in the brief.
+5. **RFIs about delivery status are answered by code** from the order line, the delivery notes and the task that needs
+   it, with sources (confidence 0.9). *Why* and *who* questions are not in the records and still go to a person.
+6. **A data correction, said plainly.** Units the story already shows on site (SB-1, CH-1/CH-2, DB-3C, ATS-1) had no
+   recorded delivery. The new rule would have called them overdue. We added their delivery notes (DN-7705, DN-7712,
+   DN-7718, DN-7719; `PROVENANCE.md`), so only the lines meant to be late are late.
+
+**After.**
+- **Fresh seed:** open flags go from 13 to **18**, critical from 5 to **6**. The new flags:
+  - SB-2, late for need (23 days, critical);
+  - UPS-1, UPS-2 and PDU-B1, overdue (warnings);
+  - PDU-B1, schedule vs drawing (task A-350 plans it in Data Hall A, the drawing puts it in Data Hall B).
+- **Raises:** the procurement lead gets queued raises for SB-2, UPS-1, UPS-2 and PDU-B1.
+- **RFIs:** R06–R09 are answered from the records offline; *"Why is the SB-2 delivery late?"* still goes to the site
+  manager.
+- **B12:** a test checks that every flag the map raises is open in the backend with the same severity.
+- **Tests:** 22 in `tests/test_record_checks.py`.
+
+### G2. Nobody knew where delivered goods were · Customer value, Trust (`6b88853`)
+**Gap.** A delivery line recorded what arrived and when, but not where it went. Three things followed:
+- **The laydown read as a wrong room.** The CH-1 nameplate photographed in the Loading Bay (the laydown) came back as
+  a **critical** `WRONG_ITEM_AT_LOCATION`, and an install check there said `wrong_room`. Every delivered unit waiting
+  to be installed looked like a mistake.
+- **DN-7734 had no point on the map.** Its photo was tied to a QR marker only, so its pin sat in the map's "Unplaced"
+  tray.
+- **Nothing answered "what do I move where, by when?"** That is the warehouse lead's first question.
+
+**Why it was critical.** A false critical flag on every delivered unit teaches people to ignore critical flags, which
+is the trust failure we fixed for B3. And knowing which received units still have to go where is the procurement half
+of "contextual intelligence".
+
+**Metric that forced it.** Replay, offline, Dec 5:
+- CH-1 nameplate at 308 → critical `WRONG_ITEM_AT_LOCATION` ("is the unit drawn for CH-1, CH-2 in Mechanical Plant
+  307").
+- Install check at 308 → `wrong_room`.
+- `map_state.unplaced` → `[DN-7734's observation]`.
+
+**Decision.**
+1. **A delivery records its room and how we know it**, strongest evidence first:
+   - **the room the note was photographed in** (QR, tap or picked room): the worker is standing with the goods;
+   - **the note's own "Deliver to:" line**, read by code and used only if the second photo reading has it too (F3);
+   - **the project's receiving point** (`receiving_zone` in `project.yaml`), labelled *"not confirmed on site"*.
+
+   When the photo's room and the note disagree, we keep the photo's room and open `DELIVERY_LOCATION_MISMATCH`, so a
+   person confirms.
+2. **Storage is not a wrong room.** Zones of kind laydown, store or storage are storage. A planned unit seen there is
+   `in_storage`, meaning delivered and waiting. That is not a mismatch, not a ghost marker, and it doesn't change the
+   unit's install status.
+3. **"Last recorded at", never "is at".** `where_is` gives each unit's newest record, with its date and source:
+   - an install check that saw it installed;
+   - its own nameplate photographed, either at its spot (`seen`) or in storage;
+   - the delivery that brought it.
+
+   A nameplate that doesn't match is left out: the BL-CR120 photographed at CRAH-A1 is not CRAH-A1's unit. Nothing is assumed past the record. A
+   unit that isn't installed and isn't where it is planned gets `move_to`: the room, the task that needs it there, and
+   that task's start date.
+4. **Said where people look:**
+   - `check_inventory` lines carry `received_into` and `where`.
+   - Room briefs say *"Not seen here yet, last recorded elsewhere: …"* and, in the Loading Bay, *"Last recorded here,
+     not seen installed yet: …"*.
+   - A pin with a room but no point is drawn at the room's centre, marked approximate.
+5. **What we chose against:**
+   - **Location from GPS.** It is stripped at intake for privacy (H4), and a floor plan isn't GPS anyway.
+   - **Assuming a unit moved because its task started.** Unchecked is not moved, just as unchecked is not missing.
+   - **A tool to record "moved from laydown to room".** It would be MCP tool #22, so it is proposed in Part 4, not
+     built.
+
+**After.**
+- **New eval case S10:** a chiller nameplate photographed in Loading Bay 308 is now `in_storage`, with no flags.
+- **Map:** `map_state.unplaced` is empty.
+- **Fresh seed:** unchanged at 18 open flags, 6 critical.
+- **Room 307's brief and CH-1's photo agree.** The seed photographs CH-1's nameplate in 307 after DN-7712 brought
+  it into 308. Our first version counted only deliveries, storage photos and install checks, so the brief said
+  *"last recorded in the Loading Bay"*. We found this reading the briefs before pushing, and fixed it in a separate
+  commit. Room 307 now lists only CH-2 as not seen there.
+- **Tests:** 16 in `tests/test_delivery_location.py`.
+
+### G3. The organisers' own example couldn't be shown · Customer value, Accuracy (`86b28c2`)
+**Gap.** One of Kaya's prompts for this track is *"a photo of a delivered generator matched to its order line, its
+laydown area and the work that needs it"*. The site map's old `dc-alpha` fixture had a GEN-1, but the backend sample
+had no generator, and `items.yaml` had no `generator` type.
+
+**Why it was critical.** It is the judges' own scenario. With G2 in place, every piece it needs existed: delivery
+location, order line, laydown, and the task that needs the unit. Only the generator was missing.
+
+**Metric that forced it.** Dec 4–5: `check_inventory(item="generator")` →
+*"'generator' isn't an item type we know"*, `needs_info`, confidence 0.7, with no rows (see B11).
+
+**Decision.**
+1. **GEN-1, a 2500 kVA standby generator.** It uses the same invented vendor and model as `dc-alpha` (Dynamo DG-2000),
+   so we invent less.
+   - **Placement:** the exterior terrace at the Hoist Landing (311). That avoids redrawing the plan, which is fully
+     tiled.
+   - **Records:** ordered on PO-1090, delivered on DN-7741 into Loading Bay 308, needed by task A-370 from 2027-02-15.
+   - **Dates:** chosen so that GEN-1 adds **no flag**. It arrived before its promise and before its task, and its task
+     names the room it is drawn in. The demo's flag count stays comparable, and we say here that this is arranged.
+2. **A `generator` item type** with the words site staff use: genset, gen set, DG set, generating set, diesel
+   generator, standby generator. It is rated in kVA, so *"a 500 kVA generator"* is **never** matched to the 2500 kVA
+   unit.
+3. **A collision found while writing the tests.** The item matcher used to let the longest word win, so *"generator
+   cable"* would have become a generator. The same flaw already existed: *"socket outlet cable"* was read as a socket.
+   Now two different item types named apart make the item unclear, and a person says which. The answer says why:
+   *"'generator cable' names more than one kind of item (generator, cable)"*, not *"isn't an item type we know"*. A
+   longer name still covers the words inside it (*"cable tray"* is not also *"cable"*).
+4. **The answer in the organisers' words.** A unit seen in storage now names:
+   - its order line;
+   - the room it goes to;
+   - the task that needs it there, and when.
+
+   For example: *"GEN-1 is PO-1090 line 1; it goes to Hoist Landing 311, where A-370 Set standby generator … starts
+   2027-02-15."* *"Has the generator arrived?"* is answered by code with the delivery note, where GEN-1 was last
+   recorded, and A-370.
+5. **A rendered GEN-1 nameplate** (`np-gen1-laydown.jpg`, marked SAMPLE RENDER) with eval case **S11**. Its photo
+   reading needs a key the first time, like S05–S09, so it is part of the freeze run (B5).
+
+**After.**
+- **Generator lookups:** `check_inventory(item="genset")` → PO-1090, received on DN-7741 into Loading Bay 308,
+  `move_to` A-370.
+- **New eval case R10:** answered by code, offline.
+- **Capture eval in replay:** identical before and after the matcher change. That is 14 of the 14 cases that have
+  recordings fully correct, 0 confidently wrong, 0 invented. The other 16 of the 30 need a key in both runs, so this
+  is not comparable with the live 28/30 in Part 5.
+- **Fresh seed:** unchanged at 18 open flags, 6 critical.
+- **Tests:** 19 in `tests/test_generator.py`.
+
 ---
 
 ## Part 4: Held, deferred and known limits
@@ -327,9 +503,12 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 1. `AMBER_RECORD=1` for every suite (capture, site, rag, rules, grounding); about $0.30 at Dec 4 prices.
 2. Commit `backend/replay/` and the result files.
 3. Update README and REPORT §11 with that run's commit hash: the capture result (including C17's real status), the rag
-   numbers (see Part 5), the site suite with S05–S09 and R03 recorded.
-4. Update AGENTS.md with the expected offline site result (the test count, about 240 + 71, is already updated).
-B5 is done when step 2 lands; the offline site suite should then run 13 or 14 of 14 cases instead of 8. No offline
+   numbers (see Part 5), the site suite with S05–S09, S11 (the GEN-1 photo, G3) and R03 recorded.
+4. Update AGENTS.md with the expected offline site result and the test counts (now 298 + 71; AGENTS.md still says
+   about 240).
+5. Optional, for the demo: add `np-gen1-laydown.jpg` to `photos.yaml` so the seed shows GEN-1 seen in storage. It is
+   left out until its reading is recorded, so the offline demo never shows an unread photo.
+B5 is done when step 2 lands; the offline site suite should then run all 21 cases instead of 14. No offline
 story check for S05–S09 exists before that: commit `73b8098` added documentation only.
 
 ### B8. Licence-plate reading in the camera pilot · on hold
@@ -342,18 +521,17 @@ Three.js, OrbitControls and pdf.js load from cdnjs/jsDelivr (`src/sitemap/static
 blank, while the rest of the product works. The fix is to copy the three files into `src/sitemap/static/vendor/` and
 point the imports there.
 
-### B12. Two maps, two flag lists · on hold
-The map compiler raises `LATE_DELIVERY` and `SCHEDULE_ZONE_MISMATCH`; the backend doesn't. Held until G1 decides where
-late deliveries are flagged, so the two lists are made one in a single change.
+### Proposed, not built: recording that a unit was moved after delivery (G2)
+`where_is` knows where a unit was received, seen in storage or seen installed. It can't know that a forklift took it
+from the laydown to its room, until someone photographs it there. A small write tool, *"GEN-1 moved to 311"* (role,
+time, optional photo), would close that loop. It would be the 22nd MCP tool and changes the tool count quoted
+everywhere, so it waits for a team decision. Until then the answer is always "last recorded at", never a guess.
 
-### G1–G3. Decided Dec 4, to build next
-- **G1, late deliveries reach Amber.** `check_inventory(tag="SB-2")` already shows PO-1042 promised after its install
-  task (`late_for_need: true`), but no flag is raised and the RFI *"Is the SB-2 delivery late?"* goes to a person. It
-  must become a flag in `list_open_flags` and `room_brief`, and RFIs about delivery dates must be answered from the
-  ledger.
-- **G2, where delivered goods are.** Delivery DN-7734 has no location and sits in the Unplaced tray.
-- **G3, generators.** "generator" isn't an item type we know, so it is asked about, never matched.
-Each must reach Amber over MCP as flags and answers, not only on the map.
+### Known limits of the G1 and G2 checks
+- A raise closed because its flag resolved is not raised again if the flag reopens (`raises.create` skips a flag that
+  already has a raise). The flag itself reopens and shows in `list_open_flags`.
+- `DELIVER_TO` reads "Deliver to:", "Delivered to:" and "Ship to" lines. A note that writes the room another way falls
+  back to the receiving point, and is labelled as such.
 
 ### N3. The demo's own "why was DB-3C moved?" RFI is flaky live
 Two passes in four live runs on Dec 4. Both failures were safe (raised to the site manager), but it is the story we tell.
@@ -397,7 +575,9 @@ so judges need no setup, and unfit for a real site); the "Current" map is roadma
   either the Nov 30 result on its own terms, or the Dec 5 result: dev 35/35, held-out 23/25, never confident when it's
   not in the spec 11/11. **These Dec 5 figures are live.** H16–H25 have no recorded embeddings or answers yet, so a
   replay run of `--suite rag` shows lower numbers until the freeze run records them.
-- **Site suite:** offline 8/8 runnable; live 13/14 (Dec 4, before these fixes). Re-quote from the freeze run.
+- **Site suite:** offline 14/14 runnable of 21 (Dec 5, after G1–G3; the other 7 need a key); live 13/14 (Dec 4,
+  before these fixes, on the 14 cases that existed then). Re-quote from the freeze run.
 - **Grounding** 35/35 and **rules** 6/7 with 0 invented: unchanged by these fixes.
-- **Tests:** backend 241 passed, 1 skipped; site map 71 passed (Dec 5).
+- **Tests:** backend 298 passed, 1 skipped; site map 71 passed (Dec 5, after G1–G3; 241 after the B fixes).
+- **Seed:** 9/9 captures processed, 18 open flags, 6 critical (13 and 5 before G1; the 5 new ones are real, see G1).
 - **Cost:** live spend for the whole Dec 4 re-run was about $0.40; the fixes added a few cents of live checks.
