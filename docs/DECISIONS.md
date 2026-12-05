@@ -326,7 +326,7 @@ for Amber "contextual intelligence" means three things:
 On Dec 4 the panel found that our site knew most of this, but kept it where Amber couldn't reach it: on the map, or
 not recorded at all. The fixes are on branch `gaps/procurement-context`, one commit per gap, each with tests.
 
-- **Backend tests:** 241 → **295 passed**, 1 skipped.
+- **Backend tests:** 241 → **298 passed**, 1 skipped.
 - **Site-map tests:** 71, unchanged.
 - **Offline site suite:** 8/8 → **14/14** runnable cases (21 cases in all; the other 7 need a key, see B5).
 
@@ -413,8 +413,12 @@ of "contextual intelligence".
 2. **Storage is not a wrong room.** Zones of kind laydown, store or storage are storage. A planned unit seen there is
    `in_storage`, meaning delivered and waiting. That is not a mismatch, not a ghost marker, and it doesn't change the
    unit's install status.
-3. **"Last recorded at", never "is at".** `where_is` gives each unit's latest record: seen installed, then seen in
-   storage, then the delivery that brought it, each with its date and source. Nothing is assumed past the record. A
+3. **"Last recorded at", never "is at".** `where_is` gives each unit's newest record, with its date and source:
+   - an install check that saw it installed;
+   - its own nameplate photographed, either at its spot (`seen`) or in storage;
+   - the delivery that brought it.
+
+   A nameplate that doesn't match is left out: the BL-CR120 photographed at CRAH-A1 is not CRAH-A1's unit. Nothing is assumed past the record. A
    unit that isn't installed and isn't where it is planned gets `move_to`: the room, the task that needs it there, and
    that task's start date.
 4. **Said where people look:**
@@ -432,7 +436,11 @@ of "contextual intelligence".
 - **New eval case S10:** a chiller nameplate photographed in Loading Bay 308 is now `in_storage`, with no flags.
 - **Map:** `map_state.unplaced` is empty.
 - **Fresh seed:** unchanged at 18 open flags, 6 critical.
-- **Tests:** 14 in `tests/test_delivery_location.py`.
+- **Room 307's brief and CH-1's photo agree.** The seed photographs CH-1's nameplate in 307 after DN-7712 brought
+  it into 308. Our first version counted only deliveries, storage photos and install checks, so the brief said
+  *"last recorded in the Loading Bay"*. We found this reading the briefs before pushing, and fixed it in a separate
+  commit. Room 307 now lists only CH-2 as not seen there.
+- **Tests:** 16 in `tests/test_delivery_location.py`.
 
 ### G3. The organisers' own example couldn't be shown · Customer value, Accuracy (`86b28c2`)
 **Gap.** One of Kaya's prompts for this track is *"a photo of a delivered generator matched to its order line, its
@@ -458,8 +466,9 @@ location, order line, laydown, and the task that needs the unit. Only the genera
    unit.
 3. **A collision found while writing the tests.** The item matcher used to let the longest word win, so *"generator
    cable"* would have become a generator. The same flaw already existed: *"socket outlet cable"* was read as a socket.
-   Now two different item types named apart make the item unclear, and a person says which. A longer name still covers
-   the words inside it (*"cable tray"* is not also *"cable"*).
+   Now two different item types named apart make the item unclear, and a person says which. The answer says why:
+   *"'generator cable' names more than one kind of item (generator, cable)"*, not *"isn't an item type we know"*. A
+   longer name still covers the words inside it (*"cable tray"* is not also *"cable"*).
 4. **The answer in the organisers' words.** A unit seen in storage now names:
    - its order line;
    - the room it goes to;
@@ -475,10 +484,11 @@ location, order line, laydown, and the task that needs the unit. Only the genera
 - **Generator lookups:** `check_inventory(item="genset")` → PO-1090, received on DN-7741 into Loading Bay 308,
   `move_to` A-370.
 - **New eval case R10:** answered by code, offline.
-- **Capture eval in replay:** identical before and after the matcher change (14 fully correct, 0 confidently wrong, 0
-  invented).
+- **Capture eval in replay:** identical before and after the matcher change. That is 14 of the 14 cases that have
+  recordings fully correct, 0 confidently wrong, 0 invented. The other 16 of the 30 need a key in both runs, so this
+  is not comparable with the live 28/30 in Part 5.
 - **Fresh seed:** unchanged at 18 open flags, 6 critical.
-- **Tests:** 18 in `tests/test_generator.py`.
+- **Tests:** 19 in `tests/test_generator.py`.
 
 ---
 
@@ -494,7 +504,7 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 2. Commit `backend/replay/` and the result files.
 3. Update README and REPORT §11 with that run's commit hash: the capture result (including C17's real status), the rag
    numbers (see Part 5), the site suite with S05–S09, S11 (the GEN-1 photo, G3) and R03 recorded.
-4. Update AGENTS.md with the expected offline site result and the test counts (now 295 + 71; AGENTS.md still says
+4. Update AGENTS.md with the expected offline site result and the test counts (now 298 + 71; AGENTS.md still says
    about 240).
 5. Optional, for the demo: add `np-gen1-laydown.jpg` to `photos.yaml` so the seed shows GEN-1 seen in storage. It is
    left out until its reading is recorded, so the offline demo never shows an unread photo.
@@ -568,6 +578,6 @@ so judges need no setup, and unfit for a real site); the "Current" map is roadma
 - **Site suite:** offline 14/14 runnable of 21 (Dec 5, after G1–G3; the other 7 need a key); live 13/14 (Dec 4,
   before these fixes, on the 14 cases that existed then). Re-quote from the freeze run.
 - **Grounding** 35/35 and **rules** 6/7 with 0 invented: unchanged by these fixes.
-- **Tests:** backend 295 passed, 1 skipped; site map 71 passed (Dec 5, after G1–G3; 241 after the B fixes).
+- **Tests:** backend 298 passed, 1 skipped; site map 71 passed (Dec 5, after G1–G3; 241 after the B fixes).
 - **Seed:** 9/9 captures processed, 18 open flags, 6 critical (13 and 5 before G1; the 5 new ones are real, see G1).
 - **Cost:** live spend for the whole Dec 4 re-run was about $0.40; the fixes added a few cents of live checks.

@@ -53,15 +53,26 @@ def identify_item(text: str | None) -> tuple[str, str] | None:
     """'one 32 amp isolator' -> ('isolator', 'isolator'). A longer synonym covers the words inside it ('cable tray' is
     not also 'cable'); two different item types named apart ('generator cable', 'socket outlet cable') -> None, as is
     an unknown item: which one is meant is never guessed."""
-    if not text:
-        return None
-    simple, found, taken = simplify_text(text), [], []
+    found = _named(text)
+    return found[0] if len({k for k, _ in found}) == 1 else None
+
+
+def _named(text: str | None) -> list[tuple[str, str]]:
+    simple, found, taken = simplify_text(text or ""), [], []
     for syn, key, pat in _synonyms():  # longest first
         for m in pat.finditer(simple):
             if not any(a <= m.start() and m.end() <= b for a, b in taken):
                 taken.append((m.start(), m.end()))
                 found.append((key, syn))
-    return found[0] if len({k for k, _ in found}) == 1 else None
+    return found
+
+
+def unclear_reason(text: str | None) -> str:
+    """Why an item wasn't identified, in words: two kinds named, or a kind we don't know."""
+    kinds = list(dict.fromkeys(item_types()[k]["label"] for k, _ in _named(text)))
+    if len(kinds) > 1:
+        return f"'{text}' names more than one kind of item ({', '.join(kinds)}) and which one is meant isn't guessed"
+    return f"'{text}' isn't an item type we know"
 
 
 _RATING = re.compile(r"\b(\d+(?:\.\d+)?)\s*(amps?|a|kva|kw|mm2?|sq\s?mm|core|pole|way|gang)\b")
@@ -275,8 +286,8 @@ LOCATED_BY = {"photo_location": "photographed there", "delivery_note": "from the
 
 
 def where_is(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
-    """Where each tagged unit last was, from the newest of: an install check that saw it installed, a nameplate photographed
-    in a storage area, or the delivery that brought it. Always "last recorded at", never "is at": nothing is assumed
+    """Where each tagged unit last was, from the newest of: an install check that saw it installed, its nameplate
+    photographed (at its spot, or in a storage area), or the delivery that brought it. Always "last recorded at", never "is at": nothing is assumed
     past the record. A unit not installed and not where it is planned gets `move_to`: the room, and the schedule task
     that needs it there by its start date (the warehouse lead's "what do I send where, by when")."""
     from .installs import element_statuses
@@ -297,9 +308,13 @@ def where_is(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
                                         "citation": last["citation"]})
     for o in rows(conn, "SELECT o.*, c.captured_at FROM observations o JOIN captures c ON c.id = o.capture_id WHERE o.project_id = ? "
                         "AND o.element_id IS NOT NULL", (pid,)):
-        if (o["confidence_breakdown"] or {}).get("verdict") == "in_storage":
+        # its own nameplate photographed in storage, or matching at its spot ("seen"; not an install check). A mismatch
+        # is left out: the BL-CR120 photographed at CRAH-A1 is not CRAH-A1's unit
+        verdict = (o["confidence_breakdown"] or {}).get("verdict")
+        if verdict in ("in_storage", "match") and o["subject_zone_id"]:
             tag = norm_code(o["element_id"].split(":", 1)[1])
-            note(tag, {"state": "in_storage", "zone_id": o["subject_zone_id"], "at": (o["captured_at"] or "")[:10],
+            note(tag, {"state": "in_storage" if verdict == "in_storage" else "seen", "zone_id": o["subject_zone_id"],
+                       "at": (o["captured_at"] or "")[:10],
                        "source": f"nameplate photo {o['id']}", "citation": (o["citations"] or [None])[0]})
     installed = element_statuses(conn, pid)[0]
     for eid, s in installed.items():
@@ -329,7 +344,8 @@ def where_is(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
 
 
 def where_sentence(w: dict[str, Any]) -> str:
-    verb = {"installed": "seen installed in", "in_storage": "seen in storage in", "received": "received into"}[w["state"]]
+    verb = {"installed": "seen installed in", "seen": "photographed in", "in_storage": "seen in storage in",
+            "received": "received into"}[w["state"]]
     s = f"{w['tag']}: {verb} {w['zone']} on {w['at']} ({w['source']})."
     if w["state"] != "installed":
         s += " Not seen installed yet."
@@ -355,7 +371,7 @@ def check_need(conn: sqlite3.Connection, pid: str, item_text: str, qty: float | 
     found = identify_item(item_text)
     if found is None:
         return {"status": "unclear_item", "item_type": None, "item_text": item_text,
-                "message": f"'{item_text}' isn't an item type we know, so nothing is checked or ordered."}
+                "message": f"{unclear_reason(item_text)}, so nothing is checked or ordered."}
     itype, _ = found
     spec = item_types()[itype]
     want = numbers(item_text)

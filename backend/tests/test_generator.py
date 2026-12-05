@@ -70,3 +70,9 @@ def test_has_the_generator_arrived_is_answered_from_the_records(app):
 def test_the_generator_adds_no_flag(app):
     """Delivered before it was promised and before A-370 needs it, planned in the room A-370 names: nothing to raise."""
     assert not rows(app.conn, "SELECT * FROM flags WHERE status = 'open' AND element_id = 'alpha-l3:GEN-1'")
+
+
+def test_the_answer_says_two_kinds_were_named(app):
+    r = S.inventory("alpha-l3", item="generator cable")
+    assert r["needs_human_reason"] == "needs_info" and r["result"]["items"] == []
+    assert "names more than one kind of item (generator, cable)" in r["result"]["message"]

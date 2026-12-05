@@ -1826,7 +1826,7 @@ def inventory(project_id: str | None = None, item: str | None = None, tag: str |
     A size in the item ('32 amp') must be on the row: fuzzy wording never matches a 63 A isolator to a 32 A ask."""
     from rapidfuzz import fuzz, process
 
-    from .inventory import check_need, identify_item, item_types, ledger, numbers, strip_count
+    from .inventory import check_need, identify_item, item_types, ledger, numbers, strip_count, unclear_reason
     from .normalize import simplify_text
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
@@ -1899,7 +1899,7 @@ def inventory(project_id: str | None = None, item: str | None = None, tag: str |
         if qty is not None:
             need = check_need(app.conn, pid, item, qty, unit)
         if itype is None and not items:
-            message = (f"'{item}' isn't an item type we know and matches nothing on the orders or in the store, so nothing "
+            message = (f"{unclear_reason(item)}, and it matches nothing on the orders or in the store, so nothing "
                        "is checked or ordered. A person should say what it is.")
             conf, reason = 0.7, "needs_info"
         elif not items:

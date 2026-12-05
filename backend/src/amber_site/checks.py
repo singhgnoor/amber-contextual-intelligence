@@ -14,7 +14,7 @@ from typing import Any
 from .db import loads, one, rows
 from .geometry import distance
 from .inventory import (check_need, clauses_for_item, ledger_row_for_order_line, needed_by_in_zone, strip_count,
-                        summary_line)
+                        summary_line, unclear_reason)
 from .normalize import compare_codes, norm_code, parse_value
 from .resolve import element_position, find_codes, get_element, nearest_elements, order_lines_for_element
 from .vocab import attributes, convert, unit_for
@@ -491,7 +491,7 @@ def _check_install(conn: sqlite3.Connection, cand: dict[str, Any], out: Outcome)
     st = need["status"]
     if st == "unclear_item":
         out.verdict = "needs_info"
-        out.flag("UNLINKED", "warning", f"'{item_text}' isn't an item type we know. Nothing is checked against inventory "
+        out.flag("UNLINKED", "warning", f"{unclear_reason(item_text)}. Nothing is checked against inventory "
                                         "and nothing is ordered.", ev, "Ask what exactly must be installed.")
         out.action("clarify", f"What is '{item_text}'?", {"question": f"What item is '{item_text}' (type, size or rating)?",
                                                           "said": cand.get("summary")}, ev, "clarify")

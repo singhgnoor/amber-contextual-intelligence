@@ -111,13 +111,14 @@ def test_schedule_and_drawing_disagree_on_pdu_b1_only(app):
     assert "A-350" in f["message"] and "Data Hall A 301" in f["message"] and "Data Hall B 302" in f["message"]
 
 
-def test_every_flag_the_map_raises_reaches_amber(app):
+def test_every_flag_the_map_raises_reaches_amber(app, tmp_path):
     """B12: the Ideal map compiler and the backend apply the same rules, so nothing shows on the map that Amber can't
     see over MCP. (The backend also knows deliveries, which the map doesn't, so it may raise more.)"""
     sys.path.insert(0, str(REPO / "src"))
     try:
         from sitemap.store import open_project
-        ideal = open_project("alpha-l3", projects_dir=REPO / "projects").ideal()
+        # a fresh runtime dir: never read or write the map state of a local `sitemap` run
+        ideal = open_project("alpha-l3", projects_dir=REPO / "projects", runtime_dir=tmp_path).ideal()
     finally:
         sys.path.remove(str(REPO / "src"))
     backend = {(f["code"], f["element_id"].split(":")[1]): f["severity"]

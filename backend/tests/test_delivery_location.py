@@ -97,3 +97,29 @@ def test_a_pin_with_a_room_but_no_point_goes_to_the_room_not_the_unplaced_tray(a
     pin = next(p for p in m["pins"] if p["id"] == "OBS-T")
     assert pin["approximate"] and pin["x"] is not None
     assert all(p["id"] != "OBS-T" for p in m["unplaced"])
+
+
+def _nameplate(app, oid: str, tag: str, zone: str, verdict: str, day: str) -> None:
+    with app.lock, tx(app.conn):
+        app.conn.execute("INSERT INTO captures(id, project_id, client_capture_id, kind, captured_at, received_at, uploaded_via) "
+                         "VALUES (?, 'alpha-l3', ?, 'photo', ?, ?, 'test')", (f"CAP-{oid}", oid, day, day))
+        app.conn.execute("INSERT INTO observations(id, project_id, capture_id, kind, element_id, claims, subject_zone_id, confidence, "
+                         "confidence_breakdown, needs_human, citations, created_at) VALUES (?, 'alpha-l3', ?, 'nameplate', ?, '{}', ?, "
+                         "0.9, ?, 0, '[]', ?)", (oid, f"CAP-{oid}", f"alpha-l3:{tag}", f"alpha-l3:{zone}",
+                                                 '{"verdict": "%s"}' % verdict, day))
+
+
+def test_its_own_nameplate_at_its_spot_is_a_newer_record_than_the_delivery(app):
+    """The demo photographs CH-1's nameplate in 307 after DN-7712 brought it into 308: room 307's brief must not say
+    CH-1 was last recorded in the Loading Bay."""
+    _nameplate(app, "OBS-T1", "CH-1", "Z307", "match", "2027-01-26T14:00:00+05:30")
+    ch1 = where_is(app.conn, "alpha-l3")["CH1"]
+    assert (ch1["state"], ch1["zone"], ch1["move_to"]) == ("seen", "Mechanical Plant 307", None)
+    assert ch1["sentence"].startswith("CH-1: photographed in Mechanical Plant 307 on 2027-01-26")
+    brief = S.room_brief("alpha-l3", zone="307")["result"]
+    assert [w["tag"] for w in brief["waiting_elsewhere"]] == ["CH-2"]
+
+
+def test_a_mismatching_nameplate_is_not_where_the_unit_is(app):
+    _nameplate(app, "OBS-T2", "CRAH-A1", "Z301", "mismatch", "2027-01-12T10:30:00+05:30")  # BL-CR120, not CRAH-A1's unit
+    assert where_is(app.conn, "alpha-l3")["CRAHA1"]["state"] == "received"
