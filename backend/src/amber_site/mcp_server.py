@@ -40,8 +40,13 @@ when needs_human is true, hand the item to a person instead of acting on it.
 Raises are what this memory wants a person to hear about (procurement requests for the bid leveler, deviation
 requests for the engineer, heads-ups on conflicts). Poll list_raises(status="queued"), deliver each one through
 your own channel (mail, bid leveler, Client Connect) to its to_role / to_address, then call acknowledge_raise and,
-once delivered, close_raise. Never deliver a held or closed raise. Use check_inventory before ordering and
-check_change_impact before moving equipment: both are read-only.
+once delivered, close_raise. Never deliver a held or closed raise. A raise whose body starts "Open again" is a flag
+that was resolved and came back: thread it with the earlier raise named in payload.reopened.
+Use check_inventory before ordering and check_change_impact before moving equipment: both are read-only.
+check_inventory's where says where each unit was last recorded (never assumed past the record). When a delivered
+unit is taken to another room, record_unit_move stores it (by role, never a name) and says the move out loud, from
+where it was to where it went; a unit already seen installed, or a move dated before its newest record, is refused
+with the reason in error.
 Before anyone drills, fixes or cuts into a wall, call check_drill (verdict stop / check / clear / unknown; unknown means
 nobody recorded that wall before it was closed, never that it is empty). whats_behind_wall lists the pipes and conduits
 recorded in a room's walls; record_wall_contents stores a close-up before boarding. room_brief is the answer behind the
@@ -271,8 +276,26 @@ def build_mcp() -> MCPServer:
         need.status is in_stock, insufficient, not_in_inventory, or needs_size / needs_quantity / unclear_item
         (then ask a person; don't order). result.message says the answer in one line. An empty list is never "we
         have none" on its own: an unknown tag or PO is needs_human_reason=not_found (did_you_mean is a hint only),
-        and unchecked_words lists words of the item (a brand, a series) the records can't confirm."""
+        and unchecked_words lists words of the item (a brand, a series) the records can't confirm. Each order line
+        has received_into (which room each delivery went to, and how that is known) and where: the unit's last recorded
+        place (received / in_storage / installed), never assumed past the record, and move_to (room, task, date)
+        when it still has to go where it is planned."""
         return await _in_thread(S.inventory, project_id, item, tag, po, qty, unit)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def record_unit_move(element: str, moved_by_role: str, zone: str | None = None, marker_id: str | None = None,
+                               moved_at: str | None = None, photo_capture_id: str | None = None, note: str | None = None,
+                               client_move_id: str | None = None, project_id: str | None = None) -> dict[str, Any]:
+        """A delivered unit was taken to another room (e.g. GEN-1 from the Loading Bay 308 laydown to Hoist Landing
+        311). Give the element tag, the room it went to (code, name or QR marker_id) and moved_by_role (a role label
+        like SITE_ENGINEER, never a name). Optional: moved_at (ISO time, default now), photo_capture_id (upload the photo
+        with log_site_observation first), note. result.message says the move out loud: from where the unit was last
+        recorded (and the record that put it there) to the room. After this, check_inventory's where and room_brief
+        follow it; a later photo or install check still wins. Refused, with the reason in error and nothing saved: a
+        unit already seen installed (that move is a decision for a person: use log_site_observation) or a move dated
+        before the unit's newest record. Safe to retry with the same client_move_id."""
+        return await _in_thread(S.record_unit_move, project_id, element, zone, marker_id, moved_by_role, moved_at,
+                                photo_capture_id, note, client_move_id, "mcp")
 
     @mcp.tool(annotations=READ_ONLY)
     async def check_change_impact(element: str, target_zone: str, project_id: str | None = None) -> dict[str, Any]:

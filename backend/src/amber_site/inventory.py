@@ -24,8 +24,10 @@ from typing import Any
 
 import yaml
 
-from .db import one, rows
+from .db import now_iso, one, project_today, rows
 from .normalize import norm_code, simplify_text
+from .record_checks import lateness, need_tasks
+from .resolve import element_position
 from .vocab import convert
 
 _ITEMS = Path(__file__).parent / "vocab" / "items.yaml"
@@ -48,14 +50,29 @@ def _synonyms() -> list[tuple[str, str, re.Pattern]]:
 
 
 def identify_item(text: str | None) -> tuple[str, str] | None:
-    """'one 32 amp isolator' -> ('isolator', 'isolator'). Longest synonym wins; unknown -> None (never guessed)."""
-    if not text:
-        return None
-    simple = simplify_text(text)
-    for syn, key, pat in _synonyms():
-        if pat.search(simple):
-            return key, syn
-    return None
+    """'one 32 amp isolator' -> ('isolator', 'isolator'). A longer synonym covers the words inside it ('cable tray' is
+    not also 'cable'); two different item types named apart ('generator cable', 'socket outlet cable') -> None, as is
+    an unknown item: which one is meant is never guessed."""
+    found = _named(text)
+    return found[0] if len({k for k, _ in found}) == 1 else None
+
+
+def _named(text: str | None) -> list[tuple[str, str]]:
+    simple, found, taken = simplify_text(text or ""), [], []
+    for syn, key, pat in _synonyms():  # longest first
+        for m in pat.finditer(simple):
+            if not any(a <= m.start() and m.end() <= b for a, b in taken):
+                taken.append((m.start(), m.end()))
+                found.append((key, syn))
+    return found
+
+
+def unclear_reason(text: str | None) -> str:
+    """Why an item wasn't identified, in words: two kinds named, or a kind we don't know."""
+    kinds = list(dict.fromkeys(item_types()[k]["label"] for k, _ in _named(text)))
+    if len(kinds) > 1:
+        return f"'{text}' names more than one kind of item ({', '.join(kinds)}) and which one is meant isn't guessed"
+    return f"'{text}' isn't an item type we know"
 
 
 _RATING = re.compile(r"\b(\d+(?:\.\d+)?)\s*(amps?|a|kva|kw|mm2?|sq\s?mm|core|pole|way|gang)\b")
@@ -140,15 +157,6 @@ def _received(conn: sqlite3.Connection, pid: str) -> dict[tuple[str, int], float
     return out
 
 
-def _needed_by_tags(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
-    """Earliest schedule task per element tag."""
-    out: dict[str, dict[str, Any]] = {}
-    for t in rows(conn, "SELECT * FROM schedule_tasks WHERE project_id = ? ORDER BY start", (pid,)):
-        for tag in t["tags"]:
-            out.setdefault(norm_code(tag), t)
-    return out
-
-
 def _key(model_no: str | None, description: str, unit: str | None) -> str:
     return norm_code(model_no) if model_no else f"{simplify_text(description)}|{unit or ''}"
 
@@ -158,7 +166,10 @@ def ledger(conn: sqlite3.Connection, pid: str, *, exclude_subject: str | None = 
     approved, pending = _order_changes(conn, pid)
     received = _received(conn, pid)
     reserved = _reservations(conn, pid, exclude_subject)
-    need = _needed_by_tags(conn, pid)
+    need = need_tasks(conn, pid)
+    today = project_today(conn, pid) or now_iso()[:10]
+    places = where_is(conn, pid)
+    into = _received_into(conn, pid)
     items: dict[str, dict[str, Any]] = {}
 
     def item(model_no: str | None, description: str, unit: str | None) -> dict[str, Any]:
@@ -178,7 +189,7 @@ def ledger(conn: sqlite3.Connection, pid: str, *, exclude_subject: str | None = 
         qty = approved[k]["to_qty"] if k in approved else orig
         got = received.get(k, 0.0)
         task = need.get(norm_code(ol["tag"])) if ol["tag"] else None
-        late = bool(task and task["start"] and ol["promised_date"] and ol["promised_date"] > task["start"] and got < qty)
+        late = lateness(ol["promised_date"], task["start"] if task else None, max(0.0, qty - got), today)
         it["ordered"] += qty
         it["ordered_original"] += orig
         it["received"] += got
@@ -191,7 +202,10 @@ def ledger(conn: sqlite3.Connection, pid: str, *, exclude_subject: str | None = 
             it["needed_by"] = {"task": task["code"], "name": task["name"], "start": task["start"], "citation": task["citation"]}
         it["lines"].append({"order_line_id": ol["id"], "po_number": ol["po_number"], "line_no": ol["line_no"], "tag": ol["tag"],
                             "vendor": ol["vendor"], "ordered": qty, "ordered_original": orig, "received": got,
-                            "outstanding": max(0.0, qty - got), "promised_date": ol["promised_date"], "late_for_need": late,
+                            "outstanding": max(0.0, qty - got), "promised_date": ol["promised_date"],
+                            "late_for_need": bool(late and late["days_late_for_need"]), "overdue": bool(late and late["days_overdue"]),
+                            "late": late, "received_into": into.get(k, []),
+                            "where": places.get(norm_code(ol["tag"])) if ol["tag"] else None,
                             "approved_change": approved.get(k, {}).get("action_id"),
                             "pending_change": pending.get(k, {}).get("action_id"), "citation": ol["citation"]})
         it["citations"].append(ol["citation"])
@@ -215,6 +229,8 @@ def ledger(conn: sqlite3.Connection, pid: str, *, exclude_subject: str | None = 
         it["free"] = it["free_stock"] + it["spare_received"]
         if any(ln["late_for_need"] for ln in it["lines"]):
             it["status"] = "late_for_need"
+        elif any(ln["overdue"] for ln in it["lines"]):
+            it["status"] = "overdue"
         elif it["lines"] and it["outstanding"] > 0:
             it["status"] = "awaiting_delivery"
         elif it["lines"]:
@@ -235,11 +251,134 @@ def summary_line(row: dict[str, Any]) -> str:
     parts = []
     if row["lines"]:
         parts.append(f"{_fmt(row['ordered'])} {u} ordered, {_fmt(row['received'])} {u} received")
+    rooms: dict[str, float] = {}
+    for ln in row["lines"]:
+        for d in ln.get("received_into") or []:
+            rooms[d["zone"] or "a room not recorded"] = rooms.get(d["zone"] or "a room not recorded", 0.0) + d["qty"]
+    if rooms:
+        parts.append("received into " + ", ".join(f"{room} ({_fmt(q)} {u})" for room, q in rooms.items()))
     if row["in_stock"]:
         parts.append(f"site store {_fmt(row['free_stock'])} {u} free" + (f" ({_fmt(row['reserved'])} {u} reserved)" if row["reserved"] else ""))
     elif row["lines"]:
         parts.append("nothing in the site store")
     return "; ".join(parts).replace("  ", " ")
+
+
+# ------------------------------------------------------------------ "where is it?"
+
+def _zone_labels(conn: sqlite3.Connection, pid: str) -> dict[str, str]:
+    return {z["id"]: f"{z['name']} {z['code']}" for z in rows(conn, "SELECT id, code, name FROM zones WHERE project_id = ?", (pid,))}
+
+
+def _received_into(conn: sqlite3.Connection, pid: str) -> dict[tuple[str, int], list[dict[str, Any]]]:
+    """Each delivery against an order line: how much, into which room, when, and how we know the room."""
+    labels, out = _zone_labels(conn, pid), {}
+    for d in rows(conn, "SELECT * FROM delivery_lines WHERE project_id = ? AND po_number IS NOT NULL AND line_no IS NOT NULL "
+                        "ORDER BY received_at", (pid,)):
+        out.setdefault((norm_code(d["po_number"]), int(d["line_no"])), []).append(
+            {"note": d["note_no"], "qty": float(d["qty_received"] or 0), "at": (d["received_at"] or "")[:10],
+             "zone_id": d["zone_id"], "zone": labels.get(d["zone_id"]), "located_by": d["located_by"], "citation": d["citation"]})
+    return out
+
+
+LOCATED_BY = {"photo_location": "photographed there", "delivery_note": "from the note's 'Deliver to' line",
+              "recorded": "from the delivery record", "order": "the receiving point; not confirmed on site"}
+
+
+def where_is(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
+    """Where each tagged unit last was, from the newest of: an install check that saw it installed, its nameplate
+    photographed (at its spot, or in a storage area), a move recorded from site, or the delivery that brought it. Always "last recorded at", never "is at": nothing is assumed
+    past the record. A unit not installed and not where it is planned gets `move_to`: the room, and the schedule task
+    that needs it there by its start date (the warehouse lead's "what do I send where, by when")."""
+    from .installs import element_statuses
+    labels, need, today = _zone_labels(conn, pid), need_tasks(conn, pid), project_today(conn, pid) or now_iso()[:10]
+    seen: dict[str, dict[str, Any]] = {}
+
+    def note(tag: str, rec: dict[str, Any]) -> None:
+        if tag not in seen or (rec["at"] or "") >= (seen[tag]["at"] or ""):
+            seen[tag] = rec
+
+    tags = {(norm_code(ol["po_number"]), int(ol["line_no"])): ol["tag"]
+            for ol in rows(conn, "SELECT po_number, line_no, tag FROM order_lines WHERE project_id = ?", (pid,))}
+    for k, ds in _received_into(conn, pid).items():
+        last = next((d for d in reversed(ds) if d["zone_id"]), None)
+        if tags.get(k) and last:
+            note(norm_code(tags[k]),{"state": "received", "zone_id": last["zone_id"], "at": last["at"],
+                                        "source": f"delivery {last['note']}, {LOCATED_BY.get(last['located_by'], 'recorded')}",
+                                        "citation": last["citation"]})
+    for o in rows(conn, "SELECT o.*, c.captured_at FROM observations o JOIN captures c ON c.id = o.capture_id WHERE o.project_id = ? "
+                        "AND o.element_id IS NOT NULL", (pid,)):
+        # its own nameplate photographed in storage, or matching at its spot ("seen"; not an install check). A mismatch
+        # is left out: the BL-CR120 photographed at CRAH-A1 is not CRAH-A1's unit
+        verdict = (o["confidence_breakdown"] or {}).get("verdict")
+        if verdict in ("in_storage", "match") and o["subject_zone_id"]:
+            tag = norm_code(o["element_id"].split(":", 1)[1])
+            note(tag, {"state": "in_storage" if verdict == "in_storage" else "seen", "zone_id": o["subject_zone_id"],
+                       "at": (o["captured_at"] or "")[:10],
+                       "source": f"nameplate photo {o['id']}", "citation": (o["citations"] or [None])[0]})
+    installed = element_statuses(conn, pid)[0]
+    for eid, s in installed.items():
+        if s["status"] == "in_storage":
+            note(norm_code(s["tag"]), {"state": "in_storage", "zone_id": s["zone_id"], "at": (s["captured_at"] or "")[:10],
+                                       "source": f"install check {s['check_id']}", "citation": (s["citations"] or [None])[0]})
+    # a recorded move (the laydown to its room) is noted last, so on the same day it wins over the delivery or a photo
+    for m in rows(conn, "SELECT * FROM unit_moves WHERE project_id = ? ORDER BY moved_at, id", (pid,)):
+        note(norm_code(m["element_id"].split(":", 1)[1]),
+             {"state": "moved", "zone_id": m["to_zone_id"], "at": m["moved_at"][:10],
+              "source": f"move {m['id']} by {m['moved_by_role'].replace('_', ' ').lower()}", "citation": m["citation"]})
+    out = {}
+    for el in rows(conn, "SELECT * FROM elements WHERE project_id = ?", (pid,)):
+        tag, s = norm_code(el["tag"]), installed.get(el["id"])
+        planned = element_position(conn, el)["zone_id"]
+        if s and s["status"] in {"installed", "installed_with_issue"}:
+            rec = {"state": "installed", "zone_id": s["zone_id"], "at": (s["captured_at"] or "")[:10], "source": f"install check {s['check_id']}",
+                   "citation": None}
+        elif tag in seen:
+            rec = dict(seen[tag])
+        else:
+            continue
+        rec.update(tag=el["tag"], zone=labels.get(rec["zone_id"]), planned_zone=labels.get(planned), move_to=None)
+        task = need.get(tag)
+        if rec["state"] != "installed" and rec["zone_id"] != planned:
+            rec["move_to"] = {"zone": labels.get(planned), "task": task["code"] if task else None,
+                              "task_name": task["name"] if task else None, "by": task["start"] if task else None,
+                              "overdue": bool(task) and task["start"] <= today}
+        rec["sentence"] = where_sentence(rec)
+        out[tag] = rec
+    return out
+
+
+def where_sentence(w: dict[str, Any]) -> str:
+    verb = {"installed": "seen installed in", "seen": "photographed in", "in_storage": "seen in storage in",
+            "received": "received into", "moved": "recorded moved to"}[w["state"]]
+    s = f"{w['tag']}: {verb} {w['zone']} on {w['at']} ({w['source']})."
+    if w["state"] != "installed":
+        s += " Not seen installed yet."
+    return s + move_to_sentence(w.get("move_to"))
+
+
+def move_to_sentence(m: dict[str, Any] | None) -> str:
+    """' It goes to Hoist Landing 311: A-370 … needs it there from 2027-02-15.' Empty when it is where it is planned."""
+    if not m:
+        return ""
+    if not m["task"]:
+        return f" It goes to {m['zone']}."
+    return (f" It goes to {m['zone']}: {m['task']} {m['task_name']} "
+            + (f"started {m['by']} and needs it there now." if m["overdue"] else f"needs it there from {m['by']}."))
+
+
+def move_said(move: dict[str, Any]) -> str:
+    """The move said out loud with what was known before it: 'Recorded MOV-0001: GEN-1 moved from Loading Bay 308 (last
+    recorded there 2027-01-29: delivery DN-7741, …) to Hoist Landing 311 on 2027-02-03, by site engineer.'"""
+    by, on = move["moved_by_role"].replace("_", " ").lower(), move["moved_at"][:10]
+    if move["from"] is None:
+        frm = "from a place not on record (no delivery, photo, install check or move for it yet)"
+    elif move["from"] == move["to"]:
+        return (f"Recorded {move['id']}: {move['element']} confirmed in {move['to']} on {on}, by {by} (it was already "
+                f"last recorded there {move['from_record']}).")
+    else:
+        frm = f"from {move['from']} (last recorded there {move['from_record']})"
+    return f"Recorded {move['id']}: {move['element']} moved {frm} to {move['to']} on {on}, by {by}."
 
 
 # ------------------------------------------------------------------ "we need N of X here"
@@ -254,7 +393,7 @@ def check_need(conn: sqlite3.Connection, pid: str, item_text: str, qty: float | 
     found = identify_item(item_text)
     if found is None:
         return {"status": "unclear_item", "item_type": None, "item_text": item_text,
-                "message": f"'{item_text}' isn't an item type we know, so nothing is checked or ordered."}
+                "message": f"{unclear_reason(item_text)}, so nothing is checked or ordered."}
     itype, _ = found
     spec = item_types()[itype]
     want = numbers(item_text)

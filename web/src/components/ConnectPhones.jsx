@@ -52,7 +52,7 @@ export default function ConnectPhones({ health, project, onClose }) {
           </>
         ) : (
           <div className="callout">Phones can't reach <span className="mono">localhost</span>. Start a tunnel on this computer:
-            <pre className="mono">cloudflared tunnel --url localhost:8000</pre>
+            <pre className="mono">cloudflared tunnel --url 127.0.0.1:8000</pre>
             then paste the <span className="mono">https://….trycloudflare.com</span> address below (or set <span className="mono">AMBER_PUBLIC_URL</span>).</div>
         )}
         {!health?.public_url && !fromPage && (

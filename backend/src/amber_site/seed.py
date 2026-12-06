@@ -189,11 +189,12 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
             for row_no, r, line in _csv(root / "deliveries.csv"):
                 did = f"{pid}:{r['note_no']}/{r['line_no']}"
                 cite = _cite("delivery_line", did, "deliveries.csv", f"{r['note_no']} line {r['line_no']}", line, row_no)
+                zone = zone_ids.get(r.get("zone") or "")  # where it was received, when the record says so
                 conn.execute("INSERT OR REPLACE INTO delivery_lines(id, project_id, note_no, po_number, line_no, model_no, "
-                             "description, qty_received, unit, received_at, citation) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                             "description, qty_received, unit, received_at, citation, zone_id, located_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                              (did, pid, r["note_no"], r.get("po_number"), int(r["line_no"]) if r.get("line_no") else None,
                               r.get("model_no"), r.get("description"), float(r["qty_received"]) if r.get("qty_received") else None,
-                              canonical_unit(r.get("unit")), r.get("received_at"), dumps(cite)))
+                              canonical_unit(r.get("unit")), r.get("received_at"), dumps(cite), zone, "recorded" if zone else None))
                 _add_code(conn, pid, r["note_no"], "delivery", did)
                 n += 1
         counts["delivery_lines"] = n

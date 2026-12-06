@@ -4,7 +4,7 @@
 
 Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP server Amber can call directly
 
-`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `21 MCP tools`
+`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `22 MCP tools`
 
 Runs on your machine in three commands, **fully offline** on recorded model responses. An OpenAI key is needed only to
 read *your own* photos and voice memos ([what needs a key](#what-needs-a-key)). There is no hosted demo ([why](#why-there-is-no-hosted-demo)).
@@ -64,7 +64,10 @@ person, or for Amber over MCP.**
 <td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A unit installed where the drawing puts it while a recorded decision moves it elsewhere gets <b>⚠ Installed against a move decision</b>, with a line to where the decision puts it: a warning while the move waits for review, critical once it is approved. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installed?</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
 </tr>
 <tr>
-<td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>RFIs</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
+<td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>RFIs</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), the order line and deliveries ("is it late?"), the element's decision trail with the reason given on the recording ("Why was DB-3C moved?"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
+</tr>
+<tr>
+<td colspan="2"><b>Procurement context for Amber.</b> A delivery that will miss the work it is for becomes a <code>LATE_DELIVERY</code> flag raised to the procurement lead, and <i>"Is the SB-2 delivery late?"</i> is answered by code. Every delivery records which room it went into and how that is known; every unit has a <i>last recorded</i> place (never "is at") and, until it reaches its room, the task that needs it there and by when. A unit photographed in the laydown is <i>in storage</i>, not a wrong room. When a unit is moved, <code>record_unit_move</code> says it out loud: <i>"GEN-1 moved from Loading Bay 308 (last recorded there … delivery DN-7741) to Hoist Landing 311"</i>. A flag that resolves and comes back is raised again. MCP <code>check_inventory</code> / <code>record_unit_move</code> / <code>room_brief</code> (<a href="docs/REPORT.md#106-procurement-context-for-amber-late-deliveries-where-goods-are-moves">report §10.6</a>).</td>
 </tr>
 <tr>
 <td><img src="docs/img/ideal-map-3d.jpg" alt="3D Ideal Site Map of Level 3 with equipment and photo cards"></td>
@@ -77,7 +80,7 @@ person, or for Amber over MCP.**
 | Requirement | How | Where |
 |---|---|---|
 | Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:119](backend/src/amber_site/services.py#L119) |
-| Callable by another agent | MCP server with 21 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
+| Callable by another agent | MCP server with 22 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
 | Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:119](backend/src/amber_site/pipeline.py#L119) |
 | Confidence + handoff | Computed from evidence (ID match, grounding, completeness, agreement between two passes, location) with hard caps. `needs_human_reason` separates *"not sure"* from *"sure, but needs sign-off"* | [confidence.py](backend/src/amber_site/confidence.py) |
 | Never make things up | Each extracted field must quote the recording or photo, and code re-checks every number and code against the real text. Photos are read twice. Model-written prose is grounding-checked. **0 invented values in the eval** | [grounding.py](backend/src/amber_site/grounding.py) |
@@ -138,7 +141,7 @@ memo is paid model calls. A public URL would be an open, paid endpoint anyone co
 it: offline on the recorded responses, or with your own key. The [report](docs/REPORT.md#14-reproducing-everything) has the full
 setup.
 
-**Phones on site:** run `cloudflared tunnel --url localhost:8000`, click **Connect phones** in the dashboard and paste the
+**Phones on site:** run `cloudflared tunnel --url 127.0.0.1:8000`, click **Connect phones** in the dashboard and paste the
 tunnel address. Workers scan the QR code. Details in [mobile/README.md](mobile/README.md).
 
 ### Install checks and RFIs (try them offline)
@@ -148,9 +151,9 @@ tapped at CH-1, then the same photo from the wrong room:
 
 ```bash
 cd backend/projects/alpha-l3/photos
-curl -X POST localhost:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=307 -F x=50.3 -F y=33.2 -F reported_by_role=FOREMAN_MECH
-curl -X POST localhost:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=302 -F reported_by_role=FOREMAN_MECH
-curl -X POST localhost:8000/api/projects/alpha-l3/rfis -H 'content-type: application/json' -d '{"question":"Can we use a 35 kA switchboard for SB-2?","raised_by_role":"SITE_ENGINEER"}'
+curl -X POST 127.0.0.1:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=307 -F x=50.3 -F y=33.2 -F reported_by_role=FOREMAN_MECH
+curl -X POST 127.0.0.1:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=302 -F reported_by_role=FOREMAN_MECH
+curl -X POST 127.0.0.1:8000/api/projects/alpha-l3/rfis -H 'content-type: application/json' -d '{"question":"Can we use a 35 kA switchboard for SB-2?","raised_by_role":"SITE_ENGINEER"}'
 ```
 
 The first gives CH-1 a **✓ Seen installed** on the Ideal map (layer **Install checks**). The second leaves a ghost in Data
@@ -181,12 +184,13 @@ To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. The
 | `check_spot(x,y \| zone \| marker_id)` | `ok / check / stop`, with mismatches, open flags and pending approvals |
 | `list_open_flags`, `get_spot_history`, `list_pending_actions` | Open issues by severity · every decision over time · drafts waiting for a person |
 | `lookup_spec(question \| clause \| element)` | Matching clauses with file, lines and why each matched, plus the checked rules that apply (`sccr_kA ≥ 50 kA`) |
-| `check_inventory`, `check_change_impact` | Ordered / received / free stock · dry run of a move (what is already planned there, which tasks go stale) |
-| `list_raises`, `acknowledge_raise`, `close_raise` | The outbox Amber delivers from (safe to repeat) |
+| `check_inventory`, `check_change_impact` | Ordered / received / free stock, which room each delivery went to, and where each unit was last recorded (`where`, with `move_to` when it still has to go to its room) · dry run of a move (what is already planned there, which tasks go stale) |
+| `list_raises`, `acknowledge_raise`, `close_raise` | The outbox Amber delivers from (safe to repeat). A flag that resolves and comes back is raised again, saying *"Open again"* and naming the earlier raise |
 | `log_site_observation(text \| media)` | Runs a new capture through the pipeline |
 | `room_brief(zone \| marker_id)` | What the QR on the room's door shows: equipment here (and moved in or out), open flags, approvals waiting, recent changes, notes, schedule, what's behind the walls, plus summary sentences written by code |
 | `whats_behind_wall(zone)` | Pipes and conduits recorded in the walls before close-up (kind, size, what they carry, path in plan metres and height), and which rooms have no record |
 | `check_drill(x, y, z)` | Before drilling: `stop` (within 150 mm), `check` (within 400 mm, or no height given), `clear` (recorded wall, nothing near) or `unknown` (no record: scan it). `flag_if_risky` opens a `DRILL_STRIKE_RISK` flag raised to the site manager |
+| `record_unit_move(element, zone \| marker_id, moved_by_role)` | A delivered unit was taken to another room (the laydown to its room). The reply says it out loud: *"GEN-1 moved from Loading Bay 308 (last recorded there 2027-01-29: delivery DN-7741 …) to Hoist Landing 311"*, and `check_inventory` / `room_brief` follow it. By role, never a name. Refused with the reason, nothing saved: a unit already seen installed (that is a decision for a person) or a move dated before the unit's newest record |
 | `record_wall_contents(zone, services[])` | Store a close-up before boarding: each service's kind, size and path along the wall. A path that isn't on that room's walls is refused, not snapped |
 | `log_install_check(zone \| marker_id, media[], element?, x?, y?)` | A worker's install photos (1-3, or one short pan). One finding per photo: `installed` (seen installed ✓), `installed_with_issue`, `wrong_item`, `wrong_room` / `unknown_unit` (with a ghost where it was seen), `against_decision` (installed where the drawing puts it, but a recorded move puts it elsewhere), `ambiguous` (identical units: give the tap or the item), `unreadable` (retake) or `not_processed` (no model: not the same as not installed). Wrong units, wrong rooms and installs against a move open a flag, raised to a role |
 | `install_status(zone? \| element?)` | What has been seen installed per planned item, and the ghosts. Items no check photographed are unchecked, never "missing" |
@@ -201,7 +205,7 @@ envelope with `error` and `needs_human_reason: "request_error"`; anything unexpe
 stack trace. A `media_url` is fetched only from public addresses (internal, private and cloud-metadata addresses are
 refused, at every redirect), up to 25 MB, and only if it really is a photo, recording or video.
 **`/mcp` and the API have no login, on purpose for the hackathon**, so anyone can connect with no setup. On a real
-site we would add a token per MCP client and signed-in approvers ([report §10.1](docs/REPORT.md#101-mcp-server)).
+site we would add a token per MCP client and a signed-in role for approvals, never a named person ([report §10.1](docs/REPORT.md#101-mcp-server)).
 
 ## Results
 

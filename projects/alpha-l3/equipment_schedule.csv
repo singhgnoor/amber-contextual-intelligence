@@ -15,3 +15,4 @@ CRAH-B2,CRAH 160 kW,crah,302,62.0,18.0,M-302 rev A
 PDU-A1,PDU 300 kVA,pdu,301,15.0,11.0,E-303 rev A
 PDU-A2,PDU 300 kVA,pdu,301,24.0,11.0,E-303 rev A
 PDU-B1,PDU 300 kVA,pdu,302,48.0,11.0,E-303 rev A
+GEN-1,Standby diesel generator 2500 kVA,generator,311,67.0,35.0,E-304 rev A

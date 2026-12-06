@@ -5,6 +5,9 @@ synthetic: true
 # date and the real time of day, so it lands after the scripted history and room briefs read in order. The device's
 # own clock is kept with the capture. Remove this line to use the real date.
 demo_today: 2027-02-03
+# Where deliveries are received when nothing else says where (the laydown area). A delivery note photographed
+# somewhere, or one that prints its own "Deliver to:" room, says more; see inventory.where_is.
+receiving_zone: "308"
 note: >
   Every vendor, manufacturer, model number, tag, date and spoken line in this folder is invented
   for this sample. See PROVENANCE.md.

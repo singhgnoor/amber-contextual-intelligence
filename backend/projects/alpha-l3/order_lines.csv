@@ -15,5 +15,6 @@ PO-1070,4,CRAH-B2,Breezeline HVAC (synthetic),Breezeline (synthetic),BL-CR160,CR
 PO-1080,1,PDU-A1,Gridway Electricals (synthetic),Gridway (synthetic),GW-PDU300,PDU 300 kVA,1,ea,2027-01-28,rated_kVA=300
 PO-1080,2,PDU-A2,Gridway Electricals (synthetic),Gridway (synthetic),GW-PDU300,PDU 300 kVA,1,ea,2027-01-28,rated_kVA=300
 PO-1080,3,PDU-B1,Gridway Electricals (synthetic),Gridway (synthetic),GW-PDU300,PDU 300 kVA,1,ea,2027-01-28,rated_kVA=300
+PO-1090,1,GEN-1,Dynamo Gensets (synthetic),Dynamo (synthetic),DG-2000,Standby diesel generator 2500 kVA,1,ea,2027-01-29,rated_kVA=2500;voltage_V=480
 PO-1085,1,,Metro Electrical Supplies (synthetic),Metro (synthetic),EMT-25,EMT conduit 25 mm,120,m,2026-12-20,
 PO-1085,2,,Metro Electrical Supplies (synthetic),Metro (synthetic),CT-300,Cable tray 300 mm,60,m,2026-12-20,

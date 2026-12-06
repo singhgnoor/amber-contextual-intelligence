@@ -14,9 +14,9 @@ from typing import Any
 from .db import loads, one, rows
 from .geometry import distance
 from .inventory import (check_need, clauses_for_item, ledger_row_for_order_line, needed_by_in_zone, strip_count,
-                        summary_line)
+                        summary_line, unclear_reason)
 from .normalize import compare_codes, norm_code, parse_value
-from .resolve import element_position, find_codes, get_element, nearest_elements, order_lines_for_element
+from .resolve import DIRECTION, element_position, find_codes, get_element, nearest_elements, order_lines_for_element
 from .vocab import attributes, convert, unit_for
 
 OP_TEXT = {"gte": "≥", "lte": "≤", "eq": "=", "in": "in"}
@@ -25,7 +25,7 @@ CRITICAL_PHOTO_ATTRS = {"model_no", "sccr_kA", "rated_kVA", "rated_current_A", "
 # and any item carrying one of these always goes to a person (needs_human), however confident the reading is.
 MISMATCH_CODES = {"WRONG_ITEM_AT_LOCATION", "DECISION_CONFLICTS_SPEC", "OBSERVED_SPEC_CONFLICT", "CONTRADICTORY_DECISIONS",
                   "LOCATION_MISMATCH", "SHORT_DELIVERY", "OVER_DELIVERY", "UNMATCHED_DELIVERY_LINE",
-                  "INSTALLED_IN_WRONG_ROOM", "INSTALLED_AGAINST_DECISION"}
+                  "INSTALLED_IN_WRONG_ROOM", "INSTALLED_AGAINST_DECISION", "DELIVERY_LOCATION_MISMATCH"}
 
 
 @dataclass
@@ -150,8 +150,6 @@ def schedule_context(conn: sqlite3.Connection, element: dict[str, Any]) -> list[
 
 # ------------------------------------------------------------------ decisions
 
-_DIRECTION = re.compile(r"\b(?:north|south|east|west|left|right|forwards?|backwards?|up|down)\b|"
-                        r"\b\d+(?:\.\d+)?\s*(?:mm|cm|m|metres?|meters?)\b|\b(?:a|one|half a|two)\s+(?:metre|meter|bit)\b", re.I)
 # a room code is three digits, unless a distance unit follows ('300 mm to the left' is a distance, '303' is a room)
 _PLACE = re.compile(r"\b(?:room|hall|corridor|bay|plant|riser|store|zone|level|floor|area|yard|laydown|office)\b|"
                     r"\b\d{3}\b(?!\s*(?:mm|cm|m|metres?|meters?)\b)", re.I)
@@ -161,7 +159,7 @@ def _within_room(target_text: str) -> bool:
     """'north to clear the PDU row', 'one metre towards the door': a direction or distance and no place on the plan
     is a move within the element's room, not an unplaced destination. Any place word ('corridor', '303') keeps it a
     destination, so a real place that didn't resolve still goes to a person as UNPLACED."""
-    return bool(_DIRECTION.search(target_text)) and not _PLACE.search(target_text)
+    return bool(DIRECTION.search(target_text)) and not _PLACE.search(target_text)
 
 
 def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
@@ -249,9 +247,19 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
 
     elif kind == "move":
         tz = cand.get("target_zone")
+        relative = cand.get("target_match_method") == "relative"  # beside a landmark, not into a room (resolve_target_zone)
+        landmark = (cand.get("target_landmarks") or [None])[0]
         if el is None:
             out.verdict = "needs_info"
-        elif tz is None and cand.get("target_zone_ref_raw") and not _within_room(cand["target_zone_ref_raw"]):
+        elif relative and landmark and landmark["id"] != element_position(conn, el)["zone_id"]:
+            # beside another room ('300 mm left of the riser' for a board in 304): not inside its own room, and not a
+            # move into the landmark either, so a person places it
+            out.verdict = "needs_info"
+            out.flag("UNPLACED", "warning", f"Move of {el['tag']} to '{cand['target_zone_ref_raw']}' recorded: a position by "
+                                            f"{landmark['name']} {landmark['code']}, not a move into it, so it isn't placed on "
+                                            "the plan.", ev, "Drag the decision onto the plan.", el["id"])
+            out.reasons.append("unplaced")
+        elif tz is None and not relative and cand.get("target_zone_ref_raw") and not _within_room(cand["target_zone_ref_raw"]):
             out.verdict = "needs_info"
             out.flag("UNPLACED", "warning", f"Move of {el['tag']} to '{cand['target_zone_ref_raw']}' recorded, but that place "
                                             "couldn't be found on the plan.", ev, "Drag the decision onto the plan.", el["id"])
@@ -491,7 +499,7 @@ def _check_install(conn: sqlite3.Connection, cand: dict[str, Any], out: Outcome)
     st = need["status"]
     if st == "unclear_item":
         out.verdict = "needs_info"
-        out.flag("UNLINKED", "warning", f"'{item_text}' isn't an item type we know. Nothing is checked against inventory "
+        out.flag("UNLINKED", "warning", f"{unclear_reason(item_text)}. Nothing is checked against inventory "
                                         "and nothing is ordered.", ev, "Ask what exactly must be installed.")
         out.action("clarify", f"What is '{item_text}'?", {"question": f"What item is '{item_text}' (type, size or rating)?",
                                                           "said": cand.get("summary")}, ev, "clarify")
@@ -638,7 +646,15 @@ def check_nameplate(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
         else:
             elsewhere = [h for h in find_codes(conn, cand["project_id"], model["value"], ("model",)) if "/" not in h["ref_id"]]
             target = expected or (candidates_here[0] if len(candidates_here) == 1 else None)
-            if elsewhere and (target is None or elsewhere[0]["ref_id"] != target["id"]):
+            if elsewhere and target is None and in_storage_area(conn, loc.get("zone_id")):
+                # a planned unit in the laydown is delivered and waiting, not installed in the wrong place
+                owners = [get_element(conn, h["ref_id"]) for h in elsewhere]
+                out.verdict = "in_storage"
+                if len(owners) == 1:
+                    out.link("element", owners[0]["id"], "identifies", "exact")
+                    out.citations.append(owners[0]["citation"])
+                out.notes.append(f"Model {model['value']} seen in storage: delivered, not installed. {storage_note(conn, owners)}")
+            elif elsewhere and (target is None or elsewhere[0]["ref_id"] != target["id"]):
                 owners = [get_element(conn, h["ref_id"]) for h in elsewhere]
                 belongs = owners[0]
                 bz = one(conn, "SELECT name, code FROM zones WHERE id = ?", (element_position(conn, belongs)["zone_id"],))
@@ -794,6 +810,68 @@ def check_delivery_note(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outco
             out.verdict = "mismatch" if out.verdict == "ok" else out.verdict
             out.flag("OVER_DELIVERY", "info", f"{po_no} line(s) {refs}: {q:g} {unit} delivered, only {outstanding:g} outstanding.",
                      [*lev, *(ol["citation"] for ol in group)], "Confirm before accepting the extra quantity.")
+    loc = cand["delivery_location"] = delivery_location(conn, cand)
+    if loc.get("conflict"):
+        out.flag("DELIVERY_LOCATION_MISMATCH", "warning", loc["conflict"], [*ev, *loc["citations"]],
+                 "Check where the goods were put down, and correct the delivery record if they aren't there.")
+        out.reasons.append("location_unclear")
+    return out
+
+
+STORAGE_KINDS = {"laydown", "store", "storage"}
+
+
+def storage_note(conn: sqlite3.Connection, units: list[dict[str, Any]]) -> str:
+    """For a unit seen in storage: its order line, where it is planned and the work that needs it there, by when.
+    ("GEN-1 is PO-1090 line 1; it goes to Hoist Landing 311, where A-370 Set standby generator starts 2027-02-15.")"""
+    from .record_checks import need_tasks
+    need, out = need_tasks(conn, units[0]["project_id"]) if units else {}, []
+    for el in units:
+        z = one(conn, "SELECT name, code FROM zones WHERE id = ?", (element_position(conn, el)["zone_id"],))
+        po = ", ".join(f"{ol['po_number']} line {ol['line_no']}" for ol in order_lines_for_element(conn, el))
+        task = need.get(norm_code(el["tag"]))
+        out.append(f"{el['tag']}" + (f" is {po};" if po else ":") + f" it goes to {z['name']} {z['code']}"
+                   + (f", where {task['code']} {task['name']} starts {task['start']}." if task else "."))
+    return " ".join(out) if len(out) <= 1 else "It is one of these: " + " ".join(out)
+
+
+def in_storage_area(conn: sqlite3.Connection, zone_id: str | None) -> bool:
+    """A laydown area or store: equipment found there is waiting to be installed, not installed in the wrong room."""
+    z = one(conn, "SELECT kind FROM zones WHERE id = ?", (zone_id,)) if zone_id else None
+    return bool(z and (z["kind"] or "") in STORAGE_KINDS)
+
+
+def receiving_zone(conn: sqlite3.Connection, pid: str) -> dict[str, Any] | None:
+    """The project's receiving point (`receiving_zone` in project.yaml): where a delivery is meant to go, not proof it did."""
+    meta = (one(conn, "SELECT meta FROM projects WHERE id = ?", (pid,)) or {}).get("meta") or {}
+    code = meta.get("receiving_zone")
+    return one(conn, "SELECT * FROM zones WHERE project_id = ? AND code = ?", (pid, str(code))) if code else None
+
+
+def delivery_location(conn: sqlite3.Connection, cand: dict[str, Any]) -> dict[str, Any]:
+    """Where a delivery note's goods were received, and how we know, strongest first:
+      photo_location  the room the note was photographed in (QR, tap or picked room): the worker is with the goods
+      delivery_note   the note's own "Deliver to:" line, read in both readings and matched to a room
+      order           the project's receiving point: intended, never confirmed
+    When the photo's room and the note disagree, the photo's room is kept and a person is asked (`conflict`)."""
+    from .resolve import resolve_zone
+    pid = cand["project_id"]
+    here = (cand.get("captured") or {}).get("zone_id")
+    said = cand.get("deliver_to") or {}
+    said_zone = resolve_zone(conn, pid, said["text"]).record if said.get("text") else None
+    planned = receiving_zone(conn, pid)
+    if here:
+        zone_id, by = here, "photo_location"
+    elif said_zone:
+        zone_id, by = said_zone["id"], "delivery_note"
+    else:
+        zone_id, by = (planned["id"], "order") if planned else (None, None)
+    out = {"zone_id": zone_id, "located_by": by, "citations": [said["citation"]] if said.get("citation") else [], "conflict": None}
+    if here and said_zone and said_zone["id"] != here:
+        hz = one(conn, "SELECT name, code FROM zones WHERE id = ?", (here,))
+        out["conflict"] = (f"Delivery note {cand.get('delivery_note_no') or ''} says \"deliver to {said['text']}\" "
+                           f"({said_zone['name']} {said_zone['code']}), but it was photographed in {hz['name']} {hz['code']}. "
+                           "Recorded where it was photographed; a person confirms where the goods are.").replace("  ", " ")
     return out
 
 

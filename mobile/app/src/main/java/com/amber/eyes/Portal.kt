@@ -87,6 +87,7 @@ class PortalClient(private val base: String) {
                 .append(value).append("\r\n")
         }
         field("kind", kind)
+        field("uploaded_via", "app")  // the portal records where a capture came from
         field("client_capture_id", clientId)
         field("device_id", deviceId)
         field("captured_at", capturedAt)
@@ -101,7 +102,7 @@ class PortalClient(private val base: String) {
         val tailBytes = ((if (file != null) "\r\n" else "") + "--$boundary--\r\n").toByteArray(Charsets.UTF_8)
         val length = headBytes.size.toLong() + (file?.length() ?: 0L) + tailBytes.size
 
-        val json = call("/api/projects/${enc(project)}/captures", 150_000) { c ->
+        val json = call("/api/projects/${enc(project)}/captures", 150_000, SEND_AGAIN) { c ->
             c.requestMethod = "POST"
             c.doOutput = true
             c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
@@ -128,9 +129,10 @@ class PortalClient(private val base: String) {
         }
     }
 
-    private fun get(path: String, readTimeoutMs: Int): JSONObject = call(path, readTimeoutMs) { it.requestMethod = "GET" }
+    private fun get(path: String, readTimeoutMs: Int): JSONObject = call(path, readTimeoutMs, "Try again.") { it.requestMethod = "GET" }
 
-    private fun call(path: String, readTimeoutMs: Int, send: (HttpURLConnection) -> Unit): JSONObject {
+    /** [again] says how to retry from the screen the call came from: "Tap Send again" only where there is a Send button. */
+    private fun call(path: String, readTimeoutMs: Int, again: String, send: (HttpURLConnection) -> Unit): JSONObject {
         val c = (URL(base + path).openConnection() as HttpURLConnection)
         c.connectTimeout = 15_000
         c.readTimeout = readTimeoutMs
@@ -151,7 +153,7 @@ class PortalClient(private val base: String) {
                     serverMsg != null -> serverMsg
                     code == 404 -> "That link isn't the Amber site portal."
                     // 524/504: the tunnel is fine but the portal was slow (busy reading other captures)
-                    code == 524 || code == 504 -> "The portal is busy and didn't answer in time. Tap Send again (it won't be stored twice)."
+                    code == 524 || code == 504 -> "The portal is busy and didn't answer in time. $again"
                     code >= 500 -> "The portal link isn't working right now (error $code). Ask the site manager for the new QR code."
                     else -> "The portal said no (error $code)."
                 }
@@ -161,7 +163,7 @@ class PortalClient(private val base: String) {
         } catch (e: UnknownHostException) {
             throw PortalError("Can't find the portal. Check your internet, or scan the site manager's QR code again (the link changes when the portal restarts).")
         } catch (e: SocketTimeoutException) {
-            throw PortalError("The portal took too long to answer. Tap Send again (it won't be stored twice).")
+            throw PortalError("The portal took too long to answer. $again")
         } catch (e: ConnectException) {
             throw PortalError("Can't reach the portal. Check your internet, or scan the QR code again.")
         } catch (e: SSLException) {
@@ -174,4 +176,8 @@ class PortalClient(private val base: String) {
     }
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
+    private companion object {
+        const val SEND_AGAIN = "Tap Send again (it won't be stored twice)."
+    }
 }

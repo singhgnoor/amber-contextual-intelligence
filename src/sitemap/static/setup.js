@@ -2,8 +2,9 @@
 // metres once, on save, with the scale the person set in step 2. No build step.
 const NS = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
-const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs";
-const PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";
+// local copies, not a CDN (a site network may block CDNs): see vendor/README.md
+const PDFJS = new URL("./vendor/pdf.min.mjs", import.meta.url).href;
+const PDFJS_WORKER = new URL("./vendor/pdf.worker.min.mjs", import.meta.url).href;
 const MAX_RENDER_PX = 4096;
 const KIND_LABEL = { drawing: "drawing", po: "PO register", schedule: "programme", equipment: "equipment list" };
 
@@ -187,7 +188,7 @@ async function pdfToBlob(bytes, pageNo) {
   let doc;
   try { doc = await loadPdf(bytes); } catch (err) {
     console.error(err);
-    throw new Error("Couldn't open the PDF here (it needs cdnjs.cloudflare.com). Export the plan page as PNG or JPG and add that instead.");
+    throw new Error("Couldn't open this PDF (it may be damaged or protected). Export the plan page as PNG or JPG and add that instead.");
   }
   S.pageCount = doc.numPages;
   const page = await doc.getPage(Math.min(Math.max(1, pageNo), doc.numPages));

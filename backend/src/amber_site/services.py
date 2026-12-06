@@ -28,6 +28,7 @@ from .media_meta import UnsupportedMedia, strip_metadata
 from .normalize import norm_code
 from .pipeline import CAPTURE_FLAGS, Ctx, Pipeline
 from . import raises as R
+from .record_checks import PLAN_FLAGS, sync_record_flags
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
                       zone_at, zone_point)
 from .schemas import WHY_SYSTEM
@@ -56,6 +57,9 @@ class App:
         self.llm = build_llm(self.settings, sink=self._log_call)
         self.pipeline = Pipeline(self._ctx, self.settings.checkpoint_db)
         seed_all(self.conn, self.settings.projects_dir)
+        with tx(self.conn):  # the clock moves on between runs, so lateness is recomputed at every start
+            for (pid,) in self.conn.execute("SELECT id FROM projects").fetchall():
+                sync_record_flags(self.conn, pid)
 
     @property
     def conn(self) -> sqlite3.Connection:
@@ -120,10 +124,12 @@ def set_app(app: App | None) -> None:
 # ------------------------------------------------------------------ envelope
 
 def _run_cost(conn, run_ids: list[str]) -> tuple[float, list[str]]:
+    """What these runs spent: live calls only. A replayed call (cached) logs what its recorded live call cost, but
+    nothing was spent now, so it isn't counted here (run_info and the cost summary show it, labelled as recorded)."""
     if not run_ids:
         return 0.0, []
     marks = ",".join("?" * len(run_ids))
-    r = one(conn, f"SELECT COALESCE(SUM(cost_usd), 0) AS c FROM model_calls WHERE run_id IN ({marks})", run_ids)
+    r = one(conn, f"SELECT COALESCE(SUM(cost_usd), 0) AS c FROM model_calls WHERE cached = 0 AND run_id IN ({marks})", run_ids)
     models = [x["model"] for x in rows(conn, f"SELECT DISTINCT model FROM model_calls WHERE run_id IN ({marks})", run_ids)]
     return round(r["c"], 6), models
 
@@ -417,6 +423,11 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
             pins.append({"type": "flag", "id": f["id"], "x": f["subject_x"], "y": f["subject_y"], "zone_id": f["subject_zone_id"],
                          "status": f["severity"], "summary": f["message"], "confidence": f["confidence"], "needs_human": True,
                          "element_id": None})
+    centres = {z["id"]: zone_point(z) for z in zones if z["polygon"]}
+    for p in pins:  # known room, no exact point (a delivery photographed at a marker): the room's centre, marked approximate
+        p["approximate"] = p["x"] is None and p["zone_id"] in centres
+        if p["approximate"]:
+            p["x"], p["y"] = centres[p["zone_id"]]
     placed = [p for p in pins if p["x"] is not None]
     unplaced = [p for p in pins if p["x"] is None]
     result = {"project": one(app.conn, "SELECT id, name, synthetic FROM projects WHERE id = ?", (pid,)), "plan": plan,
@@ -686,15 +697,14 @@ def check_spot(project_id: str | None = None, x: float | None = None, y: float |
     ids = [f["id"] for f in flags]
     actions = rows(app.conn, f"SELECT * FROM actions WHERE status = 'draft' AND flag_id IN ({','.join('?' * len(ids))})", ids) if ids else []
     sources = [z["citation"]] + [c for f in flags for c in f["citations"][:2]]
-    worst = min((SEVERITY_ORDER[f["severity"]] for f in flags), default=None)
     result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"]}, "element": el and el["tag"], "resolved_by": how,
               "elements_here": here, "drawn_here_but_moved": moved_away, "mismatches": mismatches,
               "other_open_flags": [f for f in flags if f["code"] not in MISMATCH_CODES], "pending_actions": actions,
-              "verdict": "ok" if not flags else ("stop" if worst == 0 else "check")}
+              "verdict": spot_verdict(flags)}
     room = f"{z['name']} ({z['code']})" + (f", {el['tag']}" if el is not None else "")
     if flags:
         # an unread capture is a to-do, not the most serious thing in the room (same rule as room_brief)
-        top = next((f for f in flags if f["code"] not in CAPTURE_FLAGS), flags[0])
+        top = next((f for f in flags if f["code"] not in (*CAPTURE_FLAGS, *PLAN_FLAGS)), flags[0])
         result["message"] = (f"{result['verdict']}: {len(flags)} open issue(s) at {room}"
                              + (f", {len(mismatches)} of them mismatches" if mismatches else "")
                              + f". Most serious: {top['code']} ({top['id']}): {top['message']}")
@@ -829,7 +839,90 @@ def record_wall_contents(project_id: str | None = None, zone: str | None = None,
                     sources=rec["citations"] + [c for svc in mine for c in svc["citations"][:1]], t0=t0)
 
 
+# ------------------------------------------------------------------ unit moved after delivery
+
+def record_unit_move(project_id: str | None = None, element: str | None = None, zone: str | None = None,
+                     marker: str | None = None, moved_by_role: str | None = None, moved_at: str | None = None,
+                     photo_capture_id: str | None = None, note: str | None = None, client_move_id: str | None = None,
+                     uploaded_via: str = "api") -> dict[str, Any]:
+    """Record that a delivered unit was taken to another room (the laydown to its room, by forklift or hoist), so
+    where_is follows it. By role, never by name. A unit already seen installed is refused: moving an installed unit
+    is a decision for a person, not a logistics note."""
+    from .inventory import move_said, move_to_sentence, where_is
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    role = _role_label(moved_by_role, "moved_by_role", required=True)
+    if not element:
+        raise ServiceError("Not recorded: give the unit that was moved (its element tag, like GEN-1).")
+    el, _, _ = _resolve_target(app, pid, element, None, None, None, None)
+    z = _zone_ref(app, pid, zone, marker)
+    try:
+        when = parse_time(moved_at) if moved_at else project_now(app.conn, pid)
+    except ServiceError:
+        raise ServiceError(f"moved_at must be an ISO 8601 time like 2027-02-10T09:30, got {moved_at!r}") from None
+    cap = None
+    if photo_capture_id:
+        cap = one(app.conn, "SELECT id, kind, title, captured_at FROM captures WHERE project_id = ? AND (id = ? OR client_capture_id = ?)",
+                  (pid, photo_capture_id, photo_capture_id))
+        if cap is None or cap["kind"] != "photo":
+            raise ServiceError(f"No photo capture '{photo_capture_id}' in this project. Upload the photo first.", 404)
+    tag, zl = norm_code(el["tag"]), f"{z['name']} {z['code']}"
+    with app.lock, tx(app.conn):
+        hit = one(app.conn, "SELECT * FROM unit_moves WHERE project_id = ? AND client_move_id = ?",
+                  (pid, client_move_id)) if client_move_id else None
+        dup = hit is not None
+        if not dup:
+            before = where_is(app.conn, pid).get(tag)
+            if before and before["state"] == "installed":
+                raise ServiceError(f"Not recorded: {el['tag']} was seen installed in {before['zone']} on {before['at']} "
+                                   f"({before['source']}). A move only follows delivered units that are not installed yet. "
+                                   "Moving an installed unit changes the drawing, so say it as a site observation "
+                                   "(log_site_observation) and a person approves it.", 409)
+            if before and when[:10] < before["at"]:
+                raise ServiceError(f"Not recorded: the move is dated {when[:10]}, before {el['tag']}'s newest record "
+                                   f"({before['at']}: {before['source']}, in {before['zone']}). A move can only follow "
+                                   "the newest record; check moved_at.", 409)
+            mid = next_id(app.conn, "MOV")
+            cite = {"source_type": "unit_move", "ref_id": mid, "doc": "Site Memory",
+                    "locator": f"{mid}: {el['tag']} moved to {zl} on {when[:10]} by {role.replace('_', ' ').lower()}",
+                    "quote": note or f"{el['tag']} moved to {zl}"}
+            app.conn.execute("INSERT INTO unit_moves(id, project_id, element_id, from_zone_id, from_note, to_zone_id, moved_at, "
+                             "moved_by_role, capture_id, note, client_move_id, uploaded_via, citation, created_at) "
+                             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                             (mid, pid, el["id"], (before or {}).get("zone_id"),
+                              f"{before['at']}: {before['source']}" if before else None, z["id"], when, role,
+                              (cap or {}).get("id"), note, client_move_id, uploaded_via, dumps(cite), now_iso()))
+            hit = one(app.conn, "SELECT * FROM unit_moves WHERE id = ?", (mid,))
+    w = where_is(app.conn, pid).get(tag)
+    move = {"id": hit["id"], "element": el["tag"], "from": _zone_label(app, hit["from_zone_id"]) if hit["from_zone_id"] else None,
+            "from_record": hit["from_note"], "to": _zone_label(app, hit["to_zone_id"]), "moved_at": hit["moved_at"],
+            "moved_by_role": hit["moved_by_role"], "photo_capture_id": hit["capture_id"], "note": hit["note"],
+            "citation": hit["citation"]}
+    current = bool(w) and w["source"].startswith(f"move {hit['id']} ")
+    msg = ("Already recorded with this client_move_id. " if dup else "") + move_said(move)
+    if current:
+        msg += " Not seen installed yet." + move_to_sentence(w["move_to"])
+    elif w:
+        msg += f" A newer record still decides where it last was: {w['sentence']}"
+    sources = [hit["citation"], el["citation"]]
+    if hit["capture_id"]:
+        c = one(app.conn, "SELECT id, title, captured_at FROM captures WHERE id = ?", (hit["capture_id"],))
+        if c:
+            sources.append({"source_type": "photo", "ref_id": c["id"], "doc": "Site Memory",
+                            "locator": f"{c['id']} ({c['title'] or 'photo'}, {(c['captured_at'] or '')[:10]})",
+                            "quote": c["title"] or "photo"})
+    return envelope(app, {"move": move, "where": w, "duplicate": dup, "current": current, "message": msg},
+                    confidence=1.0, needs_human=False, reason=None, sources=sources, t0=t0)
+
+
 # ------------------------------------------------------------------ room brief (the QR on each door)
+
+def spot_verdict(flags: list[dict[str, Any]]) -> str:
+    """stop / check / ok for a room or spot. A planning issue (a late delivery, a schedule that disagrees with the
+    drawing) is a reason to check, never to stop at the door."""
+    worst = min((SEVERITY_ORDER[f["severity"]] for f in flags if f["code"] not in PLAN_FLAGS), default=None)
+    return "ok" if not flags else ("stop" if worst == 0 else "check")
+
 
 def room_brief(project_id: str | None = None, zone: str | None = None, marker: str | None = None,
                limit: int = 5) -> dict[str, Any]:
@@ -883,8 +976,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     walls = list_hidden(app.conn, pid, z)
     documented = z["id"] in walls["documented_zones"]
     installed = I.element_statuses(app.conn, pid)[0]
-    worst = min((SEVERITY_ORDER[f["severity"]] for f in flags), default=None)
-    verdict = "ok" if not flags else ("stop" if worst == 0 else "check")
+    verdict = spot_verdict(flags)
 
     # the summary: plain sentences built from the rows above
     label = f"{z['name']} {z['code']}"
@@ -896,14 +988,17 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     for m_ in moved_away:
         lines.append(f"{m_['tag']} is drawn here but was moved to {m_['now_in']} ({m_['moved_by']}). Don't install it from the old drawing.")
     # site issues first; a capture nobody could read is said apart, never as the room's most serious problem
-    site = [f for f in flags if f["code"] not in CAPTURE_FLAGS]
+    site = [f for f in flags if f["code"] not in (*CAPTURE_FLAGS, *PLAN_FLAGS)]
     unread = [f for f in flags if f["code"] in CAPTURE_FLAGS]
+    planning = [f for f in flags if f["code"] in PLAN_FLAGS]
     crit = [f for f in site if f["severity"] == "critical"]
     if site:
         lines.append(f"{len(site)} open flag{'s' * (len(site) != 1)}" + (f", {len(crit)} critical" if crit else "") +
                      f". Most serious: {site[0]['message']}")
     else:
-        lines.append("No open flags.")
+        lines.append("No open site issues." if planning else "No open flags.")
+    for f in planning[:3]:  # said apart: they don't make the room unsafe, but the work here depends on them
+        lines.append(f"{'Delivery' if f['code'] == 'LATE_DELIVERY' else 'Schedule'}: {f['message']}")
     if unread:
         lines.append(f"{len(unread)} capture{'s' * (len(unread) != 1)} from here not read yet; a person should look "
                      f"({', '.join(f['subject_id'] for f in unread)}).")
@@ -915,6 +1010,19 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     seen = [(e["tag"], s) for e in here if (s := installed.get(e["id"])) and s["status"] == "installed"]
     if seen:
         lines.append("Seen installed: " + ", ".join(f"{tag} ({(s['captured_at'] or '')[:10]}, {s['check_id']})" for tag, s in seen) + ".")
+    # where the units are: waiting elsewhere for this room, or stored here for another (last record, never assumed)
+    from .inventory import where_is
+    places = list(where_is(app.conn, pid).values())
+    waiting = [w for w in places if w["move_to"] and w["planned_zone"] == label]
+    stored = [w for w in places if w["state"] != "installed" and w["zone_id"] == z["id"] and w["planned_zone"] != label]
+    def _w(w: dict[str, Any], to: bool) -> str:
+        m = w["move_to"]
+        return (f"{w['tag']} ({w['zone'] if not to else 'to ' + w['planned_zone']}, {w['at']}, {w['source'].split(',')[0]}"
+                + (f"; {m['task']} {'started' if m['overdue'] else 'starts'} {m['by']}" if m and m["task"] else "") + ")")
+    if waiting:
+        lines.append("Not seen here yet, last recorded elsewhere: " + "; ".join(_w(w, False) for w in waiting) + ".")
+    if stored:
+        lines.append("Last recorded here, not seen installed yet: " + "; ".join(_w(w, True) for w in stored) + ".")
     svc = walls["services"]
     if svc:
         crit_svc = [s_ for s_ in svc if s_["criticality"] == "critical"]
@@ -936,7 +1044,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"], "kind": z["kind"], "marker_id": z["marker_id"]},
               "verdict": verdict, "summary": lines, "summary_by": "code (from the records below; no model)",
               "elements_here": [{k: e[k] for k in ("tag", "type", "model_no", "moved_by")} for e in here],
-              "moved_in": moved_in, "drawn_here_but_moved": moved_away,
+              "moved_in": moved_in, "drawn_here_but_moved": moved_away, "waiting_elsewhere": waiting, "stored_here": stored,
               "open_flags": [{k: f[k] for k in ("id", "code", "severity", "message", "suggested_action", "citations")} for f in flags],
               "pending_actions": [{k: a[k] for k in ("id", "type", "title", "status")} for a in acts],
               "recent_changes": changes[:limit], "notes": notes,
@@ -1199,7 +1307,8 @@ def raise_rfi(project_id: str | None = None, question: str | None = None, raised
         sources = _dedupe_sources(why["sources"] + sources)
 
     answer, status, reason = None, None, None
-    code = None if ask_person else Q.code_answer(sr, question)
+    code = None if ask_person else (Q.code_answer(sr, question) or Q.delivery_answer(app.conn, pid, sr, question, el)
+                                    or Q.why_answer(app.conn, el, question))
     if ask_person:
         status, reason = "asked_for_person", f"{role} asked for a person to answer"
     elif code:
@@ -1380,6 +1489,7 @@ def decide_action(action_id: str, decision: str, role: str, note: str | None = N
                          (new_status, role, now_iso(), note, action_id))
         _apply_decision(app, act, new_status)
         changed = R.sync_raises(app.conn, act["project_id"])  # held -> queued on approve; closes what this settled
+        sync_record_flags(app.conn, act["project_id"])  # an approved order change can make a line late or on time
     kick_webhooks(app)
     act = one(app.conn, "SELECT * FROM actions WHERE id = ?", (action_id,))
     raised = rows(app.conn, f"SELECT id, to_role, status, closed_reason, subject FROM raises WHERE id IN ({','.join('?' * len(changed))})",
@@ -1470,8 +1580,10 @@ def run_info(run_id: str) -> dict[str, Any]:
     steps = rows(app.conn, "SELECT node, status, latency_ms, error FROM run_steps WHERE run_id = ? ORDER BY id", (run_id,))
     calls = rows(app.conn, "SELECT node, model, purpose, input_tokens, output_tokens, audio_seconds, cost_usd, latency_ms, cached "
                            "FROM model_calls WHERE run_id = ? ORDER BY id", (run_id,))
-    total = round(sum(c["cost_usd"] for c in calls), 6)
+    total = round(sum(c["cost_usd"] for c in calls if not c["cached"]), 6)
+    recorded = round(sum(c["cost_usd"] for c in calls if c["cached"]), 6)
     return envelope(app, {"run": run, "steps": steps, "model_calls": calls, "total_cost_usd": total,
+                          "recorded_cost_usd": recorded,
                           "total_latency_ms": sum(s["latency_ms"] or 0 for s in steps)},
                     confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0, run_ids=[run_id])
 
@@ -1500,8 +1612,16 @@ def cost_summary(project_id: str | None = None) -> dict[str, Any]:
         agg["avg_cost_usd"] = round(agg["cost_usd"] / agg["runs"], 6)
         agg["avg_latency_ms"] = int(agg["latency_ms"] / agg["runs"])
     from .llm import pricing
+    calls = one(app.conn, "SELECT COALESCE(SUM(CASE WHEN m.cached = 0 THEN m.cost_usd END), 0) AS spent, "
+                          "COALESCE(SUM(CASE WHEN m.cached = 1 THEN m.cost_usd END), 0) AS recorded, "
+                          "COALESCE(SUM(m.cached), 0) AS replayed FROM model_calls m JOIN runs r ON r.id = m.run_id "
+                          "WHERE r.project_id = ?", (pid,))
+    n = calls["replayed"]
+    note = (f"{n} of these model calls {'was' if n == 1 else 'were'} served from recorded responses (replay): their cost "
+            "is what the recorded live call cost, and nothing was spent on them now." if n else None)
     return envelope(app, {"per_run": per_run, "by_model": by_model, "by_kind": by_kind,
-                          "pricing_checked_on": pricing().get("checked_on")},
+                          "spent_usd": round(calls["spent"], 6), "recorded_usd": round(calls["recorded"], 6),
+                          "replay_note": note, "pricing_checked_on": pricing().get("checked_on")},
                     confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0)
 
 
@@ -1795,7 +1915,7 @@ def inventory(project_id: str | None = None, item: str | None = None, tag: str |
     A size in the item ('32 amp') must be on the row: fuzzy wording never matches a 63 A isolator to a 32 A ask."""
     from rapidfuzz import fuzz, process
 
-    from .inventory import check_need, identify_item, item_types, ledger, numbers, strip_count
+    from .inventory import check_need, identify_item, item_types, ledger, numbers, strip_count, unclear_reason
     from .normalize import simplify_text
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
@@ -1868,7 +1988,7 @@ def inventory(project_id: str | None = None, item: str | None = None, tag: str |
         if qty is not None:
             need = check_need(app.conn, pid, item, qty, unit)
         if itype is None and not items:
-            message = (f"'{item}' isn't an item type we know and matches nothing on the orders or in the store, so nothing "
+            message = (f"{unclear_reason(item)}, and it matches nothing on the orders or in the store, so nothing "
                        "is checked or ordered. A person should say what it is.")
             conf, reason = 0.7, "needs_info"
         elif not items:
@@ -1898,14 +2018,14 @@ def inventory(project_id: str | None = None, item: str | None = None, tag: str |
         else:
             message = "Nothing is recorded on orders or in the store."
             conf = 0.9
-    late = [r for r in items if r["status"] == "late_for_need"]
+    late = [r for r in items if r["status"] in {"late_for_need", "overdue"}]
     if need and need["status"] in {"unclear_item", "needs_size", "needs_quantity"}:
         reason, conf = "needs_info", min(conf, 0.7)
         message = need.get("message") or message
     elif need:
         message = f"{message} Need: {need['status'].replace('_', ' ')}" + (f", short {need['short']:g} {need['unit']}." if need.get("short") else ".")
     if reason is None and late:
-        reason, conf = "late_for_need", min(conf, 0.7)
+        reason, conf = ("late_for_need" if any(r["status"] == "late_for_need" for r in late) else "overdue"), min(conf, 0.7)
     sources = [c for r in items for c in r["citations"][:2]] + (need or {}).get("citations", [])
     return envelope(app, {"items": items, "count": len(items), "need": need, "message": message, "read_as": read_as,
                           "unchecked_words": unchecked}, confidence=conf, needs_human=reason is not None, reason=reason,

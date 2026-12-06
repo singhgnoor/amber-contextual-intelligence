@@ -226,8 +226,10 @@ versions, amendments, 2D, 3D, the Site Memory link) works unchanged.
 
 Click **3D** in the viewer header. Both modes use the same versioned Ideal map response at
 `GET /api/projects/{id}/ideal?version=N`. Plan x maps to Three.js x, plan y maps to Three.js z,
-and vertical height maps to Three.js y. The pinned Three.js module loads from cdnjs and the
-matching OrbitControls module loads from jsDelivr. The browser needs WebGL and access to both CDNs.
+and vertical height maps to Three.js y. Three.js r180, its OrbitControls and PDF.js 4.4.168 (for tracing a PDF
+drawing in `/setup`) are served from `src/sitemap/static/vendor/`, not from a CDN: some site and campus networks
+block CDNs, and a site office may be offline. Versions, sources, licences and checksums are in
+[vendor/README.md](src/sitemap/static/vendor/README.md). The browser needs WebGL; no internet access is needed.
 
 - Set `floor_height_m` and `elevation_m` in the `plan` object in `project.json`. The renderer
   extrudes each zone boundary to the floor height and groups frame geometry by elevation.
@@ -413,7 +415,7 @@ All sample data is **synthetic**. It was written by hand for this repo, and no c
 2. Current map: merge observations into item status and location, with confidence that fades as evidence ages
 3. Diff engine: Current vs Ideal, plus a time slider
 4. MCP for the Ideal map itself: `zone_status`, `diff_zone`, `what_if_move`. Amber already reaches the same site facts
-   through Site Memory's 21 MCP tools (`ask_why`, `room_brief`, `install_status`, `whats_behind_wall`, `check_change_impact`…);
+   through Site Memory's 22 MCP tools (`ask_why`, `room_brief`, `install_status`, `whats_behind_wall`, `check_change_impact`…);
    the Ideal map's versions and diffs aren't on MCP yet
 5. Export a traced project into `backend/projects/<id>`, so a site set up in `/setup` is live on the phones and in Site Memory
 6. Phase 2: IFC/DXF import (see "Why we trace the PDF")
