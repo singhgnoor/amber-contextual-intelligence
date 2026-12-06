@@ -271,7 +271,7 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
             from_zone = one(conn, "SELECT name, code FROM zones WHERE id = ?", (pos["zone_id"],)) if pos["zone_id"] else None
             out.link("zone", tz["id"], "moves_to", cand.get("target_match_method", "alias"))
             installation = requirements_for(conn, el, scope="installation")
-            out.action("drawing_revision", f"Revise {el['drawing_ref']}: {el['tag']} moved to {tz['name']} {tz['code']}",
+            out.action("drawing_revision", f"Revise {el['drawing_ref']}: proposed move of {el['tag']} to {tz['name']} {tz['code']}",
                        {"sheet": el["drawing_ref"], "element": el["tag"],
                         "from": from_zone and f"{from_zone['name']} {from_zone['code']}", "to": f"{tz['name']} {tz['code']}",
                         "verify_at_new_location": [f"{spec_label(r['locator'])}: {req_text(r)}" for r in installation]},
@@ -280,7 +280,8 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
                 if t["zone_id"] and t["zone_id"] != tz["id"]:
                     out.flag("SCHEDULE_ZONE_STALE", "info",
                              f"Schedule task {t['code']} ({t['name']}) still plans {el['tag']} in "
-                             f"{from_zone['name'] if from_zone else 'its drawn room'}; it now goes to {tz['name']}.",
+                             f"{from_zone['name'] if from_zone else 'its drawn room'}; a proposed move would put it in "
+                             f"{tz['name']}. Update the task if the move is approved.",
                              [t["citation"], *ev], "Update the task location.", el["id"])
                     out.link("schedule_task", t["id"], "affects")
             findings = move_target_conflicts(conn, el, tz, exclude_capture=cand.get("capture_id"),

@@ -128,3 +128,31 @@ def test_misquoted_tag_is_not_linked(app):
     _seed(app)
     d = one(app.conn, "SELECT * FROM decisions WHERE change_kind = 'move' AND capture_id = (SELECT id FROM captures WHERE client_capture_id = 'seed-01-walk-electrical-room')")
     assert d["element_id"] is None and d["needs_human"]
+
+
+def test_why_db3c_names_the_pending_move_and_flags_dont_call_it_done(app):
+    """Judge review: ask_why said "No site decision has moved it" while a flag said "it now goes to Spine Corridor"
+    and the draft said "DB-3C moved to ...". A move waiting for review is named as pending, everywhere."""
+    _seed(app)
+    move = one(app.conn, "SELECT * FROM decisions WHERE element_ref = 'DB-3C'")
+    assert move["status"] == "needs_review"
+    res = S.ask_why("alpha-l3", element="DB-3C", with_answer=False)
+    r = res["result"]
+    assert r["position"]["moved_by"] is None and r["position"]["current"]["zone"] == "Electrical Room 304"
+    first = r["explanation_lines"][0]
+    assert "No site decision has moved it" not in first
+    assert f"move it to Spine Corridor 303 ({move['id']}) is waiting for review" in first
+    assert "drawing (Electrical Room 304) stands" in first
+    assert ".." not in r["explanation"]
+    assert res["needs_human"]
+    stale = one(app.conn, "SELECT * FROM flags WHERE code = 'SCHEDULE_ZONE_STALE'")
+    assert "now goes to" not in stale["message"] and "proposed move" in stale["message"]
+    rev = one(app.conn, "SELECT * FROM actions WHERE decision_id = ? AND type = 'drawing_revision'", (move["id"],))
+    assert "proposed move of DB-3C to Spine Corridor 303" in rev["title"] and " moved to " not in rev["title"]
+
+
+def test_why_with_no_move_decision_still_says_so(app):
+    _seed(app)
+    r = S.ask_why("alpha-l3", element="SB-2", with_answer=False)["result"]
+    assert "No site decision has moved it" in r["explanation_lines"][0]
+    assert ".." not in r["explanation"]

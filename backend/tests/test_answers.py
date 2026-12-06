@@ -95,6 +95,26 @@ def test_lookup_spec_by_clause_number_and_not_found(app):
         S.lookup_spec("alpha-l3")
 
 
+def test_lookup_spec_for_equipment_no_clause_covers_is_not_found(app):
+    """Judge review: 'what fault rating does ATS-1 need?' came back 0.95 from switchboard clauses. A named type
+    that no clause or rule covers is not_found; SB-2 (a switchboard) stays confident."""
+    for q in ("what fault rating does ATS-1 need?", "what fault rating does the UPS need?"):
+        res = S.lookup_spec("alpha-l3", question=q)
+        r = res["result"]
+        assert res["confidence"] <= 0.3 and res["needs_human"] and res["needs_human_reason"] == "not_found", q
+        assert r["answer_found"] is False and r["not_covered"] and not r["rules"], q
+    ok = S.lookup_spec("alpha-l3", question="what fault rating does SB-2 need?")
+    assert ok["result"]["rules"][0]["rule"] == "sccr_kA ≥ 50 kA"
+    assert ok["confidence"] >= 0.9 and not ok["needs_human"] and "not_covered" not in ok["result"]
+
+
+def test_lookup_spec_uncovered_type_stays_not_found_even_with_a_model_answer(app):
+    app.detector = StubDetector()
+    app.llm.answer = lambda user: {"answer": "ATS-1 needs at least 50 kA [1].", "used_sources": [1], "insufficient": False}
+    res = S.lookup_spec("alpha-l3", question="what fault rating does ATS-1 need?", answer=True)
+    assert res["confidence"] <= 0.3 and res["needs_human_reason"] == "not_found"
+
+
 def test_model_suggested_labels_are_marked_and_capped(app):
     app.llm.suggestion = {"tags": ["DB-3C"], "types": [], "attributes": ["sccr_kA"], "rooms": [], "nothing_fits": False}
     res = S.search("alpha-l3", "how strong does the little board near the riser have to be")

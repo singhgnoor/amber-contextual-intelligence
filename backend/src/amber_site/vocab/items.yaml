@@ -6,6 +6,11 @@
 #   unit:         how the item is counted (ea or m); quantities said in other units are converted or refused
 #   rating:       the attribute whose number in the description tells two variants apart (32 A vs 63 A)
 #   spec_terms:   words to look for in the project spec, so a request can cite the clauses it must meet
+#   spec_sections: MasterFormat section prefixes where this kind of item's requirements are written. A spec_terms
+#                 word in any other section is a different thing ('vibration isolators' under 23 64 26 chillers
+#                 is not an electrical isolator), so it is never cited. 26 05 = common work results for
+#                 electrical (raceways, tray, boxes, conductors), 26 27 = wiring devices, 26 28 = switches and
+#                 protective devices, 26 51 = lighting, 23 34 = HVAC fans.
 isolator:
   label: isolator
   unit: ea
@@ -13,57 +18,67 @@ isolator:
   synonyms: [isolator, isolator switch, isolating switch, disconnect switch, disconnector, safety switch, rotary isolator,
              local isolator, lockable isolator]
   spec_terms: [isolator, disconnect, disconnecting means]
+  spec_sections: [26 05, 26 28]
 circuit_breaker:
   label: circuit breaker
   unit: ea
   rating: rated_current_A
   synonyms: [circuit breaker, breaker, mcb, mccb, rcbo]
   spec_terms: [circuit breaker, breaker]
+  spec_sections: [26 05, 26 24, 26 28]  # 26 24 = breakers in switchboards and panelboards
 socket_outlet:
   label: socket outlet
   unit: ea
   rating: rated_current_A
   synonyms: [socket outlet, socket, power socket, outlet, receptacle, power point, industrial socket]
   spec_terms: [socket, receptacle, outlet]
+  spec_sections: [26 05, 26 27]
 cable:
   label: cable
   unit: m
   rating: null
   synonyms: [cable, power cable, armoured cable, swa cable, core cable, 4 core cable, 3 core cable, flex, wiring]
   spec_terms: [cable, conductor]
+  spec_sections: [26 05]
 conduit:
   label: conduit
   unit: m
   rating: null
   synonyms: [conduit, emt, emt conduit, pvc conduit, flexible conduit]
   spec_terms: [conduit]
+  spec_sections: [26 05]
 cable_tray:
   label: cable tray
   unit: m
   rating: null
   synonyms: [cable tray, tray, cable ladder, ladder rack, cable basket]
   spec_terms: [cable tray]
+  spec_sections: [26 05]
 junction_box:
   label: junction box
   unit: ea
   rating: null
   synonyms: [junction box, jb, pull box, adaptable box, enclosure]
   spec_terms: [junction box, pull box]
+  spec_sections: [26 05]
 light_fitting:
   label: light fitting
   unit: ea
   rating: null
   synonyms: [light fitting, luminaire, light, lamp, emergency light, batten]
   spec_terms: [luminaire, lighting]
+  spec_sections: [26 05, 26 51]
 exhaust_fan:
   label: exhaust fan
   unit: ea
   rating: null
   synonyms: [exhaust fan, extract fan, ventilation fan, hydrogen exhaust fan]
   spec_terms: [exhaust, ventilation]
+  spec_sections: [23 34]
 cable_gland:
   label: cable gland
   unit: ea
   rating: null
   synonyms: [cable gland, gland]
   spec_terms: [gland]
+  spec_sections: [26 05]

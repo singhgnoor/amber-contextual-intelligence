@@ -306,15 +306,17 @@ def _take(exact: list[dict[str, Any]], q: float) -> list[dict[str, Any]]:
 
 def clauses_for_item(conn: sqlite3.Connection, pid: str, itype: str, limit: int = 3) -> list[dict[str, Any]]:
     """Spec clauses that name this kind of item, so a procurement request says what it must meet. None found
-    is reported as none found, never filled in."""
+    is reported as none found, never filled in. Only clauses in the item's own spec sections count: the same word
+    in another discipline is another thing ('isolator' in a chiller clause is a vibration isolator)."""
     terms = item_types()[itype].get("spec_terms", [])
-    if not terms:
+    sections = tuple(str(x).strip() for x in item_types()[itype].get("spec_sections") or [])
+    if not terms or not sections:
         return []
     pat = re.compile(r"\b(?:" + "|".join(re.escape(t) for t in terms) + r")(?:s|es)?\b", re.I)
     from .db import loads
     out = []
     for c in rows(conn, "SELECT locator, text, citation FROM spec_clauses WHERE project_id = ? ORDER BY doc, start_line", (pid,)):
-        if pat.search(c["text"]):
+        if c["locator"].startswith(sections) and pat.search(c["text"]):
             cite = c["citation"] if isinstance(c["citation"], dict) else loads(c["citation"])
             out.append({"clause": f"Spec {c['locator']}", "text": c["text"], "citation": cite})
             if len(out) >= limit:

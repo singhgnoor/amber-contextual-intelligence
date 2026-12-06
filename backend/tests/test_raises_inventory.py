@@ -303,3 +303,21 @@ def test_mcp_exposes_raise_tools_but_no_approve(app):
     tools = anyio.run(names)
     assert {"list_raises", "acknowledge_raise", "close_raise", "check_inventory", "check_change_impact"} <= tools
     assert not any("approve" in t for t in tools)
+
+
+def test_item_spec_clauses_stay_in_the_items_own_sections(app):
+    """Judge review: the 32 A isolator request cited 23 64 26 'chillers on vibration isolators' (a word match).
+    A spec word in another discipline's section is another thing, so the request cites no clause and says so."""
+    from amber_site.inventory import clauses_for_item, item_types
+    _seed(app)
+    assert clauses_for_item(app.conn, "alpha-l3", "isolator") == []
+    for itype in item_types():
+        sections = tuple(item_types()[itype]["spec_sections"])
+        for c in clauses_for_item(app.conn, "alpha-l3", itype, limit=20):
+            assert c["clause"].removeprefix("Spec ").startswith(sections), (itype, c["clause"])
+    assert any("26 05 19" in c["clause"] for c in clauses_for_item(app.conn, "alpha-l3", "cable"))
+    pr = one(app.conn, "SELECT * FROM actions WHERE type = 'procurement_request'")
+    assert pr["payload"]["check_against"] == []
+    assert not any("23 64 26" in (c.get("locator") or "") for c in pr["citations"])
+    body = _raise_for(app, pr["id"])["body"]
+    assert "vibration" not in body and "No spec clause names this item" in body
