@@ -3,7 +3,7 @@
 _Site Memory for Amber · Kaya AI Grand Challenge, Track 02 (Contextual Intelligence) · Gurnoor Singh and Parv Singla, IIT Ropar._
 
 This file covers every product decision we made, from the first commit (Nov 28, 2026) to the panel-review fixes and the
-procurement-context gaps (Dec 5).
+procurement-context gaps and their follow-ups (Dec 5–6).
 For each one it gives the gap we saw, why we treated it as critical, **the number that forced it**, what we chose
 (and what we chose against), and what the number was afterwards. Where we deliberately left something undone, it is
 listed in [Part 4](#part-4-held-deferred-and-known-limits), so no decision goes unrecorded.
