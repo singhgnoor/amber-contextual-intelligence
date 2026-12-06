@@ -594,7 +594,10 @@ and Amber (over MCP) all get the same answer.
 - **RFIs: Amber answers first** ([rfi.py](../backend/src/amber_site/rfi.py),
   [services.raise_rfi](../backend/src/amber_site/services.py#L1099)). A site engineer asks a question. Amber answers
   only with a source: first a **checked spec rule** built by code (works offline, e.g. *"Spec 26 24 13 §2.3.C requires
-  at least 50 kA … 35 kA would not meet it"*), then a short **model answer** over the decision trail, spec clauses,
+  at least 50 kA … 35 kA would not meet it"*); the order line and its deliveries for *"is it late / has it
+  arrived?"*; or, for a *why* that names the element and what changed, its **decision trail** with the reason given
+  on the recording (*"Why was DB-3C moved?"* → DEC-0001, *"Reason given: Keeps the tray straight …"*, cited to the
+  walk at 00:24). Then a short **model answer** over the decision trail, spec clauses,
   transcripts and orders, used only if the grounding check returns `verified`. Otherwise the RFI opens as an
   `RFI_OPEN` flag raised to the site manager through the outbox, with the closest records attached and labelled
   *not an answer*. `not_found`, `insufficient`, `unverified`, `low_confidence` and `unavailable` are kept apart. People
