@@ -28,7 +28,7 @@ export default function CapturePanel({ project, zones, picked, pickMode, setPick
 
   return (
     <form onSubmit={submit}>
-      <p className="sub">Same pipeline as the Android app. Photos: nameplates, labels, delivery notes. Voice: any phone recording.</p>
+      <p className="sub">Add a photo (nameplate, label, delivery note), a voice memo or a typed note. Works the same as sending it from a phone.</p>
       <label className="field">Photo<input type="file" accept="image/*" capture="environment" onChange={(e) => setPhoto(e.target.files[0] || null)} /></label>
       <label className="field">Voice memo<input type="file" accept="audio/*" onChange={(e) => setAudio(e.target.files[0] || null)} /></label>
       <label className="field">Or type what was decided

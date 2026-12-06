@@ -47,9 +47,17 @@ def ideal(project_id: str, version: int | None = None) -> IdealMap:
     store = _store(project_id)
     site_memory.sync(store)  # mirror any new approvals from Site Memory first (throttled, never raises)
     try:
-        return store.ideal(version)
+        m = store.ideal(version)
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
+    if m.version != len(store.events()):
+        return m  # a past version shows what was planned then, not today's site findings
+    extra = site_memory.site_flags(store)
+    if not extra:
+        return m
+    rank = {"critical": 0, "warning": 1, "info": 2}
+    flags = sorted([*m.flags, *extra], key=lambda f: (rank[f.severity], f.subject, f.code))
+    return m.model_copy(update={"flags": flags})
 
 
 @app.get("/api/projects/{project_id}/ideal/versions")
@@ -62,7 +70,11 @@ def versions(project_id: str) -> list[VersionInfo]:
 @app.get("/api/projects/{project_id}/site-memory")
 def site_memory_status(project_id: str, sync: bool = False) -> dict:
     """Link status to the Site Memory backend: connected, last sync, which approvals were applied or skipped."""
-    return site_memory.sync(_store(project_id), force=sync)
+    store = _store(project_id)
+    st = site_memory.sync(store, force=sync)
+    if st.get("linked"):
+        st = {**st, "site_flags": site_memory.flags_signature(site_memory.site_flags(store))}
+    return st
 
 
 @app.post("/api/projects/{project_id}/ideal/amendments", status_code=201)

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Sources } from "./Bits.jsx";
 
-const STATUS = { late_for_need: ["Late for the schedule", "crit"], awaiting_delivery: ["Awaiting delivery", "warn"],
+const STATUS = { late_for_need: ["Late for the programme", "crit"], awaiting_delivery: ["Awaiting delivery", "warn"],
   received: ["Received", "ok"], site_stock: ["Site store", "info"] };
 const NEED = { in_stock: ["Covered by the site store", "ok"], insufficient: ["Not enough", "warn"],
   not_in_inventory: ["Not in inventory", "crit"], needs_size: ["Say the size or rating", "muted"],
@@ -30,12 +30,12 @@ export default function InventoryPanel({ project, version }) {
   if (err) return <p className="err">{err}</p>;
   if (!items) return <p className="sub">Loading inventory…</p>;
   const issue = (r) => r.status === "late_for_need" || r.reserved > 0 || r.pending_to != null || (r.lines.length && r.outstanding > 0);
-  const shown = onlyIssues ? items.filter(issue) : items;
+  const rank = (r) => (r.status === "late_for_need" ? 0 : issue(r) ? 1 : 2);
+  const shown = (onlyIssues ? items.filter(issue) : items).slice().sort((a, b) => rank(a) - rank(b));
 
   return (
     <div>
-      <p className="sub">Ordered, received, spoken for and free in the site store. Worked out from the orders, delivery notes,
-        approved order changes and the store list every time, never typed in.</p>
+      <p className="sub">What's ordered, delivered and free in the site store. Late items first. Worked out from the orders and delivery notes, never typed in.</p>
       <form className="card ask" onSubmit={check}>
         <b>Can we cover a need?</b>
         <div className="row" style={{ marginTop: 6 }}>
@@ -53,6 +53,7 @@ export default function InventoryPanel({ project, version }) {
           </div>
         )}
       </form>
+      {items.filter((r) => r.status === "late_for_need").length > 0 && <p className="callout crit"><b>{items.filter((r) => r.status === "late_for_need").length} item(s) will arrive after the work that needs them.</b></p>}
       <label className="row check"><input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> Only items that need attention</label>
       {shown.map((r) => <Item key={r.key} r={r} />)}
     </div>
@@ -75,9 +76,9 @@ function Item({ r }) {
         {r.reserved > 0 && <span><small>reserved</small>{n(r.reserved)} {u}</span>}
       </div>
       {r.pending_to != null && <p className="sub">An order change of {r.pending_to > 0 ? "+" : ""}{n(r.pending_to)} {u} is waiting for approval.</p>}
-      {r.tags.length > 0 && <p className="sub">For {r.tags.join(", ")}{r.needed_by ? ` · needed by ${r.needed_by.start} (${r.needed_by.task})` : ""}</p>}
+      {r.tags.length > 0 && <p className="sub">For {r.tags.join(", ")}{r.needed_by ? ` · needed by ${r.needed_by.start}` : ""}</p>}
       {r.lines.filter((l) => l.late_for_need).map((l) => (
-        <p key={l.order_line_id} className="callout crit">{l.po_number} line {l.line_no} is promised {l.promised_date}, after {r.needed_by?.task} starts on {r.needed_by?.start}.</p>
+        <p key={l.order_line_id} className="callout crit">{l.po_number} line {l.line_no} arrives {l.promised_date}, but the work needs it from {r.needed_by?.start}.</p>
       ))}
       <details className="breakdown"><summary>Sources ({r.citations.length})</summary><Sources sources={r.citations} /></details>
     </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 
-export default function CostPanel({ project, version }) {
+export default function CostPanel({ project, version, health }) {
   const [res, setRes] = useState(null);
   useEffect(() => { api.cost(project).then(setRes).catch(() => setRes(null)); }, [project, version]);
   if (!res) return <p className="sub">Loading…</p>;
@@ -9,6 +9,12 @@ export default function CostPanel({ project, version }) {
   const usd = (v) => `$${(v || 0).toFixed(5)}`;
   return (
     <div>
+      {(() => {
+        const runs = Object.values(r.by_kind).reduce((n, v) => n + v.runs, 0);
+        const total = Object.values(r.by_kind).reduce((n, v) => n + v.runs * (v.avg_cost_usd || 0), 0);
+        return <div className="big-stat"><span><b>${total.toFixed(2)}</b> spent on AI so far</span><span><b>{runs}</b> site captures and questions</span></div>;
+      })()}
+      {health && <p className="sub">AI mode: {health.llm_mode === "replay" ? "recorded answers (offline, free)" : "live"}. Models: {[...new Set(Object.values(health.models || {}))].join(", ")}.</p>}
       <p className="sub">Every model call is logged with tokens, audio seconds, cost and latency. Prices from pricing.yaml (checked: {r.pricing_checked_on}).</p>
       <h3>Per run, by input</h3>
       <table className="cost"><thead><tr><th>Input</th><th>Runs</th><th>Avg cost</th><th>Avg latency</th></tr></thead><tbody>

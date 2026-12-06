@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api, idealMapUrl } from "../api.js";
 import { Chip, Confidence, Sources } from "./Bits.jsx";
+import { flagLabel, plainRule, reasonLabel } from "../labels.js";
 
 export default function WhyPanel({ project, target, version }) {
   const [res, setRes] = useState(null);
@@ -35,22 +36,22 @@ function ElementWhy({ res, project }) {
     <div>
       <div className="card-head">
         <div>
-          <h2 className="mono">{r.element.tag}</h2>
-          <p className="sub">{r.element.type.replaceAll("_", " ")} · {r.element.model_no} · {r.element.drawing_ref}</p>
+          <h2>{r.element.tag}</h2>
+          <p className="sub">{r.element.type.replaceAll("_", " ")} · model {r.element.model_no} · drawing {r.element.drawing_ref}</p>
         </div>
         <Confidence value={res.confidence} />
       </div>
       <p className="row" style={{ margin: "6px 0 0" }}>
-        <a className="btn" href={idealMapUrl(project, r.element.tag)} target="ideal-map" rel="noopener">View on Ideal map (3D)</a>
+        <a className="btn" href={idealMapUrl(project, r.element.tag)} target="ideal-map" rel="noopener">See it in 3D</a>
       </p>
       {pos.moved_by ? (
-        <div className="callout">Now in <b>{pos.current.zone}</b>. The drawing still shows <b>{pos.drawn.zone}</b>. Moved by <span className="mono">{pos.moved_by}</span>.</div>
+        <div className="callout">Now in <b>{pos.current.zone}</b>. The drawing still shows <b>{pos.drawn.zone}</b>. Moved by a site decision.</div>
       ) : (
         <p className="sub">In <b>{pos.current.zone}</b>, as drawn.</p>
       )}
       {res.needs_human && (
         <div className={`callout ${res.needs_human_reason === "open_conflict" ? "crit" : ""}`}>
-          Needs a person: {res.needs_human_reason?.replaceAll("_", " ")}. Don't act on this spot until it's resolved.
+          Check with a person first: {reasonLabel(res.needs_human_reason)}.
         </div>
       )}
       <h3>Why it is like this</h3>
@@ -60,16 +61,16 @@ function ElementWhy({ res, project }) {
           .map((l, i) => <p key={i} className="answer">{l}</p>)
       )}
       {r.actions?.some((a) => a.status === "draft") && (
-        <p className="sub">Waiting for approval: {r.actions.filter((a) => a.status === "draft").map((a) => a.id).join(", ")} (see Approvals).</p>
+        <p className="sub">{r.actions.filter((a) => a.status === "draft").length} item(s) waiting for someone's OK (see Needs your OK).</p>
       )}
-      {r.answer && <details className="breakdown"><summary>Compiled facts</summary><p>{r.explanation}</p></details>}
+      {r.answer && <details className="breakdown"><summary>Facts from the records</summary><p>{r.explanation}</p></details>}
 
       {r.timeline.length > 0 && (<>
         <h3>Decisions</h3>
         <ul className="timeline">
           {r.timeline.map((d) => (
             <li key={d.id}>
-              <div className="row"><span className="mono">{d.id}</span><Chip status={d.status} /><Confidence value={d.confidence} /></div>
+              <div className="row"><Chip status={d.status} /><Confidence value={d.confidence} /></div>
               <div className="when">{d.at.slice(0, 16).replace("T", " ")}</div>
               <div>{d.summary}</div>
             </li>
@@ -78,25 +79,21 @@ function ElementWhy({ res, project }) {
       </>)}
 
       {r.open_flags.length > 0 && (<>
-        <h3>Open issues</h3>
+        <h3>Open problems</h3>
         {r.open_flags.map((f) => (
-          <div key={f.id} className="card"><div className="card-head"><span className="mono">{f.code}</span><Chip status={f.severity} /></div>
-            <p>{f.message}</p>{f.suggested_action && <p className="sub">→ {f.suggested_action}</p>}</div>
+          <div key={f.id} className="card"><div className="card-head"><b>{flagLabel(f.code)}</b><Chip status={f.severity} /></div>
+            <p>{plainRule(f.message)}</p>{f.suggested_action && <p className="next">Next step: {f.suggested_action}</p>}</div>
         ))}
       </>)}
 
-      <h3>Records</h3>
+      <h3>What the records say</h3>
       <dl className="kv">
-        {r.requirements.map((q) => <React.Fragment key={q.clause + q.rule}><dt>Spec {q.clause}</dt><dd className="mono">{q.rule}</dd></React.Fragment>)}
-        {r.orders.map((o) => <React.Fragment key={o.po + o.line}><dt>Order</dt><dd>{o.po} line {o.line} · {o.model_no} · promised {o.promised || "n/a"}</dd></React.Fragment>)}
-        {r.schedule.map((t) => <React.Fragment key={t.task}><dt>Schedule</dt><dd>{t.task} {t.name} · starts {t.start}</dd></React.Fragment>)}
+        {r.requirements.map((q) => <React.Fragment key={q.clause + q.rule}><dt>Spec {q.clause}</dt><dd>{plainRule(q.rule)}</dd></React.Fragment>)}
+        {r.orders.map((o) => <React.Fragment key={o.po + o.line}><dt>Order</dt><dd>{o.po} line {o.line} · arrives {o.promised || "date not given"}</dd></React.Fragment>)}
+        {r.schedule.map((t) => <React.Fragment key={t.task}><dt>Programme</dt><dd>{t.name} · starts {t.start}</dd></React.Fragment>)}
       </dl>
 
-      <h3>Sources ({res.sources.length})</h3>
-      <Sources sources={res.sources} />
-      <p className="sub" style={{ marginTop: 12 }}>
-        {res.latency_ms} ms{res.cost_usd ? ` · $${res.cost_usd.toFixed(5)}` : ""}{res.models?.length ? ` · ${res.models.join(", ")}` : ""}
-      </p>
+      <details className="breakdown sources-box"><summary>Sources ({res.sources.length})</summary><Sources sources={res.sources} /></details>
     </div>
   );
 }
@@ -107,24 +104,23 @@ function SpotCheck({ res }) {
   const verdict = { ok: ["Clear to work", "ok"], check: ["Check first", "warn"], stop: ["Stop: unresolved conflict", "crit"] }[r.verdict];
   return (
     <div>
-      <h2>{r.zone.name} <span className="mono">{r.zone.code}</span></h2>
+      <h2>{r.zone.name} <span className="sub">room {r.zone.code}</span></h2>
       <p className="row"><Chip status={verdict[1] === "ok" ? "approved" : verdict[1] === "crit" ? "critical" : "warning"}>{verdict[0]}</Chip></p>
-      {r.mismatches.length > 0 && <h3>Mismatches</h3>}
+      {r.mismatches.length > 0 && <h3>Problems here</h3>}
       {r.mismatches.map((f) => (
-        <div key={f.id} className="card"><div className="card-head"><span className="mono">{f.code}</span><Chip status={f.severity} /></div><p>{f.message}</p></div>
+        <div key={f.id} className="card"><div className="card-head"><b>{flagLabel(f.code)}</b><Chip status={f.severity} /></div><p>{f.message}</p></div>
       ))}
       {r.drawn_here_but_moved.length > 0 && (<>
         <h3>Drawn here, but moved</h3>
-        {r.drawn_here_but_moved.map((m) => <p key={m.tag}><b className="mono">{m.tag}</b> is now in {m.now_in} ({m.moved_by}).</p>)}
+        {r.drawn_here_but_moved.map((m) => <p key={m.tag}><b>{m.tag}</b> is now in {m.now_in}.</p>)}
       </>)}
       <h3>Equipment here</h3>
       <p>{r.elements_here.map((e) => e.tag).join(", ") || "None"}</p>
       {r.other_open_flags.length > 0 && (<>
-        <h3>Other open flags</h3>
-        {r.other_open_flags.map((f) => <div key={f.id} className="card"><div className="card-head"><span className="mono">{f.code}</span><Chip status={f.severity} /></div><p>{f.message}</p></div>)}
+        <h3>Other open problems</h3>
+        {r.other_open_flags.map((f) => <div key={f.id} className="card"><div className="card-head"><b>{flagLabel(f.code)}</b><Chip status={f.severity} /></div><p>{f.message}</p></div>)}
       </>)}
-      <h3>Sources</h3>
-      <Sources sources={res.sources} />
+      <details className="breakdown sources-box"><summary>Sources ({res.sources.length})</summary><Sources sources={res.sources} /></details>
     </div>
   );
 }

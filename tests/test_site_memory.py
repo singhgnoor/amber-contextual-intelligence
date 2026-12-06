@@ -102,3 +102,34 @@ def test_backend_down_keeps_last_version(store, monkeypatch):
 
 def test_unlinked_project_is_left_alone(tmp_path):
     assert site_memory.sync(ProjectStore(REPO / "projects" / "dc-alpha", tmp_path)) == {"linked": False}
+
+
+SITE_FLAGS = [
+    {"id": "FLG-0009", "code": "WRONG_ITEM_AT_LOCATION", "severity": "critical", "element_id": "alpha-l3:CRAH-A1",
+     "subject_zone_id": "alpha-l3:Z301", "message": "Nameplate reads BL-CR120, but CRAH-A1 is drawn and ordered as BL-CR160.",
+     "citations": [{"source_type": "photo", "locator": "CAP-0006 nameplate", "quote": "BL-CR120"}]},
+    {"id": "FLG-0013", "code": "SHORT_DELIVERY", "severity": "warning", "element_id": None, "subject_zone_id": "alpha-l3:Z308",
+     "message": "PO-1080: 1 short.", "citations": []},
+]
+
+
+def test_site_findings_show_on_the_latest_map(store, monkeypatch):
+    """A wrong unit found in a site photo turns its pin red on the map, as on the dashboard (judge review)."""
+    from fastapi.testclient import TestClient
+    from sitemap import api
+    monkeypatch.setattr(site_memory, "_flag_cache", {})
+    monkeypatch.setattr(site_memory, "_get", lambda path: {"flags": SITE_FLAGS} if path.endswith("/flags") else
+                        {"actions": [], "decisions": DECISIONS})
+    monkeypatch.setattr(api, "_store", lambda pid: store)
+    m = TestClient(api.app).get("/api/projects/alpha-l3/ideal").json()
+    crah = [f for f in m["flags"] if f["subject"] == "CRAH-A1" and f["code"] == "WRONG_ITEM_AT_LOCATION"]
+    assert crah and crah[0]["severity"] == "critical" and crah[0]["message"].startswith("Seen on site:")
+    assert any(f["subject"] == "308" and f["code"] == "SHORT_DELIVERY" for f in m["flags"])  # no item: pinned to its room
+
+
+def test_site_findings_never_break_the_map(store, monkeypatch):
+    def down(path):
+        raise urllib.error.URLError("refused")
+    monkeypatch.setattr(site_memory, "_flag_cache", {})
+    monkeypatch.setattr(site_memory, "_get", down)
+    assert site_memory.site_flags(store) == []

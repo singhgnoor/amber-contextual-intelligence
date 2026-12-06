@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Confidence, Sources } from "./Bits.jsx";
+import { flagLabel, plainRule, reasonLabel, roleLabel, roleLower } from "../labels.js";
 
 // Worker finishes a job → 1-3 photos (or a short pan) + the room → Amber reads the nameplate/tag → the plan shows
 // "Seen installed ✓" on the planned item, or a ghost where it really is. Identity comes only from printed text.
@@ -44,6 +45,9 @@ export default function InstallPanel({ project, zones, elements, picked, pickMod
 
   return (
     <div>
+      {status && <InstallStatus status={status} total={elements.length} />}
+      <details className="card ask-box" open={!!res}>
+        <summary><b>+ Check an installed unit (photo of its nameplate)</b></summary>
       <form onSubmit={submit}>
         <p className="sub">Finished a job? Photograph the unit's nameplate or tag sticker (1-3 photos, or one short pan) and pick the room.
           Amber marks it <b>seen installed</b> only when the printed model or tag matches the plan. Rooms with identical units need the
@@ -63,18 +67,18 @@ export default function InstallPanel({ project, zones, elements, picked, pickMod
         <label className="field">Photos or a short pan
           <input type="file" accept="image/*,video/*" capture="environment" multiple onChange={(e) => setFiles([...e.target.files])} />
         </label>
-        <label className="field">Reported by (role, never a name)
-          <select value={role} onChange={(e) => setRole(e.target.value)}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>
+        <label className="field">Your role
+          <select value={role} onChange={(e) => setRole(e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select>
         </label>
         <div className="row" style={{ marginBottom: 12 }}>
           <button type="button" className="btn" onClick={() => setPickMode(!pickMode)}>{pickMode ? "Tap the plan…" : "Tap where the unit is (optional)"}</button>
-          {picked && <span className="sub mono">x {picked[0].toFixed(1)} m, y {picked[1].toFixed(1)} m</span>}
+          {picked && <span className="sub">Spot marked on the plan</span>}
         </div>
         <button className="btn primary" disabled={busy}>{busy ? "Reading the photos…" : "Send install check"}</button>
         {err && <p className="err">{err}</p>}
       </form>
       {res && <CheckResult res={res} />}
-      {status && <InstallStatus status={status} />}
+      </details>
     </div>
   );
 }
@@ -88,42 +92,44 @@ function CheckResult({ res }) {
   const r = res.result;
   return (
     <div style={{ marginTop: 16 }}>
-      <h3>{r.id} · {r.zone.label}</h3>
-      {res.needs_human && <div className="callout">Needs a person: {res.needs_human_reason?.replaceAll("_", " ")}</div>}
+      <h3>{r.zone.label}</h3>
+      {res.needs_human && <div className="callout">Check with a person: {reasonLabel(res.needs_human_reason)}</div>}
       {r.findings.map((f) => (
         <div key={f.capture_id} className="card">
-          <div className="card-head"><span><StatusChip status={f.status} /> {f.tag && <b className="mono">{f.tag}</b>}</span>
+          <div className="card-head"><span><StatusChip status={f.status} /> {f.tag && <b>{f.tag}</b>}</span>
             <Confidence value={f.confidence} /></div>
           <p>{f.message}</p>
           <details className="breakdown"><summary>Evidence ({f.citations.length})</summary><Sources sources={f.citations} /></details>
         </div>
       ))}
       {r.not_photographed.length > 0 && <p className="sub">Not in these photos (unchecked, not missing): {r.not_photographed.join(", ")}</p>}
-      {r.flags.map((f) => <p key={f.id} className="callout crit"><b>{f.code}</b> {f.message}</p>)}
-      {r.raises.map((x) => <p key={x.id} className="callout info">Raised to {x.to_role.replaceAll("_", " ").toLowerCase()} via Amber: <b>{x.subject}</b></p>)}
-      <p className="sub">{res.latency_ms} ms · ${(res.cost_usd || 0).toFixed(5)} {res.models?.length ? `· ${res.models.join(", ")}` : ""}</p>
+      {r.flags.map((f) => <p key={f.id} className="callout crit"><b>{flagLabel(f.code)}:</b> {plainRule(f.message)}</p>)}
+      {r.raises.map((x) => <p key={x.id} className="callout info">Amber told the {roleLower(x.to_role)}: <b>{x.subject}</b></p>)}
     </div>
   );
 }
 
-function InstallStatus({ status }) {
-  if (!status.elements.length && !status.ghosts.length) {
-    return <p className="sub" style={{ marginTop: 16 }}>No install checks yet. Items no check has photographed are unchecked, not missing.</p>;
-  }
+function InstallStatus({ status, total }) {
+  const ok = status.elements.filter((e) => e.status === "installed").length;
+  const bad = status.elements.length - ok + status.ghosts.length;
   return (
-    <div style={{ marginTop: 16 }}>
-      <h3>Seen on site</h3>
+    <div>
+      <div className="big-stat">
+        <span><b>{ok}</b> of {total} confirmed installed</span>
+        {bad > 0 && <span className="crit"><b>{bad}</b> with a problem</span>}
+      </div>
+      <p className="sub">Only counts units photographed on site. Not photographed yet means unchecked, not missing.</p>
+      {(status.elements.length > 0 || status.ghosts.length > 0) && <h3>Checked on site</h3>}
       {status.elements.map((e) => (
         <div key={e.element_id} className="card">
-          <div className="card-head"><span><StatusChip status={e.status} /> <b className="mono">{e.tag}</b></span>
-            <span className="sub mono">{e.check_id} · {(e.captured_at || "").slice(0, 10)}</span></div>
+          <div className="card-head"><span><StatusChip status={e.status} /> <b>{e.tag}</b></span>
+            <span className="sub">{(e.captured_at || "").slice(0, 10)}</span></div>
           <p className="sub">{e.message}</p>
         </div>
       ))}
       {status.ghosts.map((g) => (
         <div key={g.id} className="card">
-          <div className="card-head"><span><StatusChip status={g.status} /> <b className="mono">seen: {g.label}</b></span>
-            <span className="sub mono">{g.check_id}</span></div>
+          <div className="card-head"><span><StatusChip status={g.status} /> <b>seen: {g.label}</b></span></div>
           <p className="sub">{g.message}</p>
         </div>
       ))}
