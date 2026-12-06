@@ -80,8 +80,8 @@ Run these in `backend/` while `serve` is running (on another port? pass that URL
 |---|---|---|
 | Health | `curl http://127.0.0.1:8000/api/health` | `"ok":true,"llm_mode":"replay","llm_available":true` |
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` | Exit 0. `check_drill(18,33,1.15)` → `stop` (water pipe 37 mm away) · `lookup_spec` → `sccr_kA ≥ 50 kA` · `room_brief(QR-L3-304)` → `stop` · install check at CH-1 → `installed` · SB-2 fault-rating RFI answered by AMBER · riser-door RFI left open and raised to `SITE_MANAGER` |
-| Backend tests (offline, ~2 min) | `uv run pytest -q` | ~240 passed, 1–2 skipped |
-| Site map tests (from the **repo root**) | `uv run pytest -q tests` | 71 passed |
+| Backend tests (offline, ~4 min) | `uv run pytest -q` | 420 passed, 1 skipped |
+| Site map tests (from the **repo root**) | `uv run pytest -q tests` | 76 passed |
 | Site watch eval (offline, recorded) | `uv run python eval/run_eval.py --suite watch` | 17/17 cases, 0 false flags, `needs_key` empty |
 | CLI | `uv run amber-site ask DB-3C` / `spot 304` / `flags` | JSON envelopes |
 
@@ -141,8 +141,9 @@ Read these first, in this order:
    - `checks.py`, `confidence.py`, `resolve.py`: rule checks in plain Python, confidence from evidence, linking tags across records
    - `llm.py`: the only place models are called; replay and recording; per-call cost log
    - `rag/`: clause-level spec search (labels + BM25 + embeddings), rule extraction
-4. Evidence: `backend/eval/results/20261130-155716.md` (live capture eval, 28/30),
-   `backend/eval/results/20261202-134344-site.md` (install checks and RFIs, offline), `backend/eval/*.yaml` (labelled cases).
+4. Evidence: [docs/NUMBERS.md](docs/NUMBERS.md) (every figure with its file), `backend/eval/results/20261206-175803.md` (live capture eval, 30/30),
+   `backend/eval/results/20261206-174329-judge.md` (Judge Pack, 8/8 on inputs the demo never used),
+   `backend/eval/results/20261206-174603-site.md` (install checks and RFIs, 22/22 live), `backend/eval/*.yaml` (labelled cases).
 5. Sample data: `backend/projects/alpha-l3/` (single source of truth; all synthetic, see `PROVENANCE.md`).
 
 Other parts: `web/src/` dashboard source (React + Leaflet; `web/dist/` is its build) · `src/sitemap/` + `projects/` +
@@ -186,8 +187,7 @@ These are large, generated, or not the current product, so reading them as produ
 
 ## Known limitations (stated by the team)
 
-From REPORT §16: the live voice path (Whisper on phone audio) works but isn't in the eval; 6 of the 14 install-check and
-RFI cases need a live run with a key; the drill check is covered by offline tests only; a site created in the map's
+From REPORT §16: the live voice path (Whisper on phone audio) works but isn't in the eval; the drill check is covered by offline tests only; a site created in the map's
 `/setup` page doesn't export to the backend yet; all data is synthetic; the "Current" map (as opposed to the Ideal map)
 is roadmap, not built.
 

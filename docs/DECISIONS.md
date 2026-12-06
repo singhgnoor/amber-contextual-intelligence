@@ -805,16 +805,19 @@ so judges need no setup, and unfit for a real site); the "Current" map is roadma
 
 ## Part 5: How to quote our numbers
 
-- **Capture eval:** 28/30 live, handoff 1.00, 0 confidently wrong, 0 invented (Nov 30, reproduced Dec 4). After the
-  freeze run, quote that run instead, with its commit hash.
-- **Search:** the held-out set changed on Dec 5 from 15 to 25 cases, and for "not in the spec" cases *fully correct* now
-  means "not confident". **Don't put 12/15 (old set) next to 23/25 (new set)** as if one improved into the other. Quote
-  either the Nov 30 result on its own terms, or the Dec 5 result: dev 35/35, held-out 23/25, never confident when it's
-  not in the spec 11/11. **These Dec 5 figures are live.** H16–H25 have no recorded embeddings or answers yet, so a
-  replay run of `--suite rag` shows lower numbers until the freeze run records them.
-- **Site suite:** offline 16/16 runnable of 22 (Dec 6, after N3; the other 6 need a key); live 13/14 (Dec 4,
-  before these fixes, on the 14 cases that existed then). Re-quote from the freeze run.
-- **Grounding** 35/35 and **rules** 6/7 with 0 invented: unchanged by these fixes.
-- **Tests:** backend 351 passed, 1 skipped; site map 73 passed (Dec 6, after the unit-move tool, reopened raises, B9, N3, N6–N8 and room matching; 298 after G1–G3, 241 after the B fixes).
-- **Seed:** 9/9 captures processed, 18 open flags, 6 critical (13 and 5 before G1; the 5 new ones are real, see G1).
-- **Cost:** live spend for the whole Dec 4 re-run was about $0.40; the fixes added a few cents of live checks.
+**Quote only from [NUMBERS.md](NUMBERS.md).** It lists every figure with the file it comes from and the command that
+reruns it. The Dec 6 freeze run (all suites live on the final code, after the red-team fixes, then recorded) replaced
+the figures that used to be here:
+
+- **Capture eval:** 30/30 live, handoff 1.00, 0 confidently wrong, 0 invented (`20261206-175803.md`). 28/30 (Nov 30,
+  reproduced Dec 4) is history.
+- **Judge Pack:** 8/8 live on inputs the demo never used (`20261206-174329-judge.md`).
+- **Site suite:** 22/22 live (`20261206-174603-site.md`); all 22 now replay offline.
+- **Search:** development 35/35, held-out 23/25 (`20261206-180348-rag.md`). **Don't put 12/15 (Nov 30, the old 15-case
+  set) next to 23/25 (the 25-case set)** as if one improved into the other.
+- **Site watch:** 17/17 in two live runs, 0 false flags (PR #10).
+- **Red team:** 6 confidently wrong answers and 3 contradictions found and fixed, each with a test.
+- **Tests:** backend 420 passed, 1 skipped; site map 76 passed. **MCP tools:** 23.
+- **Seed:** 9/9 captures processed, 18 open flags, 6 critical.
+- **Cost:** about $0.0062 and 9.7 s median per capture; the whole Dec 6 freeze run cost about $0.43.
+

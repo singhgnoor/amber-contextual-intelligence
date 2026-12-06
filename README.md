@@ -100,7 +100,7 @@ person, or for Amber over MCP.**
 | Never make things up | Each extracted field must quote the recording or photo, and code re-checks every number and code against the real text. Photos are read twice. Model-written prose is grounding-checked. **0 invented values in the eval** | [grounding.py](backend/src/amber_site/grounding.py) |
 | No tracking of real people | Roles and random device IDs, never names. GPS, device and owner metadata is **stripped from every photo and recording at intake**, losslessly. Where a photo was taken comes only from the spot tapped on the plan | [media_meta.py](backend/src/amber_site/media_meta.py) |
 | Easy to run | `uv sync`, `seed`, `serve`. Runs **without an API key** on recorded model responses | [Quick start](#quick-start) |
-| Models, cost, speed | Every model call is logged with tokens, cost and latency per run. About $0.006 and 13.5 s median per capture | [Models and cost](#models-cost-and-speed) |
+| Models, cost, speed | Every model call is logged with tokens, cost and latency per run. About $0.006 and 9.7 s median per capture | [Models and cost](#models-cost-and-speed) |
 
 **Going deeper than an API call:** a LangGraph pipeline with checkpoints, so a crashed run resumes from its last finished
 node, and every step is logged with its latency · tool use through MCP with no approve tool by design · speech, photos
@@ -294,27 +294,26 @@ site we would add a token per MCP client and a signed-in role for approvals, nev
 
 ## Results
 
-Live run on the final code, 2026-11-30, `gpt-6.1-terra`: [eval/results/20261130-155716.md](backend/eval/results/20261130-155716.md)
+Every figure here, with its file and how to rerun it, is in [docs/NUMBERS.md](docs/NUMBERS.md). Live runs on the final
+code, 2026-12-06, `gpt-6.1-terra`, after a red team's six confidently wrong answers and three contradictions were fixed:
 
-| Metric | Result | | Metric | Result |
+| Suite | Result | | Metric (capture) | Result |
 |---|---|---|---|---|
-| Cases fully correct | **28 / 30** | | Decision recall / precision | 0.95 / 0.96 |
-| Handoff accuracy | **1.00** | | Field accuracy | 1.00 |
-| Confidently wrong | **0** | | Flag recall / false alarms | 0.91 / 0 |
-| Invented values | **0** | | Spec search, held-out questions | 12 / 15 (hit@1 0.92) |
-| False drafted actions | **0** | | Grounding check: 7 true + 28 corrupted answers | 35 / 35 right |
+| Capture, 30 labelled cases | **30 / 30** ([file](backend/eval/results/20261206-175803.md)) | | Decision recall / precision | 1.00 / 1.00 |
+| **Judge Pack**, 8 inputs the demo never used | **8 / 8** ([file](backend/eval/results/20261206-174329-judge.md)) | | Field accuracy · handoff accuracy | 1.00 · 1.00 |
+| Install checks and RFIs, 22 cases | **22 / 22** ([file](backend/eval/results/20261206-174603-site.md)) | | Confidently wrong · invented values | **0** · **0** |
+| Spec search, held-out questions | **23 / 25** (hit@1 0.89) ([file](backend/eval/results/20261206-180348-rag.md)) | | Flag recall / false alarms | 1.00 / 0 |
+| Grounding check: 7 true + 28 corrupted answers | **35 / 35** right | | False drafted actions | 0 |
 
-The 30 cases include moves, spec conflicts, a reversal, wrong items and short deliveries in photos, vague and ambiguous
-instructions, things that aren't decisions, spoken numbers, mm vs m, Hinglish, a meeting with several decisions, and
-spoken install requests. Earlier runs: 15/25 on Nov 29, then 20/30. The [report](docs/REPORT.md#11-evaluation) covers what changed and the two misses.
-The door QR and drill check came after this run (Dec 1–2) and are covered by the offline tests.
+The 30 capture cases include moves, spec conflicts, a reversal, wrong items and short deliveries in photos, vague and
+ambiguous instructions, things that aren't decisions, spoken numbers, mm vs m, Hinglish, a meeting with several
+decisions, and spoken install requests. Earlier runs: 15/25 on Nov 29, 20/30, then 28/30 on Nov 30; the
+[report](docs/REPORT.md#11-evaluation) covers what changed. **All suites are recorded and replay offline with the same
+results**: `uv run python eval/run_eval.py --suite capture` (or `site`, `judge`, `watch`), no key needed.
 
-**Install checks and RFIs** have their own labelled suite, [eval/site_cases.yaml](backend/eval/site_cases.yaml): 14 cases
-(seen installed, identical units, wrong room, wrong unit, unreadable, installed against a pending or approved move,
-installed at the move's target, spec-rule and model-answered RFIs, RFIs nobody recorded the answer to). Without a key,
-**8 / 8 runnable cases are correct, 0 confidently wrong, 0 false flags**
-([eval/results/20261202-134344-site.md](backend/eval/results/20261202-134344-site.md)). The other 6 use new photos or a
-model-written answer, so they need a live run: `AMBER_RECORD=1 uv run python eval/run_eval.py --suite site`.
+**Install checks and RFIs** ([eval/site_cases.yaml](backend/eval/site_cases.yaml)) cover seen installed, identical units,
+wrong room, wrong unit, unreadable photos, installs against a pending or approved move, a delivered generator matched
+to its order, spec-rule and model-answered RFIs, and RFIs nobody recorded the answer to.
 
 **Site watch (CCTV)** has its own labelled suite, [eval/watch_cases.yaml](backend/eval/watch_cases.yaml): 17 keyframe
 sequences (30 synthetic CCTV stills, five cameras) covering every check, plus 9 **traps** that look like a problem and
@@ -335,7 +334,7 @@ unit where its move puts it, the same unit with no move decided). Two live runs 
 | Search embeddings | `text-embedding-3-large` |
 | Grounding check on model-written prose | LettuceDetect (ModernBERT), local CPU |
 
-Average **$0.0063 per capture** (30 cases cost $0.19 in total), median **13.5 s**, p90 24.4 s. To see it per run:
+Average **$0.0062 per capture** (30 cases cost $0.18 in total), median **9.7 s**, p90 16.0 s (live, 2026-12-06). To see it per run:
 `uv run amber-site report`, or the dashboard's Cost tab. Models are set in `.env`, and `uv run amber-site models-check`
 tests your key against each one.
 

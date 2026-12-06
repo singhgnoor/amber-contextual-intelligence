@@ -38,9 +38,11 @@ made out loud and rarely reach the drawings. **Site Memory** turns voice memos, 
 site store and schedule. It drafts follow-ups for a person to approve and raises what an off-site role must know. All
 of it is exposed to Amber as an **MCP server**.
 
-Measured live: **28/30** eval cases fully correct, **0** confidently wrong, **0** invented values, handoff accuracy
-**1.00**, **$0.0063** and **13.5 s** median per capture. Tests: 190 backend (2 skipped: optional OpenCV extra and
-the locally cached LettuceDetect model) + 71 site map, all passing offline (re-run 2026-12-02).
+Measured live on the final code (2026-12-06): **30/30** capture cases fully correct, **8/8** on a Judge Pack of inputs
+the demo never used, **22/22** install checks and RFIs, **0** confidently wrong, **0** invented values, handoff accuracy
+**1.00**, **$0.0062** and **9.7 s** median per capture. Every suite is recorded and replays offline with the same result.
+Tests: 420 backend (1 skipped: the locally cached LettuceDetect model) + 76 site map, all passing offline. Every figure,
+with its file, is in [NUMBERS.md](NUMBERS.md).
 
 Added on Dec 1–2, on top of that core: a **QR code on every room door** (the room brief), **what's behind this wall**
 with a drill check, **install checks from photos** (*"Seen installed ✓"*, wrong unit, ghost markers), and **RFIs that
@@ -676,7 +678,13 @@ real pipeline on a fresh database. It scores decisions (matched on element and c
 decision that is wrong but not sent to a person), *invented values* (independently re-checked against the source text)
 and calibration.
 
-**Final live run** ([20261130-155716.md](../backend/eval/results/20261130-155716.md), `gpt-6.1-terra`):
+**Freeze run on the final code** ([20261206-175803.md](../backend/eval/results/20261206-175803.md), `gpt-6.1-terra`,
+2026-12-06, after the red-team fixes): **30 / 30** fully correct; decision recall and precision 1.00; field, flag,
+action and handoff accuracy 1.00; **0** false alarms, **0** false actions, **0** confidently wrong, **0** invented
+values; $0.0062 per case ($0.18 total), median 9.7 s, p90 16.0 s. Both earlier misses (C17, C30) now pass. Recorded,
+so it replays offline with the same result.
+
+**Earlier run, Nov 30** ([20261130-155716.md](../backend/eval/results/20261130-155716.md)), kept for history:
 
 | Metric | Value | Metric | Value |
 |---|---|---|---|
@@ -712,10 +720,27 @@ to 28/30. Each step came from a rule, not a prompt tweak:
 | `rules` | LLM rule extraction vs the expected rule of every measurable clause | 6 of 7 expected rules found (missed the 480 V half of §2.3.C), **0 invented**, 0 rejected, 7/7 clauses with no rule left clean |
 | `grounding` | 7 correct answers + 28 corrupted ones (changed number, flipped comparison, wrong equipment, wrong unit) | **35/35 verdicts right**. LettuceDetect alone caught 1/21 non-number corruptions, so the literal checks carry those |
 
+**Dec 6 freeze run** ([20261206-180348-rag.md](../backend/eval/results/20261206-180348-rag.md)): the held-out set has
+grown to 25 cases; full config **35/35 development, 23/25 held-out** (hit@1 0.89, n = 18), and `lookup_spec` was never
+confident on a question the spec doesn't cover (7/7). The 12/15 above is the older, smaller set: don't compare the two.
+
 We report held-out numbers next to development numbers, and new held-out cases are added rather than changing search
 to pass existing ones.
 
-### 11.3 Site suite: install checks and RFIs (14 labelled cases)
+### 11.2b Judge Pack: inputs the demo never used
+
+[judge_cases.yaml](../backend/eval/judge_cases.yaml), run with `--suite judge`: three new nameplate renders (a correct
+UPS, a wrong CRAH, a PDU in a room with none), an RFI the spec answers, one nobody recorded the answer to, a vague note,
+an ambiguous "the PDU in Data Hall A", and a note that reverses the DB-3C move. The expected outcome of each was written
+from the records before the run. Live ([20261206-174329-judge.md](../backend/eval/results/20261206-174329-judge.md)):
+**8 / 8**, 0 confidently wrong, 0 false flags, $0.034, median 9.8 s. Recorded, so it replays offline.
+
+A red-team agent then tried only to make the system confidently wrong. It found six cases (a wall with no record called
+clear, sizes matched on bare numbers, a "maximum" question answered with the spec's minimum, clause numbers that don't
+exist, unit moves dated in the future or for undelivered units) and three contradictions between tools. All nine are
+fixed, each with a test in `backend/tests/test_redteam_*.py`.
+
+### 11.3 Site suite: install checks and RFIs (22 labelled cases)
 
 `uv run python eval/run_eval.py --suite site` runs [site_cases.yaml](../backend/eval/site_cases.yaml) through
 [site_eval.py](../backend/eval/site_eval.py): each case gets a fresh database, optionally the five seed captures (so the
@@ -730,6 +755,9 @@ recorded model response is listed as **needs a key**, never counted as passed or
 | S05 | A nameplate too blurred to read → unreadable, nothing confirmed |
 | S06–S09 | DB-3C at its drawn spot while the move waits for review → `against_decision` warning; after the move is approved → critical; at the move's target before approval → installed, `approval_required`; with no move → installed |
 | R01–R05 | Spec-rule RFIs answered by code (SB-2's fault rating, *"can we use 35 kA?"*); *"why was DB-3C moved?"* answered by the model with sources; two questions nobody recorded the answer to → raised to the site manager |
+
+**Freeze run, live** ([20261206-174603-site.md](../backend/eval/results/20261206-174603-site.md), 2026-12-06): **22 / 22**,
+0 confidently wrong, 0 false flags, $0.058. Recorded, so all 22 now replay offline. Earlier, with 14 cases:
 
 **Offline run, no key** ([20261202-134344-site.md](../backend/eval/results/20261202-134344-site.md)): **8 / 8 runnable
 cases correct**, outcome and handoff accuracy 1.00, **0 confidently wrong, 0 false flags**. S05–S09 use two new
@@ -763,7 +791,7 @@ detected on the first call and called without it from then on
 ([llm.py:152](../backend/src/amber_site/llm.py#L152)). Every call goes through
 [LLM._log](../backend/src/amber_site/llm.py#L112) into `model_calls` (tokens, audio seconds, cost from
 [pricing.yaml](../backend/src/amber_site/pricing.yaml), checked against OpenAI's pricing page on 2026-11-30, latency,
-run, node). Per input kind on the 30-case run:
+run, node). Per input kind on the Nov 30 30-case run (the Dec 6 run averaged $0.0062 and 9.7 s per capture):
 
 | Input | Cases | Avg cost | Median latency |
 |---|---|---|---|
@@ -837,8 +865,8 @@ on the recorded responses, or with the reviewer's own key.
 
 | Check | Command (in `backend/`) | Expected |
 |---|---|---|
-| Unit and integration tests | `uv run pytest -q` | 190 passed, 2 skipped |
-| Site map tests (repo root) | `uv run pytest -q tests` | 71 passed |
+| Unit and integration tests | `uv run pytest -q` | 420 passed, 1 skipped |
+| Site map tests (repo root) | `uv run pytest -q tests` | 76 passed |
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 23 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
 | Capture eval (live) | `uv run python eval/run_eval.py` | Writes `eval/results/<ts>.md` |
 | Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
