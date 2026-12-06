@@ -622,6 +622,47 @@ requests to another host, and 0 console errors on the map and `/setup`.
   file stops matching its recorded checksum.
 - **Docs:** README.sitemap.md now says the map needs no internet.
 
+### N6–N8. Three small things that told people something untrue · Trust, Build quality (Dec 6)
+Each was small, but each made the product say something that wasn't so. We are late in the build, so each fix is
+the smallest one that makes the message true, with a test.
+
+**N7. Replay reported money spent.**
+- **Gap:** a replayed model call is logged with what its recorded live call cost, and every envelope summed that into
+  `cost_usd`.
+- **Metric:** a fresh offline seed showed **$0.065** across 22 model calls in the dashboard's Cost tab, and each reply
+  showed its own share, although nothing was spent.
+- **Decision:** `cost_usd` in every envelope is now **what was spent**: live calls only. The recorded cost stays
+  visible, because it is what a live run costs, and is labelled as recorded:
+  - `run_info` adds `recorded_cost_usd`;
+  - the cost summary adds `spent_usd`, `recorded_usd` and a `replay_note`;
+  - the Cost tab reads *"Spent: $0.00000 · Recorded: $0.06512. 22 of these model calls were served from recorded
+    responses (replay) …"* (checked in the browser).
+- **Chosen against:** a new `recorded_cost_usd` field in every envelope. That would change the contract that Amber
+  parses, for a demo-only detail.
+- **Effect on evals:** a replay eval now reports $0 per case, which is true. Live runs (the freeze) are unchanged.
+- **Tests:** 3 in `tests/test_replay_cost.py`.
+
+**N8. A second server started on a port that was already taken.**
+- **Gap:** on Windows, an old server on `0.0.0.0:8000` doesn't stop a new one binding `127.0.0.1:8000`. Both seemed to
+  run, and the browser kept reaching the old one: old code, old data.
+- **Decision:** before starting, `serve` checks by **connecting** (not by binding, which is the check Windows lets
+  through). If anything answers, it stops with *"Port 8000 is already in use: another server answers there (often an
+  earlier `amber-site serve` still running). Stop it, or start this one on another port: amber-site serve --port
+  8010"*. The 3D map's own port check uses the same helper. The AGENTS.md troubleshooting row now quotes the message.
+- **Tests:** 3 in `tests/test_serve_port.py`, covering a listener on `0.0.0.0` and on `127.0.0.1`, and a free port that
+  still starts.
+
+**N6. The phone app named a button that wasn't there, and its uploads looked like scripts.**
+- **Gap:** every timeout said *"Tap Send again"*, including on the Connect screen, which has no Send button. Captures
+  from the app were stored as `uploaded_via: "api"`, the same as any script.
+- **Decision:**
+  - The retry hint now comes from the screen the call was made from: uploads keep *"Tap Send again (it won't be stored
+    twice)"*; connecting and loading rooms say *"Try again."*
+  - The app sends `uploaded_via=app`. The capture route takes only `app` as given. Anything else is recorded as
+    `api`, so a client can't pass itself off as the seed or MCP.
+- **After:** the app compiles (`gradlew :app:compileDebugKotlin`). We did not install it on a phone for this change.
+- **Tests:** 4 in `tests/test_upload_source.py`.
+
 ---
 
 ## Part 4: Held, deferred and known limits
@@ -655,12 +696,6 @@ plate reading or move the pilot to its own branch. The pilot is outside MCP and 
 Two passes in four live runs on Dec 4. Both failures were safe (raised to the site manager), but it is the story we tell.
 `ask_why(element="DB-3C")` itself answers reliably; the RFI path could reuse it for *why* questions about a known
 element. Not changed in this branch.
-
-### N6–N8. Small items
-- N6: the Android app's connect-timeout message says *"Tap Send again"* on a screen with no Send button; app uploads are
-  stored as `uploaded_via: "api"`.
-- N7: in replay, envelopes report the *recorded* cost although nothing was spent. It should be labelled as recorded.
-- N8: `serve` doesn't notice another server on `0.0.0.0:8000`; use `127.0.0.1` in docs.
 
 ### C17: remaining variance
 In two of three live runs on Dec 5, the model read "add 15 m of tray" in the C17 meeting as an install, so the expected
