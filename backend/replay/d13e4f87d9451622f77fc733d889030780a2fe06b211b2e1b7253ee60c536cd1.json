@@ -1,0 +1,50 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1241,
+  "output_tokens": 306,
+  "latency_ms": 4990
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Move DB-9Z out to the loading bay, it's blocking the door.",
+    "element_ref": "DB-9Z",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "Move DB-9Z out to the loading bay"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "the loading bay",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "out to the loading bay"
+    },
+    "is_delta": false,
+    "target_zone_ref": "the loading bay",
+    "target_evidence": {
+     "span_id": "S1",
+     "quote": "out to the loading bay"
+    },
+    "reason": "it's blocking the door",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "it's blocking the door"
+    },
+    "decided_by_role": "FOREMAN_ELEC",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Move DB-9Z out to the loading bay"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

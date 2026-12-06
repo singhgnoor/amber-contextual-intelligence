@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1242,
+  "output_tokens": 332,
+  "latency_ms": 5372
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "We need to install an isolator for the fan, two of them.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "isolator",
+    "material_evidence": {
+     "span_id": "S1",
+     "quote": "install an isolator for the fan"
+    },
+    "refers_to_here": false,
+    "change_kind": "install",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "two",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "two of them"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "for the fan",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "an isolator for the fan"
+    },
+    "decided_by_role": "SPEAKER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "We need to install an isolator"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

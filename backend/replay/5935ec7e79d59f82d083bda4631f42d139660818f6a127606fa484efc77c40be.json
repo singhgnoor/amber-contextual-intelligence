@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1388,
-  "output_tokens": 809,
-  "latency_ms": 11389
+  "output_tokens": 845,
+  "latency_ms": 10447
  },
  "response": {
   "decisions": [
@@ -13,14 +13,14 @@
     "element_ref": "DB-3C",
     "element_evidence": {
      "span_id": "S4",
-     "quote": "let's move DB-3C out to the spine corridor"
+     "quote": "move DB-3C out to the spine corridor"
     },
     "material_ref": null,
     "material_evidence": null,
     "refers_to_here": true,
     "change_kind": "move",
     "attribute": "location",
-    "from_value": "here",
+    "from_value": null,
     "to_value": "the spine corridor, on the wall next to the riser door",
     "value_evidence": {
      "span_id": "S4",
@@ -52,7 +52,7 @@
     "material_ref": "25 mm conduit",
     "material_evidence": {
      "span_id": "S6",
-     "quote": "the 25 mm conduit"
+     "quote": "more of the 25 mm conduit"
     },
     "refers_to_here": false,
     "change_kind": "quantity",
@@ -66,7 +66,7 @@
     "is_delta": true,
     "target_zone_ref": null,
     "target_evidence": null,
-    "reason": "the extra run to the corridor",
+    "reason": "for the extra run to the corridor",
     "reason_evidence": {
      "span_id": "S6",
      "quote": "for the extra run to the corridor"
@@ -74,7 +74,7 @@
     "decided_by_role": "SITE_ENGINEER",
     "role_evidence": {
      "span_id": "S6",
-     "quote": "We'll need about twenty metres more of the 25 mm conduit"
+     "quote": "We'll need about twenty metres more"
     },
     "is_final": true,
     "reverses_previous": false

@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1260,
+  "output_tokens": 418,
+  "latency_ms": 7111
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "DB-3C stays in the electrical room as drawn.",
+    "element_ref": "DB-3C",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "DB-3C stays in the electrical room as drawn."
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "the electrical room",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "DB-3C stays in the electrical room as drawn."
+    },
+    "is_delta": false,
+    "target_zone_ref": "the electrical room",
+    "target_evidence": {
+     "span_id": "S1",
+     "quote": "DB-3C stays in the electrical room as drawn."
+    },
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SPEAKER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Engineer of record confirmed on today's call"
+    },
+    "is_final": true,
+    "reverses_previous": true
+   }
+  ]
+ }
+}

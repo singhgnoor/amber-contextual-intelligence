@@ -3,13 +3,13 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1507,
-  "output_tokens": 696,
-  "latency_ms": 11295
+  "output_tokens": 733,
+  "latency_ms": 9320
  },
  "response": {
   "decisions": [
    {
-    "summary": "Move DB-3C to the spine corridor, on the wall next to the riser door.",
+    "summary": "Move DB-3C to the spine corridor wall next to the riser door.",
     "element_ref": "DB-3C",
     "element_evidence": {
      "span_id": "S4",
@@ -32,7 +32,7 @@
      "span_id": "S4",
      "quote": "the spine corridor, on the wall next to the riser door"
     },
-    "reason": "Keeps the tray straight and the clearance clear.",
+    "reason": "To keep the tray straight and the clearance clear.",
     "reason_evidence": {
      "span_id": "S5",
      "quote": "That keeps the tray straight and the clearance clear"
@@ -46,13 +46,13 @@
     "reverses_previous": false
    },
    {
-    "summary": "Add about twenty metres more of 25 mm conduit for the extra run to the corridor.",
+    "summary": "Add about twenty metres more of 25 mm conduit for the extra corridor run.",
     "element_ref": null,
     "element_evidence": null,
     "material_ref": "25 mm conduit",
     "material_evidence": {
      "span_id": "S6",
-     "quote": "the 25 mm conduit for the extra run"
+     "quote": "more of the 25 mm conduit"
     },
     "refers_to_here": false,
     "change_kind": "quantity",
@@ -66,7 +66,7 @@
     "is_delta": true,
     "target_zone_ref": null,
     "target_evidence": null,
-    "reason": "The extra run to the corridor.",
+    "reason": "For the extra run to the corridor.",
     "reason_evidence": {
      "span_id": "S6",
      "quote": "for the extra run to the corridor"

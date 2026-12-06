@@ -1,0 +1,51 @@
+{
+ "purpose": "extract_photo",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 886,
+  "output_tokens": 275,
+  "latency_ms": 4487
+ },
+ "response": {
+  "doc_kind": "nameplate",
+  "manufacturer": "AURUM POWER",
+  "manufacturer_evidence": {
+   "span_id": "L1",
+   "quote": "AURUM POWER (synthetic)"
+  },
+  "element_tag": null,
+  "tag_evidence": null,
+  "fields": [
+   {
+    "attribute": "model_no",
+    "value": "APX-750",
+    "evidence": {
+     "span_id": "L3",
+     "quote": "MODEL APX-750"
+    }
+   },
+   {
+    "attribute": "rated_kVA",
+    "value": "750 kVA",
+    "evidence": {
+     "span_id": "L4",
+     "quote": "OUTPUT 750 kVA"
+    }
+   },
+   {
+    "attribute": "voltage_V",
+    "value": "415 V",
+    "evidence": {
+     "span_id": "L5",
+     "quote": "INPUT 415 V 3PH"
+    }
+   }
+  ],
+  "po_number": null,
+  "po_evidence": null,
+  "delivery_note_no": null,
+  "dn_evidence": null,
+  "lines": [],
+  "illegible": []
+ }
+}

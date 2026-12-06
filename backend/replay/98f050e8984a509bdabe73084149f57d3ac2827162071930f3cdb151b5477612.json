@@ -1,0 +1,59 @@
+{
+ "purpose": "extract_photo",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 895,
+  "output_tokens": 268,
+  "latency_ms": 4085
+ },
+ "response": {
+  "doc_kind": "nameplate",
+  "manufacturer": "VOLTLINE",
+  "manufacturer_evidence": {
+   "span_id": "L1",
+   "quote": "VOLTLINE (synthetic)"
+  },
+  "element_tag": null,
+  "tag_evidence": null,
+  "fields": [
+   {
+    "attribute": "model_no",
+    "value": "VLX-PB400-25",
+    "evidence": {
+     "span_id": "L3",
+     "quote": "MODEL  VLX-PB400-25"
+    }
+   },
+   {
+    "attribute": "rated_current_A",
+    "value": "400 A",
+    "evidence": {
+     "span_id": "L4",
+     "quote": "RATED  400 A  480 V"
+    }
+   },
+   {
+    "attribute": "voltage_V",
+    "value": "480 V",
+    "evidence": {
+     "span_id": "L4",
+     "quote": "RATED  400 A  480 V"
+    }
+   },
+   {
+    "attribute": "sccr_kA",
+    "value": "25 kA",
+    "evidence": {
+     "span_id": "L5",
+     "quote": "SCCR  25 kA"
+    }
+   }
+  ],
+  "po_number": null,
+  "po_evidence": null,
+  "delivery_note_no": null,
+  "dn_evidence": null,
+  "lines": [],
+  "illegible": []
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "purpose": "ask_why",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1017,
+  "output_tokens": 530,
+  "latency_ms": 7013
+ },
+ "response": {
+  "answer": "DB-3C is drawn in Electrical Room 304 as a 400 A, 480 V panelboard rated at 25 kA; the sources do not explain why that room or panel was selected [1]. A move to the spine corridor wall next to the riser door was proposed to keep the tray straight and the clearance clear [2][3][4]. The numbered sources do not establish whether the move is approved [2][3]. The panel-setting task still lists Room 304, and its dates overlap riser work in Room 303 [6][7].",
+  "used_sources": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   7
+  ],
+  "insufficient": true
+ }
+}

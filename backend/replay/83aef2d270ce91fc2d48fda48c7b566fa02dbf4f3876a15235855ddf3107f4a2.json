@@ -1,0 +1,51 @@
+{
+ "purpose": "extract_photo",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 894,
+  "output_tokens": 284,
+  "latency_ms": 4507
+ },
+ "response": {
+  "doc_kind": "nameplate",
+  "manufacturer": "BREEZELINE",
+  "manufacturer_evidence": {
+   "span_id": "L1",
+   "quote": "BREEZELINE (synthetic)"
+  },
+  "element_tag": null,
+  "tag_evidence": null,
+  "fields": [
+   {
+    "attribute": "model_no",
+    "value": "BL-CR120",
+    "evidence": {
+     "span_id": "L3",
+     "quote": "MODEL BL-CR120"
+    }
+   },
+   {
+    "attribute": "cooling_kW",
+    "value": "120 kW",
+    "evidence": {
+     "span_id": "L4",
+     "quote": "COOLING 120 kW"
+    }
+   },
+   {
+    "attribute": "voltage_V",
+    "value": "415 V",
+    "evidence": {
+     "span_id": "L5",
+     "quote": "SUPPLY 415 V 3PH 50 Hz"
+    }
+   }
+  ],
+  "po_number": null,
+  "po_evidence": null,
+  "delivery_note_no": null,
+  "dn_evidence": null,
+  "lines": [],
+  "illegible": []
+ }
+}

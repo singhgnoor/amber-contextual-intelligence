@@ -1,0 +1,44 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1371,
+  "output_tokens": 415,
+  "latency_ms": 6147
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Substitute the 1600 kilowatt Coolstream unit for CH-2.",
+    "element_ref": "CH-2",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "For CH-2 we're taking the 1600 kilowatt Coolstream unit instead"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "substitute",
+    "attribute": null,
+    "from_value": null,
+    "to_value": "1600 kilowatt Coolstream unit",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "the 1600 kilowatt Coolstream unit instead"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "MEP_COORDINATOR",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "we're taking the 1600 kilowatt Coolstream unit instead"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

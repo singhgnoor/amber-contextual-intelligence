@@ -3,13 +3,13 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1327,
-  "output_tokens": 1110,
-  "latency_ms": 16829
+  "output_tokens": 821,
+  "latency_ms": 10262
  },
  "response": {
   "decisions": [
    {
-    "summary": "Install an AC supply for the fan: one 32 amp isolator next to the door.",
+    "summary": "Install one 32 amp isolator next to the door.",
     "element_ref": null,
     "element_evidence": null,
     "material_ref": "32 amp isolator",
@@ -17,7 +17,7 @@
      "span_id": "S2",
      "quote": "one 32 amp isolator next to the door"
     },
-    "refers_to_here": false,
+    "refers_to_here": true,
     "change_kind": "install",
     "attribute": "quantity",
     "from_value": null,
@@ -29,7 +29,7 @@
     "is_delta": false,
     "target_zone_ref": null,
     "target_evidence": null,
-    "reason": "AC supply for the fan",
+    "reason": "an AC supply for the fan",
     "reason_evidence": {
      "span_id": "S2",
      "quote": "install an AC supply for the fan here"
@@ -37,13 +37,13 @@
     "decided_by_role": "MEP_COORDINATOR",
     "role_evidence": {
      "span_id": "S3",
-     "quote": "Agreed. We also need three metres"
+     "quote": "Agreed."
     },
     "is_final": true,
     "reverses_previous": false
    },
    {
-    "summary": "Three metres of the 300 mm cable tray to carry the cable across.",
+    "summary": "We also need three metres of the 300 mm cable tray.",
     "element_ref": null,
     "element_evidence": null,
     "material_ref": "300 mm cable tray",
@@ -52,7 +52,7 @@
      "quote": "three metres of the 300 mm cable tray"
     },
     "refers_to_here": false,
-    "change_kind": "install",
+    "change_kind": "quantity",
     "attribute": "quantity",
     "from_value": null,
     "to_value": "three metres",
@@ -66,7 +66,7 @@
     "reason": "to carry the cable across",
     "reason_evidence": {
      "span_id": "S3",
-     "quote": "cable tray to carry the cable across"
+     "quote": "to carry the cable across"
     },
     "decided_by_role": "SITE_ENGINEER",
     "role_evidence": {

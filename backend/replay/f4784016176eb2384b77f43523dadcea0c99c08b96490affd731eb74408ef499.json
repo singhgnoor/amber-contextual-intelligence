@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1323,
-  "output_tokens": 392,
-  "latency_ms": 5813
+  "output_tokens": 514,
+  "latency_ms": 6796
  },
  "response": {
   "decisions": [
@@ -24,15 +24,15 @@
     "to_value": "35 kA",
     "value_evidence": {
      "span_id": "S3",
-     "quote": "We'll take the 35 kA switchboard they have in stock"
+     "quote": "35 kA switchboard they have in stock for SB-2 instead of the 50 kA one"
     },
     "is_delta": false,
     "target_zone_ref": null,
     "target_evidence": null,
-    "reason": "We can't lose the energisation date.",
+    "reason": "SB-2 is slipping by about three weeks",
     "reason_evidence": {
-     "span_id": "S2",
-     "quote": "We can't lose the energisation date."
+     "span_id": "S1",
+     "quote": "SB-2 is slipping by about three weeks"
     },
     "decided_by_role": "SITE_MANAGER",
     "role_evidence": {

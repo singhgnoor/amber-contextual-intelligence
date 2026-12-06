@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1366,
-  "output_tokens": 324,
-  "latency_ms": 5677
+  "output_tokens": 309,
+  "latency_ms": 4696
  },
  "response": {
   "decisions": [
@@ -13,7 +13,7 @@
     "element_ref": "that thing",
     "element_evidence": {
      "span_id": "S1",
-     "quote": "Shift that thing"
+     "quote": "Shift that thing a bit to the left"
     },
     "material_ref": null,
     "material_evidence": null,

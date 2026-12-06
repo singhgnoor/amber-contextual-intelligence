@@ -1,0 +1,22 @@
+{
+ "purpose": "rfi_answer",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1689,
+  "output_tokens": 353,
+  "latency_ms": 5253
+ },
+ "response": {
+  "answer": "Voltline reported that SB-2 was slipping by about three weeks, but the cited record does not state the cause [14]. The original unit is promised for 2027-02-24, after A-310 needs it on 2027-02-01 [9][10]. An in-stock 35 kA unit was proposed, but a later site walk said to keep SB-2 at 50 kA and wait for the original unit because the fault level is above 40 kA [13][15][16]. Spec 26 24 13 §2.3.C also requires a rating of not less than 50 kA symmetrical at 480 V [11].",
+  "used_sources": [
+   14,
+   9,
+   10,
+   13,
+   15,
+   16,
+   11
+  ],
+  "insufficient": true
+ }
+}

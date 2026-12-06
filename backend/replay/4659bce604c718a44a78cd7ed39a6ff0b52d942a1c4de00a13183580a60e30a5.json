@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1379,
+  "output_tokens": 255,
+  "latency_ms": 4013
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Cut the cable tray order to 45 metres in total because the Hall B run is cancelled.",
+    "element_ref": null,
+    "element_evidence": null,
+    "material_ref": "cable tray",
+    "material_evidence": {
+     "span_id": "S1",
+     "quote": "Cut the cable tray order"
+    },
+    "refers_to_here": false,
+    "change_kind": "quantity",
+    "attribute": "quantity",
+    "from_value": null,
+    "to_value": "45 metres in total",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "45 metres in total"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "the Hall B run is cancelled",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "the Hall B run is cancelled"
+    },
+    "decided_by_role": "SPEAKER",
+    "role_evidence": {
+     "span_id": "S2",
+     "quote": "Agreed with procurement."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

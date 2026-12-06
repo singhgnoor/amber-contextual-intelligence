@@ -1,0 +1,50 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1366,
+  "output_tokens": 308,
+  "latency_ms": 4542
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Move the PDU in Data Hall A half a metre closer to the wall to clear the aisle.",
+    "element_ref": "the PDU",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "the PDU in Data Hall A"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": "Data Hall A",
+    "to_value": "half a metre closer to the wall",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "half a metre closer to the wall"
+    },
+    "is_delta": false,
+    "target_zone_ref": "closer to the wall",
+    "target_evidence": {
+     "span_id": "S1",
+     "quote": "closer to the wall"
+    },
+    "reason": "to clear the aisle",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "so the aisle is clear"
+    },
+    "decided_by_role": "SPEAKER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Move the PDU in Data Hall A"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

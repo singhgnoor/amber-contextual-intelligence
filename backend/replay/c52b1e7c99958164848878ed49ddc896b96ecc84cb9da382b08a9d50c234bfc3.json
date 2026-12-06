@@ -3,13 +3,13 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1392,
-  "output_tokens": 944,
-  "latency_ms": 13782
+  "output_tokens": 910,
+  "latency_ms": 11410
  },
  "response": {
   "decisions": [
    {
-    "summary": "Then let's move DB-3C out to the spine corridor, on the wall next to the riser door.",
+    "summary": "Move DB-3C out to the spine corridor, on the wall next to the riser door.",
     "element_ref": "DB-3C",
     "element_evidence": {
      "span_id": "S4",
@@ -20,7 +20,7 @@
     "refers_to_here": true,
     "change_kind": "move",
     "attribute": "location",
-    "from_value": "here",
+    "from_value": null,
     "to_value": "the spine corridor, on the wall next to the riser door",
     "value_evidence": {
      "span_id": "S4",
@@ -32,15 +32,15 @@
      "span_id": "S4",
      "quote": "the spine corridor, on the wall next to the riser door"
     },
-    "reason": "That keeps the tray straight and the clearance clear",
+    "reason": "That keeps the tray straight and the clearance clear.",
     "reason_evidence": {
      "span_id": "S5",
-     "quote": "That keeps the tray straight and the clearance clear"
+     "quote": "That keeps the tray straight and the clearance clear."
     },
     "decided_by_role": "MEP_COORDINATOR",
     "role_evidence": {
      "span_id": "S5",
-     "quote": "Agreed. That keeps the tray straight"
+     "quote": "Agreed. That keeps the tray straight and the clearance clear."
     },
     "is_final": true,
     "reverses_previous": false
@@ -69,7 +69,7 @@
     "reason": "the extra run to the corridor",
     "reason_evidence": {
      "span_id": "S6",
-     "quote": "the extra run to the corridor"
+     "quote": "for the extra run to the corridor"
     },
     "decided_by_role": "SITE_ENGINEER",
     "role_evidence": {

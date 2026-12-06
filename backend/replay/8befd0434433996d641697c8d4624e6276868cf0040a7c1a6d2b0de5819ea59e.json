@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1377,
+  "output_tokens": 307,
+  "latency_ms": 5406
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Lower DB-3C by 300 mm so its label is readable.",
+    "element_ref": "DB-3C",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "This panel here, DB-3C"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": true,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "down by 300 mm",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "comes down by 300 mm"
+    },
+    "is_delta": true,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "So the label is readable.",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "so the label is readable"
+    },
+    "decided_by_role": "FOREMAN_ELEC",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Done, agreed."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

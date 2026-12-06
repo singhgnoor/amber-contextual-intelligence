@@ -3,13 +3,13 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1249,
-  "output_tokens": 349,
-  "latency_ms": 6134
+  "output_tokens": 400,
+  "latency_ms": 5725
  },
  "response": {
   "decisions": [
    {
-    "summary": "Shift that thing a bit to the left.",
+    "summary": "Shift that thing a bit to the left, it's in the way of the aisle.",
     "element_ref": "that thing",
     "element_evidence": {
      "span_id": "S1",
@@ -30,7 +30,7 @@
     "target_zone_ref": "to the left",
     "target_evidence": {
      "span_id": "S1",
-     "quote": "a bit to the left"
+     "quote": "Shift that thing a bit to the left"
     },
     "reason": "it's in the way of the aisle",
     "reason_evidence": {

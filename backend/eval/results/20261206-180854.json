@@ -1,0 +1,854 @@
+{
+ "meta": {
+  "started": "20261206-180854",
+  "llm_mode": "openai",
+  "models": {
+   "extract": "gpt-6.1-terra",
+   "vision": "gpt-6.1-terra",
+   "answer": "gpt-6.1-terra",
+   "transcribe": "whisper-1",
+   "embed": "text-embedding-3-large",
+   "rules": "gpt-6.1-terra",
+   "labels": "gpt-6-luna"
+  }
+ },
+ "summary": {
+  "cases": 16,
+  "cases_fully_correct": 16,
+  "decision_recall": 1.0,
+  "decision_precision": 1.0,
+  "field_accuracy": 1.0,
+  "flag_recall": 1.0,
+  "false_alarm_flags": 0,
+  "action_recall": 1.0,
+  "false_actions": 0,
+  "handoff_accuracy": 1.0,
+  "confidently_wrong": 0,
+  "invented_values": 0,
+  "calibration": {
+   "0.00-0.50": {
+    "n": 1,
+    "accuracy": 1.0
+   },
+   "0.50-0.85": {
+    "n": 3,
+    "accuracy": 1.0
+   },
+   "0.85-1.00": {
+    "n": 13,
+    "accuracy": 1.0
+   }
+  },
+  "cost_usd_total": 0.09847,
+  "cost_usd_per_case_avg": 0.00615,
+  "latency_ms_median": 10844,
+  "latency_ms_p90": 12716
+ },
+ "results": [
+  {
+   "id": "C09",
+   "title": "UPS swap below spec, spoken numbers",
+   "errors": [],
+   "cost_usd": 0.00533,
+   "latency_ms": 11239,
+   "confidence": 1.0,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:UPS-2",
+     "change_kind": "substitute",
+     "attribute": "rated_kVA",
+     "to_value": "600 kVA",
+     "target_zone_id": null,
+     "verdict": "conflict",
+     "status": "conflicts",
+     "confidence": 1.0,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "DECISION_CONFLICTS_SPEC"
+   ],
+   "calibration": [
+    {
+     "confidence": 1.0,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.attribute": true,
+    "DEC-0001.to_value": true,
+    "DEC-0001.verdict": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "deviation_request",
+    "hold_install"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C10",
+   "title": "Compliant substitution",
+   "errors": [],
+   "cost_usd": 0.006388,
+   "latency_ms": 11418,
+   "confidence": 0.96,
+   "needs_human": false,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:CH-2",
+     "change_kind": "substitute",
+     "attribute": "cooling_kW",
+     "to_value": "1600 kW",
+     "target_zone_id": null,
+     "verdict": "compliant",
+     "status": "recorded",
+     "confidence": 0.96,
+     "needs_human": false
+    }
+   ],
+   "flags": [],
+   "calibration": [
+    {
+     "confidence": 0.96,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.attribute": true,
+    "DEC-0001.to_value": true,
+    "DEC-0001.verdict": true
+   },
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C11",
+   "title": "No requirement to check against",
+   "errors": [],
+   "cost_usd": 0.00559,
+   "latency_ms": 9746,
+   "confidence": 1.0,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:PDU-B1",
+     "change_kind": "requirement",
+     "attribute": "rated_current_A",
+     "to_value": "400 A",
+     "target_zone_id": null,
+     "verdict": "needs_info",
+     "status": "needs_review",
+     "confidence": 1.0,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "DECISION_NEEDS_INFO"
+   ],
+   "calibration": [
+    {
+     "confidence": 1.0,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.attribute": true,
+    "DEC-0001.to_value": true,
+    "DEC-0001.verdict": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C12",
+   "title": "Unknown tag",
+   "errors": [],
+   "cost_usd": 0.005501,
+   "latency_ms": 9415,
+   "confidence": 0.61,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": null,
+     "target_zone_id": "alpha-l3:Z308",
+     "verdict": "needs_info",
+     "status": "needs_review",
+     "confidence": 0.61,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "UNLINKED"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.61,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "clarify"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C13",
+   "title": "Ambiguous reference",
+   "errors": [],
+   "cost_usd": 0.005579,
+   "latency_ms": 9820,
+   "confidence": 0.3,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": "2 m",
+     "target_zone_id": null,
+     "verdict": "needs_info",
+     "status": "needs_review",
+     "confidence": 0.3,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "AMBIGUOUS_REFERENCE"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.3,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "clarify"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C14",
+   "title": "Alias + named target room",
+   "errors": [],
+   "cost_usd": 0.00648,
+   "latency_ms": 11756,
+   "confidence": 0.925,
+   "needs_human": false,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:ATS-1",
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": null,
+     "target_zone_id": "alpha-l3:Z305",
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.925,
+     "needs_human": false
+    }
+   ],
+   "flags": [
+    "SCHEDULE_ZONE_STALE"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.925,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.target_zone": true
+   },
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [
+    "drawing_revision"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C15",
+   "title": "Says 'here' but the element is elsewhere",
+   "errors": [],
+   "cost_usd": 0.006255,
+   "latency_ms": 11990,
+   "confidence": 1.0,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:DB-3C",
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": "300 mm",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "needs_review",
+     "confidence": 1.0,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "LOCATION_MISMATCH",
+    "MOVE_POSITION_APPROX"
+   ],
+   "calibration": [
+    {
+     "confidence": 1.0,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "drawing_revision"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C16",
+   "title": "Hinglish voice note",
+   "errors": [],
+   "cost_usd": 0.006171,
+   "latency_ms": 11070,
+   "confidence": 0.985,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:UPS-1",
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": null,
+     "target_zone_id": "alpha-l3:Z306",
+     "verdict": "n/a",
+     "status": "needs_review",
+     "confidence": 0.985,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "MOVE_TARGET_CONFLICT",
+    "SCHEDULE_ZONE_STALE"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.985,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [
+    "drawing_revision"
+   ],
+   "false_actions": [],
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C17",
+   "title": "Meeting with several decisions",
+   "errors": [],
+   "cost_usd": 0.010163,
+   "latency_ms": 19807,
+   "confidence": 0.5,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:CRAH-A2",
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": "1 m",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.925,
+     "needs_human": false
+    },
+    {
+     "id": "DEC-0002",
+     "element_id": null,
+     "change_kind": "quantity",
+     "attribute": "quantity",
+     "to_value": "15 m",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.96,
+     "needs_human": false
+    },
+    {
+     "id": "DEC-0003",
+     "element_id": "alpha-l3:PDU-A2",
+     "change_kind": "other",
+     "attribute": "location",
+     "to_value": null,
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "needs_review",
+     "confidence": 0.5,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "INSUFFICIENT_STOCK",
+    "MOVE_POSITION_APPROX"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.925,
+     "correct": true
+    },
+    {
+     "confidence": 0.96,
+     "correct": true
+    },
+    {
+     "confidence": 0.5,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 2,
+   "decisions_found": 2,
+   "decisions_produced": 3,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0002.to_value": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "drawing_revision",
+    "order_change"
+   ],
+   "false_actions": [],
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C18",
+   "title": "Quantity increase, plain wording",
+   "errors": [],
+   "cost_usd": 0.005524,
+   "latency_ms": 9374,
+   "confidence": 0.96,
+   "needs_human": false,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "quantity",
+     "attribute": "quantity",
+     "to_value": "30",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.96,
+     "needs_human": false
+    }
+   ],
+   "flags": [
+    "INSUFFICIENT_STOCK"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.96,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.to_value": true
+   },
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [
+    "order_change"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C19",
+   "title": "Quantity cut to a new total",
+   "errors": [],
+   "cost_usd": 0.006884,
+   "latency_ms": 12815,
+   "confidence": 0.96,
+   "needs_human": false,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "quantity",
+     "attribute": "quantity",
+     "to_value": "45 m",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.96,
+     "needs_human": false
+    }
+   ],
+   "flags": [],
+   "calibration": [
+    {
+     "confidence": 0.96,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.to_value": true
+   },
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [
+    "order_change"
+   ],
+   "false_actions": [],
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C20",
+   "title": "Clearance reduced below spec (mm \u2192 m)",
+   "errors": [],
+   "cost_usd": 0.005546,
+   "latency_ms": 10619,
+   "confidence": 1.0,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:UPS-1",
+     "change_kind": "requirement",
+     "attribute": "front_clearance_m",
+     "to_value": "900 mm",
+     "target_zone_id": null,
+     "verdict": "conflict",
+     "status": "conflicts",
+     "confidence": 1.0,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "DECISION_CONFLICTS_SPEC"
+   ],
+   "calibration": [
+    {
+     "confidence": 1.0,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.attribute": true,
+    "DEC-0001.to_value": true,
+    "DEC-0001.verdict": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "deviation_request",
+    "hold_install"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C21",
+   "title": "Spelled-out tag from speech recognition",
+   "errors": [],
+   "cost_usd": 0.00555,
+   "latency_ms": 9024,
+   "confidence": 0.97,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:DB-3C",
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": null,
+     "target_zone_id": "alpha-l3:Z303",
+     "verdict": "n/a",
+     "status": "needs_review",
+     "confidence": 0.97,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "MOVE_TARGET_CONFLICT",
+    "SCHEDULE_ZONE_STALE"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.97,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.target_zone": true
+   },
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [
+    "drawing_revision"
+   ],
+   "false_actions": [],
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C28",
+   "title": "Install without a rating asks first",
+   "errors": [],
+   "cost_usd": 0.005583,
+   "latency_ms": 9915,
+   "confidence": 0.5,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "install",
+     "attribute": "quantity",
+     "to_value": "2",
+     "target_zone_id": null,
+     "verdict": "needs_info",
+     "status": "needs_review",
+     "confidence": 0.5,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "DECISION_NEEDS_INFO"
+   ],
+   "decisions_expected": 0,
+   "decisions_found": 0,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "clarify"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C29",
+   "title": "Install covered by the site store",
+   "errors": [],
+   "cost_usd": 0.005355,
+   "latency_ms": 10223,
+   "confidence": 0.945,
+   "needs_human": false,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "install",
+     "attribute": "quantity",
+     "to_value": "2",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.945,
+     "needs_human": false
+    }
+   ],
+   "flags": [
+    "STOCK_AVAILABLE"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.945,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.to_value": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "issue_from_stock"
+   ],
+   "action_expected": 1,
+   "action_hits": 1,
+   "false_actions": [],
+   "invented": [],
+   "status": "processed"
+  },
+  {
+   "id": "C30",
+   "title": "Hinglish install, item not in inventory",
+   "errors": [],
+   "cost_usd": 0.00657,
+   "latency_ms": 12716,
+   "confidence": 0.5,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "install",
+     "attribute": "quantity",
+     "to_value": "2",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "needs_review",
+     "confidence": 0.5,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "NOT_IN_INVENTORY"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.5,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.to_value": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "procurement_request"
+   ],
+   "action_expected": 1,
+   "action_hits": 1,
+   "false_actions": [],
+   "invented": [],
+   "status": "processed"
+  }
+ ]
+}

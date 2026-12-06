@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1446,
-  "output_tokens": 792,
-  "latency_ms": 11912
+  "output_tokens": 687,
+  "latency_ms": 8581
  },
  "response": {
   "decisions": [
@@ -24,12 +24,12 @@
     "to_value": "one",
     "value_evidence": {
      "span_id": "S2",
-     "quote": "one 32 amp isolator next to the door"
+     "quote": "one 32 amp isolator"
     },
     "is_delta": false,
     "target_zone_ref": null,
     "target_evidence": null,
-    "reason": "AC supply for the fan",
+    "reason": "To provide an AC supply for the fan.",
     "reason_evidence": {
      "span_id": "S2",
      "quote": "install an AC supply for the fan here"
@@ -37,7 +37,7 @@
     "decided_by_role": "MEP_COORDINATOR",
     "role_evidence": {
      "span_id": "S3",
-     "quote": "Agreed."
+     "quote": "Agreed. We also need"
     },
     "is_final": true,
     "reverses_previous": false
@@ -63,7 +63,7 @@
     "is_delta": false,
     "target_zone_ref": null,
     "target_evidence": null,
-    "reason": "To carry the cable across",
+    "reason": "To carry the cable across.",
     "reason_evidence": {
      "span_id": "S3",
      "quote": "to carry the cable across"

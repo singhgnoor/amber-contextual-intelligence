@@ -3,17 +3,17 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1434,
-  "output_tokens": 306,
-  "latency_ms": 5231
+  "output_tokens": 301,
+  "latency_ms": 4340
  },
  "response": {
   "decisions": [
    {
-    "summary": "Use the in-stock 35 kA switchboard for SB-2 instead of the 50 kA one.",
+    "summary": "Use the in-stock 35 kA switchboard for SB-2 instead of the 50 kA switchboard.",
     "element_ref": "SB-2",
     "element_evidence": {
      "span_id": "S3",
-     "quote": "for SB-2 instead of the 50 kA one"
+     "quote": "they have in stock for SB-2"
     },
     "material_ref": null,
     "material_evidence": null,
@@ -37,7 +37,7 @@
     "decided_by_role": "SITE_MANAGER",
     "role_evidence": {
      "span_id": "S3",
-     "quote": "We'll take the 35 kA switchboard they have in stock"
+     "quote": "We'll take the 35 kA switchboard"
     },
     "is_final": true,
     "reverses_previous": false

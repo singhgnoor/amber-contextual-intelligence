@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1368,
-  "output_tokens": 323,
-  "latency_ms": 4934
+  "output_tokens": 316,
+  "latency_ms": 5107
  },
  "response": {
   "decisions": [
@@ -24,15 +24,15 @@
     "to_value": "a bit to the left",
     "value_evidence": {
      "span_id": "S1",
-     "quote": "a bit to the left"
+     "quote": "Shift that thing a bit to the left"
     },
     "is_delta": false,
     "target_zone_ref": "a bit to the left",
     "target_evidence": {
      "span_id": "S1",
-     "quote": "a bit to the left"
+     "quote": "Shift that thing a bit to the left"
     },
-    "reason": "it's in the way of the aisle",
+    "reason": "It's in the way of the aisle.",
     "reason_evidence": {
      "span_id": "S1",
      "quote": "it's in the way of the aisle"

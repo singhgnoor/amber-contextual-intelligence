@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1246,
+  "output_tokens": 366,
+  "latency_ms": 5419
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "UPS-1 ko thoda right shift karo, battery room ki taraf.",
+    "element_ref": "UPS-1",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "Yahan wala UPS-1 ko thoda right shift karo"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": true,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "battery room ki taraf",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "battery room ki taraf"
+    },
+    "is_delta": false,
+    "target_zone_ref": "battery room ki taraf",
+    "target_evidence": {
+     "span_id": "S1",
+     "quote": "battery room ki taraf"
+    },
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "battery room ki taraf. Final hai."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

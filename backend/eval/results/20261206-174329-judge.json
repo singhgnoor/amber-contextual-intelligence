@@ -1,0 +1,192 @@
+{
+ "meta": {
+  "llm_mode": "openai",
+  "models": {
+   "extract": "gpt-6.1-terra",
+   "vision": "gpt-6.1-terra",
+   "answer": "gpt-6.1-terra",
+   "transcribe": "whisper-1",
+   "embed": "text-embedding-3-large",
+   "rules": "gpt-6.1-terra",
+   "labels": "gpt-6-luna"
+  }
+ },
+ "summary": {
+  "cases": 8,
+  "ran": 8,
+  "needs_key": [],
+  "cases_fully_correct": 8,
+  "outcome_accuracy": 1.0,
+  "handoff_accuracy": 1.0,
+  "confidently_wrong": 0,
+  "false_flags": 0,
+  "cost_usd_total": 0.03383,
+  "latency_ms_median": 9824
+ },
+ "results": [
+  {
+   "id": "J1",
+   "title": "UPS-1 nameplate in UPS Room 305, tapped on the unit → seen installed, nothing to flag",
+   "kind": "install_check",
+   "cost_usd": 0.005084,
+   "latency_ms": 12438,
+   "got": {
+    "status": "installed",
+    "tag": "UPS-1",
+    "severity": null
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "J2",
+   "title": "CRAH-B1 spot in Data Hall B 302, nameplate reads BL-CR120 / 120 kW (ordered BL-CR160, spec ≥ 150 kW) → wrong unit",
+   "kind": "install_check",
+   "cost_usd": 0.005157,
+   "latency_ms": 10335,
+   "got": {
+    "status": "wrong_item",
+    "tag": "CRAH-B1",
+    "severity": null
+   },
+   "needs_human": true,
+   "needs_human_reason": "mismatch",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "J3",
+   "title": "A PDU nameplate photographed in Battery Room 306, where no PDU is planned → wrong room, a person checks",
+   "kind": "install_check",
+   "cost_usd": 0.004437,
+   "latency_ms": 8439,
+   "got": {
+    "status": "wrong_room",
+    "tag": null,
+    "severity": null
+   },
+   "needs_human": true,
+   "needs_human_reason": "mismatch",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "J4",
+   "title": "RFI: minimum cooling capacity of the CRAH units → answered from Spec 23 81 23 (150 kW)",
+   "kind": "rfi",
+   "cost_usd": 0.00027,
+   "latency_ms": 2445,
+   "got": {
+    "status": "answered",
+    "answered_by": "code",
+    "amber_status": "verified",
+    "raised_to": []
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "J5",
+   "title": "RFI: paint colour of the battery room door (not in the records) → raised to the site manager, no guess",
+   "kind": "rfi",
+   "cost_usd": 0.000269,
+   "latency_ms": 1441,
+   "got": {
+    "status": "open",
+    "answered_by": null,
+    "amber_status": "not_found",
+    "raised_to": [
+     "SITE_MANAGER"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "rfi_open",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "J6",
+   "title": "Vague note with no item or measurement → flagged as unclear, a person clarifies",
+   "kind": "note",
+   "cost_usd": 0.005614,
+   "latency_ms": 9313,
+   "got": {
+    "status": "processed",
+    "decisions": 1,
+    "flags": [
+     "VAGUE_DECISION"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "needs_info",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "J7",
+   "title": "Note names \"the PDU in Data Hall A\" (PDU-A1 and PDU-A2 are both there) → asks which, never picks one",
+   "kind": "note",
+   "cost_usd": 0.006468,
+   "latency_ms": 10964,
+   "got": {
+    "status": "processed",
+    "decisions": 1,
+    "flags": [
+     "AMBIGUOUS_REFERENCE"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "ambiguous",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "J8",
+   "title": "New fact reverses an earlier one (DB-3C stays in 304, the corridor move is cancelled) → both kept, a person picks",
+   "kind": "note",
+   "cost_usd": 0.006534,
+   "latency_ms": 12946,
+   "got": {
+    "status": "processed",
+    "decisions": 1,
+    "flags": [
+     "CONTRADICTORY_DECISIONS",
+     "MOVE_TARGET_CONFLICT"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "contradiction",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  }
+ ],
+ "title": "Judge Pack eval"
+}

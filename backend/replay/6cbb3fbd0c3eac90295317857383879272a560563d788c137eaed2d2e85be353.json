@@ -1,0 +1,44 @@
+{
+ "purpose": "extract_decisions_check",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1243,
+  "output_tokens": 300,
+  "latency_ms": 4593
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "PDU-B1 gets the 400 amp input version.",
+    "element_ref": "PDU-B1",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "PDU-B1 gets the 400 amp input version"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "requirement",
+    "attribute": "rated_current_A",
+    "from_value": null,
+    "to_value": "400 amp",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "PDU-B1 gets the 400 amp input version"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": null,
+    "reason_evidence": null,
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "confirmed with procurement"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "purpose": "photo_second_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1009,
+  "output_tokens": 81,
+  "latency_ms": 2808
+ },
+ "response": "GRIDWAY (synthetic)\nSAMPLE RENDER - NOT A REAL PRODUCT\nMODEL GW-PDU300\nRATED 300 kVA\nOUTPUT 415/240 V\nSERIAL GW-11873"
+}

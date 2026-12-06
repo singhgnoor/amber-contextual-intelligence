@@ -1,0 +1,10 @@
+{
+ "purpose": "photo_verbatim",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1009,
+  "output_tokens": 56,
+  "latency_ms": 2774
+ },
+ "response": "DYNAMO (synthetic)\nSAMPLE RENDER - NOT A REAL PRODUCT\nMODEL          DG-2000\nRATED          2500 kVA  480 V\nPRIME          2000 kW\nSERIAL         DY-5521"
+}

@@ -1,0 +1,51 @@
+{
+ "purpose": "extract_photo",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 894,
+  "output_tokens": 282,
+  "latency_ms": 4468
+ },
+ "response": {
+  "doc_kind": "nameplate",
+  "manufacturer": "DYNAMO",
+  "manufacturer_evidence": {
+   "span_id": "L1",
+   "quote": "DYNAMO (synthetic)"
+  },
+  "element_tag": null,
+  "tag_evidence": null,
+  "fields": [
+   {
+    "attribute": "model_no",
+    "value": "DG-2000",
+    "evidence": {
+     "span_id": "L3",
+     "quote": "MODEL          DG-2000"
+    }
+   },
+   {
+    "attribute": "rated_kVA",
+    "value": "2500 kVA",
+    "evidence": {
+     "span_id": "L4",
+     "quote": "RATED          2500 kVA  480 V"
+    }
+   },
+   {
+    "attribute": "voltage_V",
+    "value": "480 V",
+    "evidence": {
+     "span_id": "L4",
+     "quote": "RATED          2500 kVA  480 V"
+    }
+   }
+  ],
+  "po_number": null,
+  "po_evidence": null,
+  "delivery_note_no": null,
+  "dn_evidence": null,
+  "lines": [],
+  "illegible": []
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "purpose": "photo_verbatim",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1009,
+  "output_tokens": 51,
+  "latency_ms": 2496
+ },
+ "response": "VOLTLINE (synthetic)\nSAMPLE RENDER - NOT A REAL PRODUCT\nMODEL VLX-PB400-25\nRATED 400 A 480 V\nSCCR 25 kA\nSERIAL VL-31877"
+}

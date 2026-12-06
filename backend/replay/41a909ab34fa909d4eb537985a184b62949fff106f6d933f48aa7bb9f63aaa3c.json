@@ -1,0 +1,10 @@
+{
+ "purpose": "photo_second_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1009,
+  "output_tokens": 34,
+  "latency_ms": 2106
+ },
+ "response": "NO_TEXT"
+}

@@ -1,0 +1,17 @@
+{
+ "purpose": "rfi_answer",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 842,
+  "output_tokens": 223,
+  "latency_ms": 3559
+ },
+ "response": {
+  "answer": "PO-1042 line 1 lists 2027-02-24 for SB-2, while A-310 Set switchboards starts 2027-02-01. [2][3] The sources do not explain the reason for the delivery date. [2][3]",
+  "used_sources": [
+   2,
+   3
+  ],
+  "insufficient": true
+ }
+}

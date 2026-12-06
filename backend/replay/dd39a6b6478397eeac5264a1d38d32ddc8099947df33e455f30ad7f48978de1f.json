@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 946,
-  "output_tokens": 504,
-  "latency_ms": 7838
+  "output_tokens": 465,
+  "latency_ms": 6366
  },
  "response": {
   "doc_kind": "delivery_note",
@@ -25,7 +25,7 @@
   "po_number": "PO-1080",
   "po_evidence": {
    "span_id": "L4",
-   "quote": "PO: PO-1080  Date: 2027-01-27"
+   "quote": "PO: PO-1080"
   },
   "delivery_note_no": "DN-7734",
   "dn_evidence": {
@@ -37,7 +37,7 @@
     "description": "PDU 300 kVA",
     "model_no": "GW-PDU300",
     "qty": "2",
-    "po_line_ref": "1",
+    "po_line_ref": null,
     "evidence": {
      "span_id": "L7",
      "quote": "1  GW-PDU300  PDU 300 kVA  2"

@@ -1,0 +1,50 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1364,
+  "output_tokens": 318,
+  "latency_ms": 7495
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Shift that unit a bit towards the door because it is too tight back there.",
+    "element_ref": "that unit",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "Shift that unit a bit towards the door"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "move",
+    "attribute": "location",
+    "from_value": null,
+    "to_value": "a bit towards the door",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "a bit towards the door"
+    },
+    "is_delta": false,
+    "target_zone_ref": "a bit towards the door",
+    "target_evidence": {
+     "span_id": "S1",
+     "quote": "a bit towards the door"
+    },
+    "reason": "it's too tight back there",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "it's too tight back there"
+    },
+    "decided_by_role": "SPEAKER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "Shift that unit a bit towards the door"
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

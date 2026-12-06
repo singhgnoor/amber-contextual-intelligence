@@ -3,13 +3,13 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1428,
-  "output_tokens": 438,
-  "latency_ms": 6401
+  "output_tokens": 545,
+  "latency_ms": 7084
  },
  "response": {
   "decisions": [
    {
-    "summary": "Keep SB-2 at 50 kA and wait for the original unit.",
+    "summary": "Keep SB-2 at 50 kA and wait for the original unit instead of using the 35 kA unit.",
     "element_ref": "SB-2",
     "element_evidence": {
      "span_id": "S2",
@@ -18,9 +18,9 @@
     "material_ref": null,
     "material_evidence": null,
     "refers_to_here": false,
-    "change_kind": "requirement",
+    "change_kind": "substitute",
     "attribute": "sccr_kA",
-    "from_value": null,
+    "from_value": "35 kA",
     "to_value": "50 kA",
     "value_evidence": {
      "span_id": "S2",
@@ -37,10 +37,10 @@
     "decided_by_role": "CONSULTANT_ELEC",
     "role_evidence": {
      "span_id": "S2",
-     "quote": "Keep SB-2 at 50 kA"
+     "quote": "Keep SB-2 at 50 kA and wait for the original unit."
     },
     "is_final": true,
-    "reverses_previous": false
+    "reverses_previous": true
    }
   ]
  }

@@ -55,8 +55,13 @@ def new_app(var_dir: Path) -> S.App:
 def run_input(app: S.App, case: dict[str, Any]) -> dict[str, Any]:
     inp = case["input"]
     loc = inp.get("location", {})
+    # a fixed time on the project's calendar: the time is part of the model prompt, so "now" would never match a
+    # recorded answer and the case could not replay offline
+    n = int("".join(ch for ch in case["id"] if ch.isdigit()) or 0)
+    fixed = inp.get("captured_at") or f"2027-02-03T{9 + n // 60:02d}:{n % 60:02d}:00+05:30"
     common = dict(project_id=PROJECT, client_capture_id=f"eval-{case['id']}", marker_id=loc.get("marker_id"),
-                  zone_code=loc.get("zone_code"), x=loc.get("x_m"), y=loc.get("y_m"), title=case.get("title"), uploaded_via="eval")
+                  zone_code=loc.get("zone_code"), x=loc.get("x_m"), y=loc.get("y_m"), title=case.get("title"), uploaded_via="eval",
+                  captured_at=fixed)
     kind = inp["kind"]
     if kind == "ask":
         return S.ask_why(PROJECT, inp.get("element"), trigger="eval")

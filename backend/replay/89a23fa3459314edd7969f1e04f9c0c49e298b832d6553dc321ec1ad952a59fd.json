@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1426,
-  "output_tokens": 351,
-  "latency_ms": 5396
+  "output_tokens": 379,
+  "latency_ms": 5731
  },
  "response": {
   "decisions": [
@@ -37,7 +37,7 @@
     "decided_by_role": "CONSULTANT_ELEC",
     "role_evidence": {
      "span_id": "S2",
-     "quote": "Keep SB-2 at 50 kA and wait for the original unit"
+     "quote": "Keep SB-2 at 50 kA and wait for the original unit."
     },
     "is_final": true,
     "reverses_previous": false

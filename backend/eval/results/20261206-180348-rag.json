@@ -1,0 +1,5224 @@
+{
+ "configs": {
+  "full": {
+   "summary": {
+    "cases": 60,
+    "fully_correct": 58,
+    "hit@1": {
+     "mean": 0.9545,
+     "lo": 0.8864,
+     "hi": 1.0,
+     "n": 44
+    },
+    "hit@3": {
+     "mean": 0.9545,
+     "lo": 0.8864,
+     "hi": 1.0,
+     "n": 44
+    },
+    "mrr": {
+     "mean": 0.9602,
+     "lo": 0.9034,
+     "hi": 1.0,
+     "n": 44
+    },
+    "abstain_on_unanswerable": {
+     "mean": 0.1818,
+     "lo": 0.0,
+     "hi": 0.4545,
+     "n": 11
+    },
+    "false_abstain": 0,
+    "never_confident_when_not_in_spec": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 11
+    },
+    "unsure_on_answerable": 7,
+    "records": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 6
+    },
+    "rules": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 9
+    },
+    "near_miss_labels": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 1
+    }
+   },
+   "results": [
+    {
+     "id": "R01",
+     "q": "what fault rating does SB-2 need?",
+     "tags": [
+      "tag",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §2.3.B",
+      "Spec 26 24 13 §1.2.B.2"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "records_ok": [
+      1
+     ],
+     "rules_ok": 1
+    },
+    {
+     "id": "R02",
+     "q": "SCCR for SB-1",
+     "tags": [
+      "tag",
+      "acronym"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R03",
+     "q": "minimum short-circuit rating for panelboards",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 16 §2.2.C",
+      "Spec 26 24 16 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R04",
+     "q": "kA rating of the corridor panel",
+     "tags": [
+      "alias",
+      "synonym",
+      "wrong-type-neighbour"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 16 §2.2.A",
+      "Spec 26 24 16 §2.2.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R05",
+     "q": "interrupting capacity of DB-3C",
+     "tags": [
+      "tag",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R06",
+     "q": "how much working space in front of the UPS?",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R07",
+     "q": "clearance needed in front of switchboards",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 13 §1.1.B",
+      "Spec 26 24 13 §1.2.B.1"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R08",
+     "q": "UPS-1 rated output",
+     "tags": [
+      "tag"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §1.1.A",
+      "Spec 26 33 53 §2.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R09",
+     "q": "how many kVA must each UPS module deliver",
+     "tags": [
+      "type",
+      "unit"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §1.2.B",
+      "Spec 26 33 53 §2.1.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "deliver"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R10",
+     "q": "chiller cooling capacity",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 64 26 §1.1.A",
+      "Spec 23 64 26 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R11",
+     "q": "is 1600 kW enough for CH-2?",
+     "tags": [
+      "tag",
+      "unit"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 81 23 §2.4.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R12",
+     "q": "sensible cooling for CRAH units",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R13",
+     "q": "CRAH-A1 capacity",
+     "tags": [
+      "tag",
+      "generic-word"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R14",
+     "q": "are aluminium conductors allowed?",
+     "tags": [
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.A",
+      "Spec 26 05 19 §2.1.B",
+      "Spec 26 05 19 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R15",
+     "q": "what insulation do the cables need",
+     "tags": [
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.A",
+      "Spec 26 05 19 §2.1.B",
+      "Spec 26 05 19 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R16",
+     "q": "are series rated panelboards permitted",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.C",
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 16 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R17",
+     "q": "who has to approve deviations from the switchboard spec",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §1.2.C",
+      "Spec 26 24 13 §2.1.A",
+      "Spec 26 24 13 §1.2.B.1"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R18",
+     "q": "what has to be on the switchboard shop drawings",
+     "tags": [
+      "type",
+      "prose",
+      "subparagraph"
+     ],
+     "got": [
+      "Spec 26 24 13 §1.2.B",
+      "Spec 26 24 13 §1.2.B.1",
+      "Spec 26 24 13 §1.2.B.3"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R19",
+     "q": "housekeeping pad for the UPS modules",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §3.1.A",
+      "Spec 26 33 53 §1.1.A",
+      "Spec 26 33 53 §1.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R20",
+     "q": "when can a switchboard be energised",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.1.B",
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R21",
+     "q": "26 24 13 §2.3.C",
+     "tags": [
+      "clause-number"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R22",
+     "q": "what does 262413 2.3.C say",
+     "tags": [
+      "clause-number",
+      "compact"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R23",
+     "q": "section 26 05 00 clause 3.4.D",
+     "tags": [
+      "clause-number",
+      "words"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R24",
+     "q": "what is in §2.2.B",
+     "tags": [
+      "partial-clause-number"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.2.B",
+      "Spec 26 24 16 §2.2.B",
+      "Spec 23 64 26 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R25",
+     "q": "thirty five K A for S B two, is that ok",
+     "tags": [
+      "spoken",
+      "unit"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R26",
+     "q": "VLX-PB400-25 short circuit rating",
+     "tags": [
+      "model-number"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.B",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R27",
+     "q": "SB-20 rating",
+     "tags": [
+      "near-miss"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "SB"
+     ],
+     "errors": [],
+     "no_label_ok": 1
+    },
+    {
+     "id": "R28",
+     "q": "what colour should the site office be painted",
+     "tags": [
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "colour",
+      "site",
+      "office",
+      "painted"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R29",
+     "q": "who approved the pizza order for the site party",
+     "tags": [
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "approved",
+      "pizza",
+      "order",
+      "site",
+      "party"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R30",
+     "q": "fire alarm cable requirements",
+     "tags": [
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.A",
+      "Spec 26 05 19 §1.1.A",
+      "Spec 26 05 19 §2.1.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "fire",
+      "alarm"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R31",
+     "q": "what is the warranty period for the chillers",
+     "tags": [
+      "unanswerable",
+      "type-trap",
+      "hard"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 64 26 §2.2.A",
+      "Spec 23 64 26 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "warranty",
+      "period"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R32",
+     "q": "PO-1042",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "R33",
+     "q": "when is SB-2 promised",
+     "tags": [
+      "table",
+      "tag"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "promised"
+     ],
+     "errors": [],
+     "records_ok": [
+      1,
+      1
+     ]
+    },
+    {
+     "id": "R34",
+     "q": "DN-7701",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "R35",
+     "q": "task A-310",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "task"
+     ],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "H01",
+     "q": "is a copper bus required in the switchboards?",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.2.B",
+      "Spec 26 24 13 §3.2.A",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H02",
+     "q": "can we use solid wire or must conductors be stranded",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.B",
+      "Spec 26 05 19 §1.1.A",
+      "Spec 26 05 19 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "solid"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H03",
+     "q": "how do conductors get labelled at their ends",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §3.1.A",
+      "Spec 26 05 00 §3.4.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H04",
+     "q": "what kind of fans do the CRAH units need",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [
+      "first hit ['Spec 23 81 23 §2.4.A'] is not gold"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.25
+    },
+    {
+     "id": "H05",
+     "q": "do the chillers sit on vibration isolators",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 64 26 §3.1.A",
+      "Spec 23 64 26 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H06",
+     "q": "who carries out the UPS startup",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §3.1.B",
+      "Spec 26 33 53 §1.1.A",
+      "Spec 26 33 53 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "carries"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H07",
+     "q": "does the UPS have to run in double conversion",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.B",
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H08",
+     "q": "minimum fault rating for the lighting panels",
+     "tags": [
+      "held_out",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 16 §1.1.A",
+      "Spec 26 24 16 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H09",
+     "q": "can we keep material stored in front of the electrical equipment",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.B",
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 05 00 §3.4.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H10",
+     "q": "if a board is relocated, where must that be shown",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §1.2.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "board",
+      "relocated"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H11",
+     "q": "what test is done on each switchboard bus section",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.2.A",
+      "Spec 26 24 13 §3.1.B",
+      "Spec 26 24 13 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H12",
+     "q": "can the panelboards come from a different maker than the switchboards",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.1.A",
+      "Spec 26 24 16 §2.1.A",
+      "Spec 26 05 00 §3.4.D"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "come",
+      "different",
+      "maker"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H13",
+     "q": "minimum cooling of CRAH-B2 in kW",
+     "tags": [
+      "held_out",
+      "tag",
+      "unit"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H14",
+     "q": "what is the noise limit for the standby generators",
+     "tags": [
+      "held_out",
+      "unanswerable"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "noise",
+      "limit",
+      "standby",
+      "generators"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H15",
+     "q": "required paint finish for the cable tray",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [
+      "Spec 26 05 00 §1.2.A",
+      "Spec 26 05 19 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "paint",
+      "finish"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H16",
+     "q": "what is the warranty period for the UPS batteries?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap",
+      "panel"
+     ],
+     "got": [
+      "Spec 26 33 53 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "warranty",
+      "period"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H17",
+     "q": "what refrigerant must the chillers use?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap",
+      "panel"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.A",
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 64 26 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "refrigerant"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H18",
+     "q": "how many spare breakers must each distribution board have?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "panel"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 16 §3.1.B",
+      "Spec 26 05 00 §3.4.D"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "spare",
+      "breakers"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H19",
+     "q": "what IP rating do the CRAH unit enclosures need",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "IP",
+      "rating",
+      "enclosures"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H20",
+     "q": "how long is the burn-in test for the switchboards",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.1.B",
+      "Spec 26 24 13 §3.2.A",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "long",
+      "burn"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H21",
+     "q": "is storage allowed in the working space of a panelboard",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 16 §3.1.A",
+      "Spec 26 24 16 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "storage"
+     ],
+     "errors": [
+      "gold not in the top 3"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H22",
+     "q": "do the chillers need variable speed compressors",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.A",
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 64 26 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H23",
+     "q": "what tag goes on each piece of equipment",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.C"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "goes",
+      "piece"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H24",
+     "q": "which test reports are submitted for the UPS modules",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §1.2.B",
+      "Spec 26 33 53 §2.1.B",
+      "Spec 26 33 53 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H25",
+     "q": "where do the UPS modules get installed",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §3.1.A",
+      "Spec 26 33 53 §1.1.A",
+      "Spec 26 33 53 §1.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    }
+   ]
+  },
+  "labels_only": {
+   "summary": {
+    "cases": 60,
+    "fully_correct": 38,
+    "hit@1": {
+     "mean": 0.4773,
+     "lo": 0.3409,
+     "hi": 0.6364,
+     "n": 44
+    },
+    "hit@3": {
+     "mean": 0.5,
+     "lo": 0.3636,
+     "hi": 0.6591,
+     "n": 44
+    },
+    "mrr": {
+     "mean": 0.4886,
+     "lo": 0.3409,
+     "hi": 0.6364,
+     "n": 44
+    },
+    "abstain_on_unanswerable": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 11
+    },
+    "false_abstain": 21,
+    "never_confident_when_not_in_spec": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 11
+    },
+    "unsure_on_answerable": 25,
+    "records": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 6
+    },
+    "rules": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 9
+    },
+    "near_miss_labels": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 1
+    }
+   },
+   "results": [
+    {
+     "id": "R01",
+     "q": "what fault rating does SB-2 need?",
+     "tags": [
+      "tag",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "records_ok": [
+      1
+     ],
+     "rules_ok": 1
+    },
+    {
+     "id": "R02",
+     "q": "SCCR for SB-1",
+     "tags": [
+      "tag",
+      "acronym"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R03",
+     "q": "minimum short-circuit rating for panelboards",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R04",
+     "q": "kA rating of the corridor panel",
+     "tags": [
+      "alias",
+      "synonym",
+      "wrong-type-neighbour"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R05",
+     "q": "interrupting capacity of DB-3C",
+     "tags": [
+      "tag",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R06",
+     "q": "how much working space in front of the UPS?",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 13 §1.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R07",
+     "q": "clearance needed in front of switchboards",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 13 §1.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R08",
+     "q": "UPS-1 rated output",
+     "tags": [
+      "tag"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R09",
+     "q": "how many kVA must each UPS module deliver",
+     "tags": [
+      "type",
+      "unit"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "deliver"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R10",
+     "q": "chiller cooling capacity",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 81 23 §2.4.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R11",
+     "q": "is 1600 kW enough for CH-2?",
+     "tags": [
+      "tag",
+      "unit"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 81 23 §2.4.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R12",
+     "q": "sensible cooling for CRAH units",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 64 26 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R13",
+     "q": "CRAH-A1 capacity",
+     "tags": [
+      "tag",
+      "generic-word"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 64 26 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R14",
+     "q": "are aluminium conductors allowed?",
+     "tags": [
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "aluminium",
+      "conductors"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R15",
+     "q": "what insulation do the cables need",
+     "tags": [
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "insulation",
+      "cables"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R16",
+     "q": "are series rated panelboards permitted",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "series",
+      "rated"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R17",
+     "q": "who has to approve deviations from the switchboard spec",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "approve",
+      "deviations"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R18",
+     "q": "what has to be on the switchboard shop drawings",
+     "tags": [
+      "type",
+      "prose",
+      "subparagraph"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "shop",
+      "drawings"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R19",
+     "q": "housekeeping pad for the UPS modules",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "housekeeping",
+      "pad"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R20",
+     "q": "when can a switchboard be energised",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "energised"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R21",
+     "q": "26 24 13 §2.3.C",
+     "tags": [
+      "clause-number"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R22",
+     "q": "what does 262413 2.3.C say",
+     "tags": [
+      "clause-number",
+      "compact"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R23",
+     "q": "section 26 05 00 clause 3.4.D",
+     "tags": [
+      "clause-number",
+      "words"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R24",
+     "q": "what is in §2.2.B",
+     "tags": [
+      "partial-clause-number"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 26 24 13 §2.2.B",
+      "Spec 26 24 16 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R25",
+     "q": "thirty five K A for S B two, is that ok",
+     "tags": [
+      "spoken",
+      "unit"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R26",
+     "q": "VLX-PB400-25 short circuit rating",
+     "tags": [
+      "model-number"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R27",
+     "q": "SB-20 rating",
+     "tags": [
+      "near-miss"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "SB",
+      "rating"
+     ],
+     "errors": [],
+     "no_label_ok": 1
+    },
+    {
+     "id": "R28",
+     "q": "what colour should the site office be painted",
+     "tags": [
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "colour",
+      "site",
+      "office",
+      "painted"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R29",
+     "q": "who approved the pizza order for the site party",
+     "tags": [
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "approved",
+      "pizza",
+      "order",
+      "site",
+      "party"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R30",
+     "q": "fire alarm cable requirements",
+     "tags": [
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "fire",
+      "alarm",
+      "cable"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R31",
+     "q": "what is the warranty period for the chillers",
+     "tags": [
+      "unanswerable",
+      "type-trap",
+      "hard"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "warranty",
+      "period"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R32",
+     "q": "PO-1042",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "R33",
+     "q": "when is SB-2 promised",
+     "tags": [
+      "table",
+      "tag"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "promised"
+     ],
+     "errors": [],
+     "records_ok": [
+      1,
+      1
+     ]
+    },
+    {
+     "id": "R34",
+     "q": "DN-7701",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "R35",
+     "q": "task A-310",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "task"
+     ],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "H01",
+     "q": "is a copper bus required in the switchboards?",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "copper",
+      "bus"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H02",
+     "q": "can we use solid wire or must conductors be stranded",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "solid",
+      "wire",
+      "conductors",
+      "stranded"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H03",
+     "q": "how do conductors get labelled at their ends",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "conductors",
+      "labelled",
+      "ends"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H04",
+     "q": "what kind of fans do the CRAH units need",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "fans"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H05",
+     "q": "do the chillers sit on vibration isolators",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "sit",
+      "vibration",
+      "isolators"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H06",
+     "q": "who carries out the UPS startup",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "carries",
+      "out",
+      "startup"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H07",
+     "q": "does the UPS have to run in double conversion",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "run",
+      "double",
+      "conversion"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H08",
+     "q": "minimum fault rating for the lighting panels",
+     "tags": [
+      "held_out",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §1.2.B.2",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "lighting"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H09",
+     "q": "can we keep material stored in front of the electrical equipment",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "keep",
+      "material",
+      "stored",
+      "front",
+      "electrical",
+      "equipment"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H10",
+     "q": "if a board is relocated, where must that be shown",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "board",
+      "relocated",
+      "shown"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H11",
+     "q": "what test is done on each switchboard bus section",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "test",
+      "done",
+      "bus"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H12",
+     "q": "can the panelboards come from a different maker than the switchboards",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 13 §2.1.A",
+      "Spec 26 24 16 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "come",
+      "different",
+      "maker"
+     ],
+     "errors": [],
+     "hit1": 0,
+     "hit3": 1,
+     "mrr": 0.5
+    },
+    {
+     "id": "H13",
+     "q": "minimum cooling of CRAH-B2 in kW",
+     "tags": [
+      "held_out",
+      "tag",
+      "unit"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 64 26 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H14",
+     "q": "what is the noise limit for the standby generators",
+     "tags": [
+      "held_out",
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "noise",
+      "limit",
+      "standby",
+      "generators"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H15",
+     "q": "required paint finish for the cable tray",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "paint",
+      "finish",
+      "cable",
+      "tray"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H16",
+     "q": "what is the warranty period for the UPS batteries?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap",
+      "panel"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "warranty",
+      "period",
+      "batteries"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H17",
+     "q": "what refrigerant must the chillers use?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap",
+      "panel"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "refrigerant"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H18",
+     "q": "how many spare breakers must each distribution board have?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "panel"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "spare",
+      "breakers"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H19",
+     "q": "what IP rating do the CRAH unit enclosures need",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "IP",
+      "rating",
+      "enclosures"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H20",
+     "q": "how long is the burn-in test for the switchboards",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "long",
+      "burn",
+      "test"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H21",
+     "q": "is storage allowed in the working space of a panelboard",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 13 §1.1.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "storage"
+     ],
+     "errors": [
+      "gold not in the top 3"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H22",
+     "q": "do the chillers need variable speed compressors",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "variable",
+      "speed",
+      "compressors"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H23",
+     "q": "what tag goes on each piece of equipment",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "tag",
+      "goes",
+      "piece",
+      "equipment"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H24",
+     "q": "which test reports are submitted for the UPS modules",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "test",
+      "reports",
+      "submitted"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H25",
+     "q": "where do the UPS modules get installed",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "installed"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    }
+   ]
+  },
+  "bm25_only": {
+   "summary": {
+    "cases": 60,
+    "fully_correct": 43,
+    "hit@1": {
+     "mean": 0.6136,
+     "lo": 0.4773,
+     "hi": 0.75,
+     "n": 44
+    },
+    "hit@3": {
+     "mean": 0.6591,
+     "lo": 0.5227,
+     "hi": 0.7955,
+     "n": 44
+    },
+    "mrr": {
+     "mean": 0.642,
+     "lo": 0.5057,
+     "hi": 0.7784,
+     "n": 44
+    },
+    "abstain_on_unanswerable": {
+     "mean": 0.6364,
+     "lo": 0.3636,
+     "hi": 0.9091,
+     "n": 11
+    },
+    "false_abstain": 13,
+    "never_confident_when_not_in_spec": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 11
+    },
+    "unsure_on_answerable": 18,
+    "records": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 6
+    },
+    "rules": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 9
+    },
+    "near_miss_labels": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 1
+    }
+   },
+   "results": [
+    {
+     "id": "R01",
+     "q": "what fault rating does SB-2 need?",
+     "tags": [
+      "tag",
+      "synonym"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0,
+     "records_ok": [
+      1
+     ],
+     "rules_ok": 1
+    },
+    {
+     "id": "R02",
+     "q": "SCCR for SB-1",
+     "tags": [
+      "tag",
+      "acronym"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R03",
+     "q": "minimum short-circuit rating for panelboards",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.B",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R04",
+     "q": "kA rating of the corridor panel",
+     "tags": [
+      "alias",
+      "synonym",
+      "wrong-type-neighbour"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R05",
+     "q": "interrupting capacity of DB-3C",
+     "tags": [
+      "tag",
+      "synonym"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R06",
+     "q": "how much working space in front of the UPS?",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 05 00 §3.4.B",
+      "Spec 26 24 13 §1.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R07",
+     "q": "clearance needed in front of switchboards",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 13 §2.2.A",
+      "Spec 26 24 13 §2.3.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R08",
+     "q": "UPS-1 rated output",
+     "tags": [
+      "tag"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R09",
+     "q": "how many kVA must each UPS module deliver",
+     "tags": [
+      "type",
+      "unit"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §1.2.B",
+      "Spec 26 33 53 §2.1.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "deliver"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R10",
+     "q": "chiller cooling capacity",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 23 64 26 §1.1.A",
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 64 26 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [
+      "first hit ['Spec 23 64 26 §1.1.A'] is not gold"
+     ],
+     "hit1": 0,
+     "hit3": 1,
+     "mrr": 0.5,
+     "rules_ok": 1
+    },
+    {
+     "id": "R11",
+     "q": "is 1600 kW enough for CH-2?",
+     "tags": [
+      "tag",
+      "unit"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R12",
+     "q": "sensible cooling for CRAH units",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §3.1.A",
+      "Spec 23 81 23 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R13",
+     "q": "CRAH-A1 capacity",
+     "tags": [
+      "tag",
+      "generic-word"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R14",
+     "q": "are aluminium conductors allowed?",
+     "tags": [
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R15",
+     "q": "what insulation do the cables need",
+     "tags": [
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R16",
+     "q": "are series rated panelboards permitted",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.C",
+      "Spec 26 24 16 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R17",
+     "q": "who has to approve deviations from the switchboard spec",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §1.2.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R18",
+     "q": "what has to be on the switchboard shop drawings",
+     "tags": [
+      "type",
+      "prose",
+      "subparagraph"
+     ],
+     "got": [
+      "Spec 26 24 13 §1.2.B",
+      "Spec 26 24 13 §1.2.B.3",
+      "Spec 26 24 13 §1.2.B.1"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R19",
+     "q": "housekeeping pad for the UPS modules",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §3.1.A",
+      "Spec 26 24 13 §3.1.A",
+      "Spec 26 33 53 §1.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R20",
+     "q": "when can a switchboard be energised",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R21",
+     "q": "26 24 13 §2.3.C",
+     "tags": [
+      "clause-number"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R22",
+     "q": "what does 262413 2.3.C say",
+     "tags": [
+      "clause-number",
+      "compact"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R23",
+     "q": "section 26 05 00 clause 3.4.D",
+     "tags": [
+      "clause-number",
+      "words"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R24",
+     "q": "what is in §2.2.B",
+     "tags": [
+      "partial-clause-number"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R25",
+     "q": "thirty five K A for S B two, is that ok",
+     "tags": [
+      "spoken",
+      "unit"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R26",
+     "q": "VLX-PB400-25 short circuit rating",
+     "tags": [
+      "model-number"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.B",
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [
+      "first hit ['Spec 26 24 13 §2.3.B'] is not gold"
+     ],
+     "hit1": 0,
+     "hit3": 1,
+     "mrr": 0.5
+    },
+    {
+     "id": "R27",
+     "q": "SB-20 rating",
+     "tags": [
+      "near-miss"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "SB",
+      "rating"
+     ],
+     "errors": [],
+     "no_label_ok": 1
+    },
+    {
+     "id": "R28",
+     "q": "what colour should the site office be painted",
+     "tags": [
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "colour",
+      "site",
+      "office",
+      "painted"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R29",
+     "q": "who approved the pizza order for the site party",
+     "tags": [
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "approved",
+      "pizza",
+      "order",
+      "site",
+      "party"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R30",
+     "q": "fire alarm cable requirements",
+     "tags": [
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "fire",
+      "alarm",
+      "cable"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R31",
+     "q": "what is the warranty period for the chillers",
+     "tags": [
+      "unanswerable",
+      "type-trap",
+      "hard"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "warranty",
+      "period"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R32",
+     "q": "PO-1042",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "R33",
+     "q": "when is SB-2 promised",
+     "tags": [
+      "table",
+      "tag"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "promised"
+     ],
+     "errors": [],
+     "records_ok": [
+      1,
+      1
+     ]
+    },
+    {
+     "id": "R34",
+     "q": "DN-7701",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "R35",
+     "q": "task A-310",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "task"
+     ],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "H01",
+     "q": "is a copper bus required in the switchboards?",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.2.B",
+      "Spec 26 24 13 §3.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H02",
+     "q": "can we use solid wire or must conductors be stranded",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.B",
+      "Spec 26 05 19 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "solid"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H03",
+     "q": "how do conductors get labelled at their ends",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H04",
+     "q": "what kind of fans do the CRAH units need",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §3.1.A",
+      "Spec 23 81 23 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "fans"
+     ],
+     "errors": [
+      "first hit ['Spec 23 81 23 §2.4.A'] is not gold"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H05",
+     "q": "do the chillers sit on vibration isolators",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 64 26 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H06",
+     "q": "who carries out the UPS startup",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "carries",
+      "out",
+      "startup"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H07",
+     "q": "does the UPS have to run in double conversion",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H08",
+     "q": "minimum fault rating for the lighting panels",
+     "tags": [
+      "held_out",
+      "synonym"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "lighting"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H09",
+     "q": "can we keep material stored in front of the electrical equipment",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.B",
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 05 00 §3.4.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H10",
+     "q": "if a board is relocated, where must that be shown",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "board",
+      "relocated",
+      "shown"
+     ],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "H11",
+     "q": "what test is done on each switchboard bus section",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.2.A",
+      "Spec 26 24 13 §2.2.B",
+      "Spec 26 24 13 §3.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H12",
+     "q": "can the panelboards come from a different maker than the switchboards",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "come",
+      "different",
+      "maker"
+     ],
+     "errors": [
+      "gold not in the top 3"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.25
+    },
+    {
+     "id": "H13",
+     "q": "minimum cooling of CRAH-B2 in kW",
+     "tags": [
+      "held_out",
+      "tag",
+      "unit"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 64 26 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H14",
+     "q": "what is the noise limit for the standby generators",
+     "tags": [
+      "held_out",
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "noise",
+      "limit",
+      "standby",
+      "generators"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H15",
+     "q": "required paint finish for the cable tray",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [
+      "Spec 26 05 00 §1.2.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "paint",
+      "finish"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H16",
+     "q": "what is the warranty period for the UPS batteries?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap",
+      "panel"
+     ],
+     "got": [
+      "Spec 26 33 53 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "warranty",
+      "period"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H17",
+     "q": "what refrigerant must the chillers use?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap",
+      "panel"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "refrigerant"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H18",
+     "q": "how many spare breakers must each distribution board have?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "panel"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "spare",
+      "breakers"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H19",
+     "q": "what IP rating do the CRAH unit enclosures need",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §3.1.A",
+      "Spec 23 81 23 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "IP",
+      "rating",
+      "enclosures"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H20",
+     "q": "how long is the burn-in test for the switchboards",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.1.B",
+      "Spec 26 24 13 §3.2.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "long",
+      "burn"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H21",
+     "q": "is storage allowed in the working space of a panelboard",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.B",
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 13 §1.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H22",
+     "q": "do the chillers need variable speed compressors",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.A",
+      "Spec 23 81 23 §2.4.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H23",
+     "q": "what tag goes on each piece of equipment",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.C"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "goes",
+      "piece"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H24",
+     "q": "which test reports are submitted for the UPS modules",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §1.2.B",
+      "Spec 26 33 53 §2.1.B",
+      "Spec 26 33 53 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H25",
+     "q": "where do the UPS modules get installed",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §3.1.A",
+      "Spec 26 33 53 §1.2.B",
+      "Spec 26 05 00 §3.4.D"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    }
+   ]
+  },
+  "dense_only": {
+   "summary": {
+    "cases": 60,
+    "fully_correct": 51,
+    "hit@1": {
+     "mean": 0.7727,
+     "lo": 0.6364,
+     "hi": 0.8864,
+     "n": 44
+    },
+    "hit@3": {
+     "mean": 0.8409,
+     "lo": 0.7273,
+     "hi": 0.9318,
+     "n": 44
+    },
+    "mrr": {
+     "mean": 0.7992,
+     "lo": 0.6818,
+     "hi": 0.9016,
+     "n": 44
+    },
+    "abstain_on_unanswerable": {
+     "mean": 0.2727,
+     "lo": 0.0,
+     "hi": 0.5455,
+     "n": 11
+    },
+    "false_abstain": 7,
+    "never_confident_when_not_in_spec": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 11
+    },
+    "unsure_on_answerable": 13,
+    "records": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 6
+    },
+    "rules": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 9
+    },
+    "near_miss_labels": {
+     "mean": 1.0,
+     "lo": 1.0,
+     "hi": 1.0,
+     "n": 1
+    }
+   },
+   "results": [
+    {
+     "id": "R01",
+     "q": "what fault rating does SB-2 need?",
+     "tags": [
+      "tag",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "records_ok": [
+      1
+     ],
+     "rules_ok": 1
+    },
+    {
+     "id": "R02",
+     "q": "SCCR for SB-1",
+     "tags": [
+      "tag",
+      "acronym"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R03",
+     "q": "minimum short-circuit rating for panelboards",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §2.3.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R04",
+     "q": "kA rating of the corridor panel",
+     "tags": [
+      "alias",
+      "synonym",
+      "wrong-type-neighbour"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 16 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R05",
+     "q": "interrupting capacity of DB-3C",
+     "tags": [
+      "tag",
+      "synonym"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R06",
+     "q": "how much working space in front of the UPS?",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R07",
+     "q": "clearance needed in front of switchboards",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 24 13 §1.1.B",
+      "Spec 26 24 13 §1.2.B.1"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R08",
+     "q": "UPS-1 rated output",
+     "tags": [
+      "tag"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §1.1.A",
+      "Spec 26 33 53 §2.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R09",
+     "q": "how many kVA must each UPS module deliver",
+     "tags": [
+      "type",
+      "unit"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §2.1.B",
+      "Spec 26 33 53 §1.2.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "deliver"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R10",
+     "q": "chiller cooling capacity",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 64 26 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R11",
+     "q": "is 1600 kW enough for CH-2?",
+     "tags": [
+      "tag",
+      "unit"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 81 23 §2.4.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R12",
+     "q": "sensible cooling for CRAH units",
+     "tags": [
+      "type",
+      "synonym"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R13",
+     "q": "CRAH-A1 capacity",
+     "tags": [
+      "tag",
+      "generic-word"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R14",
+     "q": "are aluminium conductors allowed?",
+     "tags": [
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.A",
+      "Spec 26 05 19 §2.1.B",
+      "Spec 26 05 19 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R15",
+     "q": "what insulation do the cables need",
+     "tags": [
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.A",
+      "Spec 26 05 19 §2.1.B",
+      "Spec 26 05 19 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R16",
+     "q": "are series rated panelboards permitted",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.C",
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 16 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R17",
+     "q": "who has to approve deviations from the switchboard spec",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §1.2.C",
+      "Spec 26 24 13 §2.1.A",
+      "Spec 26 24 13 §1.2.B.1"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R18",
+     "q": "what has to be on the switchboard shop drawings",
+     "tags": [
+      "type",
+      "prose",
+      "subparagraph"
+     ],
+     "got": [
+      "Spec 26 24 13 §1.2.B",
+      "Spec 26 24 13 §1.2.B.1",
+      "Spec 26 24 13 §1.2.B.3"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R19",
+     "q": "housekeeping pad for the UPS modules",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §3.1.A",
+      "Spec 26 33 53 §1.1.A",
+      "Spec 26 33 53 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R20",
+     "q": "when can a switchboard be energised",
+     "tags": [
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.1.B",
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "R21",
+     "q": "26 24 13 §2.3.C",
+     "tags": [
+      "clause-number"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R22",
+     "q": "what does 262413 2.3.C say",
+     "tags": [
+      "clause-number",
+      "compact"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R23",
+     "q": "section 26 05 00 clause 3.4.D",
+     "tags": [
+      "clause-number",
+      "words"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R24",
+     "q": "what is in §2.2.B",
+     "tags": [
+      "partial-clause-number"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0
+    },
+    {
+     "id": "R25",
+     "q": "thirty five K A for S B two, is that ok",
+     "tags": [
+      "spoken",
+      "unit"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [
+      "abstained on an answerable question"
+     ],
+     "hit1": 0,
+     "hit3": 0,
+     "mrr": 0.0,
+     "rules_ok": 1
+    },
+    {
+     "id": "R26",
+     "q": "VLX-PB400-25 short circuit rating",
+     "tags": [
+      "model-number"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.B",
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 16 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [
+      "first hit ['Spec 26 24 13 §2.3.B'] is not gold"
+     ],
+     "hit1": 0,
+     "hit3": 1,
+     "mrr": 0.3333333333333333
+    },
+    {
+     "id": "R27",
+     "q": "SB-20 rating",
+     "tags": [
+      "near-miss"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "SB"
+     ],
+     "errors": [],
+     "no_label_ok": 1
+    },
+    {
+     "id": "R28",
+     "q": "what colour should the site office be painted",
+     "tags": [
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "colour",
+      "site",
+      "office",
+      "painted"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R29",
+     "q": "who approved the pizza order for the site party",
+     "tags": [
+      "unanswerable"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "approved",
+      "pizza",
+      "order",
+      "site",
+      "party"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R30",
+     "q": "fire alarm cable requirements",
+     "tags": [
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.A",
+      "Spec 26 05 19 §1.1.A",
+      "Spec 26 05 19 §2.1.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "fire",
+      "alarm"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R31",
+     "q": "what is the warranty period for the chillers",
+     "tags": [
+      "unanswerable",
+      "type-trap",
+      "hard"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 64 26 §2.2.A",
+      "Spec 23 64 26 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "warranty",
+      "period"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "R32",
+     "q": "PO-1042",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "R33",
+     "q": "when is SB-2 promised",
+     "tags": [
+      "table",
+      "tag"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "promised"
+     ],
+     "errors": [],
+     "records_ok": [
+      1,
+      1
+     ]
+    },
+    {
+     "id": "R34",
+     "q": "DN-7701",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "R35",
+     "q": "task A-310",
+     "tags": [
+      "table"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "task"
+     ],
+     "errors": [],
+     "records_ok": [
+      1
+     ]
+    },
+    {
+     "id": "H01",
+     "q": "is a copper bus required in the switchboards?",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.2.B",
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H02",
+     "q": "can we use solid wire or must conductors be stranded",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §2.1.B",
+      "Spec 26 05 19 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "solid",
+      "wire"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H03",
+     "q": "how do conductors get labelled at their ends",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 19 §3.1.A",
+      "Spec 26 05 00 §3.4.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H04",
+     "q": "what kind of fans do the CRAH units need",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §2.4.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [
+      "first hit ['Spec 23 81 23 §2.4.A'] is not gold"
+     ],
+     "hit1": 0,
+     "hit3": 1,
+     "mrr": 0.3333333333333333
+    },
+    {
+     "id": "H05",
+     "q": "do the chillers sit on vibration isolators",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 64 26 §3.1.A",
+      "Spec 23 64 26 §2.2.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H06",
+     "q": "who carries out the UPS startup",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §3.1.B",
+      "Spec 26 33 53 §1.1.A",
+      "Spec 26 33 53 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "carries"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H07",
+     "q": "does the UPS have to run in double conversion",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.B",
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H08",
+     "q": "minimum fault rating for the lighting panels",
+     "tags": [
+      "held_out",
+      "synonym"
+     ],
+     "got": [
+      "Spec 26 24 16 §2.2.B",
+      "Spec 26 24 16 §1.1.A",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H09",
+     "q": "can we keep material stored in front of the electrical equipment",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.B",
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 05 00 §3.4.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H10",
+     "q": "if a board is relocated, where must that be shown",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §1.2.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "board",
+      "relocated"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H11",
+     "q": "what test is done on each switchboard bus section",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.2.A",
+      "Spec 26 24 13 §3.1.B",
+      "Spec 26 24 13 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H12",
+     "q": "can the panelboards come from a different maker than the switchboards",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.1.A",
+      "Spec 26 24 16 §2.1.A",
+      "Spec 26 24 13 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "come",
+      "different",
+      "maker"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H13",
+     "q": "minimum cooling of CRAH-B2 in kW",
+     "tags": [
+      "held_out",
+      "tag",
+      "unit"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 81 23 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H14",
+     "q": "what is the noise limit for the standby generators",
+     "tags": [
+      "held_out",
+      "unanswerable"
+     ],
+     "got": [
+      "Spec 26 33 53 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "noise",
+      "limit",
+      "standby",
+      "generators"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H15",
+     "q": "required paint finish for the cable tray",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [
+      "Spec 26 05 00 §1.2.A",
+      "Spec 26 05 19 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "paint",
+      "finish"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H16",
+     "q": "what is the warranty period for the UPS batteries?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap",
+      "panel"
+     ],
+     "got": [],
+     "abstained": true,
+     "not_confident": true,
+     "unanswered": [
+      "warranty",
+      "period",
+      "batteries"
+     ],
+     "errors": [],
+     "abstain_ok": 1,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H17",
+     "q": "what refrigerant must the chillers use?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap",
+      "panel"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.A",
+      "Spec 23 64 26 §2.2.B",
+      "Spec 23 64 26 §1.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "refrigerant"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H18",
+     "q": "how many spare breakers must each distribution board have?",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "panel"
+     ],
+     "got": [
+      "Spec 26 24 13 §2.3.C",
+      "Spec 26 24 13 §1.1.A",
+      "Spec 26 24 16 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "spare",
+      "breakers"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H19",
+     "q": "what IP rating do the CRAH unit enclosures need",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "type-trap"
+     ],
+     "got": [
+      "Spec 23 81 23 §2.4.A",
+      "Spec 23 81 23 §1.1.A",
+      "Spec 23 81 23 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "IP",
+      "rating",
+      "enclosures"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H20",
+     "q": "how long is the burn-in test for the switchboards",
+     "tags": [
+      "held_out",
+      "unanswerable",
+      "keyword-trap"
+     ],
+     "got": [
+      "Spec 26 24 13 §3.1.B",
+      "Spec 26 24 13 §3.2.A",
+      "Spec 26 24 13 §2.3.C"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "long",
+      "burn"
+     ],
+     "errors": [],
+     "abstain_ok": 0,
+     "not_confident_ok": 1
+    },
+    {
+     "id": "H21",
+     "q": "is storage allowed in the working space of a panelboard",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.D",
+      "Spec 26 05 00 §3.4.B",
+      "Spec 26 24 16 §3.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 0,
+     "hit3": 1,
+     "mrr": 0.5
+    },
+    {
+     "id": "H22",
+     "q": "do the chillers need variable speed compressors",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 23 64 26 §2.2.A",
+      "Spec 23 81 23 §2.4.B",
+      "Spec 23 64 26 §2.2.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H23",
+     "q": "what tag goes on each piece of equipment",
+     "tags": [
+      "held_out",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 05 00 §3.4.C"
+     ],
+     "abstained": false,
+     "not_confident": true,
+     "unanswered": [
+      "goes",
+      "piece"
+     ],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H24",
+     "q": "which test reports are submitted for the UPS modules",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §1.2.B",
+      "Spec 26 33 53 §2.1.A",
+      "Spec 26 33 53 §2.1.B"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    },
+    {
+     "id": "H25",
+     "q": "where do the UPS modules get installed",
+     "tags": [
+      "held_out",
+      "type",
+      "prose"
+     ],
+     "got": [
+      "Spec 26 33 53 §3.1.A",
+      "Spec 26 33 53 §1.1.A",
+      "Spec 26 33 53 §2.1.A"
+     ],
+     "abstained": false,
+     "not_confident": false,
+     "unanswered": [],
+     "errors": [],
+     "hit1": 1,
+     "hit3": 1,
+     "mrr": 1.0
+    }
+   ]
+  }
+ },
+ "embeddings": "text-embedding-3-large",
+ "llm_mode": "openai",
+ "channels": {
+  "labels": "on",
+  "bm25": "on",
+  "dense": "on (text-embedding-3-large, 51 chunks)"
+ },
+ "split": {
+  "dev": {
+   "cases": 35,
+   "fully_correct": 35,
+   "hit@1": {
+    "mean": 1.0,
+    "lo": 1.0,
+    "hi": 1.0,
+    "n": 26
+   },
+   "hit@3": {
+    "mean": 1.0,
+    "lo": 1.0,
+    "hi": 1.0,
+    "n": 26
+   },
+   "mrr": {
+    "mean": 1.0,
+    "lo": 1.0,
+    "hi": 1.0,
+    "n": 26
+   },
+   "abstain_on_unanswerable": {
+    "mean": 0.5,
+    "lo": 0.0,
+    "hi": 1.0,
+    "n": 4
+   },
+   "false_abstain": 0,
+   "never_confident_when_not_in_spec": {
+    "mean": 1.0,
+    "lo": 1.0,
+    "hi": 1.0,
+    "n": 4
+   },
+   "unsure_on_answerable": 1,
+   "records": {
+    "mean": 1.0,
+    "lo": 1.0,
+    "hi": 1.0,
+    "n": 6
+   },
+   "rules": {
+    "mean": 1.0,
+    "lo": 1.0,
+    "hi": 1.0,
+    "n": 9
+   },
+   "near_miss_labels": {
+    "mean": 1.0,
+    "lo": 1.0,
+    "hi": 1.0,
+    "n": 1
+   }
+  },
+  "held_out": {
+   "cases": 25,
+   "fully_correct": 23,
+   "hit@1": {
+    "mean": 0.8889,
+    "lo": 0.7222,
+    "hi": 1.0,
+    "n": 18
+   },
+   "hit@3": {
+    "mean": 0.8889,
+    "lo": 0.7222,
+    "hi": 1.0,
+    "n": 18
+   },
+   "mrr": {
+    "mean": 0.9028,
+    "lo": 0.75,
+    "hi": 1.0,
+    "n": 18
+   },
+   "abstain_on_unanswerable": {
+    "mean": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "n": 7
+   },
+   "false_abstain": 0,
+   "never_confident_when_not_in_spec": {
+    "mean": 1.0,
+    "lo": 1.0,
+    "hi": 1.0,
+    "n": 7
+   },
+   "unsure_on_answerable": 6,
+   "records": null,
+   "rules": null,
+   "near_miss_labels": null
+  }
+ },
+ "full_vs": {
+  "labels_only": {
+   "n01": 0,
+   "n10": 20,
+   "p_value": 0.0
+  },
+  "bm25_only": {
+   "n01": 1,
+   "n10": 16,
+   "p_value": 0.0003
+  },
+  "dense_only": {
+   "n01": 1,
+   "n10": 8,
+   "p_value": 0.0391
+  }
+ }
+}

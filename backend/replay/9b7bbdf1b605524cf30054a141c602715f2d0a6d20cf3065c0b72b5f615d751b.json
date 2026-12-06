@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1307,
-  "output_tokens": 461,
-  "latency_ms": 7761
+  "output_tokens": 462,
+  "latency_ms": 6417
  },
  "response": {
   "decisions": [
@@ -18,9 +18,9 @@
     "material_ref": null,
     "material_evidence": null,
     "refers_to_here": false,
-    "change_kind": "requirement",
+    "change_kind": "substitute",
     "attribute": "sccr_kA",
-    "from_value": null,
+    "from_value": "35 kA",
     "to_value": "50 kA",
     "value_evidence": {
      "span_id": "S2",

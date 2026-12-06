@@ -3,7 +3,7 @@
  "usage": {
   "model": "text-embedding-3-large",
   "input_tokens": 10,
-  "latency_ms": 407
+  "latency_ms": 531
  },
  "response": [
   [

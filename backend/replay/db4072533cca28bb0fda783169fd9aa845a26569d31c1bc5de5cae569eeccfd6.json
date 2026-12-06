@@ -1,0 +1,16 @@
+{
+ "purpose": "suggest_labels",
+ "usage": {
+  "model": "gpt-6-luna",
+  "input_tokens": 743,
+  "output_tokens": 45,
+  "latency_ms": 1151
+ },
+ "response": {
+  "tags": [],
+  "types": [],
+  "attributes": [],
+  "rooms": [],
+  "nothing_fits": true
+ }
+}

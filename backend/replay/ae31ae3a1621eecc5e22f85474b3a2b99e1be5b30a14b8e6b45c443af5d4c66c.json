@@ -3,8 +3,8 @@
  "usage": {
   "model": "gpt-6.1-terra",
   "input_tokens": 1309,
-  "output_tokens": 702,
-  "latency_ms": 11985
+  "output_tokens": 652,
+  "latency_ms": 8794
  },
  "response": {
   "decisions": [
@@ -40,7 +40,7 @@
      "quote": "Keep SB-2 at 50 kA and wait for the original unit."
     },
     "is_final": true,
-    "reverses_previous": false
+    "reverses_previous": true
    }
   ]
  }

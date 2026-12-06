@@ -1,0 +1,10 @@
+{
+ "purpose": "photo_second_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1009,
+  "output_tokens": 114,
+  "latency_ms": 2729
+ },
+ "response": "AURUM POWER (synthetic)\nSAMPLE RENDER - NOT A REAL PRODUCT\nMODEL APX-750\nOUTPUT 750 kVA\nINPUT 415 V 3PH\nSERIAL AU-60311"
+}

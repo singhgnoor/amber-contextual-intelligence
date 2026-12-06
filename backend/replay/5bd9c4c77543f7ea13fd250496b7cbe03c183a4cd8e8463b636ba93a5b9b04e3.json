@@ -1,0 +1,47 @@
+{
+ "purpose": "extract_decisions",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1375,
+  "output_tokens": 274,
+  "latency_ms": 4348
+ },
+ "response": {
+  "decisions": [
+   {
+    "summary": "Accept the working clearance in front of UPS-1 at nine hundred millimetres.",
+    "element_ref": "UPS-1",
+    "element_evidence": {
+     "span_id": "S1",
+     "quote": "in front of UPS-1 drops to nine hundred millimetres"
+    },
+    "material_ref": null,
+    "material_evidence": null,
+    "refers_to_here": false,
+    "change_kind": "requirement",
+    "attribute": "front_clearance_m",
+    "from_value": null,
+    "to_value": "nine hundred millimetres",
+    "value_evidence": {
+     "span_id": "S1",
+     "quote": "drops to nine hundred millimetres"
+    },
+    "is_delta": false,
+    "target_zone_ref": null,
+    "target_evidence": null,
+    "reason": "the new column",
+    "reason_evidence": {
+     "span_id": "S1",
+     "quote": "because of the new column"
+    },
+    "decided_by_role": "SITE_ENGINEER",
+    "role_evidence": {
+     "span_id": "S1",
+     "quote": "We're going with it."
+    },
+    "is_final": true,
+    "reverses_previous": false
+   }
+  ]
+ }
+}

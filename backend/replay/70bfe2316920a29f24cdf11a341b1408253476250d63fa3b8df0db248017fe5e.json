@@ -1,0 +1,10 @@
+{
+ "purpose": "photo_verbatim",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1009,
+  "output_tokens": 22,
+  "latency_ms": 2073
+ },
+ "response": "NO_TEXT"
+}
