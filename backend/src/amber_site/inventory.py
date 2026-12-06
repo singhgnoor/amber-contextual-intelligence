@@ -354,14 +354,31 @@ def where_sentence(w: dict[str, Any]) -> str:
     s = f"{w['tag']}: {verb} {w['zone']} on {w['at']} ({w['source']})."
     if w["state"] != "installed":
         s += " Not seen installed yet."
-    m = w.get("move_to")
-    if m:
-        s += f" It goes to {m['zone']}"
-        if m["task"]:
-            s += f": {m['task']} {m['task_name']} " + (f"started {m['by']} and needs it there now." if m["overdue"] else f"needs it there from {m['by']}.")
-        else:
-            s += "."
-    return s
+    return s + move_to_sentence(w.get("move_to"))
+
+
+def move_to_sentence(m: dict[str, Any] | None) -> str:
+    """' It goes to Hoist Landing 311: A-370 … needs it there from 2027-02-15.' Empty when it is where it is planned."""
+    if not m:
+        return ""
+    if not m["task"]:
+        return f" It goes to {m['zone']}."
+    return (f" It goes to {m['zone']}: {m['task']} {m['task_name']} "
+            + (f"started {m['by']} and needs it there now." if m["overdue"] else f"needs it there from {m['by']}."))
+
+
+def move_said(move: dict[str, Any]) -> str:
+    """The move said out loud with what was known before it: 'Recorded MOV-0001: GEN-1 moved from Loading Bay 308 (last
+    recorded there 2027-01-29: delivery DN-7741, …) to Hoist Landing 311 on 2027-02-03, by site engineer.'"""
+    by, on = move["moved_by_role"].replace("_", " ").lower(), move["moved_at"][:10]
+    if move["from"] is None:
+        frm = "from a place not on record (no delivery, photo, install check or move for it yet)"
+    elif move["from"] == move["to"]:
+        return (f"Recorded {move['id']}: {move['element']} confirmed in {move['to']} on {on}, by {by} (it was already "
+                f"last recorded there {move['from_record']}).")
+    else:
+        frm = f"from {move['from']} (last recorded there {move['from_record']})"
+    return f"Recorded {move['id']}: {move['element']} moved {frm} to {move['to']} on {on}, by {by}."
 
 
 # ------------------------------------------------------------------ "we need N of X here"

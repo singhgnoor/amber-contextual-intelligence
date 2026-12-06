@@ -846,12 +846,12 @@ def record_unit_move(project_id: str | None = None, element: str | None = None, 
     """Record that a delivered unit was taken to another room (the laydown to its room, by forklift or hoist), so
     where_is follows it. By role, never by name. A unit already seen installed is refused: moving an installed unit
     is a decision for a person, not a logistics note."""
-    from .inventory import where_is
+    from .inventory import move_said, move_to_sentence, where_is
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
     role = _role_label(moved_by_role, "moved_by_role", required=True)
     if not element:
-        raise ServiceError("Give the unit that was moved (element tag like GEN-1).")
+        raise ServiceError("Not recorded: give the unit that was moved (its element tag, like GEN-1).")
     el, _, _ = _resolve_target(app, pid, element, None, None, None, None)
     z = _zone_ref(app, pid, zone, marker)
     try:
@@ -872,25 +872,36 @@ def record_unit_move(project_id: str | None = None, element: str | None = None, 
         if not dup:
             before = where_is(app.conn, pid).get(tag)
             if before and before["state"] == "installed":
-                raise ServiceError(f"{el['tag']} was seen installed in {before['zone']} ({before['source']}). Moving an "
-                                   "installed unit is a decision for a person: record it as a site observation instead.", 409)
+                raise ServiceError(f"Not recorded: {el['tag']} was seen installed in {before['zone']} on {before['at']} "
+                                   f"({before['source']}). A move only follows delivered units that are not installed yet. "
+                                   "Moving an installed unit changes the drawing, so say it as a site observation "
+                                   "(log_site_observation) and a person approves it.", 409)
+            if before and when[:10] < before["at"]:
+                raise ServiceError(f"Not recorded: the move is dated {when[:10]}, before {el['tag']}'s newest record "
+                                   f"({before['at']}: {before['source']}, in {before['zone']}). A move can only follow "
+                                   "the newest record; check moved_at.", 409)
             mid = next_id(app.conn, "MOV")
             cite = {"source_type": "unit_move", "ref_id": mid, "doc": "Site Memory",
                     "locator": f"{mid}: {el['tag']} moved to {zl} on {when[:10]} by {role.replace('_', ' ').lower()}",
                     "quote": note or f"{el['tag']} moved to {zl}"}
-            app.conn.execute("INSERT INTO unit_moves(id, project_id, element_id, from_zone_id, to_zone_id, moved_at, moved_by_role, "
-                             "capture_id, note, client_move_id, uploaded_via, citation, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                             (mid, pid, el["id"], (before or {}).get("zone_id"), z["id"], when, role, (cap or {}).get("id"), note,
-                              client_move_id, uploaded_via, dumps(cite), now_iso()))
+            app.conn.execute("INSERT INTO unit_moves(id, project_id, element_id, from_zone_id, from_note, to_zone_id, moved_at, "
+                             "moved_by_role, capture_id, note, client_move_id, uploaded_via, citation, created_at) "
+                             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                             (mid, pid, el["id"], (before or {}).get("zone_id"),
+                              f"{before['at']}: {before['source']}" if before else None, z["id"], when, role,
+                              (cap or {}).get("id"), note, client_move_id, uploaded_via, dumps(cite), now_iso()))
             hit = one(app.conn, "SELECT * FROM unit_moves WHERE id = ?", (mid,))
     w = where_is(app.conn, pid).get(tag)
     move = {"id": hit["id"], "element": el["tag"], "from": _zone_label(app, hit["from_zone_id"]) if hit["from_zone_id"] else None,
-            "to": _zone_label(app, hit["to_zone_id"]), "moved_at": hit["moved_at"], "moved_by_role": hit["moved_by_role"],
-            "photo_capture_id": hit["capture_id"], "note": hit["note"], "citation": hit["citation"]}
+            "from_record": hit["from_note"], "to": _zone_label(app, hit["to_zone_id"]), "moved_at": hit["moved_at"],
+            "moved_by_role": hit["moved_by_role"], "photo_capture_id": hit["capture_id"], "note": hit["note"],
+            "citation": hit["citation"]}
     current = bool(w) and w["source"].startswith(f"move {hit['id']} ")
-    msg = (w["sentence"] if current else
-           f"Move {hit['id']} is recorded, but a newer record still decides where {el['tag']} last was: {w['sentence']}" if w else
-           f"Move {hit['id']} is recorded.")
+    msg = ("Already recorded with this client_move_id. " if dup else "") + move_said(move)
+    if current:
+        msg += " Not seen installed yet." + move_to_sentence(w["move_to"])
+    elif w:
+        msg += f" A newer record still decides where it last was: {w['sentence']}"
     sources = [hit["citation"], el["citation"]]
     if hit["capture_id"]:
         c = one(app.conn, "SELECT id, title, captured_at FROM captures WHERE id = ?", (hit["capture_id"],))

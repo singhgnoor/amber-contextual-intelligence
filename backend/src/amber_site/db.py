@@ -149,10 +149,11 @@ CREATE TABLE IF NOT EXISTS install_checks (id TEXT PRIMARY KEY, project_id TEXT 
     UNIQUE (project_id, client_check_id));
 
 -- unit moves: someone on site says a delivered unit was taken from one room to another (the laydown to its room).
--- Recorded by role, never by name; from_zone_id is where the unit was last recorded when the move came in. where_is
--- reads these with deliveries, nameplate photos and install checks: the newest record says where it last was.
+-- Recorded by role, never by name. from_zone_id / from_note: where the unit was last recorded when the move came in,
+-- and that record ("2027-01-29: delivery DN-7741, …"), so the move is said with its context. where_is reads these with
+-- deliveries, nameplate photos and install checks: the newest record says where it last was.
 CREATE TABLE IF NOT EXISTS unit_moves (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, element_id TEXT NOT NULL,
-    from_zone_id TEXT, to_zone_id TEXT NOT NULL, moved_at TEXT NOT NULL, moved_by_role TEXT NOT NULL,
+    from_zone_id TEXT, from_note TEXT, to_zone_id TEXT NOT NULL, moved_at TEXT NOT NULL, moved_by_role TEXT NOT NULL,
     capture_id TEXT, note TEXT, client_move_id TEXT, uploaded_via TEXT NOT NULL, citation TEXT NOT NULL,
     created_at TEXT NOT NULL, UNIQUE (project_id, client_move_id));
 CREATE INDEX IF NOT EXISTS unit_moves_element ON unit_moves(project_id, element_id);

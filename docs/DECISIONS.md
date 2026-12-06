@@ -508,16 +508,26 @@ last recorded. The only way was a nameplate photo, which needs a model to read i
   is safe.
 - **By role, never by name.** `moved_by_role` must be a role label (`SITE_ENGINEER`). A personal name is refused, as
   everywhere else (H4).
+- **It says the move out loud, with what was known before.** The reply names where the unit was last recorded and
+  the record that put it there, then where it went:
+  *"Recorded MOV-0001: GEN-1 moved from Loading Bay 308 (last recorded there 2027-01-29: delivery DN-7741, …) to Hoist
+  Landing 311 on 2027-02-03, by site engineer. Not seen installed yet."* That earlier record is stored with the move,
+  so a retry or a later read says the same thing. A unit with no record yet is said as *"from a place not on record"*.
+  A move to a room that isn't the planned one still says where it has to go (*"It goes to Hoist Landing 311: A-370 …"*).
 - **The newest record still wins.** `where_is` reads moves alongside deliveries, photos and install checks. A later
-  photo or install check overrides a move. A move dated before the delivery doesn't override the delivery, and the
-  reply says so (`current: false`) instead of pretending. On the same day a move wins over the delivery, because the
-  unit cannot move before it arrives.
-- **A move is not an install.** The sentence is *"GEN-1: recorded moved to Hoist Landing 311 on 2027-02-03 (move
-  MOV-0001 by site engineer). Not seen installed yet."* A move to a room that isn't the planned one keeps `move_to`.
-- **An installed unit is refused (409).** Moving something already installed is a decision for a person to capture
-  as a site observation (it would revise the drawing). It is not a logistics note.
-- **Nothing is guessed.** An unknown unit or room, an unreadable time, or a photo id that isn't a photo is refused
-  with the reason, and nothing is saved.
+  photo or install check overrides a move, and the move's reply then says *"A newer record still decides where it last
+  was: …"* (`current: false`). On the same day a move wins over the delivery, because a unit can only move after it
+  arrives.
+- **Every refusal says why, and what to do instead.** Nothing is saved, and the reason comes back in the usual
+  envelope (`error`, `needs_human_reason: "request_error"`), starting with *"Not recorded:"*:
+  - **Already installed (409):** *"Not recorded: GEN-1 was seen installed in Hoist Landing 311 on … (install check
+    …). … Moving an installed unit changes the drawing, so say it as a site observation (log_site_observation) and a
+    person approves it."*
+  - **Dated before the newest record (409):** *"Not recorded: the move is dated 2027-01-20, before GEN-1's newest
+    record (2027-01-29: delivery DN-7741 …, in Loading Bay 308). A move can only follow the newest record; check
+    moved_at."* Storing it would have recorded a move from a room the unit hadn't reached yet.
+  - **A name instead of a role, an unknown unit or room, an unreadable time, or a photo id that isn't a photo:** each
+    is named in the message.
 - **Chosen against:** inferring the move from the schedule ("A-370 started, so GEN-1 must be at 311"). That is the
   kind of guess the whole product refuses.
 
@@ -528,7 +538,8 @@ The tool count goes from 21 to 22 in README, REPORT, AGENTS and the Devpost text
 - The 308 brief no longer lists GEN-1 as stored there, and the 311 brief no longer lists it as waiting.
 - `check_inventory` shows the move in the order line's `where`.
 - All of this works offline, with no model call.
-- **Tests:** 13 in `tests/test_unit_moves.py`. The MCP tool list test now expects 22 tools.
+- **Tests:** 16 in `tests/test_unit_moves.py`, including the refusals over MCP. The MCP tool list test now
+  expects 22 tools.
 
 ### Approver identity: a role, never a person · Trust, Track 02 rules (Dec 6)
 **Gap.** B2 left a "future decision": approvals record a self-declared role (`SITE_MANAGER`), not which person

@@ -284,9 +284,11 @@ def build_mcp() -> MCPServer:
         """A delivered unit was taken to another room (e.g. GEN-1 from the Loading Bay 308 laydown to Hoist Landing
         311). Give the element tag, the room it went to (code, name or QR marker_id) and moved_by_role (a role label
         like SITE_ENGINEER, never a name). Optional: moved_at (ISO time, default now), photo_capture_id (upload the photo
-        with log_site_observation first), note. After this, check_inventory's where and room_brief say where it was
-        last recorded, from the newest record (a later photo or install check still wins). A unit already seen
-        installed is refused: that move is a decision for a person. Safe to retry with the same client_move_id."""
+        with log_site_observation first), note. result.message says the move out loud: from where the unit was last
+        recorded (and the record that put it there) to the room. After this, check_inventory's where and room_brief
+        follow it; a later photo or install check still wins. Refused, with the reason in error and nothing saved: a
+        unit already seen installed (that move is a decision for a person: use log_site_observation) or a move dated
+        before the unit's newest record. Safe to retry with the same client_move_id."""
         return await _in_thread(S.record_unit_move, project_id, element, zone, marker_id, moved_by_role, moved_at,
                                 photo_capture_id, note, client_move_id, "mcp")
 
