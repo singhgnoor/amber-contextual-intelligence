@@ -141,7 +141,7 @@ memo is paid model calls. A public URL would be an open, paid endpoint anyone co
 it: offline on the recorded responses, or with your own key. The [report](docs/REPORT.md#14-reproducing-everything) has the full
 setup.
 
-**Phones on site:** run `cloudflared tunnel --url localhost:8000`, click **Connect phones** in the dashboard and paste the
+**Phones on site:** run `cloudflared tunnel --url 127.0.0.1:8000`, click **Connect phones** in the dashboard and paste the
 tunnel address. Workers scan the QR code. Details in [mobile/README.md](mobile/README.md).
 
 ### Install checks and RFIs (try them offline)
@@ -151,9 +151,9 @@ tapped at CH-1, then the same photo from the wrong room:
 
 ```bash
 cd backend/projects/alpha-l3/photos
-curl -X POST localhost:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=307 -F x=50.3 -F y=33.2 -F reported_by_role=FOREMAN_MECH
-curl -X POST localhost:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=302 -F reported_by_role=FOREMAN_MECH
-curl -X POST localhost:8000/api/projects/alpha-l3/rfis -H 'content-type: application/json' -d '{"question":"Can we use a 35 kA switchboard for SB-2?","raised_by_role":"SITE_ENGINEER"}'
+curl -X POST 127.0.0.1:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=307 -F x=50.3 -F y=33.2 -F reported_by_role=FOREMAN_MECH
+curl -X POST 127.0.0.1:8000/api/projects/alpha-l3/install-checks -F files=@np-ch1-correct.jpg -F zone_code=302 -F reported_by_role=FOREMAN_MECH
+curl -X POST 127.0.0.1:8000/api/projects/alpha-l3/rfis -H 'content-type: application/json' -d '{"question":"Can we use a 35 kA switchboard for SB-2?","raised_by_role":"SITE_ENGINEER"}'
 ```
 
 The first gives CH-1 a **✓ Seen installed** on the Ideal map (layer **Install checks**). The second leaves a ghost in Data

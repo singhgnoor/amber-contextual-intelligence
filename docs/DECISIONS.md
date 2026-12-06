@@ -649,6 +649,8 @@ the smallest one that makes the message true, with a test.
   through). If anything answers, it stops with *"Port 8000 is already in use: another server answers there (often an
   earlier `amber-site serve` still running). Stop it, or start this one on another port: amber-site serve --port
   8010"*. The 3D map's own port check uses the same helper. The AGENTS.md troubleshooting row now quotes the message.
+  The README, the phone-app README and the dashboard's *Connect phones* box now say `127.0.0.1:8000`, not
+  `localhost:8000`, as the panel asked: `localhost` can resolve to another server on the same port.
 - **Tests:** 3 in `tests/test_serve_port.py`, covering a listener on `0.0.0.0` and on `127.0.0.1`, and a free port that
   still starts.
 
@@ -696,6 +698,20 @@ plate reading or move the pilot to its own branch. The pilot is outside MCP and 
 Two passes in four live runs on Dec 4. Both failures were safe (raised to the site manager), but it is the story we tell.
 `ask_why(element="DB-3C")` itself answers reliably; the RFI path could reuse it for *why* questions about a known
 element. Not changed in this branch.
+
+### G4–G8 and N4. What is left from the brief, and why
+From the same panel review. G1–G3 are built (Part 3). None of these needs a code change to be honest about.
+- **G4, "right thing in the right place":** covered by the install check (S03: a chiller photographed in the wrong
+  room → `wrong_room`). Only the deck needs the brief's own sentence. No code.
+- **G5, real photos:** every nameplate and delivery note is a clean render. It needs a person to photograph 10–15
+  real nameplates (equipment only, no people) and a key to read them. The honest expected result is
+  `unknown_unit` or `wrong_item`, never an invented match. Waiting on the team.
+- **G6 (with N4), voice not measured:** the voice path works live (one walk, Dec 4), but there is no audio eval. It
+  needs about 5 cases from `tools/make_audio.py` and a key. N4, an extra `VAGUE_DECISION` on the voice walk, may come
+  from a database that already held the text walk, so it is not read as a bug until that eval runs on a fresh
+  database.
+- **G7, generalisation beyond one site, and G8, forecast ranges:** Round 2. Both go on the roadmap slide in the
+  brief's words.
 
 ### C17: remaining variance
 In two of three live runs on Dec 5, the model read "add 15 m of tray" in the C17 meeting as an install, so the expected
