@@ -26,6 +26,8 @@ const FLAG = {
   NOT_IN_INVENTORY: "Not ordered",
   STOCK_AVAILABLE: "Available in the site store",
   LATE_DELIVERY: "Late delivery",
+  DELIVERY_LOCATION_MISMATCH: "Delivered to the wrong place",
+  SCHEDULE_ZONE_MISMATCH: "Programme puts it in another room",
   RFI_OPEN: "Question waiting for an answer",
 };
 

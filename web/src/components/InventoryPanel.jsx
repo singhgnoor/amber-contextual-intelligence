@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Sources } from "./Bits.jsx";
 
-const STATUS = { late_for_need: ["Late for the programme", "crit"], awaiting_delivery: ["Awaiting delivery", "warn"],
+const STATUS = { late_for_need: ["Late for the programme", "crit"], overdue: ["Overdue, no new date", "crit"], awaiting_delivery: ["Awaiting delivery", "warn"],
   received: ["Received", "ok"], site_stock: ["Site store", "info"] };
 const NEED = { in_stock: ["Covered by the site store", "ok"], insufficient: ["Not enough", "warn"],
   not_in_inventory: ["Not in inventory", "crit"], needs_size: ["Say the size or rating", "muted"],
@@ -29,8 +29,9 @@ export default function InventoryPanel({ project, version }) {
 
   if (err) return <p className="err">{err}</p>;
   if (!items) return <p className="sub">Loading inventory…</p>;
-  const issue = (r) => r.status === "late_for_need" || r.reserved > 0 || r.pending_to != null || (r.lines.length && r.outstanding > 0);
-  const rank = (r) => (r.status === "late_for_need" ? 0 : issue(r) ? 1 : 2);
+  const issue = (r) => r.status === "late_for_need" || r.status === "overdue" || r.reserved > 0 || r.pending_to != null || (r.lines.length && r.outstanding > 0);
+  const late = (r) => r.status === "late_for_need" || r.status === "overdue";
+  const rank = (r) => (late(r) ? 0 : issue(r) ? 1 : 2);
   const shown = (onlyIssues ? items.filter(issue) : items).slice().sort((a, b) => rank(a) - rank(b));
 
   return (
@@ -53,7 +54,7 @@ export default function InventoryPanel({ project, version }) {
           </div>
         )}
       </form>
-      {items.filter((r) => r.status === "late_for_need").length > 0 && <p className="callout crit"><b>{items.filter((r) => r.status === "late_for_need").length} item(s) will arrive after the work that needs them.</b></p>}
+      {items.filter(late).length > 0 && <p className="callout crit"><b>{items.filter(late).length} item(s) late: overdue, or arriving after the work that needs them.</b></p>}
       <label className="row check"><input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> Only items that need attention</label>
       {shown.map((r) => <Item key={r.key} r={r} />)}
     </div>
@@ -77,8 +78,10 @@ function Item({ r }) {
       </div>
       {r.pending_to != null && <p className="sub">An order change of {r.pending_to > 0 ? "+" : ""}{n(r.pending_to)} {u} is waiting for approval.</p>}
       {r.tags.length > 0 && <p className="sub">For {r.tags.join(", ")}{r.needed_by ? ` · needed by ${r.needed_by.start}` : ""}</p>}
-      {r.lines.filter((l) => l.late_for_need).map((l) => (
-        <p key={l.order_line_id} className="callout crit">{l.po_number} line {l.line_no} arrives {l.promised_date}, but the work needs it from {r.needed_by?.start}.</p>
+      {r.lines.filter((l) => l.late).map((l) => (
+        <p key={l.order_line_id} className="callout crit">{l.po_number} line {l.line_no}{l.tag ? ` (${l.tag})` : ""} {l.late.days_overdue
+          ? `was due ${l.promised_date} and is ${l.late.days_overdue} day(s) overdue, with no new date.`
+          : `arrives ${l.promised_date}, ${l.late.days_late_for_need} day(s) after the work needs it (${r.needed_by?.start}).`} Procurement has been told.</p>
       ))}
       <details className="breakdown"><summary>Sources ({r.citations.length})</summary><Sources sources={r.citations} /></details>
     </div>

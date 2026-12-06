@@ -45,7 +45,7 @@ the locally cached LettuceDetect model) + 71 site map, all passing offline (re-r
 Added on Dec 1–2, on top of that core: a **QR code on every room door** (the room brief), **what's behind this wall**
 with a drill check, **install checks from photos** (*"Seen installed ✓"*, wrong unit, ghost markers), and **RFIs that
 Amber answers first** ([§10.5](#105-on-site-checks-door-qr-behind-the-walls-install-checks-and-rfis)). The MCP server
-now has **21 tools**, guards the media it fetches, and strips location metadata from every photo and recording at
+now has **22 tools**, guards the media it fetches, and strips location metadata from every photo and recording at
 intake ([§13](#13-reliability-and-operations)). The capture numbers above were measured on Nov 30, before these
 features. Install checks and RFIs have their own labelled suite of 14 cases: the 8 that run without a key are all
 correct, with 0 confidently wrong and 0 false flags; the other 6 need a live run ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)).
@@ -445,14 +445,14 @@ A rule that fails is stored as `rejected` (flag `SPEC_RULE_UNCLEAR`). A rule who
 
 ### 10.1 MCP server
 
-[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L191) registers 21 tools:
+[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L191) registers 22 tools:
 
 | Group | Tools |
 |---|---|
 | Why and what's here | `ask_why`, `check_spot`, `list_open_flags`, `get_spot_history`, `lookup_spec`, `room_brief` |
 | Before acting | `check_inventory`, `check_change_impact`, `check_drill`, `whats_behind_wall` |
 | Drafts and the outbox | `list_pending_actions`, `list_raises`, `acknowledge_raise`, `close_raise` |
-| Recording from site | `log_site_observation`, `log_install_check`, `record_wall_contents` |
+| Recording from site | `log_site_observation`, `log_install_check`, `record_wall_contents`, `record_unit_move` |
 | Installed and RFIs | `install_status`, `raise_rfi`, `list_rfis`, `get_rfi` |
 
 Each one runs its service function in a worker thread and returns the **envelope**
@@ -594,11 +594,43 @@ and Amber (over MCP) all get the same answer.
 - **RFIs: Amber answers first** ([rfi.py](../backend/src/amber_site/rfi.py),
   [services.raise_rfi](../backend/src/amber_site/services.py#L1099)). A site engineer asks a question. Amber answers
   only with a source: first a **checked spec rule** built by code (works offline, e.g. *"Spec 26 24 13 §2.3.C requires
-  at least 50 kA … 35 kA would not meet it"*), then a short **model answer** over the decision trail, spec clauses,
+  at least 50 kA … 35 kA would not meet it"*); the order line and its deliveries for *"is it late / has it
+  arrived?"*; or, for a *why* that names the element and what changed, its **decision trail** with the reason given
+  on the recording (*"Why was DB-3C moved?"* → DEC-0001, *"Reason given: Keeps the tray straight …"*, cited to the
+  walk at 00:24). Then a short **model answer** over the decision trail, spec clauses,
   transcripts and orders, used only if the grounding check returns `verified`. Otherwise the RFI opens as an
   `RFI_OPEN` flag raised to the site manager through the outbox, with the closest records attached and labelled
   *not an answer*. `not_found`, `insufficient`, `unverified`, `low_confidence` and `unavailable` are kept apart. People
   answer in the portal, which resolves the flag and closes the raise. MCP: `raise_rfi`, `list_rfis`, `get_rfi`.
+
+### 10.6 Procurement context for Amber: late deliveries, where goods are, moves
+
+Added on Dec 5–6, because Amber is Kaya's procurement agent. Each item has its story in
+[DECISIONS.md](DECISIONS.md#the-procurement-context-gaps-g1g3-dec-5).
+
+- **Late deliveries reach Amber** ([record_checks.py](../backend/src/amber_site/record_checks.py)). The order lines,
+  deliveries and schedule raise `LATE_DELIVERY` (promised after the task that needs it, or overdue) and
+  `SCHEDULE_ZONE_MISMATCH`, with the same rule the Ideal map uses. These flags show in `list_open_flags`, room briefs
+  and the outbox, raised to the procurement lead. *"Is the SB-2 delivery late?"* is answered by code. A planning flag
+  makes a room `check`, never `stop`.
+- **Where delivered goods are** ([inventory.where_is](../backend/src/amber_site/inventory.py)). Each delivery records
+  which room it went into, and how that is known: the photo's location, the note's *Deliver to* line, or only the
+  order's receiving point. Each unit gets its last recorded place, from the newest of its delivery, a nameplate photo,
+  an install check or a recorded move. It is always *"last recorded at"*, never *"is at"*. A unit not yet where it is
+  planned gets `move_to`: the room, and the task that needs it there by its start date. A planned unit photographed
+  in the laydown is `in_storage`, not a wrong room. MCP: `check_inventory` (`received_into`, `where`), `room_brief`.
+- **A unit moved after delivery** ([services.record_unit_move](../backend/src/amber_site/services.py)). A site role
+  records that a unit went from the laydown to its room. The reply says it out loud, with what was known before:
+  *"GEN-1 moved from Loading Bay 308 (last recorded there 2027-01-29: delivery DN-7741 …) to Hoist Landing 311 …"*.
+  - **Refused, with the reason and nothing saved:** a unit already seen installed (moving it is a decision for a
+    person) or a move dated before the unit's newest record.
+  - **By role, never by name.**
+  - MCP: `record_unit_move`; REST: `POST /api/projects/{id}/unit-moves`.
+- **The organisers' example, end to end.** GEN-1, a standby generator, is ordered (PO-1090), delivered into the
+  Loading Bay (DN-7741) and needed by A-370 at the Hoist Landing. `check_inventory(item="genset")` and *"Has the
+  generator arrived?"* answer with the order line, the laydown and the work that needs it.
+- **A flag that comes back is raised again.** Flags count their reopenings. Each episode gets one raise, whose body
+  starts *"Open again"* and names the earlier raise, so a problem everyone thought was settled reaches Amber again.
 
 ## 11. Evaluation
 
@@ -712,7 +744,8 @@ The eval feeds voice as timestamped segments, so Whisper (about $0.006 per audio
   optional. Without them, agreement is *unknown*, not 1.0.
 - **Record and replay.** With `AMBER_RECORD=1`, every live response is saved under `backend/replay/`, keyed by a hash
   of the request ([LLM._replay](../backend/src/amber_site/llm.py#L125)). With no key, `AMBER_LLM_MODE` defaults to
-  `replay`, and recorded usage is re-logged with `cached=true` so a replayed run still reports what the live run cost.
+  `replay`, and recorded usage is re-logged with `cached=true`. Replies then report `cost_usd` 0, because nothing was
+  spent; the run log and the dashboard's Cost tab show what the live run cost, labelled as recorded.
   `off` disables model calls entirely.
 - **Privacy by design.** Only roles and device IDs are stored, never names, and role mailboxes use `example.com`.
 - **Metadata stripped at intake.** Phones write GPS position, device serial numbers, owner names and software into
@@ -762,7 +795,7 @@ on the recorded responses, or with the reviewer's own key.
 |---|---|---|
 | Unit and integration tests | `uv run pytest -q` | 190 passed, 2 skipped |
 | Site map tests (repo root) | `uv run pytest -q tests` | 71 passed |
-| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 21 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
+| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 22 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
 | Capture eval (live) | `uv run python eval/run_eval.py` | Writes `eval/results/<ts>.md` |
 | Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
 | Install checks and RFIs | `uv run python eval/run_eval.py --suite site` | No key: 8 of 14 run, all correct; 6 listed as needing a key ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)) |
@@ -815,7 +848,7 @@ evidence ages, plus a diff engine with a time slider.
 (3) Lead-time forecasts given as ranges, from delivery history (`LATE_DELIVERY` today is a single date comparison).
 (4) IFC/DXF import as another compiler adapter, with vision-assisted tracing that a person confirms.
 (5) A measured live voice eval and more held-out retrieval questions.
-(6) Production access control: a token per MCP client, signed-in approvers, and audit of who called which tool.
+(6) Production access control: a token per MCP client, a signed-in role for approvals (a role, never a named person: we don't track people), and audit of who called which tool.
 (7) Opt-in, checked photo location (see [§13](#13-reliability-and-operations)), so a sighting can be placed with the
 workers' consent when no one tapped the plan.
 

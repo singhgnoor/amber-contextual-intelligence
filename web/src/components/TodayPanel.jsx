@@ -10,7 +10,7 @@ export default function TodayPanel({ project, version, flags, actions, onGo, onF
   const [questions, setQuestions] = useState(null);
 
   useEffect(() => {
-    api.inventory(project).then((r) => setLate(r.result.items.filter((i) => i.status === "late_for_need"))).catch(() => setLate([]));
+    api.inventory(project).then((r) => setLate(r.result.items.filter((i) => i.status === "late_for_need" || i.status === "overdue"))).catch(() => setLate([]));
     api.rfis(project, { status: "open" }).then((r) => setQuestions(r.result.rfis)).catch(() => setQuestions([]));
   }, [project, version]);
 
@@ -67,9 +67,11 @@ export default function TodayPanel({ project, version, flags, actions, onGo, onF
           <h3>Late deliveries</h3>
           {late.map((r) => (
             <div key={r.key} className="card clickable" onClick={() => onGo("inventory")}>
-              <div className="card-head"><b>{r.description}</b><span className="chip crit">Late for the programme</span></div>
-              {r.lines.filter((l) => l.late_for_need).map((l) => (
-                <p key={l.order_line_id}>Arrives {l.promised_date}; needed from {r.needed_by?.start}{r.needed_by?.name ? ` (${r.needed_by.name})` : ""}.</p>
+              <div className="card-head"><b>{r.description}</b><span className="chip crit">{r.status === "overdue" ? "Overdue" : "Late for the programme"}</span></div>
+              {r.lines.filter((l) => l.late).map((l) => (
+                <p key={l.order_line_id}>{l.late.days_overdue
+                  ? `Was due ${l.promised_date}; ${l.late.days_overdue} day(s) overdue with no new date.`
+                  : `Arrives ${l.promised_date}; needed from ${r.needed_by?.start}${r.needed_by?.name ? ` (${r.needed_by.name})` : ""}.`}</p>
               ))}
             </div>
           ))}

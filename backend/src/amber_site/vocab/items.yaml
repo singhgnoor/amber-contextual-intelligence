@@ -10,7 +10,7 @@
 #                 word in any other section is a different thing ('vibration isolators' under 23 64 26 chillers
 #                 is not an electrical isolator), so it is never cited. 26 05 = common work results for
 #                 electrical (raceways, tray, boxes, conductors), 26 27 = wiring devices, 26 28 = switches and
-#                 protective devices, 26 51 = lighting, 23 34 = HVAC fans.
+#                 protective devices, 26 51 = lighting, 23 34 = HVAC fans, 26 32 = generators.
 isolator:
   label: isolator
   unit: ea
@@ -75,6 +75,15 @@ exhaust_fan:
   synonyms: [exhaust fan, extract fan, ventilation fan, hydrogen exhaust fan]
   spec_terms: [exhaust, ventilation]
   spec_sections: [23 34]
+# Tagged plant that people on site name by kind rather than by tag ("the genset", "the DG set"): the type lets those
+# words find the order line, and the rating keeps a 500 kVA ask from matching a 2500 kVA unit.
+generator:
+  label: generator
+  unit: ea
+  rating: rated_kVA
+  synonyms: [generator, genset, gen set, generating set, dg set, diesel generator, standby generator, diesel genset]
+  spec_terms: [generator, engine generator, standby power]
+  spec_sections: [26 32]  # 26 32 = packaged generator assemblies
 cable_gland:
   label: cable gland
   unit: ea

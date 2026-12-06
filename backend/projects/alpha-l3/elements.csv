@@ -15,3 +15,4 @@ CRAH-B2,crah,302,62.0,18.0,M-302 rev A,Breezeline (synthetic),BL-CR160,cooling_k
 PDU-A1,pdu,301,15.0,11.0,E-303 rev A,Gridway (synthetic),GW-PDU300,rated_kVA=300,
 PDU-A2,pdu,301,24.0,11.0,E-303 rev A,Gridway (synthetic),GW-PDU300,rated_kVA=300,
 PDU-B1,pdu,302,48.0,11.0,E-303 rev A,Gridway (synthetic),GW-PDU300,rated_kVA=300,
+GEN-1,generator,311,67.0,35.0,E-304 rev A,Dynamo (synthetic),DG-2000,rated_kVA=2500;voltage_V=480,standby generator|genset|dg set|generator

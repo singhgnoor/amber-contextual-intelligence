@@ -198,7 +198,8 @@ def test_unclear_item_is_never_ordered(app):
     acts = {a["type"] for a in r["result"]["actions"]}
     assert "procurement_request" not in acts and "clarify" in acts
     assert "UNLINKED" in {f["code"] for f in r["result"]["flags"]} and r["needs_human"]
-    assert not rows(app.conn, "SELECT 1 FROM raises WHERE to_role = 'PROCUREMENT_LEAD'")
+    # nothing about this item reaches procurement (late deliveries, from the order records, do: test_record_checks)
+    assert not rows(app.conn, "SELECT 1 FROM raises WHERE to_role = 'PROCUREMENT_LEAD' AND source_code != 'LATE_DELIVERY'")
 
 
 def test_install_without_a_rating_asks_instead_of_ordering(app):

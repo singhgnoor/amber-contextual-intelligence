@@ -12,12 +12,20 @@ def _print(obj) -> None:
     print(json.dumps(obj, indent=2, ensure_ascii=False, default=str))
 
 
+def _port_taken(host: str, port: int) -> bool:
+    """Something already answers on this port. Checked by connecting, not by binding: on Windows a server on
+    0.0.0.0:8000 doesn't stop another from binding 127.0.0.1:8000, and the browser then reaches the old one."""
+    import socket
+    with socket.socket() as probe:
+        probe.settimeout(1.0)
+        return probe.connect_ex(("127.0.0.1" if host in {"0.0.0.0", "", "::"} else host, port)) == 0
+
+
 def _start_map(backend_port: int):
     """Start the 3D Ideal map (the repo-root `sitemap` project, port 8001) next to the backend, so `serve` gives
     the dashboard, MCP and the 3D map in one command. The dashboard serves it at /map/. Skipped, with a hint, when
     it is already running, when uv isn't on PATH, or outside a full checkout; the backend runs either way."""
     import shutil
-    import socket
     import subprocess
 
     from .config import BACKEND_DIR
@@ -25,10 +33,9 @@ def _start_map(backend_port: int):
     if os.environ.get("SITEMAP_URL") or not (root / "src" / "sitemap").is_dir() or not (root / "pyproject.toml").is_file():
         return None  # the map runs elsewhere (SITEMAP_URL), or this isn't a full checkout
     port = int(os.environ.get("SITEMAP_PORT", "8001"))
-    with socket.socket() as probe:
-        if probe.connect_ex(("127.0.0.1", port)) == 0:
-            print(f"3D map: something already runs on port {port}; /map/ will use it.", file=sys.stderr)
-            return None
+    if _port_taken("127.0.0.1", port):
+        print(f"3D map: something already runs on port {port}; /map/ will use it.", file=sys.stderr)
+        return None
     uv = shutil.which("uv")
     if not uv:
         print("3D map not started: uv isn't on PATH. Run `uv run sitemap` from the repo root for /map/.", file=sys.stderr)
@@ -97,6 +104,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args.cmd == "serve":
         import uvicorn
+        if _port_taken(args.host, args.port):
+            sys.exit(f"Port {args.port} is already in use: another server answers there (often an earlier `amber-site serve` "
+                     f"still running). Stop it, or start this one on another port: amber-site serve --port {args.port + 10}")
         map_proc = None if args.no_map else _start_map(args.port)
         try:
             uvicorn.run("amber_site.api:app", host=args.host, port=args.port, log_level="info")
