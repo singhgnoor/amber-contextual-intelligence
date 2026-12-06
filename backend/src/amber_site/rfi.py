@@ -143,6 +143,7 @@ def code_answer(sr: Any, question: str) -> dict[str, Any] | None:
 
 # "why was DB-3C moved?": the element's own decision trail answers it, with the reason the person gave on the recording.
 WHY_CUE = re.compile(r"\b(why|reason|how come|what for)\b", re.I)
+NOT_FROM_TRAIL = re.compile(r"\b(who|whom|when|approv\w*)\b", re.I)  # the trail records reasons, not who approved or when
 # what the question is about → the decision kinds that answer it: where it is, what it is (model or rating), how many
 KIND_CUES = (({"move"}, re.compile(r"\b(mov\w*|relocat\w*|shift\w*|where|go(es|ing)? to)\b", re.I)),
              ({"substitute", "requirement"}, re.compile(r"\b(swap\w*|substitut\w*|replac\w*|instead|model|rating|rated|"
@@ -159,7 +160,7 @@ def why_answer(conn: sqlite3.Connection, element: dict[str, Any] | None, questio
     the source is the recording itself). None when the question isn't a why, names no element, asks about a delivery,
     doesn't say what changed (moved, swapped, rating, quantity), or no decision of that kind has a recorded reason: then
     the model or a person answers. "Why is SB-2 late?" is never answered with SB-2's rating decisions."""
-    if element is None or not WHY_CUE.search(question) or DELIVERY_CUE.search(question):
+    if element is None or not WHY_CUE.search(question) or DELIVERY_CUE.search(question) or NOT_FROM_TRAIL.search(question):
         return None
     kinds = set().union(*(ks for ks, cue in KIND_CUES if cue.search(question)))
     if not kinds:

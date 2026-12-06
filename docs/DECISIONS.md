@@ -642,8 +642,9 @@ R03 needed a key, so the offline site suite ran 14 of 21 cases.
   corridor … Reason given: Keeps the tray straight and the clearance clear. Not reviewed yet, so the drawing still
   shows it as drawn."* Each decision's status is said, so a move waiting for review is never read as done.
 - **Its sources** are the recording lines with timestamps (*"Site walk, Electrical Room 304 00:24–00:29"*).
-- **When it doesn't answer:** a delivery question, a why that doesn't say what changed, a kind with no decision, or a
-  decision with no recorded reason. Those go to the model or a person, as before.
+- **When it doesn't answer:** a delivery question, a why that doesn't say what changed, a question that also asks
+  who approved it or when (the trail records reasons, not approvals), a kind with no decision, or a decision with no
+  recorded reason. Those go to the model or a person, as before.
 - **A bug caught while building it:** our first version answered any *why* about an element. With the demo seeded,
   *"Why is SB-2 late?"* was answered with SB-2's rating decisions, which don't answer it. The offline eval missed this
   because R09 runs without the site walks. That is why it now needs the kind of change named, and a delivery question
@@ -653,8 +654,15 @@ R03 needed a key, so the offline site suite ran 14 of 21 cases.
 
 **After.**
 - **R03:** answered by code, offline, every run.
+- **Two existing tests changed, on purpose:**
+  - The model-answer test used *"Why did DB-3C move …?"*, which code now answers. It now asks a question with no
+    change named, so it still tests the model path.
+  - *"Why was SB-2 changed to a 35 kA board?"* was expected to go to a person, because the spec rule must not answer
+    it. It is now answered from SB-2's trail, with both decisions and their conflict, and the test still checks
+    that the rule's sentence is not the answer. *"Who approved … and why?"* and *"When did we decide …?"* still go
+    to a person.
 - **Offline site suite:** 14 → **16 of 22** cases run (R03, and the new R11), all correct, 0 confidently wrong.
-- **Tests:** 9 in `tests/test_rfi_why.py`.
+- **Tests:** 10 in `tests/test_rfi_why.py`.
 
 ### N6–N8. Three small things that told people something untrue · Trust, Build quality (Dec 6)
 Each was small, but each made the product say something that wasn't so. We are late in the build, so each fix is

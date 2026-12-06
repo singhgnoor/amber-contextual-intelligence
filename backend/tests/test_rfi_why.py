@@ -46,6 +46,7 @@ def test_why_moved_is_answered_from_the_trail_with_the_recording(trail):
     ("DB-3C", "Why did we swap DB-3C?"),               # DB-3C has a move, not a swap
     ("DB-3C", "When was DB-3C moved?"),                # not a why
     ("DB-3C", "Who approved the DB-3C move?"),
+    ("SB-2", "Who approved the 35 kA board for SB-2, and why?"),  # the trail has reasons, not approvals
 ])
 def test_other_questions_are_not_answered_from_the_trail(trail, tag, question):
     assert Q.why_answer(trail.conn, get_element(trail.conn, f"alpha-l3:{tag}"), question) is None
