@@ -29,6 +29,7 @@ used.
 | Work (installing, cable, drilling, hot work, moving material) | The schedule: a task in that room on that day | `CAMERA_UNSCHEDULED_WORK`: info, or a warning for hot work (planner) |
 | A delivery being unloaded | Open order lines due within ±7 days | A note naming them, or `CAMERA_UNEXPECTED_DELIVERY` (procurement lead). Nothing is marked received: the delivery-note photo does that |
 | Smoke, fire, water leaking | (nothing: raised on the first keyframe, marked unconfirmed) | `CAMERA_SAFETY_CONDITION`, critical (site manager) |
+| An unguarded opening | (nothing: needs a second keyframe like any warning) | `CAMERA_SAFETY_CONDITION`, warning (site manager) |
 
 What fits the records is evidence too: a tag seen where it belongs, or work that matches a scheduled task, is linked
 to the element or task (`seen_by_camera`, `consistent_with`), so `ask_why` and the room brief can show it.
@@ -155,7 +156,6 @@ retries off the frame loop, and logs each keyframe's reason, clip time and the f
   forklift lifting a crate off a truck is reported as objects, not as unloading: activities in single stills are
   under-reported, and an object rule (a truck plus a forklift in a loading bay) would be more reliable than the
   activity label.
-
 - Synthetic footage only. The rendered scenes are flat drawings. Real CCTV is harder: glare, night, and tags too
   small to read from a ceiling camera. Tags are matched only when read exactly, so a far camera mostly contributes
   objects and activities, not tags.

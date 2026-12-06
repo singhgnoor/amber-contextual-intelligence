@@ -279,10 +279,13 @@ new Ideal-map versions here.
   keeps the last synced version.
 - The viewer polls every 5 s. When you're on the latest version it follows new ones, so approving ACT-0001 in
   the dashboard animates DB-3C into the corridor in 3D.
-- The dashboard has an **Ideal map** button in the header and **View on Ideal map (3D)** on each element. They
-  open `http://<host>:8001/?project=alpha-l3&tag=<TAG>&view=3d` (override with `VITE_SITEMAP_URL` at build time).
-- **Reset:** the log is in `runtime/alpha-l3/events.jsonl`. **Delete it whenever you re-seed the backend**,
-  otherwise it keeps amendments for approvals that no longer exist.
+- The dashboard has a **3D site** button in the header, **See it in 3D** on each element in its Equipment tab and
+  **View on 3D map** on each photo in its Site log. They open the map through the dashboard's own address,
+  `<dashboard>/map/?project=alpha-l3&tag=<TAG>&view=3d`, so one tunnel carries both (override with
+  `VITE_SITEMAP_URL` at build time).
+- **Reset:** the log is in `runtime/alpha-l3/events.jsonl`. **Delete it whenever you re-seed the backend**
+  (`amber-site seed --reset` doesn't touch it), otherwise it keeps amendments for approvals that no longer exist: the
+  map would still show DB-3C in the corridor while the dashboard shows the move waiting for approval.
 
 Demo order: start the dashboard (`uv run amber-site serve` in `backend/`, which starts this map too). Open the
 Ideal map in 3D, then approve ACT-0001 and ACT-0005 in the dashboard.
@@ -301,7 +304,7 @@ cards on the wall they show. You can see that someone photographed it, and from 
 - **Placement.** A pinned photo sits exactly where a person put it. An unpinned photo goes on the nearest wall
   of the room it was taken in, marked `*` and **assumed wall**. A photo with no room recorded is listed under
   **Site photos** and not drawn. Walls exist only when the plan has `floor_height_m`.
-- **Pin and crop.** Select a photo (a card, the list, or **View on 3D map** in the dashboard Feed). Choose
+- **Pin and crop.** Select a photo (a card, the list, or **View on 3D map** in the dashboard's Site log). Choose
   **Pin to a wall**, then click a wall. Choose **Crop**, drag a box over the part that matters, and save it.
 - **Frame colour.** The card's frame is red or amber when Amber flagged something in the photo, and green when
   it read the photo with no flags. When a tap position was recorded, a camera at eye height marks where the
@@ -330,7 +333,7 @@ Context pinned to the spot it's about. A note someone left in a room (typed in E
 one-line voice note) shows as a paper-coloured card on that room's wall, next to the photos. The card shows the note and
 **what Amber did with it**: what it read, the flags it raised and who it raised them to. Notes pin and move exactly like
 photos (same `photo_pins.json`, keyed by `client_capture_id`). Recorded site walks and phone calls aren't notes and stay
-off the walls; they're in the dashboard Feed.
+off the walls; they're in the dashboard's Site log.
 
 ## Seen installed ✓ and ghost markers (2D and 3D)
 
@@ -381,6 +384,7 @@ A record of what went into each wall before it was closed, so nobody drills into
 | POST | `/api/projects/{id}/ideal/amendments` | Approve an amendment and get the new version (409 if it is a duplicate or can't apply; 422 if the body is malformed) |
 | POST | `/api/projects/{id}/citations/resolve` | Return the source text behind a citation |
 | GET | `/api/projects/{id}/site-memory?sync=true` | Link status: connected, last sync, approvals applied or skipped (`sync=true` skips the throttle) |
+| GET | `/api/setup/options` | What setup accepts: room kinds, date formats, file kinds and the upload size limit |
 | POST | `/api/setup/projects` | Create a project (`name`, `drawing_ref`, optional `id`, `level`, `date_format`); 409 if it exists |
 | GET | `/api/setup/projects/{id}` | Setup state: files, column matches, date checks, tags to place, current trace |
 | PUT | `/api/setup/projects/{id}/files/{kind}?filename=` | Attach a file as the raw body (`drawing`, `underlay`, `po`, `schedule`, `equipment`, `spec`) |

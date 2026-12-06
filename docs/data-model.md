@@ -8,7 +8,7 @@ is covered in [architecture.md](architecture.md) and the [technical report](REPO
 
 | Convention | Rule |
 |---|---|
-| **Geometry** | Metres in the plan frame: origin top-left, x to the right, y down. The dashboard converts to Leaflet `CRS.Simple` in one helper, `[x, y] → [-y, x]` ([api.js:54](../web/src/api.js#L54)) |
+| **Geometry** | Metres in the plan frame: origin top-left, x to the right, y down. The dashboard converts to Leaflet `CRS.Simple` in one helper, `[x, y] → [-y, x]` ([api.js:64](../web/src/api.js#L64)) |
 | **IDs** | Readable prefixes (`CAP-0031`, `DEC-0007`, `FLG-0012`, `ACT-0001`, `RSE-0005`), allocated in the same transaction as the row, so they read well in citations |
 | **Safe to repeat** | `captures.client_capture_id`, `actions.idem_key`, and a `dedupe_key` on decisions, observations, flags and raises |
 | **JSON columns** | Lists and objects (`polygon`, `aliases`, `design`, `citations`, `confidence_breakdown`, `payload`) are stored as JSON text |
@@ -34,6 +34,7 @@ flowchart LR
     A[actions]
     RA[raises] --> RE[raise_events]
     L[links]
+    SM[scene_items]
   end
   S -->|quoted by| DEC & OBS
   DEC & OBS --> F --> A
@@ -54,7 +55,7 @@ Seeded from `backend/projects/<id>/` by [seed.py](../backend/src/amber_site/seed
 | `spec_clauses` | locator (`26 24 13 §2.3.C`), title, text, section, article, label, level (`paragraph` / `subparagraph` / `item`), parent_locator, lead_in, doc, start_line, end_line, clause_sha, rule_status (`rules`, `none`, `partial`, `unclear`, `stale`, `not_extracted`) |
 | `requirements` | clause_id, applies_tags, applies_types, attribute, op, value, unit, scope, status (`active` = passed its check and used, `rejected`, `stale`), quote, problems |
 | `order_lines` | po_number, line_no, tag, vendor, manufacturer, model_no, description, qty, unit, promised_date, attributes |
-| `delivery_lines` | note_no, po_number, line_no, model_no, description, qty_received, unit, received_at, capture_id (when it came from a photo) |
+| `delivery_lines` | note_no, po_number, line_no, model_no, description, qty_received, unit, received_at, capture_id (when it came from a photo), zone_id (the room it went into) and located_by (`photo_location`, `delivery_note`, `recorded`, or `order`: only the order's receiving point) |
 | `schedule_tasks` | code, name, zone_id, tags, start, finish |
 | `stock_items` | The site store (`stock.csv`), free stock not tied to an order line: model_no, description, item_type (from `vocab/items.yaml`), qty, unit, zone_id |
 | `codes` | code_norm, kind, ref_id, raw: exact lookup for tags, POs, clause numbers, model numbers and room codes |
@@ -71,7 +72,7 @@ Raw input, never edited.
 
 | Table | Key fields |
 |---|---|
-| `captures` | `client_capture_id` (unique per project), kind (`audio`, `photo`, `text`; `camera` for the experimental camera pilot), title, media_path, media_sha256, text, device_id (never a name), captured_at, uploaded_via (`app` for the phone app, `api`, `mcp`, `seed`, `eval`, `camera`), where the person was (`captured_zone_id`, `captured_x`, `captured_y`, `captured_marker`, `captured_loc_source`), status, run_id, error, meta. The stored media and its hash are **after** metadata stripping ([media_meta.py](../backend/src/amber_site/media_meta.py)): no GPS, device or owner data is kept, and `meta.metadata_removed` lists what was taken out (e.g. `["EXIF", "comment"]`) |
+| `captures` | `client_capture_id` (unique per project), kind (`audio`, `photo`, `text`; `scene` for a site watch CCTV keyframe, stored like a photo with its reading in `meta.scene_reading`; `camera` for the experimental camera pilot), title, media_path, media_sha256, text, device_id (never a name), captured_at, uploaded_via (`app` for the phone app, `api`, `mcp`, `seed`, `eval`, `camera`), where the person was (`captured_zone_id`, `captured_x`, `captured_y`, `captured_marker`, `captured_loc_source`), status, run_id, error, meta. The stored media and its hash are **after** metadata stripping ([media_meta.py](../backend/src/amber_site/media_meta.py)): no GPS, device or owner data is kept, and `meta.metadata_removed` lists what was taken out (e.g. `["EXIF", "comment"]`) |
 | `wall_records` | One close-up of a room's walls before boarding: zone_id, closed_on, recorded_by_role, method, capture_id (the pre-close photo), note, origin (`reference` from `wall_records.csv`, replaced on re-seed · `site` recorded over MCP/REST, kept), citation, dedupe_key |
 | `hidden_services` | Each pipe or conduit a close-up found: record_id, kind (`water_pipe`, `gas_pipe`, `sprinkler_pipe`, `electrical_conduit`, `drain_pipe`, `data_conduit`, `other`), label, path `[[x, y, z], ...]` in plan metres with z = height above the floor, diameter_mm, material, carries, criticality, origin, citation. `check_drill` measures against these ([walls.py](../backend/src/amber_site/walls.py)) |
 | `spans` | capture_id, kind (`transcript`, `text`, `ocr_verbatim`, `ocr_second`), seq, text, t_start_ms, t_end_ms, speaker_role. These are the units every quote is checked against |
@@ -81,12 +82,13 @@ Raw input, never edited.
 | Table | Key fields |
 |---|---|
 | `decisions` | element_id, element_ref (as said), change_kind (`move`, `substitute`, `quantity`, `requirement`, `install`, `other`), attribute, from_value, to_value, unit, target_zone_id, reason, decided_by_role, observed_at, summary, status, verdict, supersedes_id |
-| `observations` | kind (`nameplate`, `delivery_note`, `label`), element_id, claims `[{attribute, value, unit, raw, quote, span_id, verified, agreed}]` |
+| `observations` | kind (`nameplate`, `delivery_note`, `label`, `scene` for a CCTV keyframe reading), element_id, claims `[{attribute, value, unit, raw, quote, span_id, verified, agreed}]` |
 | `flags` | code, severity, status, subject_type/id, element_id, message, suggested_action, reopen_count (how often it was resolved and came back; each time is raised again) |
 | `actions` | type, title, decision_id, flag_id, element_id, payload, status (`draft`, `approved`, `rejected`), decided_by_role, decided_at, note, citations |
 | `raises` | The outbox for Amber: kind (`heads_up`, `request`, `notice`), source_type/id (exactly one flag or action), to_role, to_address, cc_roles, urgency, dispatch (`on_create`, `on_approve`), subject, body, payload, status (`held`, `queued`, `picked_up`, `closed`), picked_up_by, external_ref, closed_reason (`source_resolved`, `source_rejected`, `superseded`, `done_by_amber`), webhook_state. One raise per flag, role and episode: a flag that comes back gets a new raise (`payload.reopened`: count, earlier_raise) |
 | `raise_events` | raise_id, at, event (`raised`, `held`, `queued`, `picked_up`, `delivery_failed`, `closed`, `webhook_sent`, …), actor, note |
-| `links` | from_type/id → to_type/id, relation, method (`exact`, `normalized`, `fuzzy`, `alias`, `human`), score |
+| `links` | from_type/id → to_type/id, relation (including `seen_by_camera` for a tag a camera read where it belongs and `consistent_with` for camera work that matches a scheduled task), method (`exact`, `normalized`, `fuzzy`, `alias`, `human`, …), score |
+| `scene_items` | Site watch's scene memory, one row per thing per camera: camera_id, zone_id, item_key (category + placement, or a printed tag), kind (`object`, `tag`, `activity`, `condition`; people are a count on the reading, never an item), label, detail, first_seen / last_seen and the keyframes that showed them, sightings, status (`present`, or `not_seen` when the latest keyframe doesn't show it: never "gone"). Evidence only: it never changes design, stock or delivery records ([scene.py](../backend/src/amber_site/scene.py)) |
 | `install_checks` | A worker's photos of finished work: client_check_id (idempotent), zone_id (the room picked), element_id (the item named, optional), x/y (tap, optional), reported_by_role, capture_ids (each photo is a normal photo capture). What each photo proves (`installed`, `installed_with_issue`, `wrong_item`, `wrong_room`, `unknown_unit`, `against_decision`, `ambiguous`, `unreadable`, `not_processed`) and the ghost markers are worked out from those captures and the open flags on every read ([installs.py](../backend/src/amber_site/installs.py)), never stored |
 | `unit_moves` | A delivered unit taken to another room, recorded from site: element_id, from_zone_id and from_note (where it was last recorded when the move came in, and that record), to_zone_id, moved_at, moved_by_role (never a name), capture_id (optional photo), note, client_move_id (idempotent), uploaded_via, citation. `where_is` reads these with deliveries, nameplate photos and install checks; the newest record wins |
 | `rfis` | Requests for information: client_rfi_id (idempotent), question, element_id, zone_id, raised_by_role, needed_by, status (`answered`, `open`), answered_by (`AMBER` or a role), amber_answer + amber_answer_by (`code`: a checked spec rule; `model`: a grounding-checked answer), amber_status / amber_reason (why Amber didn't answer: `not_found`, `insufficient`, `unverified`, `low_confidence`, `unavailable`, `asked_for_person`), amber_confidence, amber_sources, answer, answered_by_role, answered_at, flag_id (the `RFI_OPEN` flag that raised it) |
@@ -160,7 +162,16 @@ code made, in `confidence_breakdown.comparisons`:
 | | `INSTALLED_AGAINST_DECISION` | A unit was photographed where the drawing puts it, but an open move decision (not rejected or superseded) puts it in another room. Warning while the move waits for review, critical once approved. Raised to the MEP coordinator, site manager copied |
 | **Behind the walls** | `DRILL_STRIKE_RISK` | `check_drill` with `flag_if_risky` found a recorded pipe or conduit within 400 mm of where someone wants to drill (critical within 150 mm). Raised to the site team |
 | **RFIs** | `RFI_OPEN` | An RFI Amber couldn't answer from the records (or the asker wanted a person). Raised to the site manager as a `request`; answering the RFI resolves it and closes the raise |
-| **Camera pilot** (experimental) | `CAMERA_POSSIBLE_OBSTRUCTION` | An object held still for 10 s or more in a zone opted in with `AMBER_CAMERA_OBSTRUCTION_ZONES`; a review flag for the site manager ([camera-pilot.md](camera-pilot.md)) |
+| **Procurement context** | `LATE_DELIVERY` | An order line promised after the first task that needs it, or overdue. Critical when far behind the need or overdue once the work has started; raised to the procurement lead ([record_checks.py](../backend/src/amber_site/record_checks.py)) |
+| | `SCHEDULE_ZONE_MISMATCH` | Warning: a schedule task plans an item in a different room than the drawing |
+| | `DELIVERY_LOCATION_MISMATCH` | Warning: the delivery note's *Deliver to* line and the photo's location disagree on where the goods went |
+| **Site watch** (subject `capture`: the keyframe) | `CAMERA_POSSIBLE_OBSTRUCTION` | Warning: an object left in a keep-clear route's walkway or doorway past `dwell_seconds`. Also used by the camera pilot, in zones opted in with `AMBER_CAMERA_OBSTRUCTION_ZONES` ([camera-pilot.md](camera-pilot.md)) |
+| | `CAMERA_DRILLING_NEAR_SERVICES` | Warning: drilling or cutting in a room whose wall record lists live services |
+| | `CAMERA_ITEM_IN_WRONG_ROOM` | Warning: a printed tag, installed, in a room it isn't planned for |
+| | `CAMERA_UNSCHEDULED_WORK` | Info (warning for hot work): work with no task scheduled in that room that day |
+| | `CAMERA_UNEXPECTED_DELIVERY` | Info: unloading with no open order line due within ±7 days |
+| | `CAMERA_SAFETY_CONDITION` | Critical for smoke, fire or water, on the first keyframe; warning for an unguarded opening once a second keyframe confirms it |
+| | `INSTALLED_AGAINST_DECISION` | The same rule as install checks, from a printed tag a camera read. Every site watch warning except smoke, fire and water needs a second keyframe ([site-watch.md](site-watch.md)) |
 | **System** | `NOT_READ` | Info: a capture was stored but no model could read it (no key, no replay recording, service down). Nothing was guessed; a later successful run resolves it |
 | **System** | `PROCESSING_FAILED` | Warning: processing stopped with a real error; the message names the run, the exception is in the run log; a later successful run resolves it |
 | | `SPEC_RULE_UNCLEAR` | A clause's extracted rule failed its check, or can't be expressed as a checkable rule; it is not used |

@@ -2,7 +2,7 @@
 
 A small app for site workers. Scan the portal's QR code once, then send a **photo**, a **voice memo** or a
 **note** with the room you're in. Each one goes through the same pipeline as every other capture and shows
-up in the site manager's dashboard (**Feed** tab, plus pins and flags on the plan).
+up in the site manager's dashboard (**Site log** tab, plus pins and flags on the plan).
 
 ```
 phone (Eyes of Amber) ──HTTPS──> cloudflared tunnel ──> amber-site serve on the manager's computer
@@ -45,7 +45,7 @@ What the app does:
   item keeps its `client_capture_id`, so a retry never makes a duplicate on the server. Photos and voice memos
   that weren't sent are still there after the app is closed. Typed notes are only kept while the app is open.
 - **Who sent it:** a random device ID made once per install (`EOA-1A2B3C4D`, shown in the app's header) goes in
-  `device_id`, and the Feed tab shows it. The app never asks for a name (Track 02: device IDs, not people).
+  `device_id`, and the Site log tab shows it. The app never asks for a name (Track 02: device IDs, not people).
 - **Permissions:** the app asks for the microphone, and only when you first record. It has no camera
   permission: it uses Google's code scanner and the camera app instead.
 

@@ -20,7 +20,7 @@ Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP serve
 Runs on your machine in three commands, **fully offline** on recorded model responses. An OpenAI key is needed only to
 read *your own* photos and voice memos ([what needs a key](#what-needs-a-key)). There is no hosted demo ([why](#why-there-is-no-hosted-demo)).
 
-<img src="docs/img/dashboard.jpg" alt="Site Memory dashboard: the plan of Level 3 with pins coloured by status, and the Why? panel for panelboard DB-3C showing the decision, who made it, the drawing, and the open issues" width="100%">
+<img src="docs/img/dashboard.jpg" alt="Site Memory dashboard opening on Today: the plan of Level 3 with pins coloured by status, and the day's summary: 2 items to stop work on (SB-2 breaks the spec, CRAH-A1 is the wrong unit), 11 waiting for an OK, 3 late deliveries" width="100%">
 
 ---
 
@@ -61,18 +61,18 @@ person, or for Amber over MCP.**
 </tr>
 <tr>
 <td><img src="docs/img/room-brief-phone.jpg" alt="Room brief on a phone: Electrical Room 304 with a red Stop badge and a summary" width="170"></td>
-<td><b>A QR code on every door.</b> Print the signs from the dashboard (<b>Door QR codes</b>). Scanning one opens the room brief, written by code from the records: what's here, open flags, approvals waiting, recent changes, notes left in the room and what's in the walls. Notes left in a room also show as cards on its wall in 3D, with what Amber did with them.</td>
+<td><b>A QR code on every door.</b> Print the signs from the dashboard (<b>Door QR signs</b>). Scanning one opens the room brief, written by code from the records: what's here, open flags, approvals waiting, recent changes, notes left in the room and what's in the walls. Notes left in a room also show as cards on its wall in 3D, with what Amber did with them.</td>
 </tr>
 <tr>
 <td><img src="docs/img/phone-upload.jpg" alt="Eyes of Amber web capture form on a phone" width="170"></td>
 <td><b>Eyes of Amber (Android + web form).</b> Workers scan the dashboard's QR code once, then send a photo, a voice memo or a note with the room they are in. A failed send stays on the phone and can be retried without creating a duplicate. The app sends a random device ID and never a name. <a href="mobile/README.md">App</a> · <a href="https://github.com/singhgnoor/amber-contextual-intelligence/releases/tag/v0.1-round1">APK</a></td>
 </tr>
 <tr>
-<td><img src="docs/img/flags-approvals-raised.jpg" alt="Flags, Approvals and Raised panels side by side"></td>
-<td><b>Flags, approvals and an outbox for Amber.</b> Every flag cites its evidence. Drafted actions wait for a person. What someone off site must hear about is <i>raised</i> to a <b>role</b> (engineer of record, bid leveler, MEP coordinator). Amber's agents pick these up over MCP or a signed webhook.</td>
+<td><img src="docs/img/flags-approvals-raised.jpg" alt="Problems, Needs your OK and Sent to people panels side by side"></td>
+<td><b>Problems, approvals and an outbox for Amber.</b> Every flag cites its evidence (<b>Problems</b>). Drafted actions wait for a person (<b>Needs your OK</b>). What someone off site must hear about is <i>raised</i> to a <b>role</b> (engineer of record, bid leveler, MEP coordinator). Amber's agents pick these up over MCP or a signed webhook (<b>Sent to people</b>).</td>
 </tr>
 <tr>
-<td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A unit installed where the drawing puts it while a recorded decision moves it elsewhere gets <b>⚠ Installed against a move decision</b>, with a line to where the decision puts it: a warning while the move waits for review, critical once it is approved. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installed?</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
+<td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A unit installed where the drawing puts it while a recorded decision moves it elsewhere gets <b>⚠ Installed against a move decision</b>, with a line to where the decision puts it: a warning while the move waits for review, critical once it is approved. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installs</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
 </tr>
 <tr>
 <td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>RFIs</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), the order line and deliveries ("is it late?"), the element's decision trail with the reason given on the recording ("Why was DB-3C moved?"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
@@ -81,7 +81,8 @@ person, or for Amber over MCP.**
 <td colspan="2"><b>Procurement context for Amber.</b> A delivery that will miss the work it is for becomes a <code>LATE_DELIVERY</code> flag raised to the procurement lead, and <i>"Is the SB-2 delivery late?"</i> is answered by code. Every delivery records which room it went into and how that is known; every unit has a <i>last recorded</i> place (never "is at") and, until it reaches its room, the task that needs it there and by when. A unit photographed in the laydown is <i>in storage</i>, not a wrong room. When a unit is moved, <code>record_unit_move</code> says it out loud: <i>"GEN-1 moved from Loading Bay 308 (last recorded there … delivery DN-7741) to Hoist Landing 311"</i>. A flag that resolves and comes back is raised again. MCP <code>check_inventory</code> / <code>record_unit_move</code> / <code>room_brief</code> (<a href="docs/REPORT.md#106-procurement-context-for-amber-late-deliveries-where-goods-are-moves">report §10.6</a>).</td>
 </tr>
 <tr>
-<td colspan="2"><b>Site watch: fixed CCTV read against the records.</b> An edge worker watches several camera streams with the bundled ffmpeg and sends a keyframe only when a view changes and settles (the sharpest settled frame), plus a slow heartbeat, under an hourly spend cap. One vision call reads each keyframe into a fixed schema: objects and where they sit, printed tags copied exactly, work activities, smoke or water, and a head count only. Code then checks it against scene memory and the records: <b>DB-3C installed at its old spot against the move decision</b>, <b>drilling in a room whose walls hide a live water feed</b>, <b>a pallet left in the egress corridor</b> for over 2 minutes, work with no task scheduled there, a delivery nobody ordered. Everything except smoke, fire and water needs a second keyframe. One flag per episode, citing the keyframe and the record. No faces, no plates, no video stored. MCP <code>get_site_activity</code>. The demo's seven keyframe readings are recorded, so <code>seed --scenes</code> shows all three warnings offline; new footage needs a model key. <a href="docs/site-watch.md">More</a></td>
+<td><img src="docs/img/cameras.jpg" alt="Cameras tab: CAM-L3-303 in Spine Corridor 303, a keep-clear route, with cable drums on a pallet in the walkway flagged as a possible obstruction after two keyframes"></td>
+<td><b>Site watch: fixed CCTV read against the records.</b> An edge worker watches several camera streams with the bundled ffmpeg and sends a keyframe only when a view changes and settles (the sharpest settled frame), plus a slow heartbeat, under an hourly spend cap. One vision call reads each keyframe into a fixed schema: objects and where they sit, printed tags copied exactly, work activities, smoke or water, and a head count only. Code then checks it against scene memory and the records: <b>DB-3C installed at its old spot against the move decision</b>, <b>drilling in a room whose walls hide a live water feed</b>, <b>a pallet left in the egress corridor</b> for over 2 minutes, work with no task scheduled there, a delivery nobody ordered. Everything except smoke, fire and water needs a second keyframe. One flag per episode, citing the keyframe and the record. No faces, no plates, no video stored. MCP <code>get_site_activity</code>. The demo's seven keyframe readings are recorded, so <code>seed --scenes</code> shows all three warnings offline; new footage needs a model key. <a href="docs/site-watch.md">More</a></td>
 </tr>
 <tr>
 <td><img src="docs/img/ideal-map-3d.jpg" alt="3D Ideal Site Map of Level 3 with equipment and photo cards"></td>
@@ -93,9 +94,9 @@ person, or for Amber over MCP.**
 
 | Requirement | How | Where |
 |---|---|---|
-| Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:119](backend/src/amber_site/services.py#L119) |
+| Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:136](backend/src/amber_site/services.py#L136) |
 | Callable by another agent | MCP server with 23 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
-| Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:119](backend/src/amber_site/pipeline.py#L119) |
+| Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:123](backend/src/amber_site/pipeline.py#L123) |
 | Confidence + handoff | Computed from evidence (ID match, grounding, completeness, agreement between two passes, location) with hard caps. `needs_human_reason` separates *"not sure"* from *"sure, but needs sign-off"* | [confidence.py](backend/src/amber_site/confidence.py) |
 | Never make things up | Each extracted field must quote the recording or photo, and code re-checks every number and code against the real text. Photos are read twice. Model-written prose is grounding-checked. **0 invented values in the eval** | [grounding.py](backend/src/amber_site/grounding.py) |
 | No tracking of real people | Roles and random device IDs, never names. GPS, device and owner metadata is **stripped from every photo and recording at intake**, losslessly. Where a photo was taken comes only from the spot tapped on the plan | [media_meta.py](backend/src/amber_site/media_meta.py) |
@@ -117,9 +118,12 @@ git clone https://github.com/singhgnoor/amber-contextual-intelligence.git
 cd amber-contextual-intelligence/backend
 uv sync
 cp .env.example .env                  # optional: put OPENAI_API_KEY in .env
-uv run amber-site seed --captures     # load the sample site and run the scripted walks and photos
-uv run amber-site serve               # http://127.0.0.1:8000  dashboard · 3D map at /map/ · /upload · /docs · MCP at /mcp
+uv run amber-site seed --reset --captures --scenes   # the sample site, its scripted walks, photos and CCTV keyframes
+uv run amber-site serve                              # http://127.0.0.1:8000  dashboard · 3D map at /map/ · /upload · /docs · MCP at /mcp
 ```
+
+The seed prints 16 items, all `"processed"`: 9 site walks and photos, and 7 camera keyframes (drop `--scenes` and
+the **Cameras** tab stays empty). `--reset` starts from an empty database.
 
 **`serve` starts the 3D Ideal map too**, at [/map/](http://127.0.0.1:8000/map/) (its own process on port 8001; approvals in
 the dashboard flow there). The first start sets up its environment with uv, so give it a minute. `--no-map` skips it;
@@ -145,6 +149,7 @@ the whole demo runs offline. If `OPENAI_API_KEY` is set in your shell but you wa
 downloads the LettuceDetect grounding model (about 600 MB). Set `AMBER_GROUNDING=off` to skip it.
 
 **Checking it works?** [docs/NUMBERS.md](docs/NUMBERS.md) lists every expected result and the command that reproduces it.
+If something looks wrong, see [When something goes wrong](#when-something-goes-wrong).
 
 ### What needs a key
 
@@ -153,14 +158,16 @@ and write prose that is then checked.
 
 | | Without a key | With `OPENAI_API_KEY` |
 |---|---|---|
-| The sample site: walks, photos, flags, approvals, both maps, Why? panel | Everything, from recorded responses | Same |
+| The sample site: walks, photos, flags, approvals, both maps, the Equipment tab ("why is this here?") | Everything, from recorded responses | Same |
 | `check_drill`, `whats_behind_wall`, `room_brief`, `check_spot`, `check_inventory`, `check_change_impact`, flags, approvals, raises | Fully: code only | Same |
 | A new photo, voice memo or note | Stored (metadata stripped) and marked `needs_human`: not read | Read twice, extracted, checked against spec, orders and schedule |
 | Install checks | The sample photos (CH-1, the wrong CRAH unit); a new photo comes back `not_processed` | Any nameplate, tag sticker or short pan |
 | RFIs | Spec-rule questions answered by code; the rest raised to the site manager | Also answers written from the decision trail and transcripts, grounding-checked |
 | `lookup_spec` | Clauses by labels and keyword search (BM25), with the checked rules | Also meaning-based search (embeddings) and a short written answer |
 | `ask_why` | The decision trail, built by code: who, when, drawing, spec, orders | Also a written explanation, grounding-checked |
-| Reading the rules out of a new spec, live eval runs | Not available | Needed |
+| Site watch (CCTV) | The seven demo keyframes and the 17-case eval, from recorded readings; new footage comes back `not_read` | Any camera stream or clip through `amber-site watch` |
+| Every eval suite (capture, site, Judge Pack, site watch) | Replays the recorded run, same result, $0 | Runs live and writes a new result file |
+| Reading the rules out of a new spec | Not available | Needed |
 
 ### Why there is no hosted demo
 
@@ -192,21 +199,45 @@ frames with the bundled ffmpeg; frames from a new video have no recorded reading
 **Check it works** (in `backend/`):
 
 ```bash
-uv run pytest -q                                            # backend: ~240 tests, offline
+uv run pytest -q                                            # backend: 420 passed, 1 skipped, offline (~4 min)
 uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp  # call the MCP tools like Amber would
-uv run python eval/run_eval.py                              # 30 labelled cases (needs a key)
-uv run python eval/run_eval.py --suite site                 # 14 install-check and RFI cases (8 run with no key)
+uv run python eval/run_eval.py --suite capture              # 30 labelled captures: 30/30
+uv run python eval/run_eval.py --suite site                 # 22 install-check and RFI cases: 22/22
 ```
 
-**Site watch (CCTV).** `seed --reset --captures --scenes` adds seven synthetic keyframes from three fixed cameras, and
-`amber-site watch --source CAM-L3-303=projects/alpha-l3/cctv/cam-l3-303.mp4` runs the edge worker on a clip or an RTSP
-stream. The seven demo readings are recorded (replay works offline). New footage needs a key: without one, keyframes
-come back `not_read`, never guessed.
+Every suite replays offline with no key; with a key it runs live. The site map's own tests run from the repo root:
+`uv run pytest -q tests` (76 passed).
+
+**Site watch (CCTV).** The quick start's `--scenes` plays seven synthetic keyframes from three fixed cameras through
+site watch: the **Cameras** tab, MCP `get_site_activity` and `GET /api/projects/alpha-l3/site-activity` then show a
+pallet left in the egress corridor, drilling over the recorded water feed and DB-3C installed against its move
+decision. `amber-site watch --source CAM-L3-303=projects/alpha-l3/cctv/cam-l3-303.mp4` runs the edge worker on a clip
+or an RTSP stream (it needs a key and the same `AMBER_CAMERA_TOKEN` as the server). The seven demo readings are
+recorded, so replay works offline. New footage without a key comes back `not_read`, never guessed.
 See [docs/site-watch.md](docs/site-watch.md). The older YOLO motion pilot is still in the code as an experiment:
 [docs/camera-pilot.md](docs/camera-pilot.md).
 
 To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. There's an example config in
-[docs/claude_desktop_config.example.json](docs/claude_desktop_config.example.json).
+[docs/claude_desktop_config.example.json](docs/claude_desktop_config.example.json): it starts in `replay` mode, so it
+works with no key; put a real key in `OPENAI_API_KEY` and set `AMBER_LLM_MODE` to `openai` to read new inputs.
+
+### When something goes wrong
+
+| What you see | Why | Fix |
+|---|---|---|
+| Seed prints `"failed"`; the log shows `401`, `AuthenticationError` or `model_not_found` | A key is in your environment, so it runs live, and that key can't reach the models | Set `AMBER_LLM_MODE=replay` and seed again with `--reset`. `uv run amber-site models-check` tests a key |
+| The dashboard is empty, or still shows failed captures | `serve` started before `seed`, or the database came from a failed seed | Stop `serve`, run `uv run amber-site seed --reset --captures --scenes`, start `serve` again |
+| **Cameras** says "No keyframes yet" | The seed ran without `--scenes` | Seed again with `--scenes` |
+| After a re-seed, the 3D map still shows DB-3C in the corridor (version 2) | The map keeps its own version log, `runtime/alpha-l3/events.jsonl` at the repo root, and `--reset` doesn't touch it | Delete that file and reload `/map/` |
+| `Port 8000 is already in use` | An earlier `serve` is still running | Stop it, or `uv run amber-site serve --port 8010`. On Windows, a hard-killed `serve` can leave the processes on 8000 and 8001 running |
+| `/map/` says the Ideal map is not running | Its first start is still setting up, or `--no-map` was used | Wait a minute, or run `uv run sitemap` from the repo root |
+| The first *"why?"* or RFI answer is slow | It downloads the LettuceDetect grounding model once (about 600 MB) | Wait, or set `AMBER_GROUNDING=off` (answers are then never marked verified) |
+| A new photo or memo comes back `needs_human`, an install check `not_processed`, a keyframe `not_read` | Replay mode only has recordings for the sample inputs | Expected: a key is needed to read new media, and it is never guessed |
+| `UnicodeEncodeError` on `≥` or `→` (Windows) | The console code page | `PYTHONIOENCODING=utf-8` (the `amber-site` CLI already handles it) |
+| `ModuleNotFoundError: amber_site` from pytest at the repo root | The root is a separate uv project (the 3D map) | Run `uv run pytest -q tests` at the root, and the backend tests in `backend/` |
+
+`tools/mcp_smoke.py` and `tools/amber_story.py --with-person` write to the demo database. For a clean demo afterwards,
+stop `serve`, seed again with `--reset`, delete `runtime/alpha-l3/events.jsonl` and restart.
 
 ## Amber in 6 calls
 
@@ -335,7 +366,7 @@ unit where its move puts it, the same unit with no move decided). Two live runs 
 | Grounding check on model-written prose | LettuceDetect (ModernBERT), local CPU |
 
 Average **$0.0062 per capture** (30 cases cost $0.18 in total), median **9.7 s**, p90 16.0 s (live, 2026-12-06). To see it per run:
-`uv run amber-site report`, or the dashboard's Cost tab. Models are set in `.env`, and `uv run amber-site models-check`
+`uv run amber-site report`, or the dashboard's **Usage & cost** tab. Models are set in `.env`, and `uv run amber-site models-check`
 tests your key against each one.
 
 ## Why you can trust it
@@ -353,14 +384,17 @@ tests your key against each one.
 
 | | |
 |---|---|
-| **[Technical report](docs/REPORT.md)** ([PDF, 14 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
-| [Architecture](docs/architecture.md) · [Data model](docs/data-model.md) | The decisions we locked in, and the SQLite schema |
-| [Decision log](docs/DECISIONS.md) | Every gap we found, the number that made it critical, what we changed and what it measured afterwards, from the first commit to the panel-review fixes |
+| **[Technical report](docs/REPORT.md)** ([PDF, 21 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
+| [Numbers](docs/NUMBERS.md) | Every figure we quote, with the file it comes from and the command that reruns it |
+| [Architecture](docs/architecture.md) · [Data model](docs/data-model.md) | The decisions we locked in, and the SQLite schema with every flag code and action type |
+| [Decision log](docs/DECISIONS.md) | Every gap we found, the number that made it critical, what we changed and what it measured afterwards, from the first commit to the Dec 6 freeze run |
+| [Site watch](docs/site-watch.md) | Fixed CCTV read against the records: what it catches, what it never does, its eval and its limits |
 | [Site Maps](README.sitemap.md) · [Eyes of Amber](mobile/README.md) | The Ideal map, 3D view, photos on walls, new-site setup · the Android app |
-| [Camera pilot](docs/camera-pilot.md) | Experimental fixed-camera input (pending a team decision) |
+| [Camera pilot](docs/camera-pilot.md) | The older YOLO motion pilot: experimental, outside MCP and the eval, no licence plates |
 
 ```
-backend/   the product: pipeline, API, dashboard (web/dist), MCP server, eval   (port 8000)
+backend/   the product: pipeline, API, dashboard (web/dist), MCP server, site watch, eval   (port 8000)
+docs/      the report (and its PDF), numbers, architecture, data model, decision log, site watch
 web/       dashboard source (React + Leaflet)
 mobile/    Eyes of Amber Android app (Kotlin + Compose)
 src/sitemap/, projects/, tests/   Site Maps: Ideal map compiler, 2D/3D viewer, setup   (port 8001)

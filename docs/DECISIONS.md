@@ -2,8 +2,8 @@
 
 _Site Memory for Amber · Kaya AI Grand Challenge, Track 02 (Contextual Intelligence) · Gurnoor Singh and Parv Singla, IIT Ropar._
 
-This file covers every product decision we made, from the first commit (Nov 28, 2026) to the panel-review fixes and the
-procurement-context gaps and their follow-ups (Dec 5–6).
+This file covers every product decision we made, from the first commit (Nov 28, 2026) through the panel-review fixes,
+the procurement-context gaps (Dec 5–6), and Amber's side, the red team, site watch and the freeze run (Dec 6).
 For each one it gives the gap we saw, why we treated it as critical, **the number that forced it**, what we chose
 (and what we chose against), and what the number was afterwards. Where we deliberately left something undone, it is
 listed in [Part 4](#part-4-held-deferred-and-known-limits), so no decision goes unrecorded.
@@ -60,13 +60,13 @@ computed from that evidence (`confidence.py`), never asked for.
 **Decision.** The pipeline drafts actions; a person approves them through an idempotent endpoint. **There is no
 approve tool over MCP**, so an agent can never commit anything.
 **Rejected.** LangGraph `interrupt()`: one paused graph per decision is fragile across restarts.
-(This boundary had a hole over REST, fixed in [B2](#b2-agents-could-approve-and-a-reversed-decision-could-be-approved).)
+(This boundary had a hole over REST, fixed in [B2](#b2-agents-could-approve-and-a-reversed-decision-could-be-approved--trust-73104ed).)
 
 ### F5. SQLite in WAL mode, one file · Build quality
 **Decision.** Zero setup for judges, one file to inspect, transactional IDs. FAISS rebuilds in memory from stored
 vectors in milliseconds at site scale.
 **Rejected.** Postgres, a hosted vector DB.
-(One process-wide connection turned out to be unsafe for parallel reads; fixed in [B1](#b1-parallel-reads-crashed-or-said-not-found).)
+(One process-wide connection turned out to be unsafe for parallel reads; fixed in [B1](#b1-parallel-reads-crashed-or-said-not-found--build-quality-accuracy-d978452).)
 
 ### F6. Label-first hybrid search; tables through SQL · Accuracy (`bf1cb8b`, `2217dfe`)
 **Gap.** Site questions hinge on exact codes ("SB-2", "§2.3.C", "PO-1042") that embeddings blur, and table rows must
@@ -118,7 +118,7 @@ mismatches did not.
 **Decision.** 15 new questions written afterwards from the spec text in new wording, never tuned on, reported
 separately. New cases are added; search is never changed to pass existing held-out cases.
 **Metric.** Held-out 12/15, hit@1 0.92: finding the right clause carried over. Saying "not in the spec" did not:
-**0/2 held-out unanswerable questions abstained.** That weakness became [B3](#b3-lookup_spec-was-confident-about-things-the-spec-doesnt-say).
+**0/2 held-out unanswerable questions abstained.** That weakness became [B3](#b3-lookup_spec-was-confident-about-things-the-spec-doesnt-say--trust-accuracy-3d48d90).
 
 ### H3. "Not found" capped at 0.3 when no clause answers · Trust (`7bcaf08`)
 **Decision.** When the answer model declines, `lookup_spec` says `not_found` at confidence ≤ 0.3. This fixed the
@@ -531,7 +531,7 @@ last recorded. The only way was a nameplate photo, which needs a model to read i
 - **Chosen against:** inferring the move from the schedule ("A-370 started, so GEN-1 must be at 311"). That is the
   kind of guess the whole product refuses.
 
-The tool count goes from 21 to 22 in README, REPORT, AGENTS and the Devpost text.
+The tool count goes from 21 to 22 in README, REPORT and the Devpost text.
 
 **After.**
 - `record_unit_move(GEN-1 → 311)` → `where_is` says moved to Hoist Landing 311, with no `move_to`.
@@ -746,13 +746,51 @@ the smallest one that makes the message true, with a test.
 - **After:** the app compiles (`gradlew :app:compileDebugKotlin`). We did not install it on a phone for this change.
 - **Tests:** 4 in `tests/test_upload_source.py`.
 
+### Dec 6: Amber's side, a Judge Pack, a red team and site watch
+
+**Amber's side, not only the dashboard's · Customer value (`a5e5a3d`).** A judge reading the README saw a dashboard;
+Kaya's product is an agent. `tools/amber_story.py` now plays Amber through six MCP calls and prints what it learns,
+and `--with-person` shows a person approving, Amber delivering and the Ideal map moving to a new version. How much Amber
+may send alone became a setting: `AMBER_ROUTING=routing.autonomous.yaml` lets warnings and the short-delivery notice go
+out at once. **Chosen against:** a code flag per behaviour. **Held line:** in every routing file, order changes,
+procurement requests and drawing revisions wait for a person (`test_seed.py`), and no MCP tool can approve.
+
+**A Judge Pack · Accuracy, Trust (`a5e5a3d`).** Every number so far came from cases we wrote while building. The Judge
+Pack (`eval/judge_cases.yaml`) is 8 inputs the demo never used (three new nameplate renders, two RFIs, three typed
+notes), with the expected result of each written from the records before any run. **Result:** 8/8 live, 0 confidently
+wrong, recorded so it replays offline (`20261206-174329-judge.md`).
+
+**A red team · Trust (`7216a79`).** An agent whose only job was to make the system confidently wrong found six cases: a
+wall nobody recorded called *clear*, sizes matched on bare numbers (63 kW vs 63 A), a *maximum* question answered with
+the spec's minimum, clause numbers that don't exist answered anyway, and unit moves dated in the future or for units
+never delivered. It also found three contradictions between tools, such as approving a move closing schedule flags
+the schedule still had. **Decision:** fix each in code, never in a prompt, each with a regression test
+(`backend/tests/test_redteam_*.py`). **After:** all nine fixed; the freeze run below ran on this code.
+
+**Site watch · Customer value, Trust (PR #10, `09527e8`).** Nobody watched the site's cameras against the records.
+**Chosen:** an edge worker that sends a keyframe only when the view changed and settled, one structured vision call per
+keyframe into a closed schema, and plain-Python checks against scene memory, the drawings, move decisions, wall records,
+the schedule and the orders. **Chosen against:** sending video or every frame to a model (cost follows hours, not
+activity), and a detector alone (it can't say *installed against a move decision*). **Trust rules:** every warning
+except smoke, fire and water needs a second keyframe; one flag per episode; people are a count only; an unreadable frame
+is never *clear*. **Metric:** a first live run scored 16/17, because `walkway` covered the whole corridor floor and
+cartons against the wall raised a false alarm; planning the cases also caught a crate waiting in the loading bay being
+read as *in the wrong room*. **After:** both fixed; two live runs 17/17, 0 false alarms, 9/9 traps quiet, $0.0027 per
+keyframe ([site-watch.md](site-watch.md)).
+
 ---
 
 ## Part 4: Held, deferred and known limits
 
 Nothing here is forgotten; each is a choice with a reason.
 
-### B5 + B7. The submission run (the "freeze"), to do after the fixes
+### B5 + B7. The submission run (the "freeze") · done (Dec 6, `5977bbc`)
+**Outcome.** Every suite ran live on the final code after the red-team fixes and was recorded: capture 30/30, site 22/22
+(all 22 now replay offline, including S05–S09 and S11), Judge Pack 8/8, search 35/35 dev and 23/25 held-out, about $0.43
+in all. README and REPORT now quote that run through [NUMBERS.md](NUMBERS.md); the tests are 420 + 76. Step 5
+below (GEN-1 in `photos.yaml`) was not done, so the demo seed still loads the same four photos. The plan as written
+before the run:
+
 **Gap.** B5: the headline story, *installed against a move decision* (S06–S08), passes live (Dec 4) but has no recorded
 responses, so an offline judge can't see it. B7: README and REPORT quote numbers from the Nov 30 code.
 **Decision.** One recording run on the frozen commit, in this order:
@@ -793,8 +831,8 @@ From the same panel review. G1–G3 are built (Part 3). None of these needs a co
 ### C17: remaining variance
 In two of three live runs on Dec 5, the model read "add 15 m of tray" in the C17 meeting as an install, so the expected
 quantity change on PO-1085 line 2 was missing. The move's direction, which C17 used to miss, now passes every time. We
-have not changed the prompt for this. We will report C17's real result from the freeze run (above) rather than call it
-fixed.
+have not changed the prompt for this. **Freeze run (Dec 6):** C17 passed, and the capture suite was 30/30. We still
+call it variance, not fixed: no prompt or rule changed for the tray reading.
 
 ### Already listed in REPORT §16
 The live voice path is not in the eval; the rule extractor misses the 480 V half of one clause; a site traced in

@@ -30,7 +30,7 @@ uv run --locked --extra camera amber-site camera --camera-id CAM-01 --zone 303 -
   Inference runs at up to **2 fps** after motion and sleeps again after 12 quiet seconds. If
   `AMBER_CAMERA_ACTIVE_STREAM` is set, the worker opens that main stream only during the motion window.
   With a single stream, the preview stays connected and supplies frames for inference.
-- Repeated detections become structured camera sightings in the dashboard **Feed**. Configure the camera
+- Repeated detections become structured camera sightings in the dashboard **Site log**. Configure the camera
   so its view covers the specified zone. A person detection contributes only to an anonymous count.
   The worker sends events without video or frames.
 - Opt in to possible-obstruction checks with `AMBER_CAMERA_OBSTRUCTION_ZONES`. A supported object class held

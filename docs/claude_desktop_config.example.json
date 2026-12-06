@@ -2,8 +2,15 @@
   "mcpServers": {
     "amber-site": {
       "command": "uv",
-      "args": ["run", "--directory", "/ABSOLUTE/PATH/TO/amber-contextual-intelligence/backend", "amber-site", "mcp"],
+      "args": [
+        "run",
+        "--directory",
+        "/ABSOLUTE/PATH/TO/amber-contextual-intelligence/backend",
+        "amber-site",
+        "mcp"
+      ],
       "env": {
+        "AMBER_LLM_MODE": "replay",
         "OPENAI_API_KEY": "sk-...",
         "AMBER_VAR_DIR": "/ABSOLUTE/PATH/TO/amber-contextual-intelligence/backend/var"
       }

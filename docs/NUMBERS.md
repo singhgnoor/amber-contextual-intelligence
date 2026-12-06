@@ -3,7 +3,9 @@
 This is the one source for every figure in the README, the report, the decision log, the deck and the video.
 Each figure names the file it comes from and how to reproduce it. If a figure isn't here, don't quote it.
 
-**Code under test:** `main` after PR #10 (site watch) was merged, 2026-12-06. **Models:** `gpt-6.1-terra` for extraction,
+**Code under test:** the Dec 6 freeze run (`5977bbc`, every suite live after the red-team fixes), then `main` after
+PR #10 (site watch) was merged (`d0f8a55`), where the four headline suites were run live again with the same results
+(below). **Models:** `gpt-6.1-terra` for extraction,
 vision, answers and rules; `gpt-6-luna` for labels; `text-embedding-3-large`; LettuceDetect locally for grounding.
 **Data:** the synthetic sample site `backend/projects/alpha-l3/`.
 
@@ -30,6 +32,16 @@ uv run python eval/run_eval.py --suite judge     # 8/8
 uv run python eval/run_eval.py --suite watch     # 17/17
 ```
 
+**Re-run live on `main` after the site watch merge** (2026-12-06, `d0f8a55`, `gpt-6.1-terra`, not recorded: the
+freeze-run recordings above stay the offline answer):
+
+| Suite | Result | Cost | File |
+|---|---|---|---|
+| Capture | **30 / 30** · decision recall and precision 1.00 · handoff 1.00 · 0 confidently wrong · 0 invented | $0.192, median 10.0 s | [20261206-190756.md](../backend/eval/results/20261206-190756.md) |
+| Site | **22 / 22** · 0 confidently wrong · 0 false flags | $0.059 | [20261206-185717-site.md](../backend/eval/results/20261206-185717-site.md) |
+| Judge Pack | **8 / 8** · 0 confidently wrong · 0 false flags | $0.035 | [20261206-185227-judge.md](../backend/eval/results/20261206-185227-judge.md) |
+| Site watch | **17 / 17** · 0 false flags · 0 confidently wrong | $0.073 (30 keyframes) | [20261206-185500-watch.md](../backend/eval/results/20261206-185500-watch.md) |
+
 **Total live spend for the Dec 6 freeze run:** about $0.43 (capture $0.184 + $0.098 re-record, site $0.058, Judge Pack
 $0.034 + $0.019 re-record, plus spec search embeddings).
 
@@ -46,6 +58,7 @@ contradictions between tools**. **All 9 are fixed**, each with a regression test
 | Backend tests | **420 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached) |
 | Site map tests | **76 passed** | `uv run pytest -q tests` at the repo root |
 | Demo seed | 9 / 9 captures processed · 18 open flags, 6 critical · 11 drafts waiting for a person | `amber-site seed --reset --captures` |
+| Demo seed with cameras | 16 / 16 items processed (+ 7 keyframes) · 21 open flags, 6 critical · 11 drafts | `amber-site seed --reset --captures --scenes` |
 | Drill check on the sample site | **stop**, DN25 water feed **37 mm** away (confidence 0.90) · unrecorded wall: **unknown** (0.30) | `check_drill(18, 33, 1.15)` · `check_drill(46, 30, 1.0)` |
 | Spec answer vs refusal | SB-2: `sccr_kA ≥ 50 kA` at **0.95** · ATS-1: not in the spec, **0.30**, a person decides | `lookup_spec` |
 | Replay answers | 9–204 ms per call, **$0** | `tools/amber_story.py` |

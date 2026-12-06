@@ -1,0 +1,466 @@
+{
+ "meta": {
+  "llm_mode": "openai",
+  "models": {
+   "extract": "gpt-6.1-terra",
+   "vision": "gpt-6.1-terra",
+   "answer": "gpt-6.1-terra",
+   "transcribe": "whisper-1",
+   "embed": "text-embedding-3-large",
+   "rules": "gpt-6.1-terra",
+   "labels": "gpt-6-luna"
+  }
+ },
+ "summary": {
+  "cases": 22,
+  "ran": 22,
+  "needs_key": [],
+  "cases_fully_correct": 22,
+  "outcome_accuracy": 1.0,
+  "handoff_accuracy": 1.0,
+  "confidently_wrong": 0,
+  "false_flags": 0,
+  "cost_usd_total": 0.05856,
+  "latency_ms_median": 6569
+ },
+ "results": [
+  {
+   "id": "S01",
+   "title": "CH-1 nameplate in Mechanical Plant 307, tapped on the unit → seen installed",
+   "kind": "install_check",
+   "cost_usd": 0.004472,
+   "latency_ms": 10035,
+   "got": {
+    "status": "installed",
+    "tag": "CH-1",
+    "severity": null
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S02",
+   "title": "CH-1 nameplate, no tap, room has two identical chillers → asks which",
+   "kind": "install_check",
+   "cost_usd": 0.004412,
+   "latency_ms": 7935,
+   "got": {
+    "status": "ambiguous",
+    "tag": null,
+    "severity": null
+   },
+   "needs_human": true,
+   "needs_human_reason": "ambiguous",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S03",
+   "title": "Chiller nameplate photographed in Data Hall B 302 → wrong room, one flag (not two)",
+   "kind": "install_check",
+   "cost_usd": 0.004582,
+   "latency_ms": 9259,
+   "got": {
+    "status": "wrong_room",
+    "tag": null,
+    "severity": null
+   },
+   "needs_human": true,
+   "needs_human_reason": "mismatch",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S04",
+   "title": "CRAH-A1 spot, nameplate says BL-CR120 (spec BL-CR160) → wrong unit",
+   "kind": "install_check",
+   "cost_usd": 0.004807,
+   "latency_ms": 9347,
+   "got": {
+    "status": "wrong_item",
+    "tag": "CRAH-A1",
+    "severity": null
+   },
+   "needs_human": true,
+   "needs_human_reason": "mismatch",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S05",
+   "title": "Nameplate too blurred to read → says so, marks nothing",
+   "kind": "install_check",
+   "cost_usd": 0.002353,
+   "latency_ms": 3897,
+   "got": {
+    "status": "unreadable",
+    "tag": "CRAH-A1",
+    "severity": null
+   },
+   "needs_human": true,
+   "needs_human_reason": "illegible",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S06",
+   "title": "DB-3C installed at its drawn spot while the move to 303 waits for review → warning",
+   "kind": "install_check",
+   "cost_usd": 0.004788,
+   "latency_ms": 9273,
+   "got": {
+    "status": "against_decision",
+    "tag": "DB-3C",
+    "severity": "warning"
+   },
+   "needs_human": true,
+   "needs_human_reason": "approval_required",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S07",
+   "title": "DB-3C installed at its drawn spot after the move was approved → critical",
+   "kind": "install_check",
+   "cost_usd": 0.004938,
+   "latency_ms": 9274,
+   "got": {
+    "status": "against_decision",
+    "tag": "DB-3C",
+    "severity": "critical"
+   },
+   "needs_human": true,
+   "needs_human_reason": "mismatch",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S08",
+   "title": "DB-3C installed in corridor 303 before the move is approved → installed, waits for approval",
+   "kind": "install_check",
+   "cost_usd": 0.004848,
+   "latency_ms": 8923,
+   "got": {
+    "status": "installed",
+    "tag": "DB-3C",
+    "severity": null
+   },
+   "needs_human": true,
+   "needs_human_reason": "approval_required",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S09",
+   "title": "DB-3C at its drawn spot, no move decided → seen installed",
+   "kind": "install_check",
+   "cost_usd": 0.004808,
+   "latency_ms": 8490,
+   "got": {
+    "status": "installed",
+    "tag": "DB-3C",
+    "severity": null
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S10",
+   "title": "Chiller nameplate photographed in Loading Bay 308 (the laydown) → in storage, not a wrong room",
+   "kind": "install_check",
+   "cost_usd": 0.004747,
+   "latency_ms": 8870,
+   "got": {
+    "status": "in_storage",
+    "tag": null,
+    "severity": null
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "S11",
+   "title": "Generator nameplate photographed in Loading Bay 308 → GEN-1 in storage, with its order line and the work that needs it",
+   "kind": "install_check",
+   "cost_usd": 0.004802,
+   "latency_ms": 8775,
+   "got": {
+    "status": "in_storage",
+    "tag": "GEN-1",
+    "severity": null
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R01",
+   "title": "RFI: minimum fault rating for SB-2 → answered from the spec clause",
+   "kind": "rfi",
+   "cost_usd": 0.000269,
+   "latency_ms": 1591,
+   "got": {
+    "status": "answered",
+    "answered_by": "code",
+    "amber_status": "verified",
+    "raised_to": []
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R02",
+   "title": "RFI: can a 35 kA board be used for SB-2 → no, from the spec clause",
+   "kind": "rfi",
+   "cost_usd": 0.00027,
+   "latency_ms": 1716,
+   "got": {
+    "status": "answered",
+    "answered_by": "code",
+    "amber_status": "verified",
+    "raised_to": []
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R03",
+   "title": "RFI: why was DB-3C moved → answered by code from its decision trail, the reason quoted from the site walk (N3)",
+   "kind": "rfi",
+   "cost_usd": 0.000315,
+   "latency_ms": 1925,
+   "got": {
+    "status": "answered",
+    "answered_by": "code",
+    "amber_status": "verified",
+    "raised_to": []
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R04",
+   "title": "RFI: riser door swing (not in the records) → raised to the site manager",
+   "kind": "rfi",
+   "cost_usd": 0.000537,
+   "latency_ms": 5515,
+   "got": {
+    "status": "open",
+    "answered_by": null,
+    "amber_status": "not_found",
+    "raised_to": [
+     "SITE_MANAGER"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "rfi_open",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R05",
+   "title": "RFI: paint colour of the corridor walls (not in the records) → raised to the site manager",
+   "kind": "rfi",
+   "cost_usd": 0.000425,
+   "latency_ms": 3185,
+   "got": {
+    "status": "open",
+    "answered_by": null,
+    "amber_status": "not_found",
+    "raised_to": [
+     "SITE_MANAGER"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "rfi_open",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R06",
+   "title": "RFI: is the SB-2 delivery late → yes, 23 days after A-310 needs it (code, from the order line)",
+   "kind": "rfi",
+   "cost_usd": 0.000269,
+   "latency_ms": 1107,
+   "got": {
+    "status": "answered",
+    "answered_by": "code",
+    "amber_status": "verified",
+    "raised_to": []
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R07",
+   "title": "RFI: when do the UPS modules arrive → overdue, and no new date is on record (never a made-up date)",
+   "kind": "rfi",
+   "cost_usd": 0.000269,
+   "latency_ms": 1041,
+   "got": {
+    "status": "answered",
+    "answered_by": "code",
+    "amber_status": "verified",
+    "raised_to": []
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R08",
+   "title": "RFI: how many PDUs received on PO-1080 → 2 of 3, from delivery note DN-7734 read off its photo",
+   "kind": "rfi",
+   "cost_usd": 0.000315,
+   "latency_ms": 2047,
+   "got": {
+    "status": "answered",
+    "answered_by": "code",
+    "amber_status": "verified",
+    "raised_to": []
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R09",
+   "title": "RFI: why is the SB-2 delivery late (not in the records) → raised to the site manager",
+   "kind": "rfi",
+   "cost_usd": 0.002151,
+   "latency_ms": 5076,
+   "got": {
+    "status": "open",
+    "answered_by": null,
+    "amber_status": "insufficient",
+    "raised_to": [
+     "SITE_MANAGER"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "rfi_open",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R11",
+   "title": "RFI: why is SB-2 late, with SB-2's rating decisions on record → not answered with them; raised to the site manager",
+   "kind": "rfi",
+   "cost_usd": 0.003911,
+   "latency_ms": 7623,
+   "got": {
+    "status": "open",
+    "answered_by": null,
+    "amber_status": "insufficient",
+    "raised_to": [
+     "SITE_MANAGER"
+    ]
+   },
+   "needs_human": true,
+   "needs_human_reason": "rfi_open",
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  },
+  {
+   "id": "R10",
+   "title": "RFI: has the generator arrived → yes, DN-7741, last recorded in Loading Bay 308; A-370 needs it in 311 (code)",
+   "kind": "rfi",
+   "cost_usd": 0.000269,
+   "latency_ms": 1177,
+   "got": {
+    "status": "answered",
+    "answered_by": "code",
+    "amber_status": "verified",
+    "raised_to": []
+   },
+   "needs_human": false,
+   "needs_human_reason": null,
+   "outcome_ok": true,
+   "handoff_ok": true,
+   "false_flags": [],
+   "confidently_wrong": false,
+   "errors": []
+  }
+ ],
+ "title": "Site eval"
+}
