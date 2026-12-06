@@ -597,6 +597,31 @@ the flag is open, and **0** open raises for it (1 raise in all, closed `source_r
 **After.** The same probe gives the old raise closed and a new one queued to `PROCUREMENT_LEAD`, saying it is open
 again. A second loss gives a third raise. Tests: 3 new in `tests/test_record_checks.py`.
 
+### B9. The 3D map loaded its libraries from CDNs · Build quality, Customer value (Dec 6)
+**Gap.** Three.js, its OrbitControls and PDF.js loaded from cdnjs and jsDelivr (`index.html`, `view3d.js`,
+`setup.js`).
+
+**Why it was critical.** We thought some networks may block CDNs: site offices, campus networks and corporate
+proxies often do, and a site office may have no internet at all. Then the 3D map and the PDF tracing page came up
+blank while the rest of the product worked, and a judge on such a network would see an empty map.
+
+**Metric that forced it.** 4 imports from 2 outside hosts (5 files, since `three.module.min.js` itself loads
+`three.core.min.js`). With those hosts blocked: no 3D map, and no PDF drawing in `/setup`.
+
+**Decision.** We copied the exact files the pages used into `src/sitemap/static/vendor/` and serve them ourselves:
+three.js r180 (MIT) and PDF.js 4.4.168 (Apache-2.0), unedited, with their licence headers.
+- `vendor/README.md` records each file's version, source URL, licence and SHA-256.
+- `.gitattributes` keeps their bytes exact, because a Windows clone with `core.autocrlf` would otherwise rewrite them.
+- The PDF error no longer tells people it "needs cdnjs.cloudflare.com".
+- **Chosen against:** a fallback that tries the CDN first. It still waits on a blocked host, and it ships two code
+  paths.
+
+**After.** Checked in the browser: the 3D view and PDF.js (with its worker) load from `static/vendor/`, with 0
+requests to another host, and 0 console errors on the map and `/setup`.
+- **Tests:** `tests/test_static_vendor.py` (2) fails if a page loads anything from another host, or if a vendored
+  file stops matching its recorded checksum.
+- **Docs:** README.sitemap.md now says the map needs no internet.
+
 ---
 
 ## Part 4: Held, deferred and known limits
@@ -622,13 +647,7 @@ story check for S05–S09 exists before that: commit `73b8098` added documentati
 `camera_worker.py` still has a `license_plate` label. Parv owns the camera pilot; Gurnoor and Parv decide whether to drop
 plate reading or move the pilot to its own branch. The pilot is outside MCP and the demo either way.
 
-### B9. The 3D map loads its libraries from CDNs · deferred, about 30 minutes
-Three.js, OrbitControls and pdf.js load from cdnjs/jsDelivr (`src/sitemap/static/index.html:10`, `view3d.js:2`,
-`setup.js:5-6`). On a site or campus network that blocks CDNs, or offline, the 3D map and the PDF tracing page come up
-blank, while the rest of the product works. The fix is to copy the three files into `src/sitemap/static/vendor/` and
-point the imports there.
-
-### Known limits of the G1 and G2 checks
+### Known limit of the G2 delivery-location check
 - `DELIVER_TO` reads "Deliver to:", "Delivered to:" and "Ship to" lines. A note that writes the room another way falls
   back to the receiving point, and is labelled as such.
 

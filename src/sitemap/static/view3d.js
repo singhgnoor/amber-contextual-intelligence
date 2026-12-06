@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
+import { OrbitControls } from "./vendor/OrbitControls.js"; // a local copy, not a CDN: see vendor/README.md
 
 // Colours come from the CSS tokens in style.css (the same palette as the dashboard and the phone app),
 // so the 3D scene follows light/dark mode like everything else.

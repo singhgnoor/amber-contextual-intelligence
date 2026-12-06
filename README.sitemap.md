@@ -226,8 +226,10 @@ versions, amendments, 2D, 3D, the Site Memory link) works unchanged.
 
 Click **3D** in the viewer header. Both modes use the same versioned Ideal map response at
 `GET /api/projects/{id}/ideal?version=N`. Plan x maps to Three.js x, plan y maps to Three.js z,
-and vertical height maps to Three.js y. The pinned Three.js module loads from cdnjs and the
-matching OrbitControls module loads from jsDelivr. The browser needs WebGL and access to both CDNs.
+and vertical height maps to Three.js y. Three.js r180, its OrbitControls and PDF.js 4.4.168 (for tracing a PDF
+drawing in `/setup`) are served from `src/sitemap/static/vendor/`, not from a CDN: some site and campus networks
+block CDNs, and a site office may be offline. Versions, sources, licences and checksums are in
+[vendor/README.md](src/sitemap/static/vendor/README.md). The browser needs WebGL; no internet access is needed.
 
 - Set `floor_height_m` and `elevation_m` in the `plan` object in `project.json`. The renderer
   extrudes each zone boundary to the floor height and groups frame geometry by elevation.
