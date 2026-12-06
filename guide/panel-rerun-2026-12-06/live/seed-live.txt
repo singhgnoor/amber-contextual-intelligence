@@ -1,0 +1,66 @@
+LLM mode: openai (available: True)
+[
+  {
+    "file": "01-walk-electrical-room.yaml",
+    "capture_id": "CAP-0001",
+    "status": "processed",
+    "decisions": 2,
+    "flags": 3
+  },
+  {
+    "file": "02-call-sb2-substitution.yaml",
+    "capture_id": "CAP-0002",
+    "status": "processed",
+    "decisions": 1,
+    "flags": 1
+  },
+  {
+    "file": "03-walk-sb2-reversal.yaml",
+    "capture_id": "CAP-0003",
+    "status": "processed",
+    "decisions": 1,
+    "flags": 1
+  },
+  {
+    "file": "04-note-vague.yaml",
+    "capture_id": "CAP-0004",
+    "status": "processed",
+    "decisions": 1,
+    "flags": 1
+  },
+  {
+    "file": "05-walk-battery-room-install.yaml",
+    "capture_id": "CAP-0005",
+    "status": "processed",
+    "decisions": 2,
+    "flags": 2
+  },
+  {
+    "file": "photos/np-crah-a1-wrong-model.jpg",
+    "capture_id": "CAP-0006",
+    "status": "processed",
+    "observations": 1,
+    "flags": 2
+  },
+  {
+    "file": "photos/np-sb2-35ka.jpg",
+    "capture_id": "CAP-0007",
+    "status": "processed",
+    "observations": 1,
+    "flags": 2
+  },
+  {
+    "file": "photos/np-ch1-correct.jpg",
+    "capture_id": "CAP-0008",
+    "status": "processed",
+    "observations": 1,
+    "flags": 0
+  },
+  {
+    "file": "photos/dn-7734-pdu-short.jpg",
+    "capture_id": "CAP-0009",
+    "status": "processed",
+    "observations": 1,
+    "flags": 1
+  }
+]

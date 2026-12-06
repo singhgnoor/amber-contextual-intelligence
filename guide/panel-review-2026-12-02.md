@@ -43,6 +43,33 @@ branch, and no product code was changed.** Everything ran in **replay mode with 
 eval runs (AGENTS.md), so **$0 was spent**. Live re-checks were left out on purpose: AGENTS.md says to ask before spending
 on the key, and you weren't here to ask. Raw outputs: [panel-rerun-2026-12-06/](panel-rerun-2026-12-06/)._
 
+### 00.0 Live re-run with the key (Dec 6, 18:10–18:55 IST): the gaps above are closed
+
+_Gurnoor asked for the whole Dec 6 check to be repeated **live**, budget $0.30–0.40. Same code: `main` at `2451044`
+(fresh worktree, `AMBER_LLM_MODE=openai`, `AMBER_RECORD` off, so `backend/replay/` is unchanged and nothing was
+committed to `main`). Spend about **$0.36**: seed $0.070, probe and smoke $0.025 (server cost log), site $0.057,
+capture $0.184, and about $0.02 for rag, rules and grounding, which don't log a cost (Dec 4 figure). Raw outputs:
+[panel-rerun-2026-12-06/live/](panel-rerun-2026-12-06/live/)._
+
+| Check | Replay (this morning) | **Live (this evening)** |
+|---|---|---|
+| `seed --reset --captures` | 9/9 | **9/9 processed**, 22 live model calls, none cached |
+| Judge probe (~45 calls) + `mcp_smoke.py` | Pass | **Pass, same outcomes.** B3 is a little stricter live (warranty question 0.3 `not_found`). Riser-door RFI: *"the records found don't answer it"* → `SITE_MANAGER`, instead of replay's *"unavailable"*. N9 holds live (*"Where is the generator stored?"* still `open`) |
+| **Site suite** | 16/16 runnable; S05–S09, S11 need a key | **22/22 ran, 22/22 correct**: S05–S09 (headline *installed against a move decision*) and S11 (GEN-1) pass. 0 confidently wrong, 0 false flags, $0.057 |
+| **Capture eval, 30 cases** | — | **30/30** (Dec 4: 28/30). C17 and C30 pass this run; they were flaky before, so quote the run, not "fixed". Recall, precision, field accuracy and handoff all 1.0; 0 confidently wrong, 0 invented; $0.0061 per case; median 10.5 s |
+| Search (`--suite rag`) | — | **58/60**; dev 35/35, **held-out 23/25**, hit@1 0.95. `lookup_spec` never confident when the answer isn't in the spec: **11/11**. Full beats every single channel (p ≤ 0.039) |
+| Rules | — | **6/7, 0 invented** (misses the 480 V half of §2.3.C, as before), 7/7 no-rule clauses clean |
+| Grounding | — | **35/35**, with both the code check and LettuceDetect |
+
+**What this changes.** For the PR #9 code, **nothing in the panel review is left untested for lack of a key**.
+B5 is no longer "can't be shown": it passes live. It still can't be shown **offline** until those cases are
+recorded (freeze run). B7 is halfway done: we now have live numbers on `2451044`, but the README still quotes Nov 30.
+
+**Not covered by this run:** `main` moved on to **`a84f4e9`** at 17:22–17:58 (Judge Pack, red-team fixes). On that
+code, offline: seed 9/9, site 16/16 runnable (same six need a key), and the **Judge Pack runs only 2/8** (J1–J3,
+J6–J8 have no recordings committed), although the README says it needs no key. Fix it by committing the recordings (if
+Parv has them) or recording them with the key, and quote numbers from whatever commit is submitted.
+
 ### 00.1 Bottom line
 
 **The trust bugs that could sink us are all fixed and hold up under a judge-style probe.** B1, B2, B3, B6, B9, B10, B11,
