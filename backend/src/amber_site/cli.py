@@ -62,8 +62,11 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("mcp", help="MCP over stdio (for Claude Desktop)")
     from .camera_worker import configure_camera_cli
     configure_camera_cli(sub)
+    from .site_watch import configure_watch_cli
+    configure_watch_cli(sub)
     sd = sub.add_parser("seed", help="Load reference data; --captures also runs the scripted site walks")
     sd.add_argument("--captures", action="store_true")
+    sd.add_argument("--scenes", action="store_true", help="Also run the scripted CCTV keyframes (scenes.yaml) through site watch")
     sd.add_argument("--project")
     sd.add_argument("--reset", action="store_true", help="Delete var/ (database, media, checkpoints) first")
     r = sub.add_parser("report", help="Cost and latency per run (from model_calls)")
@@ -90,6 +93,15 @@ def main(argv: list[str] | None = None) -> None:
         from .camera_worker import run_camera
         try:
             run_camera(args)
+        except (ValueError, RuntimeError) as exc:
+            p.exit(2, f"{exc}\n")
+        except KeyboardInterrupt:
+            pass
+        return
+    if args.cmd == "watch":
+        from .site_watch import run_watch
+        try:
+            run_watch(args)
         except (ValueError, RuntimeError) as exc:
             p.exit(2, f"{exc}\n")
         except KeyboardInterrupt:
@@ -128,8 +140,9 @@ def main(argv: list[str] | None = None) -> None:
             shutil.rmtree(get_settings().var_dir, ignore_errors=True)
         app = S.get_app()
         print(f"LLM mode: {app.settings.llm_mode} (available: {app.llm.available})", file=sys.stderr)
-        if args.captures:
-            _print(S.seed_demo_captures(args.project))
+        if args.captures or args.scenes:
+            out = S.seed_demo_captures(args.project) if args.captures else []
+            _print(out + (S.seed_demo_scenes(args.project) if args.scenes else []))
         else:
             from .db import rows
             _print(rows(app.conn, "SELECT id, name FROM projects"))

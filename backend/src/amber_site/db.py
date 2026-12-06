@@ -158,6 +158,17 @@ CREATE TABLE IF NOT EXISTS rfis (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, 
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (project_id, client_rfi_id));
 CREATE INDEX IF NOT EXISTS rfis_status ON rfis(project_id, status);
 
+-- site watch: what each fixed camera currently sees (scene memory). One row per thing per camera, keyed by a stable
+-- item_key (object category + placement, an activity, a condition or a printed tag). first_seen starts an episode;
+-- status 'not_seen' means the latest readable keyframe didn't show it (not that it is gone). Evidence only: these rows
+-- never change a design, stock or delivery record.
+CREATE TABLE IF NOT EXISTS scene_items (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, camera_id TEXT NOT NULL,
+    zone_id TEXT, item_key TEXT NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '{}',
+    first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, first_capture_id TEXT NOT NULL, last_capture_id TEXT NOT NULL,
+    sightings INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT 'present', updated_at TEXT NOT NULL,
+    UNIQUE (project_id, camera_id, item_key));
+CREATE INDEX IF NOT EXISTS scene_items_camera ON scene_items(project_id, camera_id, status);
+
 -- run log --------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, project_id TEXT, capture_id TEXT, trigger TEXT NOT NULL,
     status TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT, error TEXT);
@@ -265,7 +276,7 @@ def loads(value: str | None, default: Any = None) -> Any:
 
 JSON_COLUMNS = {"meta", "polygon", "aliases", "design", "applies_tags", "applies_types", "value", "attributes",
                 "tags", "meta", "claims", "confidence_breakdown", "citations", "citation", "payload", "output", "problems",
-                "lead_in", "cc_roles", "cc_addresses", "path", "capture_ids", "amber_sources"}
+                "lead_in", "cc_roles", "cc_addresses", "path", "capture_ids", "amber_sources", "detail"}
 
 
 def row_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

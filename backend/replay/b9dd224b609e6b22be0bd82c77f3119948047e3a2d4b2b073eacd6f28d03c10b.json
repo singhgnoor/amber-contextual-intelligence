@@ -1,0 +1,66 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1341,
+  "output_tokens": 302,
+  "latency_ms": 4575
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "material",
+    "label": "cable drums",
+    "placement": "walkway",
+    "printed_text": [],
+    "count": 3
+   },
+   {
+    "category": "other",
+    "label": "pallet",
+    "placement": "walkway",
+    "printed_text": [
+     "CABLE DRUMS"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "riser door",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "RISER"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "exit door",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "exit sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "EXIT"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "ceiling lights",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 3
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "Three cable drums on a pallet sit in a marked corridor."
+ }
+}

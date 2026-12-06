@@ -1,0 +1,29 @@
+# Fixed site cameras (synthetic). One entry per camera: the room its view covers and how site watch treats it.
+# source: a file, an rtsp/http URL, or "env:VAR" so real stream URLs (often with passwords) stay out of Git.
+#   uv run amber-site watch --source CAM-L3-303=clip.mp4      # or set AMBER_CAM_303_URL=rtsp://...
+# keep_clear:        an egress route or access way; an object left in its walkway or a doorway is flagged once it has
+#                    stayed dwell_seconds and a second keyframe shows it
+# heartbeat_seconds: a keyframe at least this often even when nothing moves, so a still object is seen again
+# max_keyframes_per_hour: spend cap per camera (one model reading per keyframe)
+cameras:
+  - camera_id: CAM-L3-303
+    zone: "303"
+    source: env:AMBER_CAM_303_URL
+    keep_clear: true
+    dwell_seconds: 120
+    heartbeat_seconds: 180
+    max_keyframes_per_hour: 40
+    note: Spine Corridor, looking north from the riser door. The level's main egress route.
+  - camera_id: CAM-L3-304
+    zone: "304"
+    source: env:AMBER_CAM_304_URL
+    dwell_seconds: 300
+    heartbeat_seconds: 180
+    max_keyframes_per_hour: 40
+    note: Electrical Room, looking at the south wall (SB-1, SB-2, DB-3C drawn positions).
+  - camera_id: CAM-L3-308
+    zone: "308"
+    source: env:AMBER_CAM_308_URL
+    heartbeat_seconds: 600
+    max_keyframes_per_hour: 30
+    note: Loading Bay and site store.

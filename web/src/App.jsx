@@ -10,6 +10,7 @@ import FeedPanel from "./components/FeedPanel.jsx";
 import ConnectPhones from "./components/ConnectPhones.jsx";
 import RaisedPanel from "./components/RaisedPanel.jsx";
 import InventoryPanel from "./components/InventoryPanel.jsx";
+import CamerasPanel from "./components/CamerasPanel.jsx";
 import InstallPanel from "./components/InstallPanel.jsx";
 import RfiPanel from "./components/RfiPanel.jsx";
 
@@ -147,7 +148,7 @@ export default function App() {
         <aside className="panel">
           <nav className="tabs" role="tablist">
             {[["why", "Why?"], ["feed", "Feed"], ["flags", "Flags", flags.length], ["approvals", "Approvals", actions.length],
-              ["raised", "Raised", openRaises], ["rfis", "RFIs", openRfis], ["installs", "Installed?"], ["inventory", "Inventory"],
+              ["raised", "Raised", openRaises], ["rfis", "RFIs", openRfis], ["installs", "Installed?"], ["cameras", "Cameras"], ["inventory", "Inventory"],
               ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
               <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                 {label}{n ? <span className="count">{n}</span> : null}
@@ -163,6 +164,7 @@ export default function App() {
             {tab === "rfis" && <RfiPanel project={PROJECT} zones={map.zones} elements={map.elements} version={version} onChanged={refresh} />}
             {tab === "installs" && <InstallPanel project={PROJECT} zones={map.zones} elements={map.elements} picked={picked}
                                                  pickMode={pickMode} setPickMode={setPickMode} version={version} onDone={refresh} />}
+            {tab === "cameras" && <CamerasPanel project={PROJECT} version={version} />}
             {tab === "inventory" && <InventoryPanel project={PROJECT} version={version} />}
             {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={picked} pickMode={pickMode}
                                                 setPickMode={setPickMode} onDone={refresh} />}

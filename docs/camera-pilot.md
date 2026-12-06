@@ -1,10 +1,11 @@
 # Fixed-camera pilot (experimental)
 
 > [!NOTE]
-> **Status: experimental, pending a team decision** ([sprint plan, Q7](../guide/sprint-plan-dec2-6.md#8-open-questions)).
-> The pilot runs on an edge box next to a fixed camera and sends structured events (never video or frames) to the
-> backend. It isn't part of the MCP surface, the eval or the demo. Two points are still open: whether it stays in
-> Round 1, and whether licence-plate reading stays at all, since Track 02's rules say we don't track real people.
+> **Status: experimental.** The pilot runs on an edge box next to a fixed camera and sends structured events (never
+> video or frames) to the backend. It isn't part of the MCP surface, the eval or the demo. For cameras read against the
+> project's records (tags, schedule, wall records, orders), see **[site watch](site-watch.md)**, which is in MCP.
+> **Licence-plate reading was removed on Dec 6**: site watch doesn't need it, and Track 02's rules say we don't track
+> or identify real people. A `license_plate` class in a custom model is ignored.
 
 Everything below is how to run it today. Commands are run in `backend/`.
 
@@ -31,9 +32,7 @@ uv run --locked --extra camera amber-site camera --camera-id CAM-01 --zone 303 -
   With a single stream, the preview stays connected and supplies frames for inference.
 - Repeated detections become structured camera sightings in the dashboard **Feed**. Configure the camera
   so its view covers the specified zone. A person detection contributes only to an anonymous count.
-  For plate OCR, install Tesseract and supply `--plate-model` with a matching single-class ONNX detector,
-  or include a `license_plate` class in the main model. The backend receives a plate after two matching
-  reads, retains a keyed fingerprint, and shows only a masked value. The worker sends events without video or frames.
+  The worker sends events without video or frames.
 - Opt in to possible-obstruction checks with `AMBER_CAMERA_OBSTRUCTION_ZONES`. A supported object class held
   stationary for at least 10 seconds can generate a review flag. The sample project routes it to **SITE_MANAGER**
   through the existing outbox. Give custom models the class names `person`, `box`, `crate` or `pallet`

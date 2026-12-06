@@ -1,0 +1,59 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1341,
+  "output_tokens": 398,
+  "latency_ms": 5614
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "vehicle",
+    "label": "delivery truck",
+    "placement": "other",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "material",
+    "label": "boxes",
+    "placement": "on_vehicle",
+    "printed_text": [],
+    "count": 3
+   },
+   {
+    "category": "vehicle",
+    "label": "forklift",
+    "placement": "other",
+    "printed_text": [
+     "FORKLIFT"
+    ],
+    "count": 1
+   },
+   {
+    "category": "material",
+    "label": "crate on forklift forks",
+    "placement": "on_vehicle",
+    "printed_text": [
+     "CRATE"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "loading bay sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "LOADING BAY 308"
+    ],
+    "count": 1
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "A forklift with a crate on its forks is positioned beside a truck at a loading bay."
+ }
+}

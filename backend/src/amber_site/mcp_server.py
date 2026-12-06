@@ -52,6 +52,11 @@ really is), against_decision (at its drawn spot, but a recorded move puts it els
 review, critical once approved), ambiguous (identical units: give the tap x/y or the element), unreadable or
 not_processed. install_status reads what has been seen installed; an item no check photographed is unchecked, never
 missing.
+get_site_activity is the fixed CCTV cameras' view: per camera, what is in view now (confirmed once a second keyframe
+shows it), the latest keyframe readings and open camera flags (a tag in the wrong room or installed against a decision,
+an object left in a keep-clear route, work with no task scheduled there, drilling over recorded live services, a
+delivery nobody ordered, smoke or water). A thing not in the latest keyframe is not_seen, never gone; a camera with no
+keyframes read says nothing about its room.
 A failed call still returns the envelope, with error set: needs_human_reason request_error means fix the request
 (the message says how); internal_error means nothing was saved, so retry later or hand it to a person.
 Photos and recordings lose their GPS/device metadata at intake: say where they were taken with zone, marker_id or x/y.
@@ -363,6 +368,15 @@ def build_mcp() -> MCPServer:
         where the plan doesn't put them. Filter by room or element. Items no install check photographed are not
         listed: unchecked is not missing."""
         return await _in_thread(S.install_status, project_id, zone, marker_id, element)
+
+    @mcp.tool(annotations=READ_ONLY)
+    async def get_site_activity(zone: str | None = None, camera_id: str | None = None, since: str | None = None,
+                                limit: int = 10, project_id: str | None = None) -> dict[str, Any]:
+        """What the fixed site cameras see: per camera, the things in view now (objects with placement, printed tags,
+        work activities, safety conditions; confirmed=true once two keyframes show it), its open flags, and the latest
+        keyframe readings with notes on how each was checked against the schedule, drawings, move decisions, wall
+        records and orders. Filter by room or camera; since is an ISO time. People are only ever counted."""
+        return await _in_thread(S.site_activity, project_id, zone, camera_id, since, limit)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
     async def raise_rfi(question: str, raised_by_role: str, element: str | None = None, zone: str | None = None,

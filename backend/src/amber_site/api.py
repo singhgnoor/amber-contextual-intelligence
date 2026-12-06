@@ -120,6 +120,38 @@ async def create_camera_event(project_id: str, request: Request):
     return await _t(S.ingest_camera_event, project_id, event)
 
 
+def _camera_auth(app, request: Request) -> None:
+    token = app.settings.camera_token
+    if not token:
+        raise HTTPException(503, "Camera intake is disabled")
+    supplied = request.headers.get("authorization", "").encode("utf-8")
+    if not secrets.compare_digest(supplied, f"Bearer {token}".encode("utf-8")):
+        raise HTTPException(401, "Camera worker authentication required")
+
+
+@app.post("/api/projects/{project_id}/scene-frames")
+async def create_scene_frame(project_id: str, request: Request, camera_id: str = Form(...), file: UploadFile = File(...),
+                             observed_at: str | None = Form(None), reason: str | None = Form(None),
+                             stream_t: float | None = Form(None), change: float | None = Form(None),
+                             sharpness: float | None = Form(None), client_capture_id: str | None = Form(None)):
+    """One CCTV keyframe from the site watch worker (bearer AMBER_CAMERA_TOKEN). The worker sends a frame only when
+    the view changed and settled, or on a slow heartbeat; the backend reads it and checks it against the records."""
+    app = await _t(S.get_app)
+    _camera_auth(app, request)
+    data = await file.read(S.MAX_KEYFRAME_BYTES + 1)
+    if len(data) > S.MAX_KEYFRAME_BYTES:
+        raise HTTPException(413, "Keyframe is larger than 8 MB")
+    return await _t(S.ingest_scene_frame, project_id, camera_id, data, S.parse_time(observed_at), None,
+                    {"reason": reason, "stream_t": stream_t, "change": change, "sharpness": sharpness},
+                    client_capture_id or None, "camera")
+
+
+@app.get("/api/projects/{project_id}/site-activity")
+async def get_site_activity(project_id: str, zone: str | None = None, camera_id: str | None = None,
+                            since: str | None = None, limit: int = 20):
+    return await _t(S.site_activity, project_id, zone, camera_id, since, limit)
+
+
 @app.get("/api/projects/{project_id}/captures")
 async def list_captures(project_id: str, limit: int = 30):
     return await _t(S.list_captures, project_id, limit)

@@ -4,7 +4,7 @@
 
 Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP server Amber can call directly
 
-`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `21 MCP tools`
+`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `22 MCP tools`
 
 Runs on your machine in three commands, **fully offline** on recorded model responses. An OpenAI key is needed only to
 read *your own* photos and voice memos ([what needs a key](#what-needs-a-key)). There is no hosted demo ([why](#why-there-is-no-hosted-demo)).
@@ -67,6 +67,9 @@ person, or for Amber over MCP.**
 <td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>RFIs</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
 </tr>
 <tr>
+<td colspan="2"><b>Site watch: fixed CCTV read against the records.</b> An edge worker watches several camera streams with the bundled ffmpeg and sends a keyframe only when a view changes and settles (the sharpest settled frame), plus a slow heartbeat, under an hourly spend cap. One vision call reads each keyframe into a fixed schema: objects and where they sit, printed tags copied exactly, work activities, smoke or water, and a head count only. Code then checks it against scene memory and the records: <b>DB-3C installed at its old spot against the move decision</b>, <b>drilling in a room whose walls hide a live water feed</b>, <b>a pallet left in the egress corridor</b> for over 2 minutes, work with no task scheduled there, a delivery nobody ordered. Everything except smoke, fire and water needs a second keyframe. One flag per episode, citing the keyframe and the record. No faces, no plates, no video stored. MCP <code>get_site_activity</code>. The demo's seven keyframe readings are recorded, so <code>seed --scenes</code> shows all three warnings offline; new footage needs a model key. <a href="docs/site-watch.md">More</a></td>
+</tr>
+<tr>
 <td><img src="docs/img/ideal-map-3d.jpg" alt="3D Ideal Site Map of Level 3 with equipment and photo cards"></td>
 <td><b>Ideal Site Map (2D + 3D).</b> The design intent is compiled from drawings, spec, orders and schedule, and every fact is cited. Each approved decision produces a new version. Approving the DB-3C move in the dashboard animates the panel into the corridor. A new site is set up in about 2 minutes by tracing its PDF plan. <a href="README.sitemap.md">More</a></td>
 </tr>
@@ -77,7 +80,7 @@ person, or for Amber over MCP.**
 | Requirement | How | Where |
 |---|---|---|
 | Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:119](backend/src/amber_site/services.py#L119) |
-| Callable by another agent | MCP server with 21 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
+| Callable by another agent | MCP server with 22 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
 | Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:119](backend/src/amber_site/pipeline.py#L119) |
 | Confidence + handoff | Computed from evidence (ID match, grounding, completeness, agreement between two passes, location) with hard caps. `needs_human_reason` separates *"not sure"* from *"sure, but needs sign-off"* | [confidence.py](backend/src/amber_site/confidence.py) |
 | Never make things up | Each extracted field must quote the recording or photo, and code re-checks every number and code against the real text. Photos are read twice. Model-written prose is grounding-checked. **0 invented values in the eval** | [grounding.py](backend/src/amber_site/grounding.py) |
@@ -167,8 +170,12 @@ uv run python eval/run_eval.py                              # 30 labelled cases 
 uv run python eval/run_eval.py --suite site                 # 14 install-check and RFI cases (8 run with no key)
 ```
 
-A **fixed-camera pilot** (motion-triggered detection on an edge box) is in the code as an experiment, outside MCP and
-the demo: [docs/camera-pilot.md](docs/camera-pilot.md).
+**Site watch (CCTV).** `seed --reset --captures --scenes` adds seven synthetic keyframes from three fixed cameras, and
+`amber-site watch --source CAM-L3-303=projects/alpha-l3/cctv/cam-l3-303.mp4` runs the edge worker on a clip or an RTSP
+stream. The seven demo readings are recorded (replay works offline). New footage needs a key: without one, keyframes
+come back `not_read`, never guessed.
+See [docs/site-watch.md](docs/site-watch.md). The older YOLO motion pilot is still in the code as an experiment:
+[docs/camera-pilot.md](docs/camera-pilot.md).
 
 To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. There's an example config in
 [docs/claude_desktop_config.example.json](docs/claude_desktop_config.example.json).
@@ -191,6 +198,7 @@ To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. The
 | `log_install_check(zone \| marker_id, media[], element?, x?, y?)` | A worker's install photos (1-3, or one short pan). One finding per photo: `installed` (seen installed ✓), `installed_with_issue`, `wrong_item`, `wrong_room` / `unknown_unit` (with a ghost where it was seen), `against_decision` (installed where the drawing puts it, but a recorded move puts it elsewhere), `ambiguous` (identical units: give the tap or the item), `unreadable` (retake) or `not_processed` (no model: not the same as not installed). Wrong units, wrong rooms and installs against a move open a flag, raised to a role |
 | `install_status(zone? \| element?)` | What has been seen installed per planned item, and the ghosts. Items no check photographed are unchecked, never "missing" |
 | `raise_rfi(question, raised_by_role, element?, zone?)` | Answered by Amber with sources (`amber_answer_by` `code` or `model`), or open and raised to the site manager with why (`not_found`, `insufficient`, `unverified`, `low_confidence`, `unavailable`) |
+| `get_site_activity(zone? \| camera_id?, since?)` | What the fixed cameras see now (things in view, `confirmed` once a second keyframe shows them), their open flags, and the latest keyframe readings with how each was checked against the schedule, drawings, move decisions, wall records and orders |
 | `list_rfis(status?, since?)`, `get_rfi(id)` | RFIs to relay back to the asker: `final_answer` and who gave it (`AMBER` or a role) |
 
 **There is no approve tool, on purpose.** Agents draft actions and people approve them. For the same reason people answer

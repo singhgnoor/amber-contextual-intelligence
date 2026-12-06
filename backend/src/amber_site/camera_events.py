@@ -16,7 +16,7 @@ class CameraEvent(BaseModel):
     event_id: Identifier
     camera_id: Identifier
     zone_code: Identifier
-    kind: Literal["object", "stationary", "people", "plate"]
+    kind: Literal["object", "stationary", "people"]  # no plate or face reading, ever
     observed_at: AwareDatetime
     samples: int = Field(ge=2, le=100_000)
     confidence: Unit
@@ -25,16 +25,11 @@ class CameraEvent(BaseModel):
     count: int | None = Field(default=None, ge=1, le=300)
     moving: bool | None = None
     stationary_seconds: float | None = Field(default=None, ge=OBSTRUCTION_SECONDS, le=86_400)
-    plate: str | None = Field(default=None, pattern=r"^[A-Z0-9]{4,12}$")
 
     @model_validator(mode="after")
     def check_shape(self) -> "CameraEvent":
         if (self.kind == "people") != (self.count is not None):
             raise ValueError("Only people events carry an anonymous count.")
-        if (self.kind == "plate") != (self.plate is not None):
-            raise ValueError("A plate reading belongs only to a plate event.")
-        if self.plate and (not any(ch.isdigit() for ch in self.plate) or not any(ch.isalpha() for ch in self.plate)):
-            raise ValueError("A plate reading must contain letters and digits.")
         if (self.kind == "stationary") != (self.stationary_seconds is not None):
             raise ValueError("Stationary events require a duration.")
         if self.kind != "object" and self.moving is not None:

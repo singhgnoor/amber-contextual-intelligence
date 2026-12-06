@@ -30,6 +30,12 @@ rules:
   - {flag: INSTALLED_AGAINST_DECISION, to: MEP_COORDINATOR, cc: [SITE_MANAGER], kind: heads_up}
   - {flag: OBSERVED_SPEC_CONFLICT, to: ENGINEER_OF_RECORD, cc: [SITE_MANAGER], kind: heads_up}
   - {flag: CAMERA_POSSIBLE_OBSTRUCTION, to: SITE_MANAGER, kind: heads_up}
+  # site watch (fixed CCTV keyframes read against the records, scene.py)
+  - {flag: CAMERA_SAFETY_CONDITION, to: SITE_MANAGER, kind: heads_up}
+  - {flag: CAMERA_DRILLING_NEAR_SERVICES, to: SITE_MANAGER, cc: [MEP_COORDINATOR], kind: heads_up}
+  - {flag: CAMERA_ITEM_IN_WRONG_ROOM, to: SITE_MANAGER, kind: heads_up}
+  - {flag: CAMERA_UNSCHEDULED_WORK, to: PLANNER, cc: [SITE_MANAGER], kind: heads_up}
+  - {flag: CAMERA_UNEXPECTED_DELIVERY, to: PROCUREMENT_LEAD, cc: [SITE_MANAGER], kind: heads_up}
   - {flag: DECISION_CONFLICTS_SPEC, to: ENGINEER_OF_RECORD, kind: heads_up}
   - {flag: DRILL_STRIKE_RISK, to: SITE_MANAGER, cc: [MEP_COORDINATOR], kind: heads_up}
   # an RFI Amber couldn't answer from the records: the site manager (superintendent) answers it in the portal

@@ -332,9 +332,10 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 B5 is done when step 2 lands; the offline site suite should then run 13 or 14 of 14 cases instead of 8. No offline
 story check for S05–S09 exists before that: commit `73b8098` added documentation only.
 
-### B8. Licence-plate reading in the camera pilot · on hold
-`camera_worker.py` still has a `license_plate` label. Parv owns the camera pilot; Gurnoor and Parv decide whether to drop
-plate reading or move the pilot to its own branch. The pilot is outside MCP and the demo either way.
+### B8. Licence-plate reading in the camera pilot · removed (Dec 6)
+Removed. Site watch ([docs/site-watch.md](site-watch.md)) reads cameras against the records and never needs a plate,
+so plate OCR, the plate event kind and the plate fingerprint are gone from the pilot, its event schema and the backend.
+A `license_plate` class in a custom model is ignored. Track 02: no identifying real people.
 
 ### B9. The 3D map loads its libraries from CDNs · deferred, about 30 minutes
 Three.js, OrbitControls and pdf.js load from cdnjs/jsDelivr (`src/sitemap/static/index.html:10`, `view3d.js:2`,

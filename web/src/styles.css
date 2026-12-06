@@ -201,3 +201,7 @@ ul.events { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2
 .el-label.inst-against_decision { color: var(--warn); border-color: var(--warn); }
 .seen-label { color: var(--crit); border-style: dashed; }
 .legend .dot.seen { background: transparent; border: 2px dashed var(--crit); }
+/* site watch (Cameras tab) */
+.cam-flag { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--line); font-size: .88rem; }
+.cam-flag.crit { border-left-color: var(--crit); } .cam-flag.warn { border-left-color: var(--warn); } .cam-flag.info { border-left-color: var(--info); }
+ul.tight { margin: 4px 0 0; padding-left: 16px; font-size: .88rem; }
