@@ -23,19 +23,29 @@ export default function FlagsPanel({ flags, onFocus, raisesBySource = {}, onChan
   const groups = groupFlags(flags);
   return (
     <div>
-      <p className="sub">{flags.length} open problems across {groups.length} items, worst first. Tap one to see it on the plan.</p>
-      {groups.map((g) => (
-        <div key={g.tag} className={`card group sev-${g.items[0].severity}`}>
-          <div className="card-head">
-            <b>{g.tag}</b>
-            <span className="row" style={{ gap: 6 }}>
-              {g.items.length > 1 && <span className="sub">{g.items.length} problems</span>}
-              <Chip status={g.items[0].severity} />
-            </span>
+      <p className="sub">{flags.length} open problems across {groups.length} items, worst first. Tap an item for every problem,
+        its evidence and who to tell.</p>
+      <p className="sub">Sure / Likely / Check this: how strong Amber's evidence is for each problem (85% or more, 60 to 85%,
+        under 60%). Hover it for the number.</p>
+      {groups.map((g) => {
+        const top = g.items[0];
+        return (
+          <div key={g.tag} className={`card group sev-${top.severity}`}>
+            <div className="card-head clickable" onClick={() => onFocus(top)}>
+              <b>{g.tag}</b>
+              <Chip status={top.severity} />
+            </div>
+            {/* One line per item: the worst problem and what to do. The rest opens on tap. */}
+            <p className="one-line" title={plainRule(top.message)}><b>{flagLabel(top.code)}:</b> {plainRule(top.message)}</p>
+            {top.suggested_action && <p className="next">Next step: {top.suggested_action}</p>}
+            <details className="breakdown">
+              <summary>{g.items.length > 2 ? `All ${g.items.length} problems, evidence, tell someone`
+                : g.items.length === 2 ? "Both problems, evidence, tell someone" : "Evidence, tell someone"}</summary>
+              {g.items.map((f) => <FlagRow key={f.id} f={f} onFocus={onFocus} raises={raisesBySource[f.id] || []} onChanged={onChanged} />)}
+            </details>
           </div>
-          {g.items.map((f) => <FlagRow key={f.id} f={f} onFocus={onFocus} raises={raisesBySource[f.id] || []} onChanged={onChanged} />)}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

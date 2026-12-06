@@ -127,6 +127,35 @@ def test_site_findings_show_on_the_latest_map(store, monkeypatch):
     assert any(f["subject"] == "308" and f["code"] == "SHORT_DELIVERY" for f in m["flags"])  # no item: pinned to its room
 
 
+def test_site_findings_are_not_shown_twice_and_say_where_they_come_from(store, monkeypatch):
+    """The map already works out SB-2's late delivery from the orders; the backend's copy must not add a second one.
+    Labels follow the evidence: a photo is 'seen', a voice memo 'decided', an order 'from the records'."""
+    from fastapi.testclient import TestClient
+    from sitemap import api
+    own = {(f.subject, f.code) for f in store.ideal().flags}
+    assert ("SB-2", "LATE_DELIVERY") in own
+    backend = [*SITE_FLAGS,
+               {"id": "FLG-0020", "code": "LATE_DELIVERY", "severity": "critical", "element_id": "alpha-l3:SB-2",
+                "subject_zone_id": "alpha-l3:Z304", "message": "SB-2 is late.",
+                "citations": [{"source_type": "order_line", "locator": "PO-1042 line 1", "quote": "PO-1042,1,SB-2"}]},
+               {"id": "FLG-0021", "code": "DECISION_CONFLICTS_SPEC", "severity": "critical", "element_id": "alpha-l3:SB-2",
+                "subject_zone_id": "alpha-l3:Z304", "message": "Decision on SB-2: 35 kA breaks the spec.",
+                "citations": [{"source_type": SPAN, "locator": "Site walk 00:05", "quote": "go with the 35 kA board"}]}]
+    monkeypatch.setattr(site_memory, "_flag_cache", {})
+    monkeypatch.setattr(site_memory, "_get", lambda path: {"flags": backend} if path.endswith("/flags") else
+                        {"actions": [], "decisions": DECISIONS})
+    monkeypatch.setattr(api, "_store", lambda pid: store)
+    flags = TestClient(api.app).get("/api/projects/alpha-l3/ideal").json()["flags"]
+    assert sum(1 for f in flags if f["subject"] == "SB-2" and f["code"] == "LATE_DELIVERY") == 1
+    by_code = {f["code"]: f["message"] for f in flags if f["subject"] in {"SB-2", "CRAH-A1", "308"}}
+    assert by_code["WRONG_ITEM_AT_LOCATION"].startswith("Seen on site:")
+    assert by_code["DECISION_CONFLICTS_SPEC"].startswith("Decided on site:")
+    assert by_code["SHORT_DELIVERY"].startswith("Seen on site:")  # a delivery-note photo
+    late = [f for f in flags if f["code"] == "LATE_DELIVERY" and f["subject"] == "SB-2"][0]
+    assert not late["message"].startswith(("Seen on site", "Decided on site"))  # the map's own, from the orders
+    assert site_memory._origin(backend[-2]) == "From the records"
+
+
 def test_site_findings_never_break_the_map(store, monkeypatch):
     def down(path):
         raise urllib.error.URLError("refused")

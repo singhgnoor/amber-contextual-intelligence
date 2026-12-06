@@ -174,7 +174,25 @@ def to_map_flag(f: dict, tags: dict[str, str] | None = None) -> Flag:
     zone = (f.get("subject_zone_id") or "").split(":")[-1].lstrip("Z")
     subject = (tags or {}).get(normalise_tag(tag), tag) if tag else zone or f["id"]
     return Flag(code=f["code"], severity=f["severity"], subject=subject,
-                message=f"Seen on site: {f['message']}", citations=_site_citations(f))
+                message=f"{_origin(f)}: {f['message']}", citations=_site_citations(f))
+
+
+# Findings that only come from a photo (a nameplate, a delivery note). Photo text is cited as a span like speech is,
+# so the code says which it was.
+_SEEN_CODES = {"OBSERVED_SPEC_CONFLICT", "WRONG_ITEM_AT_LOCATION", "INSTALLED_IN_WRONG_ROOM", "INSTALLED_AGAINST_DECISION",
+               "LOCATION_MISMATCH", "ILLEGIBLE", "CRITICAL_PHOTO_ATTRS", "SHORT_DELIVERY", "OVER_DELIVERY",
+               "UNMATCHED_DELIVERY_LINE", "DELIVERY_LOCATION_MISMATCH"}
+
+
+def _origin(f: dict) -> str:
+    """Say where the finding comes from: a photo of the unit, something said or written on site, or the records
+    (orders, deliveries, programme). A late delivery was never 'seen on site'."""
+    kinds = {c.get("source_type") for c in f.get("citations") or []}
+    if f.get("code") in _SEEN_CODES or kinds & {"photo", "ocr", "capture"}:
+        return "Seen on site"
+    if kinds & {"span", "text", "note"}:
+        return "Decided on site"
+    return "From the records"
 
 
 def site_flags(store: ProjectStore) -> list[Flag]:

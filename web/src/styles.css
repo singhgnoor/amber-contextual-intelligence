@@ -220,6 +220,8 @@ details.tray summary { font-size: .8rem; }
 .card.clickable:hover, .flag-row.clickable:hover .card-title { border-color: var(--accent); }
 .details-row { gap: 16px; align-items: flex-start; }
 .next { font-weight: 600; font-size: .9rem; }
+/* The one line a manager reads per item: at most two lines on a phone, the full text on hover or in the details. */
+.one-line { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0; }
 .today .headline { font-size: 1.15rem; font-weight: 700; margin: 0 0 6px; letter-spacing: -.01em; }
 .today section h3 { margin-top: 20px; }
 .owner-row { display: flex; flex-wrap: wrap; gap: 14px; font-size: .9rem; color: var(--muted); }

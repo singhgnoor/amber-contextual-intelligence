@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { sureness } from "../labels.js";
 
@@ -49,15 +49,32 @@ export function Confidence({ value, breakdown, needsHuman }) {
 
 const fmt = (ms) => { const s = Math.floor((ms || 0) / 1000); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
 
+// capture id -> Promise<boolean>: does it have a recording to play? Asked once per capture (a typed transcript has none).
+const hasAudio = new Map();
+function audioFor(captureId) {
+  if (!hasAudio.has(captureId)) {
+    hasAudio.set(captureId, fetch(api.mediaUrl(captureId), { method: "HEAD" })
+      .then((r) => r.ok && /^(audio|video)\//.test(r.headers.get("content-type") || ""))
+      .catch(() => false));
+  }
+  return hasAudio.get(captureId);
+}
+
 export function Sources({ sources }) {
   const audio = useRef(null);
+  const [playable, setPlayable] = useState(() => new Set());
+  const spanIds = [...new Set((sources || []).filter((s) => s.source_type === "span" && s.capture_id).map((s) => s.capture_id))];
+  useEffect(() => {
+    let live = true;
+    Promise.all(spanIds.map(async (id) => [id, await audioFor(id)]))
+      .then((res) => { if (live) setPlayable(new Set(res.filter(([, ok]) => ok).map(([id]) => id))); });
+    return () => { live = false; };
+  }, [spanIds.join("|")]);
   if (!sources?.length) return <p className="sub">No sources.</p>;
   const play = async (s) => {
     try {
       if (!audio.current) audio.current = new Audio();
       const url = api.mediaUrl(s.capture_id);
-      const head = await fetch(url, { method: "HEAD" });
-      if (!head.ok) { alert("This capture is a script/text transcript, there is no audio file to play."); return; }
       audio.current.src = url;
       audio.current.currentTime = (s.t_start_ms || 0) / 1000;
       await audio.current.play();
@@ -80,7 +97,7 @@ export function Sources({ sources }) {
             <span className="loc">
               <b title={file(s)}>{label[s.source_type] || s.source_type}</b> {s.locator}
               {s.speaker_role && <span>· {s.speaker_role.replaceAll("_", " ").toLowerCase()}</span>}
-              {s.source_type === "span" && s.t_start_ms != null && s.capture_id && (
+              {s.source_type === "span" && s.t_start_ms != null && playable.has(s.capture_id) && (
                 <button className="play" onClick={() => play(s)} title="Play this moment">▶ {fmt(s.t_start_ms)}</button>
               )}
             </span>

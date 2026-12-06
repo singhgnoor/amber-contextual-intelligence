@@ -36,9 +36,9 @@ export default function TodayPanel({ project, version, flags, actions, onGo, onF
           {stop.map((g) => (
             <div key={g.tag} className="card group sev-critical clickable" onClick={() => onFlag(g.items[0])}>
               <div className="card-head"><b>{g.tag}</b><Chip status="critical" /></div>
-              <p className="card-title">{[...new Set(g.items.map((f) => flagLabel(f.code)))].join(" · ")}</p>
-              <p>{plainRule(g.items[0].message)}</p>
+              <p className="one-line" title={plainRule(g.items[0].message)}><b>{flagLabel(g.items[0].code)}:</b> {plainRule(g.items[0].message)}</p>
               {g.items[0].suggested_action && <p className="next">Next step: {g.items[0].suggested_action}</p>}
+              {g.items.length > 1 && <p className="sub">+ {g.items.length - 1} more: {[...new Set(g.items.slice(1).map((f) => flagLabel(f.code)))].join(", ")}</p>}
             </div>
           ))}
         </section>

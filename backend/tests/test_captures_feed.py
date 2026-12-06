@@ -35,6 +35,9 @@ def test_phone_upload_shows_in_feed(app):
     assert {"decisions", "observations", "flags", "transcript", "status"} <= set(older)
     assert "media_path" not in older  # server paths stay on the server
     assert c.get(f"/api/captures/{newest['id']}/media").status_code == 200
+    # the dashboard asks with HEAD before it plays a recording; a 405 there made every memo look missing
+    assert c.head(f"/api/captures/{newest['id']}/media").status_code == 200
+    assert c.head(f"/api/captures/{older['id']}/media").status_code == 404  # a typed note has no file
 
     assert c.get("/api/projects/nope/captures").status_code == 404
 

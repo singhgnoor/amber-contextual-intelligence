@@ -52,7 +52,9 @@ def ideal(project_id: str, version: int | None = None) -> IdealMap:
         raise HTTPException(404, str(exc)) from exc
     if m.version != len(store.events()):
         return m  # a past version shows what was planned then, not today's site findings
-    extra = site_memory.site_flags(store)
+    # the map works out some flags itself (late delivery, programme room) from the same records: show those once
+    own = {(f.subject, f.code) for f in m.flags}
+    extra = [f for f in site_memory.site_flags(store) if (f.subject, f.code) not in own]
     if not extra:
         return m
     rank = {"critical": 0, "warning": 1, "info": 2}
