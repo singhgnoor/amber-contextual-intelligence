@@ -55,7 +55,9 @@ def test_model_answer_is_used_only_when_verified(app):
     app.llm.answer = lambda user: {"answer": f"DB-3C was moved to the spine corridor because the new cable tray clashes "
                                              f"with it [{_num_of(user, 'clashes with DB-3C')}].",
                                    "used_sources": [], "insufficient": False}
-    r = ask("Why did DB-3C move out of the electrical room?", element="DB-3C")
+    # a why with what changed ("why did DB-3C move?") is answered by code from the trail (test_rfi_why.py); this one
+    # names no change, so it goes to the model
+    r = ask("What did the site walk say about DB-3C and the electrical room?", element="DB-3C")
     rfi = r["result"]["rfi"]
     assert rfi["status"] == "answered" and rfi["amber_answer_by"] == "model" and "cable tray" in rfi["final_answer"]
     n = int(re.search(r"\[(\d+)\]", rfi["final_answer"]).group(1))
@@ -155,10 +157,16 @@ def test_mcp_tools_and_rest_routes(app):
                                       "When did we decide the 35 kA board for SB-2?"])
 def test_a_rule_never_answers_who_why_or_when(app, question):
     """The question names SB-2 and 35 kA, so the spec rule is found, but the rule doesn't say who approved it or why.
-    Amber must not close it with the rule; the rule travels to the person as a closest record instead."""
+    Amber must not close it with the rule; the rule travels to the person as a closest record instead. The plain why is
+    answered from SB-2's decision trail, with the reason given (N3), never from the rule."""
     S.seed_demo_captures("alpha-l3", include_photos=False)
     app.llm.answer = None
     r = ask(question)
     rfi = r["result"]["rfi"]
+    if question.startswith("Why"):
+        assert rfi["status"] == "answered" and rfi["amber_answer_by"] == "code"
+        assert rfi["final_answer"].startswith("From SB-2's decision trail:") and "Reason given" in rfi["final_answer"]
+        assert "requires" not in rfi["final_answer"]  # not the spec rule's sentence
+        return
     assert rfi["status"] == "open" and rfi["amber_answer_by"] is None and rfi["final_answer"] is None
     assert any(s.get("locator") == "Spec 26 24 13 §2.3.C" for s in rfi["amber_sources"])

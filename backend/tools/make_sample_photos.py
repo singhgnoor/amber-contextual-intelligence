@@ -8,7 +8,7 @@ same folder with an entry in photos.yaml. Requires Pillow (dev dependency).
     uv run --group dev python tools/make_sample_photos.py --force    # re-renders all of them
 
 Existing images are left alone by default: the recorded model responses in replay/ are keyed by the image bytes, and
-a font that differs between machines would change them. np-db3c-* and np-crah-blurred are used by the site eval
+a font that differs between machines would change them. np-db3c-*, np-crah-blurred and np-gen1-laydown are used by the site eval
 (eval/site_cases.yaml) only; they are not in photos.yaml, so the demo seed doesn't load them.
 """
 
@@ -99,6 +99,10 @@ def main() -> None:
          [("MODEL", "VLX-PB400-25"), ("RATED", "400 A  480 V"), ("SCCR", "25 kA"), ("SERIAL", "VL-31877")], 5, tilt=1.5)
     make("np-crah-blurred.jpg", nameplate, "BREEZELINE (synthetic)",
          [("MODEL", "BL-CR160"), ("COOLING", "160 kW"), ("SUPPLY", "415 V 3PH 50 Hz"), ("SERIAL", "BZ-7790-C")], 6, blur=14)
+    # site eval only: the standby generator GEN-1, delivered and photographed in the Loading Bay (the organisers' own
+    # example: a delivered generator matched to its order line, its laydown area and the work that needs it)
+    make("np-gen1-laydown.jpg", nameplate, "DYNAMO (synthetic)",
+         [("MODEL", "DG-2000"), ("RATED", "2500 kVA  480 V"), ("PRIME", "2000 kW"), ("SERIAL", "DY-5521")], 7, tilt=-2)
     print("\n".join(str(p.relative_to(BACKEND)) for p in sorted(OUT.glob("*.jpg"))))
 
 

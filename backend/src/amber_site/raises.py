@@ -43,7 +43,10 @@ FLAG_TITLES = {
     "INSUFFICIENT_STOCK": "Not enough stock for a site need",
     "CONTRADICTORY_DECISIONS": "Contradictory site decisions",
     "SHORT_DELIVERY": "Short delivery",
+    "DELIVERY_LOCATION_MISMATCH": "Delivery note and photo disagree on where the goods are",
     "SCHEDULE_ZONE_STALE": "Schedule task location out of date",
+    "LATE_DELIVERY": "Delivery will miss the work that needs it",
+    "SCHEDULE_ZONE_MISMATCH": "Schedule and drawing put an item in different rooms",
     "DRILL_STRIKE_RISK": "Planned drilling is close to a pipe or conduit inside the wall",
     "RFI_OPEN": "Request for information",
 }
@@ -57,6 +60,7 @@ DEFAULT_ROUTING: dict[str, Any] = {
         {"action": "vendor_notice", "to": "PROCUREMENT_LEAD", "kind": "notice"},
         {"action": "deviation_request", "to": "ENGINEER_OF_RECORD", "cc": ["SITE_MANAGER"], "kind": "request"},
         {"action": "drawing_revision", "to": "MEP_COORDINATOR", "kind": "request"},
+        {"flag": "LATE_DELIVERY", "to": "PROCUREMENT_LEAD", "kind": "heads_up"},
         {"flag": "RFI_OPEN", "to": "SITE_MANAGER", "kind": "request"},
     ],
     "default": {"to": "SITE_MANAGER", "kind": "heads_up", "min_severity": "critical"},
@@ -254,11 +258,24 @@ def create(conn: sqlite3.Connection, pid: str, source_type: str, source_id: str,
     else:
         return None
     key = f"{source_type}:{source_id}:{role}"
+    again = (src.get("reopen_count") or 0) if source_type == "flag" else 0
+    earlier = one(conn, "SELECT id, status, closed_reason, closed_at FROM raises WHERE source_type = 'flag' AND source_id = ? "
+                        "AND to_role = ? ORDER BY created_at DESC, id DESC LIMIT 1", (source_id, role)) if again else None
+    if again:  # the flag was resolved and came back: a new episode gets its own raise, unless one is still open
+        if earlier and earlier["status"] in OPEN_STATUSES:
+            return earlier["id"] if to_role else None
+        key += f":reopen{again}"
     existing = one(conn, "SELECT id FROM raises WHERE dedupe_key = ?", (key,))
     if existing:
         return existing["id"] if to_role else None
     kind = rule.get("kind") or ("heads_up" if source_type == "flag" else "request")
     c = _content(conn, source_type, src, decision, kind, note)
+    if again:
+        said = (f"Open again: {source_id} was resolved and has come back" +
+                (f" (raised before as {earlier['id']}, closed {(earlier['closed_at'] or '')[:10]}: {earlier['closed_reason']})"
+                 if earlier else "") + ".")
+        c["body"] = said + "\n" + c["body"]
+        c["payload"]["reopened"] = {"count": again, "earlier_raise": earlier["id"] if earlier else None}
     contacts = routing.get("contacts") or {}
     ccs = [r for r in (_role(x, decision) for x in rule.get("cc", [])) if r and r != role]
     rid = next_id(conn, "RSE")

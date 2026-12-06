@@ -3,7 +3,9 @@
 Amber answers first, from what the project already holds, and only when it can show where the answer comes from:
 
   1. code   a checked spec rule that applies to the element or type asked about, on the attribute asked about
-            (and, if the question gives a value, whether that value meets it). Built by code, works offline.
+            (and, if the question gives a value, whether that value meets it); or, for "is it late / when does it
+            arrive / how many have we received", the order line, its deliveries and the schedule task that needs it.
+            Built by code, works offline.
   2. model  a short answer written only from the numbered records found (decision trail, spec clauses, transcript
             lines, orders), then grounding-checked; anything short of `verified` isn't used.
   3. person when neither holds (nothing found, nothing checkable, no model available), the RFI goes to the site
@@ -33,6 +35,61 @@ REQUIREMENT_CUE = re.compile(r"\b(min(imum)?|max(imum)?|at least|at most|not les
                              r"ok(ay)?)\b", re.I)
 NOT_A_REQUIREMENT = re.compile(r"\b(who|whom|why|when|where|how come|approv\w*|decid\w*|decision|mov(e|ed|ing)|chang\w*|"
                                r"reason|happened)\b", re.I)
+
+
+# "is SB-2 late?", "when do the UPS modules arrive?", "how many PDUs have we received?": the records answer these.
+# "why is it late?", "who agreed the date?" they don't, so those still go to a person.
+DELIVERY_CUE = re.compile(r"\b(late|delay\w*|arriv\w*|deliver\w*|receiv\w*|ship\w*|dispatch\w*|due|eta|promis\w*|on order|"
+                          r"outstanding|overdue|on time|(get|be|come) here)\b", re.I)
+NOT_DELIVERY_STATUS = re.compile(r"\b(why|who|whom|how come|approv\w*|decid\w*|reason|blame|penalt\w*|cost|price|instead|"
+                                 r"substitut\w*|spec\w*|requir\w*)\b", re.I)
+_PO = re.compile(r"\bPO[\s-]?(\d{3,})\b", re.I)
+
+
+def asks_delivery(question: str) -> bool:
+    return bool(DELIVERY_CUE.search(question)) and not NOT_DELIVERY_STATUS.search(question)
+
+
+def delivery_answer(conn: sqlite3.Connection, pid: str, sr: Any, question: str, element: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Answer a delivery-status question from the order lines it names (by tag, by PO, else by equipment type), what
+    has arrived against them, and the schedule task that needs them. None when the question asks something else, or
+    names nothing the records can tie to an order line (a suggested label is never enough)."""
+    if not asks_delivery(question) or sr.labels.suggested:
+        return None
+    from .normalize import norm_code
+    from .record_checks import delivery_status, late_sentence
+    tag_ids = ({element["id"]} if element else set()) | set(sr.labels.get("tag"))
+    tags = {norm_code(r[0]) for r in conn.execute(f"SELECT tag FROM elements WHERE id IN ({','.join('?' * len(tag_ids)) or "''"})",
+                                                  list(tag_ids))}
+    pos = {norm_code(f"PO-{n}") for n in _PO.findall(question)}
+    if not tags and not pos and sr.labels.get("type"):
+        types = list(sr.labels.get("type"))
+        tags = {norm_code(r[0]) for r in conn.execute(f"SELECT tag FROM elements WHERE project_id = ? AND type IN "
+                                                      f"({','.join('?' * len(types))})", [pid, *types])}
+    picked = [s for s in delivery_status(conn, pid) if (s["order_line"]["tag"] and norm_code(s["order_line"]["tag"]) in tags)
+              or norm_code(s["order_line"]["po_number"]) in pos]
+    if not picked:
+        return None
+    from .inventory import where_is
+    sentences, sources, places = [], [], where_is(conn, pid)
+    for s in picked:
+        ol, task, u = s["order_line"], s["task"], s["order_line"]["unit"] or ""
+        what = f"{ol['tag'] or ol['description']} ({ol['po_number']} line {ol['line_no']}, {ol['vendor']})"
+        notes = ", ".join(dict.fromkeys(f"{d['note_no']} on {(d['received_at'] or '')[:10]}" for d in s["deliveries"]))
+        if s["late"]:
+            sentences.append(late_sentence(s) + " Raised to procurement as LATE_DELIVERY.")
+        elif s["outstanding"] <= 1e-9:
+            sentences.append(f"{what}: all {s['ordered']:g} {u} received ({notes}).".replace("  ", " "))
+            w = places.get(norm_code(ol["tag"])) if ol["tag"] else None
+            if w:  # where it was last recorded, and the work that needs it where it is planned
+                sentences.append(w["sentence"].split(": ", 1)[1])
+        else:
+            got = f"{s['received']:g} of {s['ordered']:g} {u} received" + (f" ({notes})" if notes else "")
+            on_time = f"; {task['code']} {task['name']} needs it from {task['start']}, so it is on time for that work" if task else ""
+            sentences.append(f"{what} is promised {ol['promised_date'] or '(no date on record)'}, {got}{on_time}.".replace("  ", " "))
+        sources += [ol["citation"], *(d["citation"] for d in s["deliveries"]), *([task["citation"]] if task else [])]
+    return {"text": " ".join(sentences), "by": "code", "status": "verified", "confidence": 0.9,
+            "sources": list({(c.get("ref_id"), c.get("locator")): c for c in sources}.values())}
 
 
 def _num(v: float) -> str:
@@ -84,6 +141,42 @@ def code_answer(sr: Any, question: str) -> dict[str, Any] | None:
             "meets": (all(verdicts) if verdicts else None)}
 
 
+# "why was DB-3C moved?": the element's own decision trail answers it, with the reason the person gave on the recording.
+WHY_CUE = re.compile(r"\b(why|reason|how come|what for)\b", re.I)
+NOT_FROM_TRAIL = re.compile(r"\b(who|whom|when|approv\w*)\b", re.I)  # the trail records reasons, not who approved or when
+# what the question is about → the decision kinds that answer it: where it is, what it is (model or rating), how many
+KIND_CUES = (({"move"}, re.compile(r"\b(mov\w*|relocat\w*|shift\w*|where|go(es|ing)? to)\b", re.I)),
+             ({"substitute", "requirement"}, re.compile(r"\b(swap\w*|substitut\w*|replac\w*|instead|model|rating|rated|"
+                                                        r"\d+\s*k?A|requirement|spec\w*)\b", re.I)),
+             ({"quantity", "install"}, re.compile(r"\b(quantit\w*|how many|more|fewer|extra)\b", re.I)))
+STATUS_SAID = {"approved": "Approved.", "recorded": "Recorded; not approved yet, so the drawing still shows it as drawn.",
+               "needs_review": "Not reviewed yet, so the drawing still shows it as drawn.",
+               "conflicts": "It conflicts with another decision, which a person has to settle.",
+               "rejected": "It was rejected later.", "superseded": "A later decision replaced it."}
+
+
+def why_answer(conn: sqlite3.Connection, element: dict[str, Any] | None, question: str) -> dict[str, Any] | None:
+    """Answer "why …?" about a known element from its recorded decisions and the reason given for each (code, no model;
+    the source is the recording itself). None when the question isn't a why, names no element, asks about a delivery,
+    doesn't say what changed (moved, swapped, rating, quantity), or no decision of that kind has a recorded reason: then
+    the model or a person answers. "Why is SB-2 late?" is never answered with SB-2's rating decisions."""
+    if element is None or not WHY_CUE.search(question) or DELIVERY_CUE.search(question) or NOT_FROM_TRAIL.search(question):
+        return None
+    kinds = set().union(*(ks for ks, cue in KIND_CUES if cue.search(question)))
+    if not kinds:
+        return None
+    from .db import rows
+    decs = [d for d in rows(conn, "SELECT * FROM decisions WHERE element_id = ? ORDER BY observed_at DESC, id DESC", (element["id"],))
+            if (d["reason"] or "").strip() and d["change_kind"] in kinds][:3]
+    if not decs:
+        return None
+    lines = [f"{d['id']} ({d['observed_at'][:10]}" + (f", {d['decided_by_role'].replace('_', ' ').lower()}" if d["decided_by_role"] else "")
+             + f"): {d['summary'].rstrip('.')}. Reason given: {d['reason'].strip().rstrip('.')}. {STATUS_SAID.get(d['status'], '')}".rstrip()
+             for d in decs]
+    return {"text": f"From {element['tag']}'s decision trail: " + " ".join(lines), "by": "code", "status": "verified",
+            "confidence": 0.9, "sources": [c for d in decs for c in (d["citations"] or [])[:2]]}
+
+
 def rfi_citation(rfi: dict[str, Any]) -> dict[str, Any]:
     return {"source_type": "rfi", "ref_id": rfi["id"], "locator": f"{rfi['id']} raised by {rfi['raised_by_role']}",
             "quote": rfi["question"][:300]}
@@ -95,7 +188,7 @@ def open_flag(conn: sqlite3.Connection, pid: str, rfi: dict[str, Any], why: str,
     key = f"RFI_OPEN:{rfi['id']}"
     row = conn.execute("SELECT id FROM flags WHERE dedupe_key = ?", (key,)).fetchone()
     if row:
-        conn.execute("UPDATE flags SET status = 'open' WHERE id = ?", (row[0],))
+        conn.execute("UPDATE flags SET status = 'open', reopen_count = reopen_count + (status != 'open') WHERE id = ?", (row[0],))
         return row[0]
     found = "; ".join(dict.fromkeys(c.get("locator") or c.get("ref_id") for c in partial[:4] if c))
     suggested = f"Answer {rfi['id']} in the Amber portal (RFIs)."

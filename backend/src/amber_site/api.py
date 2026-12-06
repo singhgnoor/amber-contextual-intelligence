@@ -87,7 +87,9 @@ async def project_map(project_id: str):
 async def create_capture(project_id: str, kind: str = Form(...), client_capture_id: str | None = Form(None),
                          text: str | None = Form(None), device_id: str | None = Form(None), captured_at: str | None = Form(None),
                          marker_id: str | None = Form(None), zone_code: str | None = Form(None), x: float | None = Form(None),
-                         y: float | None = Form(None), title: str | None = Form(None), file: UploadFile | None = File(None)):
+                         y: float | None = Form(None), title: str | None = Form(None), file: UploadFile | None = File(None),
+                         uploaded_via: str | None = Form(None)):
+    """uploaded_via=app marks the Eyes of Amber phone app; anything else is recorded as api."""
     media = None
     if file is not None and file.filename:
         media = await file.read(MAX_UPLOAD + 1)
@@ -96,7 +98,8 @@ async def create_capture(project_id: str, kind: str = Form(...), client_capture_
     return await _t(S.ingest_capture, project_id=project_id, kind=kind, client_capture_id=client_capture_id or None,
                     text=text, media=media, filename=file.filename if file else None,
                     mime=file.content_type if file else None, device_id=device_id, captured_at=S.parse_time(captured_at),
-                    marker_id=marker_id or None, zone_code=zone_code or None, x=x, y=y, title=title, uploaded_via="api")
+                    marker_id=marker_id or None, zone_code=zone_code or None, x=x, y=y, title=title,
+                    uploaded_via="app" if uploaded_via == "app" else "api")
 
 
 @app.post("/api/projects/{project_id}/camera-events")
@@ -304,6 +307,17 @@ class DrillSpot(BaseModel):
     z: float | None = None
 
 
+class UnitMove(BaseModel):
+    element: str
+    moved_by_role: str
+    zone: str | None = None
+    marker_id: str | None = None
+    moved_at: str | None = None
+    photo_capture_id: str | None = None
+    note: str | None = None
+    client_move_id: str | None = None
+
+
 class WallContents(BaseModel):
     zone: str | None = None
     marker_id: str | None = None
@@ -337,6 +351,13 @@ async def drill_check_flag(project_id: str, body: DrillSpot):
 async def wall_records(project_id: str, body: WallContents):
     return await _t(S.record_wall_contents, project_id, body.zone, body.marker_id, body.services, body.recorded_by_role,
                     body.closed_on, body.method, body.note, body.photo_capture_id, body.client_record_id)
+
+
+@app.post("/api/projects/{project_id}/unit-moves")
+async def unit_moves(project_id: str, body: UnitMove):
+    """A delivered unit was taken to another room; where_is follows it from the newest record."""
+    return await _t(S.record_unit_move, project_id, body.element, body.zone, body.marker_id, body.moved_by_role,
+                    body.moved_at, body.photo_capture_id, body.note, body.client_move_id, "api")
 
 
 @app.get("/api/projects/{project_id}/rooms/{room}/brief")

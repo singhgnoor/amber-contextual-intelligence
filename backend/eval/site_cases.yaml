@@ -5,6 +5,7 @@
 # Every case gets a fresh database. `setup` runs first, in order:
 #   seed_captures                  the five seed captures, as the demo loads them (01 decides to move DB-3C from
 #                                  Electrical Room 304 to corridor 303; the move waits for review)
+#   seed_captures_and_photos       the same, plus the seed photos (photos.yaml), e.g. delivery note DN-7734
 #   {approve: <action type>, element: <tag>}   a person approves the drafted action for that element
 #
 # input.kind: install_check  zone, optional x/y tap and element, photos (paths under projects/alpha-l3)
@@ -14,7 +15,7 @@
 # expect (rfi): status (answered/open), answered_by (code/model), answer_contains, raised_to, needs_human
 #
 # Photos np-ch1-correct and np-crah-a1-wrong-model have recorded model readings in replay/, so their cases run with
-# no key. np-db3c-correct and np-crah-blurred are new: their readings, and every model-written RFI answer, need a
+# no key. np-db3c-correct, np-crah-blurred and np-gen1-laydown are new: their readings, and every model-written RFI answer, need a
 # live model (OPENAI_API_KEY) the first time; run with AMBER_RECORD=1 to save them for later replay runs.
 
 - id: S01
@@ -67,6 +68,19 @@
   input: {kind: install_check, zone: "304", x: 15.5, y: 38.5, photos: [photos/np-db3c-correct.jpg]}
   expect: {status: installed, tag: DB-3C, needs_human: false, flags_exclude: [INSTALLED_AGAINST_DECISION]}
 
+- id: S10
+  title: Chiller nameplate photographed in Loading Bay 308 (the laydown) → in storage, not a wrong room
+  # before G2 this was wrong_room plus a critical WRONG_ITEM_AT_LOCATION: a delivered unit waiting to be installed
+  input: {kind: install_check, zone: "308", photos: [photos/np-ch1-correct.jpg]}
+  expect: {status: in_storage, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
+
+- id: S11
+  title: Generator nameplate photographed in Loading Bay 308 → GEN-1 in storage, with its order line and the work that needs it
+  # the organisers' example (panel review G3): a delivered generator matched to its order line, its laydown area and
+  # the work that needs it. A new photo: its reading needs a live model the first time
+  input: {kind: install_check, zone: "308", photos: [photos/np-gen1-laydown.jpg]}
+  expect: {status: in_storage, tag: GEN-1, needs_human: false, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
+
 - id: R01
   title: "RFI: minimum fault rating for SB-2 → answered from the spec clause"
   input: {kind: rfi, question: "What is the minimum fault rating for SB-2?"}
@@ -78,10 +92,10 @@
   expect: {status: answered, answered_by: code, answer_contains: ["35 kA would not meet it"], needs_human: false}
 
 - id: R03
-  title: "RFI: why was DB-3C moved → answered from the site walk, with sources"
+  title: "RFI: why was DB-3C moved → answered by code from its decision trail, the reason quoted from the site walk (N3)"
   setup: [seed_captures]
   input: {kind: rfi, question: "Why was DB-3C moved out of the electrical room?", element: DB-3C}
-  expect: {status: answered, answered_by: model, answer_contains_any: ["tray", "corridor"]}
+  expect: {status: answered, answered_by: code, answer_contains: ["DEC-0001", "Reason given", "tray"]}
 
 - id: R04
   title: "RFI: riser door swing (not in the records) → raised to the site manager"
@@ -92,3 +106,37 @@
   title: "RFI: paint colour of the corridor walls (not in the records) → raised to the site manager"
   input: {kind: rfi, question: "What paint colour do the corridor walls get?", zone: "303"}
   expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}
+
+# Delivery status (panel review G1): answered by code from the order line, the delivery notes and the schedule task
+# that needs it, so they run with no key. "Why is it late?" is not in the records and still goes to a person.
+- id: R06
+  title: "RFI: is the SB-2 delivery late → yes, 23 days after A-310 needs it (code, from the order line)"
+  input: {kind: rfi, question: "Is the SB-2 delivery late?", element: SB-2}
+  expect: {status: answered, answered_by: code, answer_contains: ["23 day(s)", "A-310"]}
+
+- id: R07
+  title: "RFI: when do the UPS modules arrive → overdue, and no new date is on record (never a made-up date)"
+  input: {kind: rfi, question: "When do the UPS modules arrive?"}
+  expect: {status: answered, answered_by: code, answer_contains: ["UPS-1", "UPS-2", "overdue", "No new delivery date"]}
+
+- id: R08
+  title: "RFI: how many PDUs received on PO-1080 → 2 of 3, from delivery note DN-7734 read off its photo"
+  setup: [seed_captures_and_photos]
+  input: {kind: rfi, question: "How many PDUs have we received on PO-1080?"}
+  expect: {status: answered, answered_by: code, answer_contains: ["DN-7734", "PDU-B1"]}
+
+- id: R09
+  title: "RFI: why is the SB-2 delivery late (not in the records) → raised to the site manager"
+  input: {kind: rfi, question: "Why is the SB-2 delivery late?", element: SB-2}
+  expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}
+
+- id: R11
+  title: "RFI: why is SB-2 late, with SB-2's rating decisions on record → not answered with them; raised to the site manager"
+  setup: [seed_captures]
+  input: {kind: rfi, question: "Why is SB-2 late?", element: SB-2}
+  expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}
+
+- id: R10
+  title: "RFI: has the generator arrived → yes, DN-7741, last recorded in Loading Bay 308; A-370 needs it in 311 (code)"
+  input: {kind: rfi, question: "Has the generator arrived?"}
+  expect: {status: answered, answered_by: code, answer_contains: ["PO-1090", "DN-7741", "Loading Bay 308", "A-370"]}

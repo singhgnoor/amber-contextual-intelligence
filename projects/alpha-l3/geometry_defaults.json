@@ -94,5 +94,17 @@
       "height_m": 1.8,
       "rotation_deg": 0
     }
+  },
+  {
+    "id": "generator",
+    "note": "Synthetic display placeholder.",
+    "dimensions": {
+      "footprint_m": [
+        6.0,
+        2.4
+      ],
+      "height_m": 2.6,
+      "rotation_deg": 0
+    }
   }
 ]

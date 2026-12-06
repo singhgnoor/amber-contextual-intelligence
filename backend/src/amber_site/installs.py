@@ -14,6 +14,7 @@ extraction that must quote them, the nameplate check). This module only decides,
   ambiguous            the model fits several planned units in the room and nothing says which (tap it or name it)
   unreadable           no model number or tag could be read reliably (retake, closer to the nameplate)
   not_processed        the photo couldn't be read at all (e.g. no model available): not the same as "not installed"
+  in_storage           a planned unit photographed in a laydown area or store: delivered and waiting, not a wrong room
 
 Identity comes only from printed text that both readings agree on: a tag sticker, or the model number together with
 something that says which unit (the tap on the plan, the item the worker named, or the only unit of that model in
@@ -30,6 +31,7 @@ from typing import Any
 from .db import dumps, next_id, now_iso, one, rows
 from .grounding import appears_in_reading
 from .normalize import compare_codes, norm_code
+from .checks import in_storage_area, storage_note
 from .resolve import element_position, find_codes, order_lines_for_element, zone_point
 
 # a mismatch flag still open on the unit stops it showing as a clean ✓
@@ -51,6 +53,7 @@ STATUS_TEXT = {
     "ambiguous": "Seen, but can't tell which unit",
     "unreadable": "Couldn't read the nameplate",
     "not_processed": "Photo not processed",
+    "in_storage": "Seen in storage, not installed",
 }
 
 
@@ -212,6 +215,8 @@ def capture_finding(conn: sqlite3.Connection, check: dict[str, Any], cap: dict[s
                                                       f"({tags_}). Tap the unit on the plan or name it to confirm which one.",
                             citations=evidence, confidence=0.4, needs_human=True, reason="ambiguous",
                             candidates=[el["tag"] for el in in_room], model_read=model["value"])
+        elif fits and in_storage_area(conn, zone_id):
+            return _in_storage(conn, cap, here, fits, evidence, model)
         elif fits:
             owners = ", ".join(f"{el['tag']} ({zone_label(conn, element_position(conn, el)['zone_id'])})" for el in fits)
             return _finding("wrong_room", cap, message=f"Model {model['value']} was photographed in {here}, but it is planned for "
@@ -263,6 +268,8 @@ def capture_finding(conn: sqlite3.Connection, check: dict[str, Any], cap: dict[s
                                 f"waits for approval ({mv['status'].replace('_', ' ')}), so the drawing doesn't show it yet.",
                         citations=evidence + (mv["citations"] or [])[:2] + [target["citation"]],
                         confidence=CONFIDENCE[how] if model else 0.8, needs_human=True, reason="approval_required", decision=d)
+    if pos["zone_id"] != zone_id and in_storage_area(conn, zone_id):
+        return _in_storage(conn, cap, here, [target], evidence + [target["citation"]], model, how)
     if pos["zone_id"] != zone_id:
         return _finding("wrong_room", cap, element=target, how=how,
                         message=f"{target['tag']} is planned in {planned} but was photographed installed in {here}. "
@@ -284,6 +291,18 @@ def capture_finding(conn: sqlite3.Connection, check: dict[str, Any], cap: dict[s
     return _finding("installed", cap, element=target, how=how,
                     message=f"{target['tag']} seen installed in {here}: {read} {matches} (identified by {by}).",
                     citations=evidence + [target["citation"]], confidence=conf, needs_human=False, reason=None)
+
+
+def _in_storage(conn: sqlite3.Connection, cap: dict[str, Any], here: str, units: list[dict[str, Any]],
+                evidence: list[dict[str, Any]], model: dict[str, Any] | None, how: str | None = None) -> dict[str, Any]:
+    """A planned unit photographed in a laydown area or store: delivered and waiting, not installed in the wrong room.
+    Not a mismatch and not a ghost; the unit's install status is unchanged."""
+    planned = ", ".join(f"{el['tag']} ({zone_label(conn, element_position(conn, el)['zone_id'])})" for el in units)
+    read = f"Model {model['value']}" if model else units[0]["tag"]
+    return _finding("in_storage", cap, element=units[0] if len(units) == 1 else None, how=how,
+                    message=f"{read} is in {here}, a storage area: delivered, not installed. {storage_note(conn, units)}",
+                    citations=evidence, confidence=0.85, needs_human=False, reason=None,
+                    candidates=[el["tag"] for el in units], model_read=model["value"] if model else None)
 
 
 def check_view(conn: sqlite3.Connection, check: dict[str, Any]) -> dict[str, Any]:
@@ -325,7 +344,7 @@ def summary_lines(conn: sqlite3.Connection, check: dict[str, Any], findings: lis
     lines = [f"Install check {check['id']} in {here}: {len(findings)} photo{'s' * (len(findings) != 1)}."]
     for f in findings:
         mark = {"installed": "✓", "installed_with_issue": "!", "wrong_item": "✗", "wrong_room": "→",
-                "against_decision": "⚠"}.get(f["status"], "?")
+                "against_decision": "⚠", "in_storage": "▢"}.get(f["status"], "?")
         lines.append(f"{mark} {f['message']}")
     if not_photographed:
         lines.append(f"Not in these photos (not checked, not assumed missing): {', '.join(not_photographed)}.")

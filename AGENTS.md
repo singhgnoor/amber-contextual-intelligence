@@ -16,7 +16,7 @@ uv 0.13.7). The other troubleshooting rows come from the code and the team's not
 decisions made on a construction site (voice memos, photos, notes), pins each one to the spot it is about, checks it
 against the spec, purchase orders, deliveries and schedule, and answers *"why is this here?"* with sources. It is a
 Python backend (FastAPI + LangGraph + SQLite) with a React dashboard, a 3D "Ideal" site map, an Android capture app,
-and an **MCP server with 22 tools** so Kaya's agent, Amber, can call it. The design rule throughout: **the LLM
+and an **MCP server with 23 tools** so Kaya's agent, Amber, can call it. The design rule throughout: **the LLM
 extracts, code decides**, and anything uncertain goes to a person (`needs_human`) instead of being guessed.
 
 ## Run it: one command
@@ -112,7 +112,7 @@ stop `serve`, run `seed --reset --captures` again, and restart.
 |---|---|---|
 | Seed prints `"failed"` for captures; stderr shows `AuthenticationError`/`401`/`model_not_found` | A key is in the environment, so mode is `openai` | Set `AMBER_LLM_MODE=replay` and re-run with `--reset` |
 | Dashboard looks empty or still shows failed captures | `serve` was started before `seed --captures`, or the old DB came from a failed seed | Stop the server, `uv run amber-site seed --reset --captures`, start `serve` again. `--reset` deletes `backend/var/` (DB, media, checkpoints) |
-| Address already in use on 8000 | Another server | `amber-site serve --port 8010` (or `AMBER_PORT`) |
+| `Port 8000 is already in use` (serve stops before starting) | Another server answers on 8000, often an earlier `serve` | Stop it, or `amber-site serve --port 8010` (or `AMBER_PORT`) |
 | `3D map: something already runs on port 8001; /map/ will use it` and `/map/` shows the wrong thing | Another process holds 8001, often an orphaned map from an earlier run | Kill it, or set `SITEMAP_PORT=8011` |
 | `/map/` says "Ideal map is not running" | Map process still installing, failed, or `--no-map` was used | Wait a minute, or run it on its own: `uv run sitemap` from the repo root |
 | Ports still busy after you stopped `serve` (Windows) | Killing the parent process hard can leave the backend and map processes running | Find and stop the processes listening on 8000 and 8001 |
@@ -136,7 +136,7 @@ Read these first, in this order:
 3. Code, in `backend/src/amber_site/`:
    - `pipeline.py`: the LangGraph capture pipeline (transcribe/read → extract twice → ground → resolve → check → score → pin → draft actions)
    - `services.py`: everything the API, MCP and CLI share; `envelope()` defines the response shape
-   - `mcp_server.py`: the 22 MCP tools · `api.py`: REST routes · `cli.py`: `serve`, `seed`, `mcp`, `ask`, …
+   - `mcp_server.py`: the 23 MCP tools · `api.py`: REST routes · `cli.py`: `serve`, `seed`, `mcp`, `ask`, …
    - `grounding.py`, `rag/grounding/`: checks that every extracted value really appears in its source
    - `checks.py`, `confidence.py`, `resolve.py`: rule checks in plain Python, confidence from evidence, linking tags across records
    - `llm.py`: the only place models are called; replay and recording; per-call cost log
@@ -171,6 +171,9 @@ These are large, generated, or not the current product, so reading them as produ
 - **No approve tool over MCP.** Agents draft actions; only a person approves them in the dashboard.
 - **`needs_human: true` is often the correct answer.** A replay miss, an ambiguous tag (`AMBIGUOUS_REFERENCE`), a vague
   instruction (`VAGUE_DECISION`), or a missing requirement (`needs_info`) must not become a guess.
+- **`record_unit_move` refuses** a unit already seen installed (moving it is a decision for a person) and a move dated
+  before the unit's newest record. The refusal is the envelope's `error`, starting "Not recorded:", with the reason.
+- **Approvals record a role, never a person** (`decided_by_role`), for the same no-tracking reason.
 - **`unknown` ≠ `clear`** in `check_drill`: a wall with no record means "scan it", never "safe".
 - **Unchecked ≠ missing** in install status, and `not_processed` ≠ not installed.
 - **No person-tracking:** roles and random device IDs, never names; GPS/device metadata is stripped from every upload.

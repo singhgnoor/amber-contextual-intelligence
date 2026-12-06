@@ -38,8 +38,8 @@ def load_cases() -> list[dict[str, Any]]:
 
 def _setup(case: dict[str, Any]) -> None:
     for step in case.get("setup") or []:
-        if step == "seed_captures":
-            S.seed_demo_captures(PROJECT, include_photos=False)
+        if step in ("seed_captures", "seed_captures_and_photos"):
+            S.seed_demo_captures(PROJECT, include_photos=step == "seed_captures_and_photos")
         elif isinstance(step, dict) and "approve" in step:
             el = f"{PROJECT}:{step['element']}"
             acts = [a for a in S.list_actions(PROJECT)["result"]["actions"] if a["type"] == step["approve"]

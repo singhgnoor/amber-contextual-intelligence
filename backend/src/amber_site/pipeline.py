@@ -38,8 +38,9 @@ from .normalize import norm_code, parse_value, simplify_text
 from .rag.labels import extract_labels, store_labels
 from .rag.vectors import text_hash
 from .raises import raise_for_candidate, sync_raises
+from .record_checks import sync_record_flags
 from .resolve import (element_position, get_element, nearest_elements, resolve_element, resolve_material,
-                      resolve_zone, zone_point)
+                      resolve_target_zone, zone_point)
 from .schemas import (EXTRACT_SYSTEM, EXTRACT_SYSTEM_B, PHOTO_EXTRACT_SYSTEM, SECOND_READING_PROMPT, VERBATIM_PROMPT,
                       VERBATIM_SYSTEM, PhotoExtraction, TranscriptExtraction, photo_prompt, transcript_prompt)
 from .vocab import attributes, convert, unit_for
@@ -488,9 +489,10 @@ def resolve_decisions(state: State, ctx: Ctx):
                 c["element_match_method"], c["element_candidates"] = "ambiguous", []
         else:
             c["order_line"] = None
-        tz = resolve_zone(conn, pid, c["target_zone_ref"]) if c.get("target_zone_ref") else None
+        tz = resolve_target_zone(conn, pid, c["target_zone_ref"]) if c.get("target_zone_ref") else None
         c["target_zone"] = tz.record if tz else None
         c["target_match_method"] = tz.method if tz else None
+        c["target_landmarks"] = tz.candidates if tz and tz.method == "relative" else []
 
         # subject location: what the decision is about (element > named room > where recorded)
         subj = {"zone_id": None, "x": None, "y": None, "source": "none"}
@@ -607,6 +609,9 @@ def extract_photo(state: State, ctx: Ctx):
     return {"photo": px.model_dump()}
 
 
+DELIVER_TO = re.compile(r"\b(?:deliver(?:ed)?|ship)\s+to\s*[:\-]\s*(.+)", re.I)
+
+
 def _value_in_quote(value: str, quote: str) -> bool:
     return norm_code(value) in norm_code(quote) if value and quote else False
 
@@ -659,10 +664,18 @@ def ground_photo(state: State, ctx: Ctx):
     dn = px.get("delivery_note_no") if g(px.get("delivery_note_no"), px.get("dn_evidence")) else None
     tag = px.get("element_tag") if g(px.get("element_tag"), px.get("tag_evidence")) else None
     tag_el = resolve_element(ctx.conn, cap["project_id"], tag).record if tag else None
+    # a delivery note's own "Deliver to:" line, read by code, and only if the second reading has it too
+    deliver_to = None
+    for sp in lines.values():
+        m = DELIVER_TO.search(sp["text"])
+        if m and second and appears_in_reading(m.group(1).strip(), second)[0]:
+            deliver_to = {"text": m.group(1).strip(), "citation": span_citation(sp, cap, sp["text"])}
+            break
     critical = [f for a, f in fields.items() if a in C.CRITICAL_PHOTO_ATTRS] + [{"agreed": ln["qty_agreed"]} for ln in out_lines]
     cand = {"type": "observation", "idx": 0, "capture_id": cap["id"], "project_id": cap["project_id"],
             "kind": px.get("doc_kind", "other"), "fields": fields, "lines": out_lines, "po_number": po,
             "delivery_note_no": dn, "tag_element": tag_el, "illegible": illegible, "captured": state["captured"],
+            "deliver_to": deliver_to,
             "evidence_citations": list({c["ref_id"]: c for c in cites}.values()),
             "grounding": (grounded / filled) if filled else 0.0,
             "agreement": (sum(1 for f in critical if f["agreed"]) / len(critical)) if critical and second else (0.0 if critical else None),
@@ -892,11 +905,14 @@ def persist(state: State, ctx: Ctx):
                 for ln in c["lines"]:
                     for al in ln.get("allocations", []):
                         ol = al["order_line"]
+                        where = c.get("delivery_location") or {}
                         conn.execute("INSERT OR IGNORE INTO delivery_lines(id, project_id, note_no, po_number, line_no, model_no, "
-                                     "description, qty_received, unit, received_at, capture_id, citation) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                                     "description, qty_received, unit, received_at, capture_id, citation, zone_id, located_by) "
+                                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                      (f"{pid}:{cap['id']}/{ol['po_number']}/{ol['line_no']}", pid, c.get("delivery_note_no") or cap["id"],
                                       ol["po_number"], ol["line_no"], ln.get("model_no"), ln.get("description"),
-                                      al["qty"], ol["unit"], cap["captured_at"], cap["id"], dumps(ln["citations"][0])))
+                                      al["qty"], ol["unit"], cap["captured_at"], cap["id"], dumps(ln["citations"][0]),
+                                      where.get("zone_id"), where.get("located_by")))
             flag_ids, action_ids = [], []
             for f in o["flags"]:
                 fid = _insert_flag(conn, pid, f, c, subject_type, subject_id, run_id, sc, cites)
@@ -924,7 +940,7 @@ def persist(state: State, ctx: Ctx):
             conn.execute("INSERT OR IGNORE INTO links(project_id, from_type, from_id, to_type, to_id, relation, method, score) "
                          "VALUES (?,?,?,?,?,?,?,?)", (pid, subject_type, subject_id, "capture", cap["id"], "evidenced_by", "exact", 1.0))
         conn.execute("UPDATE captures SET status = 'processed', error = NULL WHERE id = ?", (cap["id"],))
-        sync_raises(conn, pid)
+        sync_record_flags(conn, pid)  # a delivery read from this capture can make an order line late or on time; syncs raises too
     return {"result": made}
 
 
@@ -1018,7 +1034,8 @@ class Pipeline:
                 key = f"{code}:{run['capture_id']}"
                 if ctx.conn.execute("SELECT 1 FROM flags WHERE dedupe_key = ?", (key,)).fetchone():
                     # seen before (a retry that didn't help): reopen the same flag rather than lose its history
-                    ctx.conn.execute("UPDATE flags SET status = 'open', message = ?, run_id = ? WHERE dedupe_key = ?",
+                    ctx.conn.execute("UPDATE flags SET status = 'open', message = ?, run_id = ?, "
+                                     "reopen_count = reopen_count + (status != 'open') WHERE dedupe_key = ?",
                                      (said, run_id, key))
                 else:
                     fid = next_id(ctx.conn, "FLG")
