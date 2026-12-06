@@ -1,0 +1,31 @@
+tools: ask_why, check_spot, list_open_flags, get_spot_history, lookup_spec, list_pending_actions, list_raises, acknowledge_raise, close_raise, check_inventory, record_unit_move, check_change_impact, room_brief, whats_behind_wall, check_drill, record_wall_contents, log_install_check, install_status, raise_rfi, list_rfis, get_rfi, log_site_observation
+
+== ask_why({'element': 'DB-3C'}) -> confidence=0.95 needs_human=True sources=11 cost=$0
+   DB-3C (panelboard, VLX-PB400-25) is placed in Electrical Room 304 as drawn on E-301 rev B. A site decision to move it to Spine Corridor 303 (DEC-0001) is waiting for review and not approved; until a person approves it, the drawing (Electrical Room 304) stands. DEC-0001 is waiting for review (not app
+
+== check_spot({'marker_id': 'QR-L3-304'}) -> confidence=0.91 needs_human=True sources=15 cost=$0.0
+   stop: stop: 9 open issue(s) at Electrical Room (304), 4 of them mismatches. Most serious: DECISION_CONFLICTS_SPEC (FLG-0011): Decision on SB-2: short-circuit current rating 35 kA breaks Spec 26 24 13 §2.3.C, which requires sccr_kA ≥ 50 kA.
+
+== list_open_flags({'severity': 'critical'}) -> confidence=1.0 needs_human=True sources=5 cost=$0.0
+   6 flags
+
+== lookup_spec({'question': 'what fault rating does SB-2 need?'}) -> confidence=0.95 needs_human=False sources=5 cost=$0
+   [('Spec 26 24 13 §2.3.C', ["attribute sccr_kA ('fault rating')", "element type switchboard ('SB-2 is a switchboard')"]), ('Spec 26 24 13 §2.3.B', ["attribute sccr_kA ('fault rating')", "element type switchboard ('SB-2 is a switchboard')"]), ('Spec 26 24 13 §1.2.B.2', ["attribute sccr_kA ('fault rating')", "element type switchboard ('SB-2 is a switchboard')"])] ['sccr_kA ≥ 50 kA']
+
+== room_brief({'marker_id': 'QR-L3-304'}) -> confidence=0.95 needs_human=True sources=21 cost=$0.0
+   stop | Electrical Room 304: 4 items planned here (ATS-1, DB-3C, SB-1, SB-2). 8 open flags, 3 critical. Most serious: Decision on SB-2: short-circuit current rating 35 kA breaks Spec 26 24 13 §2.3.C, which requires sccr_kA ≥ 50 kA. Delivery: SB-2 (PO-1042 line 1, Voltline Switchgear Pvt Ltd (synthetic)) is 
+
+== whats_behind_wall({'zone': '304'}) -> confidence=0.9 needs_human=False sources=4 cost=$0.0
+   [('DN25 cold water feed to the riser', '1.1-4.3 m'), ('2 x 32 mm conduit: SB-2 control wiring', '0.3-2.4 m'), ('25 mm BMS data conduit', '0.45-0.45 m')]
+
+== check_drill({'x': 18, 'y': 33, 'z': 1.15}) -> confidence=0.9 needs_human=True sources=3 cost=$0.0
+   stop: Stop. DN25 cold water feed to the riser (water pipe) is 37 mm away (recorded before the wall was closed). Don't drill here; move the fixing or get the trade to confirm.
+
+== check_drill({'x': 46, 'y': 30, 'z': 1.0}) -> confidence=0.3 needs_human=True sources=0 cost=$0.0
+   unknown: No record of what went into this wall (Battery Room 306, Mechanical Plant 307) before it was closed. That doesn't mean it's empty: scan it or ask the MEP coordinator before drilling.
+
+== log_install_check(307, tap at CH-1) -> confirmed: [('CH-1', 'installed')]
+== install_status(307) -> [('CH-1', 'installed')], ghosts=0
+== raise_rfi('What is the minimum fault rating for SB-2?') -> answered by AMBER: Spec 26 24 13 §2.3.C requires the short-circuit current rating to be at least 50 kA (SB-2 is a switchboard). | raised to []
+== raise_rfi('Can the riser door open outwards onto the corridor?') -> open by unavailable: no model answer was available | raised to ['SITE_MANAGER']
+== list_rfis -> {'answered': 5, 'open': 3}

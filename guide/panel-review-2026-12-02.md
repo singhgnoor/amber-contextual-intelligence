@@ -16,7 +16,8 @@ _Written by Claude at Gurnoor's request, for Gurnoor and Parv. Round 1 closes **
 
 ## Contents
 
-0. [Dec 4 re-run on Gurnoor's machine, with a key](#0-dec-4-re-run-on-gurnoors-machine-with-a-key) ← **start here**
+00. [Dec 6 re-run on `main` after PR #9: what's done, what's left](#00-dec-6-re-run-on-main-after-pr-9-whats-done-whats-left) ← **start here**
+0. [Dec 4 re-run on Gurnoor's machine, with a key](#0-dec-4-re-run-on-gurnoors-machine-with-a-key)
 1. [Verdict on one screen](#1-verdict-on-one-screen)
 2. [What we tested, and how](#2-what-we-tested-and-how)
 3. [The panel: five judges, what each would love and attack](#3-the-panel-five-judges-what-each-would-love-and-attack)
@@ -30,6 +31,187 @@ _Written by Claude at Gurnoor's request, for Gurnoor and Parv. Round 1 closes **
 11. [What we got right (keep it front and centre)](#11-what-we-got-right-keep-it-front-and-centre)
 - [Appendix A: reproduce every finding](#appendix-a-reproduce-every-finding)
 - [Appendix B: the Track 02 brief, as given](#appendix-b-the-track-02-brief-as-given)
+
+---
+
+## 00. Dec 6 re-run on `main` after PR #9: what's done, what's left
+
+_Run by Claude on Sun Dec 6, about 14:00–15:00 IST, while Gurnoor was away. Code under test: `main` at **`2451044`**
+(PR #9 merged; PRs #7 and #8 before it), checked out as a separate worktree. **Nothing was merged into or out of this
+branch, and no product code was changed.** Everything ran in **replay mode with no key**, the way Kaya's automated
+eval runs (AGENTS.md), so **$0 was spent**. Live re-checks were left out on purpose: AGENTS.md says to ask before spending
+on the key, and you weren't here to ask. Raw outputs: [panel-rerun-2026-12-06/](panel-rerun-2026-12-06/)._
+
+### 00.1 Bottom line
+
+**The trust bugs that could sink us are all fixed and hold up under a judge-style probe.** B1, B2, B3, B6, B9, B10, B11,
+B12, G1, G2, G3, N1–N3 and N5–N8 pass on `main`, mostly with exactly the numbers the decision log claims
+(`docs/DECISIONS.md`). Three things are still open, and only one needs a key:
+
+| # | What's left | Why it matters | Effort | Key? |
+|---|---|---|---|---|
+| **1** | **B5 + B7: the freeze run.** The headline *installed against a move decision* story (S06–S08) and the GEN-1 photo (S11) still say **"needs a key"** offline. The README still quotes *"Live run on the final code, 2026-11-30"* | An offline judge **cannot see our best feature**, and our headline numbers are three code versions old. This is the biggest Accuracy risk left | 1–2 h | **Yes**, about $0.30 |
+| **2** | **B8: `license_plate` is still on `main`** (`camera_worker.py:26`). PR #10 removes it, but PR #10 won't be merged today | One `grep` by a judge = a Track 02 rule breach in our own repo | 30 min | No |
+| **3** | **Stale counts in AGENTS.md** (says ~240 backend / 71 map tests; actual **356 / 76**) and DECISIONS Part 5 (351 / 73) | AGENTS.md is what a judging *agent* reads first. A wrong expected output reads as "broken" | 10 min | No |
+
+Everything else is either done, a P2, or something only a person can do (§00.5).
+
+**Panel estimate now: ≈ 8.3 / 10 weighted** (Dec 2: 7.1). With the three items above: **≈ 8.6.** Breakdown in §00.7.
+
+### 00.2 What ran today (all replay, no key)
+
+| Check | Result | Matches docs? |
+|---|---|---|
+| `seed --reset --captures` (fresh worktree) | **9/9 processed**, `LLM mode: replay (available: True)`. 18 open flags, 6 critical | ✅ DECISIONS Part 5 |
+| Backend tests | **356 passed, 1 skipped** (155 s) | ⚠️ AGENTS.md says ~240 |
+| Site map tests (root) | **76 passed** | ⚠️ AGENTS.md says 71, DECISIONS says 73 |
+| `tools/mcp_smoke.py` | Exit 0, **22 tools**, every line as AGENTS.md describes ([smoke-replay.txt](panel-rerun-2026-12-06/probes/smoke-replay.txt)) | ✅ |
+| Site suite (`--suite site`) | **16/16 runnable correct** of 22; 0 confidently wrong, 0 false flags, $0. **Needs a key: S05–S09, S11** ([result](panel-rerun-2026-12-06/eval-results/20261206-144922-site.md)) | ✅ (and that is B5) |
+| Dec 6 judge probe: ~45 MCP + REST calls covering every B/G/N item ([probe.py](panel-rerun-2026-12-06/probes/probe.py), [output](panel-rerun-2026-12-06/probes/probe-replay.txt)) | All old findings pass; 3 small new ones (§00.4) | — |
+| 3 × 201 parallel reads | **603 × 200**, 0 × 500, 0 × 404 | ✅ |
+| Ideal map flags vs backend flags | **22 = 22**, same codes and severities | ✅ (B12 closed) |
+| APK release `v0.1-round1` | Public, anonymous download works (`eyes-of-amber-debug.apk`, 12.7 MB) | ✅ |
+| Port 8000 | The old `0.0.0.0` `http.server` is gone; only `127.0.0.1` listeners | ✅ U6 |
+
+**Not run today, and why:** live suites (need the key; see item 1); the dashboard and 3D map in a browser (PR #9 says
+it checked every tab with no console errors; I didn't re-screenshot to save battery); the Android app; Claude Desktop.
+
+### 00.3 Status of every earlier item
+
+✅ fixed and verified today · ⚠️ partly · ❌ open · 👤 needs a person · ➖ by design / Round 2
+
+| Item | Status | Evidence today |
+|---|---|---|
+| **B1** parallel reads → 500 / 404 | ✅ | 603/603 × 200 |
+| **B2** agents approve; reversed decision approvable | ✅ | `AMBER_AGENT` approve → **403**; `PROJECT_MANAGER` approving the reversed ACT-0003 → **409**; flags unchanged afterwards |
+| **B3** `lookup_spec` confident on gaps | ✅ | warranty **0.5 `low_confidence`**; refrigerant, spare breakers **0.3 `not_found`**; concrete 0.0; ATS-1 fault rating 0.3 `not_found` (PR #9). Answerable ones still 0.95 (switchboard clearance, SB-2 rating). All `needs_human` correct |
+| **B4** public + licence | ✅ | Unchanged since Dec 4 |
+| **B5** headline story offline | ❌ | S05–S09, S11 still "needs a key". **Item 1** |
+| **B6** raw errors on site | ✅ | New unrecorded note → `not_read`, confidence 0, *"Stored, not read: …"*; room 307 brief says *"1 capture from here not read yet; a person should look"*, and "No open flags" |
+| **B7** numbers from older code | ❌ | README line 226 still says *"final code, 2026-11-30"*. **Item 1** |
+| **B8** plate reading | ❌ (on hold by your Dec 4 call) | Still on `main`. PR #10 removes it. **Item 2** |
+| **B9** CDNs | ✅ | `view3d.js`, `setup.js` import from `./vendor/`. Nit: the 3D error text in `app.js:927` still says *"…connection to the script CDNs"* |
+| **B10** live captures sort first | ✅ | New capture stamped **2027-02-03** (project calendar); brief shows *"Seen installed: CH-1 (2027-02-03)"* and *"today on it is 2027-02-03"* |
+| **B11** API sharp edges | ✅ | `item="PO-1080"` → treated as the PO (0.7, `overdue`); unknown item with no qty → `needs_info`; `check_spot` has a message; REST accepts `marker` **and** `marker_id` |
+| **B12** two maps, two flag lists | ✅ | 22 = 22 |
+| **G1** late deliveries | ✅ | 4 `LATE_DELIVERY` flags (SB-2 critical, 23 days; UPS-1/2, PDU-B1 warnings, overdue). RFIs *"Is the SB-2 delivery late?"* and *"When does SB-2 arrive?"* answered **by AMBER from the ledger**, 0.9 |
+| **G2** where delivered goods are | ✅ (one gap, N9) | `check_inventory` gives `received_into` + `where.sentence` with the delivery line cited; the room 308 brief lists everything stored there and where it goes next |
+| **G3** generator | ✅ | GEN-1, PO-1090, DN-7741, task A-370. *"GEN-1: received into Loading Bay 308 on 2027-01-29 … goes to Hoist Landing 311: A-370 … from 2027-02-15."* RFI *"Has the generator arrived?"* answered by code |
+| **G4** brief's words | ➖ deck | No code |
+| **G5** real photos | ❌ 👤 | Not done. Say it plainly in the deck and REPORT §16 (it is already in Part 4) |
+| **G6** voice eval | ❌ 👤 | Not done; the voice path works live (Dec 4). Round 2 proposal item |
+| **G7, G8** | ➖ Round 2 | Proposal items |
+| **N1** 404 on valid URLs | ✅ | 0 × 404 |
+| **N2** third uncovered question | ✅ | Spare breakers → `not_found` |
+| **N3** *why was DB-3C moved?* coin flip | ✅ | Answered **by code** from the decision trail, 0.9 (R03 passes offline now). *"Who approved … and when?"* correctly stays with a person |
+| **N4** voice `VAGUE_DECISION` | ➖ | Waits on G6 |
+| **N5** unknown type, no qty | ✅ | `flux capacitor` → `needs_info`, 0.7 |
+| **N6** app wording | ✅ | `Portal.kt` picks the retry hint by screen; uploads marked `app` |
+| **N7** cost on free runs | ✅ | Every envelope today `cost_usd: 0`; site suite $0.0 |
+| **N8** port clash | ✅ (code says so; not re-tested) | Commit `9001569` |
+| **C17 / C30** flaky | ⚠️ | C30 3/3 live after the fix; C17 1/3 (different variance). Report the freeze-run result, as DECISIONS Part 4 already says |
+| **PR #9** three wrong answers | ✅ | `ask_why DB-3C` now says the move **"is waiting for review and not approved; until a person approves it, the drawing stands"**; ATS-1 `not_found` (both re-probed today). The 32 A isolator fix (no chiller vibration-isolator clause) is taken from PR #9 and its tests (356 pass), not re-probed |
+| **U1** Claude Desktop | 👤 | Not verifiable from here |
+| **U2** real phone, camera, mic | 👤 | Not verifiable from here |
+| **U3** tunnel | 👤 | Only if you demo live; keep `AMBER_LLM_MODE=replay` |
+| **U5** B8 + `RAG-assistant/` disclosure | 👤 | B8 still open (item 2) |
+| **U6** old `http.server` | ✅ | Gone |
+| **U7** where this review lives | 👤 | Still public on this branch, and **PR #6 (this branch → `main`) is still open**. Close PR #6 *without merging* so nobody merges the review into `main` by accident; the branch stays |
+
+### 00.4 New findings today
+
+None is a P0. All three fail safe (a person is asked, or the answer is incomplete but true).
+
+- **N9 (P1, 1 h, no key). "Where is X stored?" as an RFI goes to a person, though we know the answer.** *"Where is GEN-1?"*,
+  *"Where is the generator stored?"* and *"Where are the PDUs from PO-1080?"* all come back `open` (`rfi_open`, 0.5). Yet
+  `check_inventory(tag="GEN-1")` already builds the exact sentence (*"GEN-1: received into Loading Bay 308 on 2027-01-29
+  …"*), and *"Has the generator arrived?"* is answered by code. This is **the track's own third example** (*"can't find
+  where it is stored"*). Fix: a fourth code answer in the RFI router for *where is / where are / stored* questions about a
+  known tag or PO, returning `where.sentence` with its delivery-line citation. If there's no time, it's safe as it is,
+  and Amber can call `check_inventory` directly. Say that in the handbook.
+- **N10 (P2). `check_inventory(item="generator")` and `(item="generator", qty=1)` disagree.** Without `qty` it says GEN-1 is
+  received (1.0). With `qty=1` it says *"No size or rating was said for the generator, so nothing is matched or ordered"*.
+  That is right for an *order* (never guess a 2500 kVA unit), but it reads as "we have none". Fix later: add *"GEN-1
+  (2500 kVA) is on site; say a rating to check against it."*
+- **N11 (P2, wording). Replay jargon inside `ask_why`.** After an RFI is left open in replay, `ask_why DB-3C` lists *"RFI-0006 …
+  (no model answer was available)"* under **Open issues**. True, but it reads like a fault. *"Waiting for a person to
+  answer"* says the same thing in site words. Live, the reason reads better.
+- **Nits:** `app.js:927` mentions CDNs (B9); `check_inventory("Siemens 3VA breaker")` still drops the make without saying
+  so (B11 bullet 4; the answer *"No circuit breaker recorded"* is true).
+
+### 00.5 What to do before 11:00 PM, in order
+
+| # | Do | Who | Time | Cut if short? |
+|---|---|---|---|---|
+| 1 | **B8**: port PR #10's plate removal to `main` (only `camera_worker.py` + `camera_events.py` + their tests; PR #10's diff shows `PLATE_LABEL` → `IGNORED = {"person", "license_plate"}` and the `plate` event kind removed). Then `uv run pytest -q`. Update DECISIONS Part 4 (B8 → done) | either | 30 min | **No** |
+| 2 | **B5 + B7 freeze run**, exactly as DECISIONS Part 4 lists it: `AMBER_RECORD=1` for capture, site, rag, rules, grounding on the frozen commit; commit `backend/replay/` + results; update README line 7 and line 226, REPORT §11 with **that** commit hash. After it, the offline site suite must say **22/22 runnable** | Gurnoor (key) | 1–2 h, ~$0.30 | **No.** If it really must shrink: site suite only (`--suite site`, ~$0.10, 30 min) to unlock S06–S08 offline |
+| 3 | AGENTS.md: 356 / 76 tests, the expected offline site result (22 or 16 runnable, whichever is true after 2); DECISIONS Part 5 counts | either | 10 min | No |
+| 4 | Close PR #6 without merging (U7) | Gurnoor | 1 min | — |
+| 5 | N9 code answer for "where is X" (optional) | A | 1 h | Yes, first to cut |
+| 6 | Video, deck, Devpost form: not in the repo, so I couldn't check them. They're the gate now | both | — | Never |
+
+**Don't** merge PR #10 today, and **don't** re-record replays after the freeze. Any prompt or schema change orphans the
+recordings (PR #10's own note says so).
+
+### 00.6 PR #10 and the Round 2 documents: how to write them so they score
+
+**PR #10 (site watch) is a strong Round 2 opener, so holding it is the right call.** Round 2 is judged *"with extra
+weight on how much the agent improved"*, and a ready, measured improvement (17/17 labelled CCTV sequences, 9/9 traps
+quiet, $0.0026 per keyframe, 480 frames → 3 keyframes) is exactly that story. Merging it today would change the tool
+count (22 → 23), the docs, the replays and the tests on deadline day.
+
+**README "Round 2: site watch" ideation section (what to write):**
+- One line on what it is: *fixed site cameras read against the project records; the model reads a keyframe into a
+  fixed vocabulary, code decides.*
+- The trust rules, word for word from PR #10: second keyframe before any warning (except smoke, fire, water); one flag
+  per episode; every flag cites the keyframe and the record; unreadable ≠ clear; *not seen ≠ gone*; **people as a count
+  only, no plates or faces, ever.**
+- The checks it adds, mapped to the brief: *installed against the move decision* (our headline, now from CCTV),
+  wrong room, keep-clear routes, deliveries with no open order, smoke, fire or water.
+- **Label the numbers honestly:** *"Prototype on branch `claude/video-processing-optimization-923654` (PR #10): 17/17
+  on 17 synthetic sequences in two live runs; not part of the Round 1 submission; real CCTV untested."* Don't put
+  17/17 in the headline badges or next to the Round 1 results.
+- Don't describe it in the present tense anywhere a judge could read it as shipped (README top, REPORT §§1–11, deck
+  slides 3–8).
+
+**Round 2 proposal (what it needs to win the "improvement" weight):**
+1. **Baselines frozen now** from the freeze run (capture x/30, site x/22, held-out 23/25, not-in-spec 11/11, grounding
+   35/35, rules 6/7, cost per capture), so Round 2 improvement is measurable against them.
+2. Items in the brief's own words, each with the metric that will prove it:
+   site watch (PR #10) · **lead-time ranges** (*"honest ranges, not single guesses"*, G8) · real photos (G5:
+   *"N read, 0 invented"*) · voice eval (G6, settles N4) · second site written by the teammate who didn't write the
+   code (G7) · `/setup` export so a traced site goes live on phones · Current vs Ideal map · access control per role
+   (*a signed-in role, never a named person*).
+3. What we will **not** do, to show judgment: no face or plate reading; no auto-approval; no sending mail ourselves.
+
+**Handbooks (site manager, site workers): rules so they don't contradict the product.**
+- Every action named must exist on `main` today, with its real label from PR #9's plain-English UI (*Today* tab,
+  *Needs a person*, *Decision breaks the spec*, approvals by role). If it's PR #10, it isn't in the handbook.
+- Roles, never names. Worker handbook: *the app sends a random device ID; never photograph people, faces or number
+  plates; photograph the nameplate or tag, not the room.*
+- Explain the honest answers in one line each, because they're what a new user will think is a bug: **"Unknown" on a
+  wall = scan it, not safe** · **"Not seen installed" = nobody photographed it, not missing** · **"Not read yet" = the
+  server had no model; a person will look** · **"Needs a person"** = Amber wasn't sure, so it asked instead of guessing.
+- Manager handbook: why an agent's approval is refused (403) and why a reversed decision can't be approved (409), in
+  site words. *"Settle which decision stands first."*
+- Worker flow on one page: scan the door QR → see the room brief → send a photo, memo or note → what happens next.
+  Add *"Before you drill: check the wall"* (STOP / check / clear / unknown).
+- Point to N9: until it's fixed, *"where is X?"* goes through **Inventory** (or Amber's `check_inventory`), not an RFI.
+
+### 00.7 Scores (panel's view, an estimate, not a measurement)
+
+| Criterion | Weight | Dec 2 | **Dec 6, now** | After items 1–3 | What still holds it back |
+|---|---|---|---|---|---|
+| Accuracy | 40% | 7.0 | **8.0** | 8.5 | Headline story not runnable offline; numbers not from the final code; no real photos (G5) |
+| Customer value | 30% | 7.5 | **8.5** | 8.5 | "Where is X?" RFI (N9) |
+| Trustworthiness | 20% | 7.0 | **8.5** | 9.0 | `license_plate` on `main` (B8) |
+| Build quality | 10% | 6.5 | **8.5** | 8.5 | Stale expected outputs in AGENTS.md |
+| **Weighted** | | **≈ 7.1** | **≈ 8.3** | **≈ 8.6** | |
+
+The jump since Dec 2 is real and it's on the criteria that weigh most: every trust bug a judge would hit in five minutes
+is gone, and the procurement link (late deliveries, where things are, the generator) now reaches Amber over MCP. **What
+remains is mostly about proof, not code: let an offline judge see the headline story, and quote numbers from the code
+we submit.**
 
 ---
 
