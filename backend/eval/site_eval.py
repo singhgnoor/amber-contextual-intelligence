@@ -64,7 +64,8 @@ def _run(case: dict[str, Any]) -> dict[str, Any]:
                            raised_by_role="SITE_ENGINEER", client_rfi_id=f"eval-{case['id']}", trigger="eval")
     if inp["kind"] == "note":
         return S.ingest_capture(project_id=PROJECT, kind="text", text=inp["text"], zone_code=inp.get("zone"),
-                                client_capture_id=f"eval-{case['id']}", title=f"Judge pack {case['id']}", uploaded_via="eval")
+                                captured_at=inp.get("captured_at"), client_capture_id=f"eval-{case['id']}",
+                                title=f"Judge pack {case['id']}", uploaded_via="eval")
     raise ValueError(f"unknown input kind {inp['kind']}")
 
 

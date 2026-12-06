@@ -6,6 +6,8 @@
 #   uv run python eval/run_eval.py --suite judge                                   # replay: recorded cases only
 #   OPENAI_API_KEY=... AMBER_RECORD=1 uv run python eval/run_eval.py --suite judge  # live, saves the responses
 #
+# A note carries a fixed captured_at: the time is part of the model prompt, so a fixed one lets the recorded
+# answer replay offline.
 # expect (note): needs_human, flags_include, flags_include_any (at least one of), flags_exclude
 
 - id: J1
@@ -35,16 +37,16 @@
 
 - id: J6
   title: Vague note with no item or measurement → flagged as unclear, a person clarifies
-  input: {kind: note, zone: "305", text: "Shift that unit a bit towards the door when you get a chance, it's too tight back there."}
+  input: {kind: note, zone: "305", captured_at: "2027-02-03T10:05:00+05:30", text: "Shift that unit a bit towards the door when you get a chance, it's too tight back there."}
   expect: {needs_human: true, flags_include_any: [VAGUE_DECISION, DECISION_NEEDS_INFO, AMBIGUOUS_REFERENCE, UNLINKED]}
 
 - id: J7
   title: Note names "the PDU in Data Hall A" (PDU-A1 and PDU-A2 are both there) → asks which, never picks one
-  input: {kind: note, zone: "301", text: "Move the PDU in Data Hall A half a metre closer to the wall so the aisle is clear."}
+  input: {kind: note, zone: "301", captured_at: "2027-02-03T10:20:00+05:30", text: "Move the PDU in Data Hall A half a metre closer to the wall so the aisle is clear."}
   expect: {needs_human: true, flags_include_any: [AMBIGUOUS_REFERENCE, DECISION_NEEDS_INFO, UNLINKED]}
 
 - id: J8
   title: New fact reverses an earlier one (DB-3C stays in 304, the corridor move is cancelled) → both kept, a person picks
   setup: [seed_captures]
-  input: {kind: note, zone: "304", text: "Engineer of record confirmed on today's call: DB-3C stays in the electrical room as drawn. Cancel the move to the spine corridor."}
+  input: {kind: note, zone: "304", captured_at: "2027-02-03T11:40:00+05:30", text: "Engineer of record confirmed on today's call: DB-3C stays in the electrical room as drawn. Cancel the move to the spine corridor."}
   expect: {needs_human: true, flags_include_any: [CONTRADICTORY_DECISIONS, DECISION_NEEDS_INFO]}
