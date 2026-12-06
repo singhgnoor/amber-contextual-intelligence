@@ -16,7 +16,8 @@ _Written by Claude at Gurnoor's request, for Gurnoor and Parv. Round 1 closes **
 
 ## Contents
 
-00. [Dec 6 re-run on `main` after PR #9: what's done, what's left](#00-dec-6-re-run-on-main-after-pr-9-whats-done-whats-left) ← **start here**
+- [Dec 6 re-run on `main` after PR #9: what's done, what's left](#00-dec-6-re-run-on-main-after-pr-9-whats-done-whats-left) ← **start here**
+
 0. [Dec 4 re-run on Gurnoor's machine, with a key](#0-dec-4-re-run-on-gurnoors-machine-with-a-key)
 1. [Verdict on one screen](#1-verdict-on-one-screen)
 2. [What we tested, and how](#2-what-we-tested-and-how)
@@ -45,7 +46,8 @@ on the key, and you weren't here to ask. Raw outputs: [panel-rerun-2026-12-06/](
 ### 00.1 Bottom line
 
 **The trust bugs that could sink us are all fixed and hold up under a judge-style probe.** B1, B2, B3, B6, B9, B10, B11,
-B12, G1, G2, G3, N1–N3 and N5–N8 pass on `main`, mostly with exactly the numbers the decision log claims
+B12, G1, G2, G3, N1–N3 and N5–N7 pass on `main` (B9 and N8 were checked in the code only, not in a browser or by
+a port clash), mostly with exactly the numbers the decision log claims
 (`docs/DECISIONS.md`). Three things are still open, and only one needs a key:
 
 | # | What's left | Why it matters | Effort | Key? |
@@ -69,7 +71,7 @@ Everything else is either done, a P2, or something only a person can do (§00.5)
 | Site suite (`--suite site`) | **16/16 runnable correct** of 22; 0 confidently wrong, 0 false flags, $0. **Needs a key: S05–S09, S11** ([result](panel-rerun-2026-12-06/eval-results/20261206-144922-site.md)) | ✅ (and that is B5) |
 | Dec 6 judge probe: ~45 MCP + REST calls covering every B/G/N item ([probe.py](panel-rerun-2026-12-06/probes/probe.py), [output](panel-rerun-2026-12-06/probes/probe-replay.txt)) | All old findings pass; 3 small new ones (§00.4) | — |
 | 3 × 201 parallel reads | **603 × 200**, 0 × 500, 0 × 404 | ✅ |
-| Ideal map flags vs backend flags | **22 = 22**, same codes and severities | ✅ (B12 closed) |
+| Ideal map flags vs backend flags | **22 = 22**, the same codes (the backend's 22 = the 20 read just before + the 3rd open RFI + the not-read note sent during the probe) | ✅ (B12 closed) |
 | APK release `v0.1-round1` | Public, anonymous download works (`eyes-of-amber-debug.apk`, 12.7 MB) | ✅ |
 | Port 8000 | The old `0.0.0.0` `http.server` is gone; only `127.0.0.1` listeners | ✅ U6 |
 
@@ -147,10 +149,13 @@ None is a P0. All three fail safe (a person is asked, or the answer is incomplet
 | 2 | **B5 + B7 freeze run**, exactly as DECISIONS Part 4 lists it: `AMBER_RECORD=1` for capture, site, rag, rules, grounding on the frozen commit; commit `backend/replay/` + results; update README line 7 and line 226, REPORT §11 with **that** commit hash. After it, the offline site suite must say **22/22 runnable** | Gurnoor (key) | 1–2 h, ~$0.30 | **No.** If it really must shrink: site suite only (`--suite site`, ~$0.10, 30 min) to unlock S06–S08 offline |
 | 3 | AGENTS.md: 356 / 76 tests, the expected offline site result (22 or 16 runnable, whichever is true after 2); DECISIONS Part 5 counts | either | 10 min | No |
 | 4 | Close PR #6 without merging (U7) | Gurnoor | 1 min | — |
-| 5 | N9 code answer for "where is X" (optional) | A | 1 h | Yes, first to cut |
-| 6 | Video, deck, Devpost form: not in the repo, so I couldn't check them. They're the gate now | both | — | Never |
+| 5 | Video, deck, Devpost form: not in the repo, so I couldn't check them. They're the gate now | both | — | Never |
 
-**Don't** merge PR #10 today, and **don't** re-record replays after the freeze. Any prompt or schema change orphans the
+**Order around the freeze.** Every **code** change (B8; N9 if you do it, about 1 h) goes **before** the freeze run, or
+waits for Round 2. Otherwise the commit hash we quote isn't the code we submit. **My call: skip N9 today.** It fails
+safe, and Amber can call `check_inventory`. **Doc-only changes are safe after the freeze**: the README Round 2
+ideation, the proposal, the handbooks, AGENTS.md counts. They don't touch prompts or schemas, so the recordings stay
+valid. **Don't** merge PR #10 today, and **don't** re-record replays after the freeze. Any prompt or schema change orphans the
 recordings (PR #10's own note says so).
 
 ### 00.6 PR #10 and the Round 2 documents: how to write them so they score
