@@ -1,0 +1,27 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 149,
+  "latency_ms": 3785
+ },
+ "response": {
+  "readable": true,
+  "people_count": 3,
+  "objects": [
+   {
+    "category": "fixture",
+    "label": "wall sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "ELECTRICAL 304"
+    ],
+    "count": 1
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "A wall sign reads “ELECTRICAL 304” above the floor."
+ }
+}

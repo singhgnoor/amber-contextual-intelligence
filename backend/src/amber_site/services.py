@@ -8,7 +8,6 @@ Every public function returns the same envelope:
 from __future__ import annotations
 
 import hashlib
-import hmac
 import logging
 import mimetypes
 import re
@@ -187,7 +186,8 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
     """Store a capture (idempotent on client_capture_id) and run the pipeline on it."""
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
-    if kind not in {"audio", "photo", "text"} and not (kind == "camera" and uploaded_via == "camera"):
+    if kind not in {"audio", "photo", "text"} and not (kind == "camera" and uploaded_via == "camera") \
+            and not (kind == "scene" and uploaded_via in {"camera", "seed", "eval"}):
         raise ServiceError("kind must be audio, photo or text")
     if kind == "text" and not (text and text.strip()) and not (meta or {}).get("segments"):
         raise ServiceError("text capture needs text")
@@ -242,17 +242,128 @@ def ingest_camera_event(project_id: str, event: CameraEvent) -> dict[str, Any]:
     pid = _project(app, project_id)
     if not one(app.conn, "SELECT id FROM zones WHERE project_id = ? AND code = ?", (pid, event.zone_code)):
         raise ServiceError("Camera zone does not exist in this project", 422)
-    observation = event.model_dump(mode="json", exclude={"plate"}, exclude_none=True)
-    if event.plate:
-        visible = min(4, len(event.plate) - 2)
-        observation["plate_mask"] = "*" * (len(event.plate) - visible) + event.plate[-visible:]
-        observation["plate_key"] = hmac.new(app.settings.camera_token.encode(),
-                                             f"{pid}:{event.plate}".encode(), "sha256").hexdigest()
+    observation = event.model_dump(mode="json", exclude_none=True)
     # Serialize concurrent retries of the same ID through the existing capture path.
     with app.lock:
         return ingest_capture(project_id=pid, kind="camera", client_capture_id=f"camera:{event.camera_id}:{event.event_id}",
                               device_id=event.camera_id, title=event.camera_id, zone_code=event.zone_code,
                               captured_at=event.observed_at.isoformat(), meta={"camera": observation}, uploaded_via="camera")
+
+
+# ------------------------------------------------------------------ site watch (CCTV keyframes, scene.py)
+
+MAX_KEYFRAME_BYTES = 8_000_000
+
+
+def ingest_scene_frame(project_id: str | None, camera_id: str, frame: bytes, observed_at: str | None = None,
+                       zone_code: str | None = None, frame_meta: dict[str, Any] | None = None,
+                       client_capture_id: str | None = None, uploaded_via: str = "camera") -> dict[str, Any]:
+    """One keyframe from a fixed camera (site_watch.py picks it). Stored like a photo and read by the scene nodes:
+    the model reports what is visible, code checks it against scene memory and the records. The camera must be listed
+    in projects/<id>/cameras.yaml (its room comes from there). Idempotent on client_capture_id."""
+    from . import scene as SC
+    from .media_meta import sniff
+    app = get_app()
+    pid = _project(app, project_id)
+    cams = SC.load_cameras(app.settings.projects_dir, pid)
+    cam = cams.get(camera_id)
+    if cam is None:
+        raise ServiceError(f"Unknown camera {camera_id}: list it in projects/{pid}/cameras.yaml with the room it covers", 422)
+    if zone_code and zone_code != cam.zone:
+        raise ServiceError(f"Camera {camera_id} covers zone {cam.zone}, not {zone_code}", 422)
+    if not frame or len(frame) > MAX_KEYFRAME_BYTES or sniff(frame) not in {"png", "jpeg"}:
+        raise ServiceError("A keyframe must be a PNG or JPEG image under 8 MB", 422)
+    meta = {"frame": {k: v for k, v in (frame_meta or {}).items() if k in {"reason", "stream_t", "change", "sharpness", "source"}}}
+    ext = ".png" if sniff(frame) == "png" else ".jpg"
+    captured_at = observed_at or now_iso()
+    today = project_today(app.conn, pid)
+    if uploaded_via == "camera" and today and not captured_at.startswith(today):
+        # a live camera runs on the real clock; a sample project runs on its own calendar. Keep the camera's time of
+        # day (so the gaps between keyframes, and how long something stayed, are real) on the project's date.
+        meta["frame"]["device_observed_at"] = captured_at
+        captured_at = f"{today}{captured_at[10:]}"
+    sha = hashlib.sha256(frame).hexdigest()
+    with app.lock:
+        return ingest_capture(project_id=pid, kind="scene", media=frame, filename=f"{camera_id}{ext}",
+                              mime="image/png" if ext == ".png" else "image/jpeg",
+                              client_capture_id=client_capture_id or f"scene:{camera_id}:{sha[:16]}", device_id=camera_id,
+                              title=f"{camera_id} keyframe", zone_code=cam.zone, captured_at=captured_at, meta=meta,
+                              uploaded_via=uploaded_via)
+
+
+def site_activity(project_id: str | None = None, zone: str | None = None, camera_id: str | None = None,
+                  since: str | None = None, limit: int = 20) -> dict[str, Any]:
+    """What the fixed cameras see now and what changed: per camera, the things in view (with how long and in how many
+    keyframes), then the latest keyframe readings with their flags. Reads only; no model calls."""
+    from . import scene as SC
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    cams = SC.load_cameras(app.settings.projects_dir, pid)
+    zrow = _zone_ref(app, pid, zone, None) if zone else None
+    chosen = [c for c in cams.values() if (not camera_id or c.camera_id == camera_id) and (not zrow or c.zone == zrow["code"])]
+    if camera_id and not chosen:
+        raise ServiceError(f"Unknown camera {camera_id}", 404)
+    limit = max(1, min(int(limit), 100))
+    out, sources, confs, needs = [], [], [], False
+    for cam in chosen:
+        z = one(app.conn, "SELECT id, code, name FROM zones WHERE project_id = ? AND code = ?", (pid, cam.zone))
+        in_view = rows(app.conn, "SELECT item_key, kind, label, detail, first_seen, last_seen, sightings, last_capture_id "
+                                 "FROM scene_items WHERE project_id = ? AND camera_id = ? AND status = 'present' ORDER BY first_seen",
+                       (pid, cam.camera_id))
+        for it in in_view:
+            it["confirmed"] = it["sightings"] >= 2
+        q = ("SELECT o.id, o.capture_id, o.summary, o.confidence, o.needs_human, o.needs_human_reason, o.citations, "
+             "o.confidence_breakdown, c.captured_at, c.status FROM observations o JOIN captures c ON c.id = o.capture_id "
+             "WHERE o.project_id = ? AND c.kind = 'scene' AND c.device_id = ?")
+        params: list[Any] = [pid, cam.camera_id]
+        if since:
+            q += " AND c.captured_at >= ?"
+            params.append(since)
+        events = rows(app.conn, q + " ORDER BY c.captured_at DESC, o.id DESC LIMIT ?", [*params, limit])
+        for e in events:
+            e["notes"] = (e.pop("confidence_breakdown") or {}).get("notes", [])
+            e["flags"] = rows(app.conn, "SELECT id, code, severity, status, message FROM flags WHERE subject_id = ? ORDER BY id",
+                              (e["id"],))
+            sources += e["citations"][:1]
+            confs.append(e["confidence"])
+            needs = needs or any(f["status"] == "open" for f in e["flags"])
+        unread = rows(app.conn, "SELECT id, captured_at, error FROM captures WHERE project_id = ? AND kind = 'scene' AND device_id = ? "
+                                "AND status IN ('not_read', 'failed') ORDER BY captured_at DESC LIMIT 5", (pid, cam.camera_id))
+        open_flags = rows(app.conn, "SELECT f.id, f.code, f.severity, f.message, f.created_at FROM flags f JOIN observations o "
+                                    "ON o.id = f.subject_id JOIN captures c ON c.id = o.capture_id WHERE f.project_id = ? "
+                                    "AND f.status = 'open' AND c.kind = 'scene' AND c.device_id = ? ORDER BY f.id", (pid, cam.camera_id))
+        out.append({"camera_id": cam.camera_id, "zone": {"code": cam.zone, "name": z["name"] if z else None},
+                    "keep_clear": cam.keep_clear, "in_view": in_view, "open_flags": open_flags,
+                    "keyframes": events, "not_read": unread,
+                    "last_keyframe_at": events[0]["captured_at"] if events else None})
+    nothing_read = not any(c["keyframes"] for c in out)
+    return envelope(app, {"cameras": out, "watched_zones": sorted({c.zone for c in chosen})},
+                    confidence=min(confs) if confs else 0.0, needs_human=needs or nothing_read,
+                    reason=("open_flags" if needs else "no_keyframes_read" if nothing_read else None),
+                    sources=sources, t0=t0)
+
+
+def seed_demo_scenes(project_id: str | None = None, trigger: str = "seed") -> list[dict[str, Any]]:
+    """Feed the scripted CCTV keyframes in projects/<id>/scenes.yaml through the scene pipeline, in time order."""
+    import yaml
+    app = get_app()
+    pid = _project(app, project_id)
+    manifest = app.settings.projects_dir / pid / "scenes.yaml"
+    if not manifest.exists():
+        return []
+    out = []
+    for sc in yaml.safe_load(manifest.read_text(encoding="utf-8")) or []:
+        f = app.settings.projects_dir / pid / sc["file"]
+        if not f.exists():
+            continue
+        r = ingest_scene_frame(pid, sc["camera_id"], f.read_bytes(), observed_at=sc["observed_at"],
+                               frame_meta={"reason": sc.get("reason", "scene_change"), "stream_t": sc.get("stream_t"),
+                                           "source": sc["file"]},
+                               client_capture_id=sc["client_capture_id"], uploaded_via=trigger)
+        res = r["result"]
+        out.append({"file": sc["file"], "camera_id": sc["camera_id"], "capture_id": res["capture"]["id"],
+                    "status": res["capture"]["status"], "flags": [f["code"] for f in res["flags"]]})
+    return out
 
 
 def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None = None,
@@ -283,8 +394,6 @@ def capture_result(capture_id: str, *, duplicate: bool = False, t0: float | None
         {"failed": "processing_failed", "not_read": "not_read"}.get(cap["status"]) or ("no_decision_found" if not items else None)
     sources = [s for i in items for s in i["citations"]]
     cap.pop("media_path", None)
-    if cap["kind"] == "camera":
-        cap["meta"].get("camera", {}).pop("plate_key", None)
     result = {"capture": cap, "duplicate": duplicate, "decisions": decisions, "observations": observations,
               "flags": flags, "actions": actions, "raises": raised, "spans": spans, "run": run}
     return envelope(app, result, confidence=conf, needs_human=needs, reason=reason, sources=sources, t0=t0,
@@ -414,7 +523,8 @@ def map_state(project_id: str | None = None) -> dict[str, Any]:
         pins.append({"type": "decision", "id": d["id"], "x": d["subject_x"], "y": d["subject_y"], "zone_id": d["subject_zone_id"],
                      "status": d["status"], "summary": d["summary"], "confidence": d["confidence"], "needs_human": d["needs_human"],
                      "element_id": d["element_id"], "observed_at": d["observed_at"]})
-    for o in rows(app.conn, "SELECT * FROM observations WHERE project_id = ?", (pid,)):
+    for o in rows(app.conn, "SELECT * FROM observations WHERE project_id = ? AND kind != 'scene'", (pid,)):
+        # CCTV keyframe readings live in the Cameras tab (site_activity); their flags are placed below
         pins.append({"type": "observation", "id": o["id"], "x": o["subject_x"], "y": o["subject_y"], "zone_id": o["subject_zone_id"],
                      "status": "needs_review" if o["needs_human"] else "recorded", "summary": o["summary"],
                      "confidence": o["confidence"], "needs_human": o["needs_human"], "element_id": o["element_id"]})

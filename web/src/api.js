@@ -38,6 +38,7 @@ export const api = {
   captures: (p, limit = 30) => call(`/api/projects/${p}/captures?${q({ limit })}`),
   capture: (p, form) => call(`/api/projects/${p}/captures`, { method: "POST", body: form }),
   cost: (p) => call(`/api/projects/${p}/cost`),
+  siteActivity: (p, params = {}) => call(`/api/projects/${p}/site-activity?${q(params)}`),
   run: (id) => call(`/api/runs/${id}`),
   mediaUrl: (captureId) => `/api/captures/${captureId}/media`,
   raises: (p, params = {}) => call(`/api/projects/${p}/raises?${q(params)}`),

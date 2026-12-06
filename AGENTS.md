@@ -16,7 +16,7 @@ uv 0.13.7). The other troubleshooting rows come from the code and the team's not
 decisions made on a construction site (voice memos, photos, notes), pins each one to the spot it is about, checks it
 against the spec, purchase orders, deliveries and schedule, and answers *"why is this here?"* with sources. It is a
 Python backend (FastAPI + LangGraph + SQLite) with a React dashboard, a 3D "Ideal" site map, an Android capture app,
-and an **MCP server with 22 tools** so Kaya's agent, Amber, can call it. The design rule throughout: **the LLM
+and an **MCP server with 23 tools** so Kaya's agent, Amber, can call it. The design rule throughout: **the LLM
 extracts, code decides**, and anything uncertain goes to a person (`needs_human`) instead of being guessed.
 
 ## Run it: one command
@@ -82,6 +82,7 @@ Run these in `backend/` while `serve` is running (on another port? pass that URL
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` | Exit 0. `check_drill(18,33,1.15)` → `stop` (water pipe 37 mm away) · `lookup_spec` → `sccr_kA ≥ 50 kA` · `room_brief(QR-L3-304)` → `stop` · install check at CH-1 → `installed` · SB-2 fault-rating RFI answered by AMBER · riser-door RFI left open and raised to `SITE_MANAGER` |
 | Backend tests (offline, ~2 min) | `uv run pytest -q` | ~240 passed, 1–2 skipped |
 | Site map tests (from the **repo root**) | `uv run pytest -q tests` | 71 passed |
+| Site watch eval (offline, recorded) | `uv run python eval/run_eval.py --suite watch` | 17/17 cases, 0 false flags, `needs_key` empty |
 | CLI | `uv run amber-site ask DB-3C` / `spot 304` / `flags` | JSON envelopes |
 
 Skips are expected: `test_lettuce_integration` skips when the LettuceDetect model isn't in the local HuggingFace
@@ -135,7 +136,7 @@ Read these first, in this order:
 3. Code, in `backend/src/amber_site/`:
    - `pipeline.py`: the LangGraph capture pipeline (transcribe/read → extract twice → ground → resolve → check → score → pin → draft actions)
    - `services.py`: everything the API, MCP and CLI share; `envelope()` defines the response shape
-   - `mcp_server.py`: the 22 MCP tools · `api.py`: REST routes · `cli.py`: `serve`, `seed`, `mcp`, `ask`, …
+   - `mcp_server.py`: the 23 MCP tools · `api.py`: REST routes · `cli.py`: `serve`, `seed`, `mcp`, `ask`, …
    - `grounding.py`, `rag/grounding/`: checks that every extracted value really appears in its source
    - `checks.py`, `confidence.py`, `resolve.py`: rule checks in plain Python, confidence from evidence, linking tags across records
    - `llm.py`: the only place models are called; replay and recording; per-call cost log
@@ -176,7 +177,12 @@ These are large, generated, or not the current product, so reading them as produ
 - **`unknown` ≠ `clear`** in `check_drill`: a wall with no record means "scan it", never "safe".
 - **Unchecked ≠ missing** in install status, and `not_processed` ≠ not installed.
 - **No person-tracking:** roles and random device IDs, never names; GPS/device metadata is stripped from every upload.
-- The camera pilot (`amber-site camera`, `docs/camera-pilot.md`) is experimental and outside MCP and the demo.
+- Site watch (`amber-site watch`, `seed --scenes`, MCP `get_site_activity`, [docs/site-watch.md](docs/site-watch.md))
+  reads CCTV keyframes. `seed --reset --captures --scenes` adds 7 keyframe items (all `processed`, readings recorded):
+  flags `CAMERA_POSSIBLE_OBSTRUCTION`, `CAMERA_DRILLING_NEAR_SERVICES`, `INSTALLED_AGAINST_DECISION`. New footage
+  without a key comes back `not_read`: correct, not a failure. `--captures` alone still gives the 9 items above.
+- The older YOLO camera pilot (`amber-site camera`, `docs/camera-pilot.md`) is experimental and outside MCP and the
+  demo. It reads no licence plates.
 
 ## Known limitations (stated by the team)
 

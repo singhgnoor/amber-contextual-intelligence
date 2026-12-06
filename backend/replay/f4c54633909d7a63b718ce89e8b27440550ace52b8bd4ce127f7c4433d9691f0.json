@@ -1,0 +1,71 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1341,
+  "output_tokens": 387,
+  "latency_ms": 5773
+ },
+ "response": {
+  "readable": true,
+  "people_count": 1,
+  "objects": [
+   {
+    "category": "equipment",
+    "label": "Electrical cabinet",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "SB-1"
+    ],
+    "count": 1
+   },
+   {
+    "category": "equipment",
+    "label": "Electrical cabinet",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "SB-2"
+    ],
+    "count": 1
+   },
+   {
+    "category": "equipment",
+    "label": "Panelboard",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "DB-3C"
+    ],
+    "count": 1
+   },
+   {
+    "category": "tool",
+    "label": "Drill",
+    "placement": "other",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "barrier",
+    "label": "A-frame barrier",
+    "placement": "other",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Conduit",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 1
+   }
+  ],
+  "activities": [
+   {
+    "kind": "drilling_or_cutting",
+    "evidence": "A drill is held against the wall with dust visible below the bit."
+   }
+  ],
+  "conditions": [],
+  "caption": "Electrical cabinets and a panelboard are mounted along a wall, with drilling visible beside the panelboard."
+ }
+}

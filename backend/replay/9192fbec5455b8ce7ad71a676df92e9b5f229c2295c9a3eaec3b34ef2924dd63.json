@@ -1,0 +1,59 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 443,
+  "latency_ms": 7289
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "material",
+    "label": "Pallet of boxes",
+    "placement": "against_wall",
+    "printed_text": [
+     "CONDUIT"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Riser door",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "RISER"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Exit sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "EXIT"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Exit door",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Ceiling lights",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 3
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "A pallet of boxes sits beside a marked corridor with a riser door and an exit door."
+ }
+}

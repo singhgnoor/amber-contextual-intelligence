@@ -1,0 +1,66 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 256,
+  "latency_ms": 4469
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "equipment",
+    "label": "wall-mounted panel",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "DB-3C"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "riser door",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "RISER"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "exit door",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "exit sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "EXIT"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "ceiling lights",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 3
+   },
+   {
+    "category": "fixture",
+    "label": "walkway markings",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 2
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "A marked corridor has a wall-mounted panel, a riser door and an exit door."
+ }
+}

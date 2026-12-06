@@ -100,5 +100,5 @@ def test_mcp_tools_listed():
     names = {t.name for t in anyio.run(build_mcp().list_tools)}
     assert {"room_brief", "whats_behind_wall", "check_drill", "record_wall_contents"} <= names
     assert {"log_install_check", "install_status", "raise_rfi", "list_rfis", "get_rfi"} <= names
-    assert "record_unit_move" in names
-    assert len(names) == 22
+    assert {"get_site_activity", "record_unit_move"} <= names
+    assert len(names) == 23

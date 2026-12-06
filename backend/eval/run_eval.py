@@ -4,6 +4,7 @@
     uv run python eval/run_eval.py --only C03,C04                   # a subset
     AMBER_LLM_MODE=replay uv run python eval/run_eval.py            # recorded responses, no key
     uv run python eval/run_eval.py --suite site                      # install checks and RFIs (eval/site_eval.py)
+    uv run python eval/run_eval.py --suite watch                     # site watch: CCTV keyframes (eval/watch_eval.py)
 
 Writes eval/results/<timestamp>.json and .md. Metrics:
   decision recall / precision  expected decisions found / produced decisions that were expected
@@ -313,15 +314,15 @@ def main() -> None:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", default="capture", choices=["capture", "rag", "rules", "grounding", "site", "judge", "all"],
+    ap.add_argument("--suite", default="capture", choices=["capture", "rag", "rules", "grounding", "site", "judge", "watch", "all"],
                     help="capture: labelled site captures (default); rag: search; rules: spec rule extraction; "
                          "grounding: answer checking; site: install checks and RFIs; judge: the Judge Pack, new "
-                         "inputs the demo never used (eval/judge_cases.yaml)")
+                         "inputs the demo never used (eval/judge_cases.yaml); watch: site watch CCTV keyframes")
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--keep", action="store_true", help="keep the temp databases")
     ap.add_argument("--calibrate", action="store_true", help="rag: sweep the dense thresholds (needs embeddings)")
     args = ap.parse_args()
-    suites = ["capture", "rag", "rules", "grounding", "site"] if args.suite == "all" else [args.suite]
+    suites = ["capture", "rag", "rules", "grounding", "site", "judge", "watch"] if args.suite == "all" else [args.suite]
     started = datetime.now().strftime("%Y%m%d-%H%M%S")
     out_dir = BACKEND / "eval" / "results"
     out_dir.mkdir(exist_ok=True)
@@ -330,7 +331,14 @@ def main() -> None:
             run_capture_suite(args, started)
             continue
         sys.path.insert(0, str(BACKEND / "eval"))
-        if suite in ("site", "judge"):
+        if suite == "watch":
+            import watch_eval
+            res = watch_eval.run_watch(only=set(args.only.split(",")) if args.only else None)
+            md = watch_eval.watch_markdown(res, started)
+            (out_dir / f"{started}-watch.md").write_text(md, encoding="utf-8")
+            print("\n" + md.split("\n| Case |")[0])
+            print(f"written: eval/results/{started}-watch.md")
+        elif suite in ("site", "judge"):
             import site_eval
             res = site_eval.run_site(only=set(args.only.split(",")) if args.only else None,
                                      path=site_eval.JUDGE_CASES if suite == "judge" else site_eval.CASES)

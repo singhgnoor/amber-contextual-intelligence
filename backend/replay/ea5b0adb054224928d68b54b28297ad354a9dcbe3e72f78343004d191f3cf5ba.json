@@ -1,0 +1,39 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 279,
+  "latency_ms": 5205
+ },
+ "response": {
+  "readable": true,
+  "people_count": 1,
+  "objects": [
+   {
+    "category": "fixture",
+    "label": "wall sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "ELECTRICAL 304"
+    ],
+    "count": 1
+   },
+   {
+    "category": "tool",
+    "label": "drill",
+    "placement": "other",
+    "printed_text": [],
+    "count": 1
+   }
+  ],
+  "activities": [
+   {
+    "kind": "drilling_or_cutting",
+    "evidence": "A drill is positioned against the wall with dust visible beneath its bit."
+   }
+  ],
+  "conditions": [],
+  "caption": "A drill is in use against a wall near an electrical room sign."
+ }
+}

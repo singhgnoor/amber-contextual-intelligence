@@ -12,9 +12,10 @@ Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP serve
 | **Signing for a short delivery** | Delivery note DN-7734 shows 2 of 3 PDUs on PO-1080; procurement is told, a supplier notice is drafted | Dashboard → Stock |
 | **Decisions that never reach the drawing** | A spoken *"move DB-3C to the corridor"* becomes a pinned decision with its recording timestamp. Once a person approves, the MEP coordinator is told and the 3D Ideal map moves the panel | `tools/amber_story.py --with-person` |
 | **Guesses passed off as answers** | Ask what fault rating ATS-1 needs: no clause covers it, so it says so and routes the question to a person | [Amber in 6 calls](#amber-in-6-calls), step 4 |
+| **Nobody watching the cameras** | Site watch reads fixed CCTV against the records: DB-3C installed against its move decision, drilling where the wall hides a live water feed, a pallet left in the egress corridor. 17/17 labelled camera sequences, 9 of them traps that must stay quiet | [Site watch](docs/site-watch.md) |
 | **Being right only on the demo** | The [Judge Pack](#try-it-on-inputs-it-has-never-seen): 8 new inputs the demo never used, with expected results written from the records | `eval/run_eval.py --suite judge` |
 
-`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `22 MCP tools`
+`30/30 capture cases, live` · `8/8 on new inputs` · `0 confidently wrong` · `0 invented values` · `$0.006 and 9.7 s per capture` · `23 MCP tools`
 
 Runs on your machine in three commands, **fully offline** on recorded model responses. An OpenAI key is needed only to
 read *your own* photos and voice memos ([what needs a key](#what-needs-a-key)). There is no hosted demo ([why](#why-there-is-no-hosted-demo)).
@@ -80,6 +81,9 @@ person, or for Amber over MCP.**
 <td colspan="2"><b>Procurement context for Amber.</b> A delivery that will miss the work it is for becomes a <code>LATE_DELIVERY</code> flag raised to the procurement lead, and <i>"Is the SB-2 delivery late?"</i> is answered by code. Every delivery records which room it went into and how that is known; every unit has a <i>last recorded</i> place (never "is at") and, until it reaches its room, the task that needs it there and by when. A unit photographed in the laydown is <i>in storage</i>, not a wrong room. When a unit is moved, <code>record_unit_move</code> says it out loud: <i>"GEN-1 moved from Loading Bay 308 (last recorded there … delivery DN-7741) to Hoist Landing 311"</i>. A flag that resolves and comes back is raised again. MCP <code>check_inventory</code> / <code>record_unit_move</code> / <code>room_brief</code> (<a href="docs/REPORT.md#106-procurement-context-for-amber-late-deliveries-where-goods-are-moves">report §10.6</a>).</td>
 </tr>
 <tr>
+<td colspan="2"><b>Site watch: fixed CCTV read against the records.</b> An edge worker watches several camera streams with the bundled ffmpeg and sends a keyframe only when a view changes and settles (the sharpest settled frame), plus a slow heartbeat, under an hourly spend cap. One vision call reads each keyframe into a fixed schema: objects and where they sit, printed tags copied exactly, work activities, smoke or water, and a head count only. Code then checks it against scene memory and the records: <b>DB-3C installed at its old spot against the move decision</b>, <b>drilling in a room whose walls hide a live water feed</b>, <b>a pallet left in the egress corridor</b> for over 2 minutes, work with no task scheduled there, a delivery nobody ordered. Everything except smoke, fire and water needs a second keyframe. One flag per episode, citing the keyframe and the record. No faces, no plates, no video stored. MCP <code>get_site_activity</code>. The demo's seven keyframe readings are recorded, so <code>seed --scenes</code> shows all three warnings offline; new footage needs a model key. <a href="docs/site-watch.md">More</a></td>
+</tr>
+<tr>
 <td><img src="docs/img/ideal-map-3d.jpg" alt="3D Ideal Site Map of Level 3 with equipment and photo cards"></td>
 <td><b>Ideal Site Map (2D + 3D).</b> The design intent is compiled from drawings, spec, orders and schedule, and every fact is cited. Each approved decision produces a new version. Approving the DB-3C move in the dashboard animates the panel into the corridor. A new site is set up in about 2 minutes by tracing its PDF plan. <a href="README.sitemap.md">More</a></td>
 </tr>
@@ -90,7 +94,7 @@ person, or for Amber over MCP.**
 | Requirement | How | Where |
 |---|---|---|
 | Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:119](backend/src/amber_site/services.py#L119) |
-| Callable by another agent | MCP server with 22 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
+| Callable by another agent | MCP server with 23 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
 | Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:119](backend/src/amber_site/pipeline.py#L119) |
 | Confidence + handoff | Computed from evidence (ID match, grounding, completeness, agreement between two passes, location) with hard caps. `needs_human_reason` separates *"not sure"* from *"sure, but needs sign-off"* | [confidence.py](backend/src/amber_site/confidence.py) |
 | Never make things up | Each extracted field must quote the recording or photo, and code re-checks every number and code against the real text. Photos are read twice. Model-written prose is grounding-checked. **0 invented values in the eval** | [grounding.py](backend/src/amber_site/grounding.py) |
@@ -194,8 +198,12 @@ uv run python eval/run_eval.py                              # 30 labelled cases 
 uv run python eval/run_eval.py --suite site                 # 14 install-check and RFI cases (8 run with no key)
 ```
 
-A **fixed-camera pilot** (motion-triggered detection on an edge box) is in the code as an experiment, outside MCP and
-the demo: [docs/camera-pilot.md](docs/camera-pilot.md).
+**Site watch (CCTV).** `seed --reset --captures --scenes` adds seven synthetic keyframes from three fixed cameras, and
+`amber-site watch --source CAM-L3-303=projects/alpha-l3/cctv/cam-l3-303.mp4` runs the edge worker on a clip or an RTSP
+stream. The seven demo readings are recorded (replay works offline). New footage needs a key: without one, keyframes
+come back `not_read`, never guessed.
+See [docs/site-watch.md](docs/site-watch.md). The older YOLO motion pilot is still in the code as an experiment:
+[docs/camera-pilot.md](docs/camera-pilot.md).
 
 To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. There's an example config in
 [docs/claude_desktop_config.example.json](docs/claude_desktop_config.example.json).
@@ -271,6 +279,7 @@ Without a key, a new photo or note comes back *"needs a key"*: it is never guess
 | `log_install_check(zone \| marker_id, media[], element?, x?, y?)` | A worker's install photos (1-3, or one short pan). One finding per photo: `installed` (seen installed ✓), `installed_with_issue`, `wrong_item`, `wrong_room` / `unknown_unit` (with a ghost where it was seen), `against_decision` (installed where the drawing puts it, but a recorded move puts it elsewhere), `ambiguous` (identical units: give the tap or the item), `unreadable` (retake) or `not_processed` (no model: not the same as not installed). Wrong units, wrong rooms and installs against a move open a flag, raised to a role |
 | `install_status(zone? \| element?)` | What has been seen installed per planned item, and the ghosts. Items no check photographed are unchecked, never "missing" |
 | `raise_rfi(question, raised_by_role, element?, zone?)` | Answered by Amber with sources (`amber_answer_by` `code` or `model`), or open and raised to the site manager with why (`not_found`, `insufficient`, `unverified`, `low_confidence`, `unavailable`) |
+| `get_site_activity(zone? \| camera_id?, since?)` | What the fixed cameras see now (things in view, `confirmed` once a second keyframe shows them), their open flags, and the latest keyframe readings with how each was checked against the schedule, drawings, move decisions, wall records and orders |
 | `list_rfis(status?, since?)`, `get_rfi(id)` | RFIs to relay back to the asker: `final_answer` and who gave it (`AMBER` or a role) |
 
 **There is no approve tool, on purpose.** Agents draft actions and people approve them. For the same reason people answer
@@ -306,6 +315,15 @@ installed at the move's target, spec-rule and model-answered RFIs, RFIs nobody r
 **8 / 8 runnable cases are correct, 0 confidently wrong, 0 false flags**
 ([eval/results/20261202-134344-site.md](backend/eval/results/20261202-134344-site.md)). The other 6 use new photos or a
 model-written answer, so they need a live run: `AMBER_RECORD=1 uv run python eval/run_eval.py --suite site`.
+
+**Site watch (CCTV)** has its own labelled suite, [eval/watch_cases.yaml](backend/eval/watch_cases.yaml): 17 keyframe
+sequences (30 synthetic CCTV stills, five cameras) covering every check, plus 9 **traps** that look like a problem and
+aren't (cartons against the wall, a pallet there only a minute, one keyframe, a delivery crate waiting in the bay, a
+unit where its move puts it, the same unit with no move decided). Two live runs with `gpt-6.1-terra` both scored
+**17 / 17, flag recall 1.00, 0 false alarms (9 / 9 traps quiet), 0 confidently wrong**, perception recall 1.00,
+**$0.0027 and ~5 s per keyframe** ([run 1](backend/eval/results/20261206-131618-watch.md),
+[run 2](backend/eval/results/20261206-131905-watch.md)). The readings are recorded, so it reruns offline with no key:
+`uv run python eval/run_eval.py --suite watch` ([offline run](backend/eval/results/20261206-132305-watch.md)).
 
 ## Models, cost and speed
 

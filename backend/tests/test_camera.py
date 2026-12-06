@@ -26,25 +26,20 @@ def test_motion_gate_skips_idle_frames_and_limits_inference():
     assert gate.step(motion, 1.75) == (False, False)
 
 
-def test_session_tracks_vehicles_and_keeps_people_anonymous():
+def test_session_tracks_vehicles_keeps_people_anonymous_and_never_reads_plates():
     session = MotionSession("CAM-1", "303")
     truck = Detection("truck", 0.92, (0.1, 0.1, 0.8, 0.5))
     moved = Detection("truck", 0.89, (0.17, 0.1, 0.87, 0.5))
     person = Detection("person", 0.91, (0.3, 0.1, 0.4, 0.4))
-    plate = Detection("license_plate", 0.85, (0.4, 0.3, 0.5, 0.35))
+    plate = Detection("license_plate", 0.85, (0.4, 0.3, 0.5, 0.35))  # a plate box from a custom model is ignored
     timestamp = datetime.now(UTC)
     assert not session.update([truck, person, plate], 0, timestamp)
-    # The same plate must be read on two sampled frames before sending it.
-    def read(_):
-        return "MH12AB3456"
-
-    events = session.update([moved, person, plate], 0.5, timestamp, read)
+    events = session.update([moved, person, plate], 0.5, timestamp)
     assert [e.kind for e in events] == ["people", "object"]
     assert events[0].count == 1 and events[0].box is None
-    assert events[1].moving
-    events = session.update([moved, person, plate], 1, timestamp, read)
-    assert len(events) == 1 and events[0].kind == "plate" and events[0].plate == "MH12AB3456"
-    rest = [event for n in range(3, 27) for event in session.update([moved, person, plate], n / 2, timestamp, read)]
+    assert events[1].moving and events[1].label == "truck"
+    assert not session.update([moved, person, plate], 1, timestamp)
+    rest = [event for n in range(3, 27) for event in session.update([moved, person, plate], n / 2, timestamp)]
     assert [event.kind for event in rest] == ["stationary"]
 
 
@@ -77,6 +72,4 @@ def test_camera_endpoint_persists_and_routes_with_no_llm(app):
 
     plate = {k: v for k, v in event.items() if k != "stationary_seconds"}
     plate.update(event_id="event-2", kind="plate", plate="MH12AB3456")
-    read = client.post(endpoint, json=plate, headers=headers)
-    assert read.status_code == 200 and "MH12AB3456" not in read.text and "plate_key" not in read.text
-    assert "******3456" in read.text
+    assert client.post(endpoint, json=plate, headers=headers).status_code == 422  # plate events no longer exist

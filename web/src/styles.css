@@ -242,3 +242,7 @@ details.sources-box { margin-top: 16px; }
   .topbar .btn.hide-sm { display: none; }
 }
 .tabs { flex-wrap: wrap; overflow-x: visible; }
+/* site watch (Cameras tab) */
+.cam-flag { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--line); font-size: .88rem; }
+.cam-flag.crit { border-left-color: var(--crit); } .cam-flag.warn { border-left-color: var(--warn); } .cam-flag.info { border-left-color: var(--info); }
+ul.tight { margin: 4px 0 0; padding-left: 16px; font-size: .88rem; }

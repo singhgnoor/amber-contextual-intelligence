@@ -1,0 +1,46 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 429,
+  "latency_ms": 7164
+ },
+ "response": {
+  "readable": true,
+  "people_count": 1,
+  "objects": [
+   {
+    "category": "fixture",
+    "label": "room sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "BATTERY ROOM 306"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "shelving units",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 3
+   },
+   {
+    "category": "tool",
+    "label": "drill",
+    "placement": "being_carried",
+    "printed_text": [],
+    "count": 1
+   }
+  ],
+  "activities": [
+   {
+    "kind": "drilling_or_cutting",
+    "evidence": "A drill is shown with dust beneath its bit."
+   }
+  ],
+  "conditions": [],
+  "caption": "Three shelving units stand below a battery room sign, and a drill is shown with dust beneath its bit."
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 373,
+  "latency_ms": 5495
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "vehicle",
+    "label": "delivery truck",
+    "placement": "other",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "vehicle",
+    "label": "forklift",
+    "placement": "other",
+    "printed_text": [
+     "FORKLIFT"
+    ],
+    "count": 1
+   },
+   {
+    "category": "material",
+    "label": "boxes",
+    "placement": "on_vehicle",
+    "printed_text": [],
+    "count": 3
+   },
+   {
+    "category": "material",
+    "label": "crate",
+    "placement": "on_vehicle",
+    "printed_text": [
+     "CRATE"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "loading bay sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "LOADING BAY 308"
+    ],
+    "count": 1
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "A forklift holds a crate beside a delivery truck at a loading bay."
+ }
+}

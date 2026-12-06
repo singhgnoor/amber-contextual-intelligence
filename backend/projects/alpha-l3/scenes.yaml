@@ -1,0 +1,17 @@
+# Scripted CCTV keyframes for the site watch demo (`amber-site seed --scenes`), in time order. Each is what the edge
+# worker (site_watch.py) would send: a frame after the view changed and settled, or a heartbeat frame. Rendered by
+# tools/make_cctv_demo.py (synthetic; people are plain silhouettes). The story, on the project's calendar:
+#   09:00  CAM-L3-303 Spine Corridor, the egress route: clear (baseline)
+#   09:02  a pallet of cable drums is left in the walkway
+#   09:05  heartbeat: still there -> CAMERA_POSSIBLE_OBSTRUCTION (a second keyframe, 3 min in a keep-clear route)
+#   10:00  CAM-L3-304 Electrical Room: DB-3C on the wall at its drawn spot while someone drills beside it
+#   10:03  heartbeat: same -> INSTALLED_AGAINST_DECISION (capture 01 moves DB-3C to the corridor) and
+#          CAMERA_DRILLING_NEAR_SERVICES (wall record WR-304: live water and control conduits in these walls)
+#   11:00  CAM-L3-308 Loading Bay: a truck being unloaded; 11:03 still unloading -> checked against order lines due
+- {client_capture_id: scene-303-0900, camera_id: CAM-L3-303, file: cctv/cam-l3-303-1.png, observed_at: "2027-02-03T09:00:00+00:00", reason: baseline, stream_t: 0.0}
+- {client_capture_id: scene-303-0902, camera_id: CAM-L3-303, file: cctv/cam-l3-303-2.png, observed_at: "2027-02-03T09:02:30+00:00", reason: scene_change, stream_t: 150.0}
+- {client_capture_id: scene-303-0905, camera_id: CAM-L3-303, file: cctv/cam-l3-303-3.png, observed_at: "2027-02-03T09:05:30+00:00", reason: heartbeat, stream_t: 330.0}
+- {client_capture_id: scene-304-1000, camera_id: CAM-L3-304, file: cctv/cam-l3-304-1.png, observed_at: "2027-02-03T10:00:00+00:00", reason: baseline, stream_t: 0.0}
+- {client_capture_id: scene-304-1003, camera_id: CAM-L3-304, file: cctv/cam-l3-304-2.png, observed_at: "2027-02-03T10:03:00+00:00", reason: heartbeat, stream_t: 180.0}
+- {client_capture_id: scene-308-1100, camera_id: CAM-L3-308, file: cctv/cam-l3-308-1.png, observed_at: "2027-02-03T11:00:00+00:00", reason: baseline, stream_t: 0.0}
+- {client_capture_id: scene-308-1103, camera_id: CAM-L3-308, file: cctv/cam-l3-308-2.png, observed_at: "2027-02-03T11:03:00+00:00", reason: heartbeat, stream_t: 180.0}

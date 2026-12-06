@@ -1,0 +1,43 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 251,
+  "latency_ms": 5128
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "equipment",
+    "label": "wall-mounted electrical panel",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "DB-3C"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "wall sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "ELECTRICAL 304"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "conduit",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 1
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "An electrical panel and sign are mounted on a wall."
+ }
+}

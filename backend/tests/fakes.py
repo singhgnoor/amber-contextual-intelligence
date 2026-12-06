@@ -147,6 +147,17 @@ class ScriptedLLM(LLM):
             return schema.model_validate(self.suggestion)
         raise LLMUnavailable(f"no script for {schema.__name__}")
 
+    scene_readings: dict[str, dict] | None = None  # image sha256 -> SceneReading dict, set by site-watch tests
+
+    def vision_structured(self, schema, image_path, *, system, prompt, purpose, variant="a"):
+        self.calls.append(purpose)
+        sha = hashlib.sha256(Path(image_path).read_bytes()).hexdigest()
+        reading = (self.scene_readings or {}).get(sha)
+        if reading is None:
+            raise LLMUnavailable(f"no scripted reading for this {purpose} call (replay mode)")
+        self._log(model="fake-model", purpose=purpose, input_tokens=800, output_tokens=120)
+        return schema.model_validate(reading)
+
     def embed(self, texts, *, purpose="embed"):
         """Deterministic bag-of-words vectors (hashed, plural-insensitive), so the dense channel runs offline.
         Set `embed_enabled = False` to simulate embeddings being unavailable."""

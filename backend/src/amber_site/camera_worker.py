@@ -1,4 +1,7 @@
-"""Motion-gated edge worker. Images stay in memory; the backend receives only events."""
+"""Motion-gated edge worker. Images stay in memory; the backend receives only events.
+
+No licence-plate or face reading: vehicles and people are counted or tracked as anonymous boxes only (Track 02 rule:
+no identity of real people). A `license_plate` class in a custom model is ignored."""
 
 from __future__ import annotations
 
@@ -6,11 +9,8 @@ import logging
 import os
 import queue
 import re
-import shutil
-import subprocess
 import threading
 import time
-from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -22,8 +22,7 @@ from .camera_events import OBSTRUCTION_CLASSES, OBSTRUCTION_SECONDS, CameraEvent
 LOG = logging.getLogger(__name__)
 DETECT_INTERVAL = 0.5
 PREVIEW_INTERVAL = 0.25
-VEHICLES = frozenset({"car", "truck", "bus", "motorcycle"})
-PLATE_LABEL = "license_plate"
+IGNORED = frozenset({"person", "license_plate"})  # people are only counted; plates are never read
 COCO = (
     "person|bicycle|car|motorcycle|airplane|bus|train|truck|boat|traffic light|fire hydrant|stop sign|parking meter|bench|"
     "bird|cat|dog|horse|sheep|cow|elephant|bear|zebra|giraffe|backpack|umbrella|handbag|tie|suitcase|frisbee|skis|"
@@ -64,9 +63,6 @@ class Track:
     moved: bool = False
     motion_reported: bool = False
     stationary_reported: bool = False
-    plate_hits: deque[str] = field(default_factory=lambda: deque(maxlen=4))
-    last_plate_read: float = float("-inf")
-    plate_reported: bool = False
 
     def update(self, detection: Detection, now: float) -> None:
         x, y = center(detection.box)
@@ -76,7 +72,6 @@ class Track:
             self.moved = True
         if now - self.last_seen > 0.8:
             self.still_since = now
-            self.plate_hits.clear()
         self.detection, self.last_seen = detection, now
         self.samples += 1
 
@@ -90,8 +85,7 @@ class MotionSession:
         self.tracks: list[Track] = []
         self.previous_count = self.reported_count = 0
 
-    def update(self, detections: list[Detection], now: float, observed_at: datetime,
-               read_plate=None) -> list[CameraEvent]:
+    def update(self, detections: list[Detection], now: float, observed_at: datetime) -> list[CameraEvent]:
         events = []
         people = [d for d in detections if d.label == "person"]
         count = min(len(people), 300)
@@ -105,10 +99,8 @@ class MotionSession:
         self.previous_count = count
         self.tracks = [track for track in self.tracks if now - track.last_seen <= 1.5]
         available = list(self.tracks)
-        plates = [d for d in detections if d.label == PLATE_LABEL]
-        plate_candidates = []
         for detection in sorted(detections, key=lambda d: -d.confidence):
-            if detection.label in {"person", PLATE_LABEL}:
+            if detection.label in IGNORED:
                 continue
             matches = [t for t in available if t.detection.label == detection.label]
             track = max(matches, key=lambda t: iou(t.detection.box, detection.box), default=None)
@@ -129,22 +121,6 @@ class MotionSession:
                 events.append(CameraEvent(kind="stationary", event_id=f"{track.id}:still",
                                           stationary_seconds=round(duration, 1), **base))
                 track.stationary_reported = True
-            if read_plate and plates and detection.label in VEHICLES and not track.plate_reported:
-                x1, y1, x2, y2 = detection.box
-                plate_boxes = [p for p in plates if x1 <= center(p.box)[0] <= x2 and y1 <= center(p.box)[1] <= y2]
-                if plate_boxes:
-                    plate_candidates.append((track, base, max(plate_boxes, key=lambda p: p.confidence)))
-        if plate_candidates:
-            # Bound OCR to one crop per sample and give waiting vehicles a turn.
-            track, base, plate_box = min(plate_candidates, key=lambda candidate: candidate[0].last_plate_read)
-            track.last_plate_read = now
-            plate = read_plate(plate_box.box)
-            if plate:
-                track.plate_hits.append(plate)
-                if track.plate_hits.count(plate) >= 2:
-                    sample = {**base, "confidence": min(base["confidence"], plate_box.confidence)}
-                    events.append(CameraEvent(kind="plate", event_id=f"{track.id}:plate", plate=plate, **sample))
-                    track.plate_reported = True
         return events
 
 
@@ -218,27 +194,6 @@ class YoloDetector:
         return [Detection(self.labels[class_ids[i]], confidences[i],
                           (boxes[i][0], boxes[i][1], min(1.0, boxes[i][0] + boxes[i][2]),
                            min(1.0, boxes[i][1] + boxes[i][3]))) for i in selected]
-
-
-def read_plate(cv, executable: str, frame, box: Box) -> str | None:
-    h, w = frame.shape[:2]
-    x1, y1, x2, y2 = (round(box[0] * w), round(box[1] * h), round(box[2] * w), round(box[3] * h))
-    crop = frame[y1:y2, x1:x2]
-    if crop.shape[0] < 12 or crop.shape[1] < 40:
-        return None
-    gray = cv.cvtColor(crop, cv.COLOR_BGR2GRAY)
-    gray = cv.resize(gray, None, fx=2, fy=2, interpolation=cv.INTER_CUBIC)
-    ok, image = cv.imencode(".png", gray)
-    if not ok:
-        return None
-    try:
-        result = subprocess.run([executable, "stdin", "stdout", "--psm", "7", "-c",
-                                 "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"],
-                                input=image.tobytes(), capture_output=True, timeout=0.45, check=True)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    value = re.sub(r"[^A-Z0-9]", "", result.stdout.decode("ascii", errors="ignore").upper())
-    return value if 4 <= len(value) <= 12 and any(c.isdigit() for c in value) and any(c.isalpha() for c in value) else None
 
 
 class LatestStream:
@@ -353,8 +308,6 @@ def configure_camera_cli(commands) -> None:
     parser.add_argument("--model", type=Path, required=True, help="YOLOv8/11 raw detection ONNX")
     parser.add_argument("--labels", type=Path, help="One class per line, in model order. Defaults to COCO.")
     parser.add_argument("--size", type=int, default=320, help="Square input size used when exporting the model")
-    parser.add_argument("--plate-model", type=Path, help="Optional single-class license-plate detection ONNX")
-    parser.add_argument("--plate-size", type=int, default=320)
     parser.add_argument("--quiet-seconds", type=float, default=12)
     parser.add_argument("--motion-fraction", type=float, default=0.008, help="Fraction of changed preview pixels")
 
@@ -380,7 +333,7 @@ def run_camera(args) -> None:
         raise ValueError("Use HTTPS for remote backends or HTTP on loopback.")
     if not 0 < args.motion_fraction < 1 or not 1 <= args.quiet_seconds <= 120:
         raise ValueError("Motion fraction must be between 0 and 1 and quiet seconds between 1 and 120.")
-    if args.size < 32 or args.plate_size < 32:
+    if args.size < 32:
         raise ValueError("Model input sizes must be at least 32 pixels.")
     # Check IDs before opening a camera or starting the sender.
     CameraEvent(event_id="test", camera_id=args.camera_id, zone_code=args.zone, kind="people",
@@ -394,10 +347,6 @@ def run_camera(args) -> None:
         raise ValueError("Invalid model class labels.")
     labels = ["person" if label in {"people", "pedestrian", "worker"} else label for label in labels]
     detect = YoloDetector(cv, args.model, labels, args.size)
-    plates = YoloDetector(cv, args.plate_model, [PLATE_LABEL], args.plate_size) if args.plate_model else None
-    ocr = shutil.which("tesseract")
-    if (plates or PLATE_LABEL in labels) and not ocr:
-        raise ValueError("Install Tesseract on PATH to read license plates.")
     cv.setNumThreads(2)
     gate = MotionGate(cv, args.quiet_seconds, args.motion_fraction)
     url = f"{args.server.rstrip('/')}/api/projects/{quote(args.project, safe='')}/camera-events"
@@ -453,11 +402,7 @@ def run_camera(args) -> None:
                 if main is None or main[0] == last_main or time.monotonic() - main[0] > 2:
                     continue
                 last_main, observed_at, frame = main
-            detections = detect(frame)
-            if plates and any(d.label in VEHICLES for d in detections):
-                detections.extend(plates(frame))
-            reader = (lambda box: read_plate(cv, ocr, frame, box)) if ocr else None
-            for event in session.update(detections, now, observed_at, reader):
+            for event in session.update(detect(frame), now, observed_at):
                 sender.send(event)
     finally:
         if preview:

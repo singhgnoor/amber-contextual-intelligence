@@ -3,7 +3,8 @@
     intake ─► transcribe ─┐
            ├► segment_text ┴► extract_decisions ─► ground_decisions ─► resolve_decisions ─► check_decisions ─┐
            ├► read_photo ─► extract_photo ─► ground_photo ─► check_photo ──────────────────────────────────────┤
-           └► check_camera ────────────────────────────────────────────────────────────────────────────────────┴► score ─► persist
+           ├► check_camera ────────────────────────────────────────────────────────────────────────────────────┤
+           └► read_scene ─► check_scene (CCTV keyframe vs scene memory and the records) ────────────────────────────┴► score ─► persist
 
 Rules: models only extract; grounding/resolve/check/score are plain Python. Side effects happen only in
 transcribe/segment_text/read_photo (spans, reused if they already exist) and persist (one transaction,
@@ -26,6 +27,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 
 from . import checks as C
+from . import scene as SC
 from .camera_events import OBSTRUCTION_CLASSES
 from .confidence import ScoreInput, method_score, score
 from .db import dumps, next_id, now_iso, one, rows, tx
@@ -69,6 +71,7 @@ class State(TypedDict, total=False):
     reading2: list[dict[str, Any]]
     passes: list[dict[str, Any]]
     photo: dict[str, Any]
+    scene: dict[str, Any]
     candidates: list[dict[str, Any]]
     result: dict[str, Any]
 
@@ -200,7 +203,70 @@ def intake(state: State, ctx: Ctx):
 
 
 def route(state: State) -> str:
-    return {"audio": "transcribe", "photo": "read_photo", "camera": "check_camera"}.get(state["kind"], "segment_text")
+    return {"audio": "transcribe", "photo": "read_photo", "camera": "check_camera", "scene": "read_scene"}.get(
+        state["kind"], "segment_text")
+
+
+@node("read_scene")
+def read_scene(state: State, ctx: Ctx):
+    """One structured vision reading of a CCTV keyframe. Stored on the capture, so a resumed run doesn't pay twice."""
+    cap = state["capture"]
+    stored = (cap.get("meta") or {}).get("scene_reading")
+    if stored:
+        return {"scene": stored}
+    reading = ctx.llm.vision_structured(SC.SceneReading, Path(cap["media_path"]), system=SC.SCENE_SYSTEM,
+                                        prompt=SC.SCENE_PROMPT, purpose="scene_reading").model_dump(mode="json")
+    with tx(ctx.conn):
+        ctx.conn.execute("UPDATE captures SET meta = ? WHERE id = ?", (dumps({**(cap.get("meta") or {}), "scene_reading": reading}),
+                                                                        cap["id"]))
+    return {"scene": reading}
+
+
+@node("check_scene")
+def check_scene(state: State, ctx: Ctx):
+    cap, loc, reading = state["capture"], state["captured"], state["scene"]
+    meta = cap.get("meta") or {}
+    frame = meta.get("frame") or {}
+    camera_id = cap["device_id"] or "CAMERA"
+    zone = loc.get("zone")
+    cam = SC.load_cameras(ctx.settings.projects_dir, cap["project_id"]).get(camera_id) or \
+        SC.CameraSpec(camera_id=camera_id, zone=zone["code"] if zone else "")
+    zname = f"{zone['name']} {zone['code']}" if zone else "an unplaced camera"
+    at = f" (clip {frame['stream_t']:.1f} s)" if isinstance(frame.get("stream_t"), (int, float)) else ""
+    cite = {"source_type": "camera", "ref_id": cap["id"], "capture_id": cap["id"],
+            "locator": f"{camera_id} keyframe {cap['captured_at']}{at}",
+            "quote": SC.summarize(reading, camera_id, zname)[:300]}
+    if not reading.get("readable", True):
+        out = C.Outcome(verdict="unreadable", reasons=["illegible"], citations=[cite],
+                        notes=["Keyframe unreadable: scene memory left as it was; nothing is assumed clear."])
+        memory, elements, agreement = {"seen": [], "appeared": [], "not_seen": []}, [], None
+    else:
+        with tx(ctx.conn):
+            memory = SC.update_memory(ctx.conn, cap["project_id"], camera_id, loc.get("zone_id"), cap["id"], cap["captured_at"],
+                                      reading)
+        out, elements, agreement = SC.check_scene(ctx.conn, cap["project_id"], cam, zone, reading, memory, cap["captured_at"],
+                                                  cite, ctx.settings.camera_obstruction_zones)
+        if memory["appeared"]:
+            out.notes.append("New in view: " + ", ".join(r["label"] for r in memory["seen"] if r["item_key"] in memory["appeared"]))
+        if memory["not_seen"]:
+            out.notes.append("No longer in view (not seen in this keyframe, not confirmed gone): "
+                             + ", ".join(r["label"] for r in memory["not_seen"]))
+    fields = {"people_count": {"value": reading.get("people_count", 0), "parsed": None, "agreed": None,
+                               "agreement_method": "single_reading", "citation": cite}}
+    for r in memory["seen"]:
+        fields[r["item_key"]] = {"value": r["label"], "parsed": None, "agreed": r["sightings"] >= 2,
+                                 "agreement_method": f"seen in {r['sightings']} keyframe(s) since {r['first_seen']}",
+                                 "citation": cite}
+    el = elements[0] if len(elements) == 1 else None
+    # a camera sees a room, not a point: its warnings sit at the middle of the room it covers
+    zrow = one(ctx.conn, "SELECT * FROM zones WHERE id = ?", (loc["zone_id"],)) if loc.get("zone_id") else None
+    zx, zy = zone_point(zrow) if zrow else (None, None)
+    subject = {"zone_id": loc.get("zone_id"), "x": zx, "y": zy, "source": "camera_zone"}
+    return {"candidates": [{"type": "observation", "idx": 0, "kind": "scene", "summary": SC.summarize(reading, camera_id, zname),
+                            "capture_id": cap["id"], "fields": fields, "lines": [], "element": el,
+                            "subject": subject, "scene_agreement": agreement, "tag_match": 1.0 if elements else None,
+                            "readable": reading.get("readable", True), "evidence_citations": [cite],
+                            "outcome": out.__dict__}]}
 
 
 @node("check_camera")
@@ -210,8 +276,6 @@ def check_camera(state: State, ctx: Ctx):
     kind, label = event["kind"], event.get("label")
     if kind == "people":
         summary = f"People in view: {event['count']} (anonymous count)"
-    elif kind == "plate":
-        summary = f"{label.capitalize()} with plate {event['plate_mask']}"
     elif kind == "stationary":
         summary = f"{label.capitalize()} stationary for {event['stationary_seconds']:g} seconds"
     else:
@@ -227,7 +291,7 @@ def check_camera(state: State, ctx: Ctx):
         out.flag("CAMERA_POSSIBLE_OBSTRUCTION", "warning",
                  f"{summary} in monitored zone {event['zone_code']}.",
                  [citation], "Check the zone before taking action.")
-    keys = ("zone_code", "label", "count", "box", "moving", "stationary_seconds", "plate_mask", "samples")
+    keys = ("zone_code", "label", "count", "box", "moving", "stationary_seconds", "samples")
     fields = {key: {"value": event[key], "parsed": None, "agreed": True, "agreement_method": "camera_samples",
                     "citation": citation} for key in keys if key in event}
     return {"candidates": [{"type": "observation", "idx": 0, "kind": "camera", "summary": summary,
@@ -717,6 +781,11 @@ def score_node(state: State, ctx: Ctx):
                 gates.append(("not_a_final_decision", 0.6, "low_confidence"))
         elif c["kind"] == "camera":
             comps = {"detector": c["detector_score"]}
+        elif c["kind"] == "scene":
+            # temporal agreement: the share of what this keyframe shows that an earlier keyframe showed too
+            comps = {"agreement": c["scene_agreement"], "location": LOC_SCORE["zone_ref"], "id_match": c["tag_match"]}
+            if not c["readable"]:
+                gates.append(("unreadable_keyframe", 0.3, "illegible"))
         else:
             comps = {"id_match": method_score(c.get("link_method")), "grounding": c["grounding"],
                      "completeness": 1.0 if (c["fields"].get("model_no") or c["lines"]) else 0.3,
@@ -743,7 +812,7 @@ def score_node(state: State, ctx: Ctx):
 
 def _insert_flag(conn: sqlite3.Connection, pid: str, f: dict[str, Any], cand: dict[str, Any], subject_type: str,
                  subject_id: str, run_id: str, sc: dict[str, Any], fallback: list[dict[str, Any]]) -> str | None:
-    key = f"{f['code']}:{cand['capture_id']}:{cand['idx']}:{f.get('element_id') or ''}:{f['message'][:60]}"
+    key = f.get("dedupe_key") or f"{f['code']}:{cand['capture_id']}:{cand['idx']}:{f.get('element_id') or ''}:{f['message'][:60]}"
     if conn.execute("SELECT 1 FROM flags WHERE dedupe_key = ?", (key,)).fetchone():
         return None
     fid = next_id(conn, "FLG")
@@ -883,17 +952,19 @@ def build_graph():
                      ("extract_decisions", extract_decisions), ("ground_decisions", ground_decisions),
                      ("resolve_decisions", resolve_decisions), ("check_decisions", check_decisions),
                      ("read_photo", read_photo), ("extract_photo", extract_photo), ("ground_photo", ground_photo),
-                     ("check_photo", check_photo), ("check_camera", check_camera), ("score", score_node), ("persist", persist)]:
+                     ("check_photo", check_photo), ("check_camera", check_camera), ("read_scene", read_scene),
+                     ("check_scene", check_scene), ("score", score_node), ("persist", persist)]:
         g.add_node(name, fn)
     g.add_edge(START, "intake")
     g.add_conditional_edges("intake", route, {"transcribe": "transcribe", "segment_text": "segment_text",
-                                             "read_photo": "read_photo", "check_camera": "check_camera"})
+                                             "read_photo": "read_photo", "check_camera": "check_camera",
+                                             "read_scene": "read_scene"})
     g.add_edge("transcribe", "extract_decisions")
     g.add_edge("segment_text", "extract_decisions")
     for a, b in [("extract_decisions", "ground_decisions"), ("ground_decisions", "resolve_decisions"),
                  ("resolve_decisions", "check_decisions"), ("check_decisions", "score"),
                  ("read_photo", "extract_photo"), ("extract_photo", "ground_photo"), ("ground_photo", "check_photo"),
-                 ("check_photo", "score"), ("check_camera", "score"), ("score", "persist"), ("persist", END)]:
+                 ("check_photo", "score"), ("check_camera", "score"), ("read_scene", "check_scene"), ("check_scene", "score"), ("score", "persist"), ("persist", END)]:
         g.add_edge(a, b)
     return g
 

@@ -1,0 +1,36 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 190,
+  "latency_ms": 4086
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "equipment",
+    "label": "double-panel enclosure",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "SB-1"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "room sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "UPS ROOM 305"
+    ],
+    "count": 1
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "A double-panel enclosure and room sign are visible against a wall."
+ }
+}

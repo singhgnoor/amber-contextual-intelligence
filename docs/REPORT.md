@@ -45,10 +45,11 @@ the locally cached LettuceDetect model) + 71 site map, all passing offline (re-r
 Added on Dec 1–2, on top of that core: a **QR code on every room door** (the room brief), **what's behind this wall**
 with a drill check, **install checks from photos** (*"Seen installed ✓"*, wrong unit, ghost markers), and **RFIs that
 Amber answers first** ([§10.5](#105-on-site-checks-door-qr-behind-the-walls-install-checks-and-rfis)). The MCP server
-now has **22 tools**, guards the media it fetches, and strips location metadata from every photo and recording at
+now has **23 tools**, guards the media it fetches, and strips location metadata from every photo and recording at
 intake ([§13](#13-reliability-and-operations)). The capture numbers above were measured on Nov 30, before these
 features. Install checks and RFIs have their own labelled suite of 14 cases: the 8 that run without a key are all
 correct, with 0 confidently wrong and 0 false flags; the other 6 need a live run ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)).
+Added on Dec 6: **site watch**, fixed CCTV streams read against the records ([§10.7](#107-site-watch-fixed-cctv-read-against-the-records)).
 
 Three rules shape every component:
 
@@ -445,7 +446,7 @@ A rule that fails is stored as `rejected` (flag `SPEC_RULE_UNCLEAR`). A rule who
 
 ### 10.1 MCP server
 
-[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L191) registers 22 tools:
+[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L191) registers 23 tools:
 
 | Group | Tools |
 |---|---|
@@ -454,6 +455,7 @@ A rule that fails is stored as `rejected` (flag `SPEC_RULE_UNCLEAR`). A rule who
 | Drafts and the outbox | `list_pending_actions`, `list_raises`, `acknowledge_raise`, `close_raise` |
 | Recording from site | `log_site_observation`, `log_install_check`, `record_wall_contents`, `record_unit_move` |
 | Installed and RFIs | `install_status`, `raise_rfi`, `list_rfis`, `get_rfi` |
+| Cameras | `get_site_activity` |
 
 Each one runs its service function in a worker thread and returns the **envelope**
 ([services.envelope](../backend/src/amber_site/services.py#L119)):
@@ -632,6 +634,36 @@ Added on Dec 5–6, because Amber is Kaya's procurement agent. Each item has its
 - **A flag that comes back is raised again.** Flags count their reopenings. Each episode gets one raise, whose body
   starts *"Open again"* and names the earlier raise, so a problem everyone thought was settled reaches Amber again.
 
+### 10.7 Site watch: fixed CCTV read against the records
+
+Added on Dec 6 ([docs/site-watch.md](site-watch.md)). An edge worker
+([site_watch.py](../backend/src/amber_site/site_watch.py)) runs one thread per camera listed in the project's
+`cameras.yaml`. The bundled ffmpeg decodes each stream (RTSP, HTTP or a file) at 2 fps into 960x540 frames, with no
+OpenCV needed. A **KeyframeGate** sends a frame only when the share of a 64x36 grey thumbnail that changed since the
+last keyframe passes 2 % **and** the view has then settled; the sharpest settled frame (variance of the Laplacian) is
+sent, so a model never reads a frame blurred by movement. A slow heartbeat lets a still object be seen again, and an
+hourly cap per camera bounds spend. On the demo clips, 480 frames per camera become 3 keyframes. Only PNG keyframes
+leave the edge (`POST /scene-frames`, camera token).
+
+The backend adds two pipeline nodes. `read_scene` makes one structured vision call
+([llm.vision_structured](../backend/src/amber_site/llm.py)) into a closed schema
+([scene.SceneReading](../backend/src/amber_site/scene.py)): objects with category and placement, printed text copied
+verbatim, activities, a few conditions, and people as a number only. `check_scene` folds the reading into **scene
+memory** (`scene_items`, one row per thing per camera). A thing confirmed by a second keyframe counts, and a thing the
+latest keyframe doesn't show is `not_seen`, not gone. It then checks the reading against the records:
+- a printed tag resolved exactly to an element, at its drawn spot against an open move decision
+  (`INSTALLED_AGAINST_DECISION`, the same rule as install checks) or in another room (`CAMERA_ITEM_IN_WRONG_ROOM`);
+- drilling in a room whose wall record lists critical live services (`CAMERA_DRILLING_NEAR_SERVICES`);
+- an object staying in a keep-clear route past `dwell_seconds` (`CAMERA_POSSIBLE_OBSTRUCTION`);
+- work with no scheduled task in that room that day (`CAMERA_UNSCHEDULED_WORK`);
+- unloading with no open order line due within ±7 days (`CAMERA_UNEXPECTED_DELIVERY`);
+- smoke or water (`CAMERA_SAFETY_CONDITION`).
+
+Confidence comes from temporal agreement (the share of what the keyframe shows that an earlier keyframe showed too),
+the camera's room and the tag match, never from the model. Each condition raises one flag per episode. Flags cite the
+keyframe (camera, time, clip position) and the record. MCP `get_site_activity` returns what each camera sees now, its
+open flags and its latest readings.
+
 ## 11. Evaluation
 
 All suites live in [backend/eval/](../backend/eval/). Results are committed with timestamps in `eval/results/`.
@@ -706,6 +738,18 @@ live run, which also records them for replay:
 `AMBER_RECORD=1 uv run python eval/run_eval.py --suite site`. We checked that S05–S09 are labelled correctly by
 running them on the same seed with the photo readings scripted (as the unit tests do); that check is not a measurement
 of the photo reader.
+
+### 11.4 Site watch suite: CCTV keyframes (17 labelled cases)
+
+`uv run python eval/run_eval.py --suite watch` runs [watch_cases.yaml](../backend/eval/watch_cases.yaml) through
+[watch_eval.py](../backend/eval/watch_eval.py). There are 17 sequences of synthetic CCTV keyframes (30 stills, five
+cameras), each on a fresh database. Every check has a positive case. There are 9 traps (a pallet against the wall, a
+pallet seen once or for one minute, a delivery crate in the bay, a unit at its move's target, the same unit with no
+move decided, a clear corridor, people standing, a dark frame). In a live run, only the keyframes go to the model, and
+the seed site walks are replayed. Two live runs (`gpt-6.1-terra`, Dec 6) both scored 17/17, flag recall 1.00, 0 false
+alarms, 0 confidently wrong, at $0.0027 and about 5 s per keyframe. A run before them scored 16/17: the definition of
+`walkway` covered the whole corridor floor, so cartons against the wall were a false alarm. The definition was
+tightened. Details and limits: [docs/site-watch.md](site-watch.md#does-it-work-the-eval).
 
 ## 12. Models, cost and latency
 
@@ -795,7 +839,7 @@ on the recorded responses, or with the reviewer's own key.
 |---|---|---|
 | Unit and integration tests | `uv run pytest -q` | 190 passed, 2 skipped |
 | Site map tests (repo root) | `uv run pytest -q tests` | 71 passed |
-| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 22 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
+| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 23 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
 | Capture eval (live) | `uv run python eval/run_eval.py` | Writes `eval/results/<ts>.md` |
 | Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
 | Install checks and RFIs | `uv run python eval/run_eval.py --suite site` | No key: 8 of 14 run, all correct; 6 listed as needing a key ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)) |
@@ -838,8 +882,9 @@ we could show. **Not everything added on Dec 1–2 is measured live yet:** insta
 but 6 of its 14 cases (new photos, a model-written answer) still need a live run, and the drill check is covered by
 offline tests only. **The API and MCP are open** (no authentication; see
 [§10.1](#101-mcp-server)), which is fine on a laptop or a private tunnel for the hackathon, and not for a real site.
-A **fixed-camera pilot** (`amber-site camera`, motion-triggered object detection on an edge box) is in the code as an
-experiment, outside the MCP surface; whether it stays is an open team decision ([docs/camera-pilot.md](camera-pilot.md)).
+**Site watch is offline-tested only:** its checks run on scripted readings in the tests, and its demo keyframes are
+flat renders, not real CCTV; a live run on recorded footage hasn't been measured. The older YOLO **fixed-camera pilot**
+(`amber-site camera`) stays an experiment outside MCP, now without licence-plate reading ([docs/camera-pilot.md](camera-pilot.md)).
 
 **Roadmap (Round 2).**
 (1) **Current map vs Ideal map:** observations merged into item status and location, with confidence that fades as

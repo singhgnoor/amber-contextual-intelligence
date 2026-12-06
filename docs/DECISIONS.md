@@ -767,9 +767,10 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 B5 is done when step 2 lands; the offline site suite should then run all 22 cases instead of 16. No offline
 story check for S05–S09 exists before that: commit `73b8098` added documentation only.
 
-### B8. Licence-plate reading in the camera pilot · on hold
-`camera_worker.py` still has a `license_plate` label. Parv owns the camera pilot; Gurnoor and Parv decide whether to drop
-plate reading or move the pilot to its own branch. The pilot is outside MCP and the demo either way.
+### B8. Licence-plate reading in the camera pilot · removed (Dec 6)
+Removed. Site watch ([docs/site-watch.md](site-watch.md)) reads cameras against the records and never needs a plate,
+so plate OCR, the plate event kind and the plate fingerprint are gone from the pilot, its event schema and the backend.
+A `license_plate` class in a custom model is ignored. Track 02: no identifying real people.
 
 ### Known limit of the G2 delivery-location check
 - `DELIVER_TO` reads "Deliver to:", "Delivered to:" and "Ship to" lines. A note that writes the room another way falls

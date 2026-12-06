@@ -223,6 +223,30 @@ class LLM:
 
         return self._replay(key, purpose, live)
 
+    def vision_structured(self, schema: type[T], image_path: Path, *, system: str, prompt: str, purpose: str,
+                          variant: str = "a") -> T:
+        """One image in, JSON-schema-forced output parsed into `schema` (used for CCTV keyframes)."""
+        model = self.models["vision"]
+        key = _sha({"k": "vision_structured", "m": model, "f": _file_sha(image_path), "s": schema.model_json_schema(),
+                    "sys": system, "p": prompt, "v": variant})
+
+        def live():
+            mime = mimetypes.guess_type(str(image_path))[0] or "image/png"
+            b64 = base64.b64encode(Path(image_path).read_bytes()).decode()
+            resp = self._with_temperature(model, 0, lambda **kw: self.client().chat.completions.parse(
+                model=model, response_format=schema, messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": [{"type": "text", "text": prompt},
+                                                 {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}",
+                                                                                     "detail": "high"}}]}], **kw))
+            msg = resp.choices[0].message
+            if getattr(msg, "refusal", None) or msg.parsed is None:
+                raise LLMUnavailable(f"model refused or returned nothing: {getattr(msg, 'refusal', None)}")
+            return msg.parsed.model_dump(mode="json"), \
+                {"model": model, "input_tokens": resp.usage.prompt_tokens, "output_tokens": resp.usage.completion_tokens}
+
+        return schema.model_validate(self._replay(key, purpose, live))
+
     def embed(self, texts: list[str], *, purpose: str = "embed") -> list[list[float]]:
         model = self.models["embed"]
         key = _sha({"k": "embed", "m": model, "t": texts})

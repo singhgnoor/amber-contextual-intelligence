@@ -1,0 +1,73 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1341,
+  "output_tokens": 377,
+  "latency_ms": 5190
+ },
+ "response": {
+  "readable": true,
+  "people_count": 1,
+  "objects": [
+   {
+    "category": "equipment",
+    "label": "electrical cabinet",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "SB-1"
+    ],
+    "count": 1
+   },
+   {
+    "category": "equipment",
+    "label": "electrical cabinet",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "SB-2"
+    ],
+    "count": 1
+   },
+   {
+    "category": "equipment",
+    "label": "distribution board",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "DB-3C"
+    ],
+    "count": 1
+   },
+   {
+    "category": "tool",
+    "label": "drill",
+    "placement": "other",
+    "printed_text": [
+     "DRILL"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "overhead cable tray and vertical conduit",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "other",
+    "label": "triangular stand",
+    "placement": "other",
+    "printed_text": [],
+    "count": 1
+   }
+  ],
+  "activities": [
+   {
+    "kind": "drilling_or_cutting",
+    "evidence": "A drill is positioned against the wall beside the distribution board, with dust visible below its bit."
+   }
+  ],
+  "conditions": [],
+  "caption": "Electrical cabinets and a distribution board are installed along a wall, with drilling visible beside the board."
+ }
+}
