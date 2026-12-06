@@ -5,6 +5,8 @@
 #
 #   unit:         how the item is counted (ea or m); quantities said in other units are converted or refused
 #   rating:       the attribute whose number in the description tells two variants apart (32 A vs 63 A)
+#   kinds:        optional kind -> words ('pvc', 'ladder'). When the ask names a kind, a row must name it too: a 25 mm
+#                 PVC conduit is not the 25 mm EMT in store (offered as similar, needs a person), a ladder is not a tray
 #   spec_terms:   words to look for in the project spec, so a request can cite the clauses it must meet
 #   spec_sections: MasterFormat section prefixes where this kind of item's requirements are written. A spec_terms
 #                 word in any other section is a different thing ('vibration isolators' under 23 64 26 chillers
@@ -45,6 +47,10 @@ conduit:
   unit: m
   rating: null
   synonyms: [conduit, emt, emt conduit, pvc conduit, flexible conduit]
+  kinds:  # a size match of another kind is offered as similar, never as the same item
+    emt: [emt, electrical metallic tubing]
+    pvc: [pvc, upvc, plastic]
+    flexible: [flexible, flexi, flex]
   spec_terms: [conduit]
   spec_sections: [26 05]
 cable_tray:
@@ -52,6 +58,10 @@ cable_tray:
   unit: m
   rating: null
   synonyms: [cable tray, tray, cable ladder, ladder rack, cable basket]
+  kinds:
+    tray: [tray]
+    ladder: [ladder, ladder rack]
+    basket: [basket, wire mesh]
   spec_terms: [cable tray]
   spec_sections: [26 05]
 junction_box:

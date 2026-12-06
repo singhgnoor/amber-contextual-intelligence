@@ -418,6 +418,46 @@ def _bm25_channel(conn: sqlite3.Connection, project_id: str, query: str, lab: La
 
 # ------------------------------------------------------------------ search
 
+_CLAUSE_WORD = re.compile(r"§|\b(section|sec|clause|para(graph)?|article|art)\b", re.I)
+
+
+def missing_clause_refs(conn: sqlite3.Connection, project_id: str, query: str) -> list[str]:
+    """Clause numbers the query asks for that the spec doesn't have: '26 99 99 §2.3.C' (no such section),
+    '26 24 13 §2.3.D' (no such clause), '§7.7.Q' (no clause with that number in any section). Labels keep what can
+    be matched of such a reference (the section, or '2.3.C' alone), so search finds near clauses; this says the one
+    asked for isn't among them (red-team review: those near clauses came back at 0.8 as if they were it)."""
+    from ..normalize import norm_code
+    from .labels import _norm_clause_ref
+    known: set[str] = set()  # every section, section+article, section+clause, normalised
+    refs: set[str] = set()  # article / clause numbers without a section ('2.3', '2.3.C')
+    for r in rows(conn, "SELECT locator, section FROM spec_clauses WHERE project_id = ?", (project_id,)):
+        sec, _, ref = (r["locator"] or "").partition("§")
+        known.add(norm_code(r["section"] or sec))
+        parts = ref.strip().split(".")
+        for i in range(2, len(parts) + 1):
+            refs.add(".".join(parts[:i]).upper())
+            known.add(norm_code(f"{sec} {'.'.join(parts[:i])}"))
+    digits = words_to_numbers(query)
+    missing: list[str] = []
+    consumed: list[tuple[int, int]] = []
+    for m in CLAUSE_FULL.finditer(digits):
+        sec, ref = f"{m.group(1)} {m.group(2)} {m.group(3)}", m.group(4)
+        sec_known = norm_code(sec) in known
+        if not ref or (not sec_known and not _CLAUSE_WORD.search(m.group(0))):
+            continue  # a bare six-digit number, or one not written as a clause reference: not ours to judge
+        consumed.append(m.span())
+        ref = _norm_clause_ref(ref)
+        if not sec_known or norm_code(f"{sec} {ref}") not in known:
+            missing.append(f"{sec} §{ref}")
+    for m in CLAUSE_PARTIAL.finditer(digits):
+        if any(a <= m.start() < b for a, b in consumed):
+            continue
+        ref = _norm_clause_ref(m.group(1))
+        if ref.upper() not in refs:
+            missing.append(f"§{ref}")
+    return list(dict.fromkeys(missing))
+
+
 def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg: SearchConfig | None = None,
            suggest: Callable[[str], Labels] | None = None) -> SearchResult:
     """`suggest` (optional) is asked for labels only when the query names nothing exactly; what it returns is
@@ -486,9 +526,13 @@ def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg:
         for r, cid in enumerate(ranked, start=1):
             text_rrf[cid] = text_rrf.get(cid, 0.0) + CHANNEL_WEIGHTS[name] / (RRF_K + r)
     fused = {cid: 0.0 for cid in [*lab_hits, *text_rrf]}
+    missing = missing_clause_refs(conn, project_id, query) if "spec" in cfg.kinds else []
+    not_in_spec = (f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} not in the spec (no such clause)"
+                   if missing else "")
     if not fused:
         return SearchResult(query, lab, [], records, channels, True,
-                            "no clause or transcript matches the labels, keywords or meaning of the question", lat)
+                            not_in_spec or "no clause or transcript matches the labels, keywords or meaning of the question",
+                            lat)
     dense_of = dict(dense)
     dense_on = channels.get("dense", "").startswith("on")
     bm25_rank = {cid: r for r, cid in enumerate(bm25, start=1)}
@@ -547,8 +591,17 @@ def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg:
         h.citation = citation_for(conn, h)
     if not hits:
         return SearchResult(query, lab, [], records, channels, True,
-                            f"{dropped} weak match(es) dropped: none had a label or keyword match or a strong enough "
-                            f"meaning match", lat)
+                            not_in_spec or f"{dropped} weak match(es) dropped: none had a label or keyword match or a "
+                                           f"strong enough meaning match", lat)
+    if missing:
+        # a clause number that doesn't exist: never stand a near clause in for it. The near ones stay listed, labelled,
+        # and the search abstains, so the caller says "not found" and a person reads them (red-team review)
+        for h in hits:
+            if not (h.kind == "spec" and h.ref_id in q_specs):
+                h.reasons.insert(0, f"not the clause asked for: {', '.join(missing)} is not in the spec; this is a "
+                                    f"nearby clause")
+        return SearchResult(query, lab, hits, records, channels, True,
+                            f"{not_in_spec}; the clauses listed are the closest, not the one asked for", lat)
     return SearchResult(query, lab, hits, records, channels, False, None, lat)
 
 

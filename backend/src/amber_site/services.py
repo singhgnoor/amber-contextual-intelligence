@@ -28,7 +28,7 @@ from .media_meta import UnsupportedMedia, strip_metadata
 from .normalize import norm_code
 from .pipeline import CAPTURE_FLAGS, Ctx, Pipeline
 from . import raises as R
-from .record_checks import PLAN_FLAGS, sync_record_flags
+from .record_checks import PLAN_FLAGS, delivery_status, sync_record_flags
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
                       zone_at, zone_point)
 from .schemas import WHY_SYSTEM
@@ -666,6 +666,31 @@ def grounded_answer(app: App, run_id: str | None, question: str, facts: str, sou
     return {"text": out.text, "status": out.status, "notes": out.notes, "check": ver.summary()}
 
 
+def _units_at(app: App, pid: str, z: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Units planned for room z but last recorded elsewhere, and units last recorded in z that are planned for another
+    room (from where_is: deliveries, photos, install checks, moves). One rule for check_spot and room_brief."""
+    from .inventory import where_is
+    label = f"{z['name']} {z['code']}"
+    places = list(where_is(app.conn, pid).values())
+    waiting = [w for w in places if w["move_to"] and w["planned_zone"] == label]
+    stored = [w for w in places if w["state"] != "installed" and w["zone_id"] == z["id"] and w["planned_zone"] != label]
+    return waiting, stored
+
+
+def _spot_element_ids(app: App, pid: str, z: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """Elements at room z now, elements drawn in z but moved away, and the ids whose flags belong to the room (the same
+    set room_brief reads, so the two never disagree about what is open)."""
+    here, moved_away = [], []
+    for e in rows(app.conn, "SELECT * FROM elements WHERE project_id = ? ORDER BY tag", (pid,)):
+        pos = element_position(app.conn, e)
+        if pos["zone_id"] == z["id"]:
+            here.append({"id": e["id"], "tag": e["tag"], "type": e["type"], "model_no": e["model_no"], "moved_by": pos["moved_by"],
+                         "x": pos["x"], "y": pos["y"], "drawn_zone_id": e["zone_id"], "citation": e["citation"]})
+        elif e["zone_id"] == z["id"] and pos["moved_by"]:
+            moved_away.append({"id": e["id"], "tag": e["tag"], "now_in": _zone_label(app, pos["zone_id"]), "moved_by": pos["moved_by"]})
+    return here, moved_away, [e["id"] for e in here] + [m["id"] for m in moved_away]
+
+
 def check_spot(project_id: str | None = None, x: float | None = None, y: float | None = None, zone: str | None = None,
                marker: str | None = None, element: str | None = None) -> dict[str, Any]:
     """Everything that's off at a spot: mismatches, open flags, pending approvals, and elements that are
@@ -694,18 +719,21 @@ def check_spot(project_id: str | None = None, x: float | None = None, y: float |
         msg = f"{where}, so nothing can be checked there. A person should say where this is."
         return envelope(app, {"mismatches": [], "verdict": None, "message": msg, "note": msg}, confidence=0.0,
                         needs_human=True, reason="unplaced", sources=[], t0=t0)
-    here, moved_away = [], []
-    for e in rows(app.conn, "SELECT * FROM elements WHERE project_id = ?", (pid,)):
-        pos = element_position(app.conn, e)
-        if pos["zone_id"] == z["id"]:
-            here.append({"tag": e["tag"], "type": e["type"], "model_no": e["model_no"], "moved_by": pos["moved_by"],
-                         "x": pos["x"], "y": pos["y"]})
-        elif e["zone_id"] == z["id"] and pos["moved_by"]:
-            moved_away.append({"tag": e["tag"], "now_in": _zone_label(app, pos["zone_id"]), "moved_by": pos["moved_by"]})
-    flags = rows(app.conn, "SELECT * FROM flags WHERE project_id = ? AND status = 'open' AND (subject_zone_id = ? OR element_id IN "
-                           "(SELECT id FROM elements WHERE zone_id = ?))", (pid, z["id"], z["id"]))
+    here_full, moved_full, el_ids = _spot_element_ids(app, pid, z)
+    here = [{k: e[k] for k in ("tag", "type", "model_no", "moved_by", "x", "y")} for e in here_full]
+    moved_away = [{k: m[k] for k in ("tag", "now_in", "moved_by")} for m in moved_full]
+    # flags on what is here now and on what was drawn here and moved away (room_brief's set)
+    marks = ",".join("?" * len(el_ids)) or "''"
+    flags = rows(app.conn, f"SELECT * FROM flags WHERE project_id = ? AND status = 'open' AND (subject_zone_id = ? OR element_id IN "
+                           f"({marks}))", (pid, z["id"], *el_ids))
     if el is not None:
         flags = [f for f in flags if f["element_id"] in (el["id"], None)]
+    # where the units physically are (last record, never assumed): planned here but elsewhere, or here for another room
+    waiting, stored = _units_at(app, pid, z)
+    unit = None
+    if el is not None:
+        from .inventory import where_is
+        unit = where_is(app.conn, pid).get(norm_code(el["tag"]))
     flags.sort(key=lambda f: (SEVERITY_ORDER[f["severity"]], f["id"]))
     mismatches = [f for f in flags if f["code"] in MISMATCH_CODES]
     ids = [f["id"] for f in flags]
@@ -714,7 +742,7 @@ def check_spot(project_id: str | None = None, x: float | None = None, y: float |
     result = {"zone": {"id": z["id"], "code": z["code"], "name": z["name"]}, "element": el and el["tag"], "resolved_by": how,
               "elements_here": here, "drawn_here_but_moved": moved_away, "mismatches": mismatches,
               "other_open_flags": [f for f in flags if f["code"] not in MISMATCH_CODES], "pending_actions": actions,
-              "verdict": spot_verdict(flags)}
+              "verdict": spot_verdict(flags), "waiting_elsewhere": waiting, "stored_here": stored, "unit_where": unit}
     room = f"{z['name']} ({z['code']})" + (f", {el['tag']}" if el is not None else "")
     if flags:
         # an unread capture is a to-do, not the most serious thing in the room (same rule as room_brief)
@@ -723,7 +751,20 @@ def check_spot(project_id: str | None = None, x: float | None = None, y: float |
                              + (f", {len(mismatches)} of them mismatches" if mismatches else "")
                              + f". Most serious: {top['code']} ({top['id']}): {top['message']}")
     else:
-        result["message"] = f"ok: nothing open at {room}; {len(here)} element(s) recorded here."
+        result["message"] = f"ok: nothing open at {room}; {len(here)} element(s) planned here."
+    # the unit itself, as where_is / room_brief / check_inventory say it: planned here is not the same as here
+    if unit is not None and unit["zone_id"] != z["id"]:
+        result["message"] += f" {el['tag']} is planned here but not here yet: {unit['sentence']}"
+        if unit.get("citation"):
+            sources.append(unit["citation"])
+    elif el is None:
+        if stored:
+            result["message"] += (" Last recorded here, not seen installed yet: "
+                                  + "; ".join(f"{w['tag']} (goes to {w['planned_zone']}, {w['source'].split(',')[0]})" for w in stored) + ".")
+        if waiting:
+            result["message"] += (" Planned here, last recorded elsewhere: "
+                                  + "; ".join(f"{w['tag']} (in {w['zone']}, {w['source'].split(',')[0]})" for w in waiting) + ".")
+        sources += [w["citation"] for w in (*stored, *waiting) if w.get("citation")]
     return envelope(app, result, confidence=min([f["confidence"] for f in mismatches] or [0.95]), needs_human=bool(mismatches),
                     reason="mismatch" if mismatches else None, sources=sources, t0=t0)
 
@@ -892,10 +933,24 @@ def record_unit_move(project_id: str | None = None, element: str | None = None, 
                                    f"({before['source']}). A move only follows delivered units that are not installed yet. "
                                    "Moving an installed unit changes the drawing, so say it as a site observation "
                                    "(log_site_observation) and a person approves it.", 409)
+            today = project_now(app.conn, pid)[:10]
+            if when[:10] > today:
+                raise ServiceError(f"Not recorded: the move is dated {when[:10]}, after today on the project's calendar "
+                                   f"({today}). A move is recorded once it has happened; check moved_at.", 409)
             if before and when[:10] < before["at"]:
                 raise ServiceError(f"Not recorded: the move is dated {when[:10]}, before {el['tag']}'s newest record "
                                    f"({before['at']}: {before['source']}, in {before['zone']}). A move can only follow "
                                    "the newest record; check moved_at.", 409)
+            if before is None:
+                # nothing delivered, photographed or seen for it: if its order says none has arrived, there is no unit
+                # on site to move (the same received count check_inventory gives)
+                lines = [s for s in delivery_status(app.conn, pid)
+                         if s["order_line"]["tag"] and norm_code(s["order_line"]["tag"]) == tag]
+                if lines and all(s["received"] <= 1e-9 for s in lines):
+                    said = "; ".join(f"nothing received on {s['order_line']['po_number']} line {s['order_line']['line_no']} "
+                                     f"({s['received']:g} of {s['ordered']:g})" for s in lines)
+                    raise ServiceError(f"Not recorded: {el['tag']} has {said}, so there is no unit on site to move. "
+                                       "Record the delivery first (or check the tag).", 409)
             mid = next_id(app.conn, "MOV")
             cite = {"source_type": "unit_move", "ref_id": mid, "doc": "Site Memory",
                     "locator": f"{mid}: {el['tag']} moved to {zl} on {when[:10]} by {role.replace('_', ' ').lower()}",
@@ -1025,10 +1080,7 @@ def room_brief(project_id: str | None = None, zone: str | None = None, marker: s
     if seen:
         lines.append("Seen installed: " + ", ".join(f"{tag} ({(s['captured_at'] or '')[:10]}, {s['check_id']})" for tag, s in seen) + ".")
     # where the units are: waiting elsewhere for this room, or stored here for another (last record, never assumed)
-    from .inventory import where_is
-    places = list(where_is(app.conn, pid).values())
-    waiting = [w for w in places if w["move_to"] and w["planned_zone"] == label]
-    stored = [w for w in places if w["state"] != "installed" and w["zone_id"] == z["id"] and w["planned_zone"] != label]
+    waiting, stored = _units_at(app, pid, z)
     def _w(w: dict[str, Any], to: bool) -> str:
         m = w["move_to"]
         return (f"{w['tag']} ({w['zone'] if not to else 'to ' + w['planned_zone']}, {w['at']}, {w['source'].split(',')[0]}"
@@ -1575,13 +1627,65 @@ def _apply_decision(app: App, act: dict[str, Any], status: str) -> None:
     elif act["type"] in {"drawing_revision", "order_change"} and act["decision_id"] and status == "approved":
         c.execute("UPDATE decisions SET status = 'approved', needs_human = 0 WHERE id = ? AND status IN ('recorded', 'needs_review')",
                   (act["decision_id"],))
+    # Approving a decision settles its own uncertainty, never a fact in another record: a schedule task that still
+    # plans the element elsewhere, or other work planned where it is going, stays open until those records change.
+    keep = RECORD_FACT_FLAGS if status == "approved" else ()
+    marks = ",".join("?" * len(keep)) or "''"
     if act["flag_id"]:
-        c.execute("UPDATE flags SET status = 'resolved' WHERE id = ? AND status = 'open'", (act["flag_id"],))
+        c.execute(f"UPDATE flags SET status = 'resolved' WHERE id = ? AND status = 'open' AND code NOT IN ({marks})",
+                  (act["flag_id"], *keep))
     if act["decision_id"]:
         # once nothing is pending for a decision, its flags are settled
         if not c.execute("SELECT 1 FROM actions WHERE decision_id = ? AND status = 'draft' AND type != 'hold_install'",
                          (act["decision_id"],)).fetchone():
-            c.execute("UPDATE flags SET status = 'resolved' WHERE subject_id = ? AND status = 'open'", (act["decision_id"],))
+            c.execute(f"UPDATE flags SET status = 'resolved' WHERE subject_id = ? AND status = 'open' AND code NOT IN ({marks})",
+                      (act["decision_id"], *keep))
+        if keep:
+            _rederive_move_flags(c, act["decision_id"])
+
+
+# Flags a decision raises about facts in other records (the schedule, other work planned in a room). Approving the
+# decision doesn't change those records, so these are checked again against them instead of being closed.
+RECORD_FACT_FLAGS = ("MOVE_TARGET_CONFLICT", "SCHEDULE_ZONE_STALE")
+
+
+def _rederive_move_flags(c: sqlite3.Connection, decision_id: str) -> None:
+    """After a move decision is approved: keep its schedule-clash and stale-schedule flags open while the records
+    still say so (worded for an approved move), and close the ones the records no longer support."""
+    from .checks import move_target_conflicts, schedule_context
+    dec = one(c, "SELECT * FROM decisions WHERE id = ?", (decision_id,))
+    flags = rows(c, f"SELECT * FROM flags WHERE subject_id = ? AND status = 'open' AND code IN "
+                    f"({','.join('?' * len(RECORD_FACT_FLAGS))})", (decision_id, *RECORD_FACT_FLAGS))
+    if not flags or dec is None:
+        return
+    el = get_element(c, dec["element_id"]) if dec["element_id"] else None
+    tz = one(c, "SELECT * FROM zones WHERE id = ?", (dec["target_zone_id"],)) if dec["target_zone_id"] else None
+    if el is None or tz is None or dec["status"] in {"rejected", "superseded"}:
+        for f in flags:
+            c.execute("UPDATE flags SET status = 'resolved' WHERE id = ?", (f["id"],))
+        return
+    where = f"{tz['name']} {tz['code']}"
+    labels = {z["id"]: f"{z['name']} {z['code']}" for z in rows(c, "SELECT id, code, name FROM zones WHERE project_id = ?",
+                                                                (dec["project_id"],))}
+    stale = {t["code"]: t for t in schedule_context(c, el) if t["zone_id"] and t["zone_id"] != tz["id"]}
+    found = move_target_conflicts(c, el, tz, exclude_capture=dec["capture_id"], on_date=dec["observed_at"])
+    for f in flags:
+        msg = None
+        if f["code"] == "SCHEDULE_ZONE_STALE":
+            t = next((t for code, t in stale.items() if f"Schedule task {code} (" in f["message"]), None)
+            if t is not None:
+                msg = (f"Schedule task {t['code']} ({t['name']}) still plans {el['tag']} in {labels.get(t['zone_id'])}; "
+                       f"the approved move ({decision_id}) puts it in {where}. Update the task.")
+        else:
+            head = f"Moving {el['tag']} to {where}: "
+            hit = next((x for x in found if f["message"] == head + x["message"]), None) or \
+                next((x for x in found if x["ref"] and x["ref"] in f["message"]), None)
+            if hit is not None:
+                msg = head + hit["message"]
+        if msg is None:
+            c.execute("UPDATE flags SET status = 'resolved' WHERE id = ?", (f["id"],))
+        elif msg != f["message"]:
+            c.execute("UPDATE flags SET message = ? WHERE id = ?", (msg, f["id"]))
 
 
 # ------------------------------------------------------------------ runs, cost, search
@@ -1677,6 +1781,8 @@ def _search_confidence(sr) -> tuple[float, str | None]:
 def _search_confidence_raw(sr) -> tuple[float, str | None]:
     has_records = any(sr.records[k] for k in ("elements", "order_lines", "deliveries", "schedule_tasks", "rules"))
     if sr.abstained:
+        if sr.hits:  # abstained but listing near clauses: a clause number asked for isn't in the spec (rag.search)
+            return (0.3 if has_records else 0.0), "not_found"
         return (0.9, None) if has_records else (0.0, "not_found")
     if any(h.score >= 1.0 for h in sr.hits) or (has_records and sr.hits and sr.hits[0].label_score > 0):
         return 0.95, None

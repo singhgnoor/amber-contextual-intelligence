@@ -110,9 +110,75 @@ def strip_count(text: str) -> str:
     return t
 
 
+# a number and the unit said with it. Lengths are compared in mm (30 cm = 0.3 m = 300 mm); a size in one unit never
+# matches the same digits in another (63 kW is not 63 A, 63 mm is not 63 A)
+_SIZE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(mm2|sq\s?mm|mm|millimet(?:re|er)s?|cm|centimet(?:re|er)s?|m|met(?:re|er)s?|mtrs?|"
+                   r"ft|feet|foot|ka|amps?|amperes?|a|kva|va|kw|w|kv|v|cores?|poles?|ways?|gangs?)\b")
+_UNIT_TO = {"mm2": ("mm2", 1.0), "sq mm": ("mm2", 1.0), "sqmm": ("mm2", 1.0),
+            "mm": ("mm", 1.0), "cm": ("mm", 10.0), "m": ("mm", 1000.0), "ft": ("mm", 304.8),
+            "ka": ("a", 1000.0), "a": ("a", 1.0), "kva": ("kva", 1.0), "va": ("kva", 0.001), "kw": ("kw", 1.0),
+            "w": ("kw", 0.001), "kv": ("v", 1000.0), "v": ("v", 1.0),
+            "core": ("core", 1.0), "pole": ("pole", 1.0), "way": ("way", 1.0), "gang": ("gang", 1.0)}
+
+
+_UNIT_SAY = {"a": "A", "kva": "kVA", "kw": "kW", "v": "V", "mm2": "mm²"}
+
+
+def _unit_key(u: str) -> str:
+    u = re.sub(r"\s+", " ", u.lower())
+    if u.startswith("millimet"):
+        return "mm"
+    if u.startswith("centimet"):
+        return "cm"
+    if u.startswith("met") or u.startswith("mtr"):
+        return "m"
+    if u in {"feet", "foot"}:
+        return "ft"
+    if u.startswith("amp"):
+        return "a"
+    return {"cores": "core", "poles": "pole", "ways": "way", "gangs": "gang"}.get(u, u)
+
+
+def _g(v: float) -> str:
+    return f"{round(v, 3):g}"
+
+
 def numbers(text: str | None) -> set[str]:
-    """Numbers in a description, as written after number words become digits ('thirty two amp' -> {'32'})."""
-    return {n.rstrip(".") for n in re.findall(r"\d+(?:\.\d+)?", simplify_text(text or ""))}
+    """Sizes in a description, after number words become digits: each number said with a unit becomes that size in a
+    common unit ('thirty two amp' -> {'32a', '32'}, '30 cm' -> {'300mm', '300'}), plus the bare number so an ask with
+    no unit ('isolator 63') or a model number ('EMT-25') still lines up. Compare with `want <= have`: a unit said in
+    the ask must be on the row in the same unit, so '63 kW' never matches a 63 A isolator."""
+    simple = simplify_text(text or "")
+    out: set[str] = set()
+    spans = []
+    for m in _SIZE.finditer(simple):
+        unit, factor = _UNIT_TO[_unit_key(m.group(2))]
+        v = float(m.group(1)) * factor
+        out |= {f"{_g(v)}{unit}", _g(v)}
+        spans.append((m.start(), m.end()))
+    for m in re.finditer(r"\d+(?:\.\d+)?", simple):
+        if not any(a <= m.start() < b for a, b in spans):
+            out.add(m.group().rstrip("."))
+    return out
+
+
+def size_units(text: str | None) -> set[str]:
+    """The units sizes are given in ('63 A 3-pole' -> {'a', 'pole'})."""
+    return {_UNIT_TO[_unit_key(m.group(2))][0] for m in _SIZE.finditer(simplify_text(text or ""))}
+
+
+def kinds(itype: str, text: str | None) -> set[str]:
+    """Kinds of an item type named in a description, from the `kinds` words in items.yaml ('PVC conduit' -> {'pvc'},
+    'EMT conduit 25 mm' -> {'emt'}, 'cable ladder' -> {'ladder'}). A different kind is a different thing."""
+    simple = simplify_text(text or "")
+    out = set()
+    for kind, words in (item_types()[itype].get("kinds") or {}).items():
+        for w in words:
+            alt = r"\s+".join(re.escape(x) for x in simplify_text(w).split())
+            if re.search(rf"\b{alt}(?:s|es)?\b", simple):
+                out.add(kind)
+                break
+    return out
 
 
 def _fmt(v: float | None) -> str:
@@ -390,6 +456,8 @@ def check_need(conn: sqlite3.Connection, pid: str, item_text: str, qty: float | 
     status: in_stock | insufficient | not_in_inventory | unclear_item | needs_size | needs_quantity
     """
     item_text = strip_count(item_text)
+    # '20 m of 25 mm conduit': the length before 'of' is how much, not which size
+    item_text = re.sub(r"^\s*\d+(?:\.\d+)?\s*(?:m|metres?|meters?|mtrs?)\s+of\s+", "", item_text, flags=re.I)
     found = identify_item(item_text)
     if found is None:
         return {"status": "unclear_item", "item_type": None, "item_text": item_text,
@@ -408,8 +476,34 @@ def check_need(conn: sqlite3.Connection, pid: str, item_text: str, qty: float | 
     if q is None or (unit is None and spec["unit"] != "ea"):
         return {**base, "status": "needs_quantity",
                 "message": f"The quantity ({_fmt(qty)} {unit or 'no unit'}) can't be read as {spec['unit']} of {spec['label']}."}
-    exact = [r for r in same_type if want <= numbers(f"{r['description']} {r['model_no'] or ''}")]
+    def row_text(r: dict[str, Any]) -> str:
+        return f"{r['description']} {r['model_no'] or ''}"
+
+    want_kinds = kinds(itype, item_text)
+    sized = [r for r in same_type if want <= numbers(row_text(r))]
+    exact = [r for r in sized if want_kinds <= kinds(itype, row_text(r))]
     near = [r for r in same_type if r not in exact]
+    if not exact:
+        # the size fits but the kind doesn't (PVC asked, steel EMT in store; ladder asked, tray in store): offered as
+        # similar, never counted as the same thing; a person decides whether it will do
+        other_kind = [r for r in sized if r not in exact]
+        # a size in a unit no row of this type is sized in ('63 kW isolator' when isolators are recorded in A): the
+        # ask doesn't line up with anything we hold, so which item was meant is asked, not answered 'not in inventory'
+        row_units = set().union(*(size_units(row_text(r)) for r in same_type)) if same_type else set()
+        odd_units = sorted(size_units(item_text) - row_units) if same_type else []
+        if other_kind or odd_units:
+            have = "; ".join(r["description"] + (f" ({r['model_no']})" if r["model_no"] else "") for r in (other_kind or same_type))
+            if other_kind:
+                named = " / ".join(sorted(want_kinds))
+                why = (f"No {spec['label']} of the kind asked for ({named}) is recorded in that size. We have {have}: a different kind, not "
+                       "assumed to fit. A person decides whether it will do.")
+            else:
+                why = (f"'{item_text}' gives a size in {', '.join(_UNIT_SAY.get(u, u) for u in odd_units)}, which no recorded {spec['label']} is sized in "
+                       f"(we have {have}), so it isn't matched to any of them. A person should confirm what is meant.")
+            pool = other_kind or same_type
+            return {**base, "status": "needs_size", "qty": q, "options": [_option(r) for r in pool], "matches": [],
+                    "near": [_option(r) for r in pool], "free": 0.0, "message": why,
+                    "citations": [c for r in pool for c in r["citations"]][:3]}
     free = sum(r["free"] for r in exact)
     out = {**base, "qty": q, "matches": [_option(r) for r in exact], "near": [_option(r) for r in near], "free": free,
            "citations": [c for r in exact for c in r["citations"]] or [c for r in near for c in r["citations"]][:3]}

@@ -100,6 +100,21 @@ def asks_requirement(question: str) -> bool:
     return bool(REQUIREMENT_CUE.search(question)) and not NOT_A_REQUIREMENT.search(question)
 
 
+# Which limit the question asks for. A rule answers only the direction its op sets: gte is a floor, lte a ceiling,
+# eq both. "What is the maximum fault rating for SB-2?" against "sccr_kA >= 50 kA" has no answer in the spec (it sets
+# a minimum, no maximum), so code must not answer it with the minimum (red-team review).
+ASKS_MAX = re.compile(r"\b(max(imum|imal)?|upper[\s-]+(limit|bound)|at most|no more than|not more than|not (to )?exceed\w*|"
+                      r"cap(s|ped)?|ceiling|highest|largest|biggest|most allowed)\b", re.I)
+ASKS_MIN = re.compile(r"\b(min(imum|imal)?|lower[\s-]+(limit|bound)|at least|no less than|not less than|not below|"
+                      r"lowest|smallest)\b", re.I)
+OP_DIRECTIONS = {"gte": {"min"}, "lte": {"max"}, "eq": {"min", "max"}}
+
+
+def asked_directions(question: str) -> set[str]:
+    """'max', 'min', both, or neither (no direction asked: 'can we use a 35 kA board?')."""
+    return ({"max"} if ASKS_MAX.search(question) else set()) | ({"min"} if ASKS_MIN.search(question) else set())
+
+
 def code_answer(sr: Any, question: str) -> dict[str, Any] | None:
     """Answer from checked spec rules alone, when the question asks what is required (or whether a value meets it)
     of an element or type, on the attribute the rule is about: 'minimum fault rating for SB-2?', 'can we use a 35 kA
@@ -113,6 +128,13 @@ def code_answer(sr: Any, question: str) -> dict[str, Any] | None:
              and not any(w.startswith("rule on ") for w in r["applies_because"])]
     if not rules:
         return None
+    # the question asks for a maximum (or a minimum): only rules that set that limit answer it, and every limit asked
+    # for must be set by some rule; else the spec doesn't say, and that is a person's call, never the other limit
+    wanted = asked_directions(question)
+    if wanted:
+        rules = [r for r in rules if OP_DIRECTIONS[r["op"]] & wanted]
+        if not rules or not wanted <= set().union(*(OP_DIRECTIONS[r["op"]] for r in rules)):
+            return None
     values = []
     for v in sr.labels.get("value"):
         base, _, num = v.partition(":")

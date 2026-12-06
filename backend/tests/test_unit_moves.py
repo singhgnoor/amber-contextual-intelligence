@@ -57,8 +57,10 @@ def test_the_reply_says_where_it_still_has_to_go(app):
 
 
 def test_a_unit_with_no_record_says_so(app):
-    msg = S.record_unit_move("alpha-l3", element="UPS-1", zone="308", moved_by_role="SITE_ENGINEER")["result"]["message"]
-    assert "from a place not on record (no delivery, photo, install check or move for it yet)" in msg
+    # UPS-1 has 0 of 1 received on PO-1050, so there is no unit to move (red-team fix: refused, not recorded)
+    with pytest.raises(S.ServiceError) as e:
+        S.record_unit_move("alpha-l3", element="UPS-1", zone="308", moved_by_role="SITE_ENGINEER")
+    assert e.value.status == 409 and "nothing received on PO-1050 line 1" in str(e.value)
 
 
 def test_safe_to_retry_with_the_same_client_move_id(app):

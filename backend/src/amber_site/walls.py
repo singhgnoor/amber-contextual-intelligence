@@ -70,6 +70,46 @@ def edge_distance(x: float, y: float, polygon: list[list[float]]) -> float:
     return min(_seg_dist((x, y), tuple(polygon[i]), tuple(polygon[(i + 1) % n])) for i in range(n))
 
 
+def _edges(polygon: list[list[float]]) -> list[tuple[str, tuple[float, float], tuple[float, float]]]:
+    """Each wall of a room as (side, a, b). Plan north is min y, west is min x; a wall's side is the direction of its
+    outward face (axis-aligned rooms: the four compass walls)."""
+    n = len(polygon)
+    cx = sum(p[0] for p in polygon) / n
+    cy = sum(p[1] for p in polygon) / n
+    out = []
+    for i in range(n):
+        a, b = (polygon[i][0], polygon[i][1]), (polygon[(i + 1) % n][0], polygon[(i + 1) % n][1])
+        mx, my = (a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cy
+        dx, dy = abs(b[0] - a[0]), abs(b[1] - a[1])
+        side = ("north" if my < 0 else "south") if dx >= dy else ("west" if mx < 0 else "east")
+        out.append((side, a, b))
+    return out
+
+
+def _same_line(e: tuple, f: tuple, tol: float) -> bool:
+    """Two wall segments lie on the same wall line (parallel, and f's ends within tol of e's line)."""
+    (ax, ay), (bx, by) = e[1], e[2]
+    (cx, cy), (dx, dy) = f[1], f[2]
+    ux, uy, vx, vy = bx - ax, by - ay, dx - cx, dy - cy
+    lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+    if lu == 0 or lv == 0 or abs(ux * vy - uy * vx) / (lu * lv) > 0.05:
+        return False
+    return all(abs((px - ax) * uy - (py - ay) * ux) / lu <= tol for px, py in ((cx, cy), (dx, dy)))
+
+
+_SIDE = r"(?:north|south|east|west)"
+# a note that names the walls it recorded ('West wall of Data Hall A recorded ...') limits the record to those walls;
+# 'Only the south wall carries services' says where services are, not what was recorded, so it doesn't
+_SCOPE_RE = re.compile(rf"\b({_SIDE}(?:(?:\s*,\s*|\s+and\s+|\s*&\s*){_SIDE})*)\s+walls?\b(?:\s+of\s+[^.;]*?)?\s+"
+                       r"(?:(?:was|were)\s+)?recorded\b", re.I)
+
+
+def record_sides(note: str | None) -> set[str] | None:
+    """Which walls a close-up covers: the sides its note names as recorded, else None (all of the room's walls)."""
+    m = _SCOPE_RE.search(note or "")
+    return {s.lower() for s in re.findall(_SIDE, m.group(1), re.I)} if m else None
+
+
 def _on_walls(path: list[list[float]], polygon: list[list[float]], tol: float) -> bool:
     """Every point and segment midpoint of the path lies on the room's outline."""
     pts = [(p[0], p[1]) for p in path]
@@ -194,8 +234,25 @@ def drill_check(conn: sqlite3.Connection, pid: str, x: float, y: float, z: float
     on_walls = [zn for zn in zones if edge_distance(x, y, zn["polygon"]) <= WALL_TOL_M]
     inside = next((zn for zn in zones if _inside(x, y, zn["polygon"])), None)
     records = _records(conn, pid, zones)
-    recorded_zone_ids = {r["zone_id"] for r in records.values()}
-    covering = [r for r in records.values() if r["zone_id"] in {zn["id"] for zn in on_walls}]
+    by_id = {zn["id"]: zn for zn in zones}
+    # the wall lines at this spot (a corner has two), and which of them a close-up recorded. A record covers its room's
+    # walls (or only the sides its note names); a partition is covered if either room's record covers that line.
+    here = [(zn, e) for zn in zones for e in _edges(zn["polygon"]) if _seg_dist((x, y), e[1], e[2]) <= WALL_TOL_M]
+    covered: list[tuple[dict[str, Any], tuple]] = []
+    for r in records.values():
+        zr = by_id.get(r["zone_id"])
+        if zr is None:
+            continue
+        sides = record_sides(r["note"])
+        covered += [(r, f) for f in _edges(zr["polygon"])
+                    if (sides is None or f[0] in sides) and _seg_dist((x, y), f[1], f[2]) <= WALL_TOL_M]
+
+    def covering_of(e: tuple) -> list[dict[str, Any]]:
+        return [r for r, f in covered if _same_line(e, f, WALL_TOL_M)]
+
+    line_cover = [(zn, e, covering_of(e)) for zn, e in here]
+    covering = list({r["id"]: r for _, _, rs in line_cover for r in rs}.values())
+    zone_documented = {zn["id"]: all(rs for z2, _, rs in line_cover if z2["id"] == zn["id"]) for zn in on_walls}
     hits = []
     for s in rows(conn, "SELECT * FROM hidden_services WHERE project_id = ?", (pid,)):
         radius = (s["diameter_mm"] or 0) / 2000
@@ -215,7 +272,9 @@ def drill_check(conn: sqlite3.Connection, pid: str, x: float, y: float, z: float
             words = f"{v['label']} ({v['kind_label']}) is {max(0, round(clearance * 1000))} mm away"
         hits.append({**v, "clearance_mm": max(0, round(clearance * 1000)), "level": level, "message": words})
     hits.sort(key=lambda h: (h["level"] != "stop", h["criticality"] != "critical", h["clearance_mm"]))
-    documented = bool(covering)
+    # documented = every wall line at this spot is covered by a close-up record (not merely: one of the rooms has one)
+    documented = bool(line_cover) and all(rs for _, _, rs in line_cover)
+    partial = [r for r in records.values() if r["zone_id"] in {zn["id"] for zn in on_walls} and r not in covering]
     where = ", ".join(_label(zn) for zn in on_walls) if on_walls else (_label(inside) or "outside every room")
 
     if any(h["level"] == "stop" for h in hits):
@@ -231,11 +290,15 @@ def drill_check(conn: sqlite3.Connection, pid: str, x: float, y: float, z: float
                "logged before close-up, so still scan with a detector.")
     else:
         verdict, conf, reason = "unknown", 0.3, ("no_wall_record" if on_walls else "not_on_a_wall")
-        msg = (f"No record of what went into this wall ({where}) before it was closed. That doesn't mean it's empty: scan it "
-               "or ask the MEP coordinator before drilling." if on_walls else
+        other = "; ".join(f"{r['id'].split(':', 1)[-1]} for {r['zone_label']} covers "
+                          + (" and ".join(sorted(record_sides(r["note"]) or [])) + " wall only" if record_sides(r["note"])
+                             else "other walls") for r in partial)
+        msg = (f"No record of what went into this wall ({where}) before it was closed"
+               + (f" ({other}, not this one)" if other else "")
+               + ". That doesn't mean it's empty: scan it or ask the MEP coordinator before drilling." if on_walls else
                f"This spot isn't on a wall ({where}); we only keep records of what goes into walls. Scan before drilling.")
     return {"verdict": verdict, "message": msg, "point": {"x": x, "y": y, "z": z}, "on_wall_of": [
-                {"id": zn["id"], "code": zn["code"], "name": zn["name"], "documented": zn["id"] in recorded_zone_ids} for zn in on_walls],
+                {"id": zn["id"], "code": zn["code"], "name": zn["name"], "documented": zone_documented[zn["id"]]} for zn in on_walls],
             "documented": documented, "nearby": hits,
             "records": [{"id": r["id"], "zone": r["zone_label"], "closed_on": r["closed_on"], "recorded_by_role": r["recorded_by_role"]}
                         for r in covering],
