@@ -225,6 +225,7 @@ MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "delivery_lines": [("zone_id", "TEXT"), ("located_by", "TEXT")],
     # how many times a resolved flag came back: each time is a new episode, raised again (raises.create)
     "flags": [("reopen_count", "INTEGER NOT NULL DEFAULT 0")],
+    "unit_moves": [("from_note", "TEXT")],  # added after the table first shipped (83d9ded)
 }
 
 

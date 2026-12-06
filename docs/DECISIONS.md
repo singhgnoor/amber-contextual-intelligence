@@ -23,7 +23,7 @@ listed in [Part 4](#part-4-held-deferred-and-known-limits), so no decision goes 
 
 - [Part 1: Foundations (Nov 28–29)](#part-1-foundations-nov-2829)
 - [Part 2: Making the numbers honest (Nov 29–Dec 2)](#part-2-making-the-numbers-honest-nov-29dec-2)
-- [Part 3: The panel review and the fixes (Dec 2–5)](#part-3-the-panel-review-and-the-fixes-dec-25)
+- [Part 3: The panel review and the fixes (Dec 2–6)](#part-3-the-panel-review-and-the-fixes-dec-26)
 - [Part 4: Held, deferred and known limits](#part-4-held-deferred-and-known-limits)
 - [Part 5: How to quote our numbers](#part-5-how-to-quote-our-numbers)
 
@@ -146,7 +146,7 @@ including the headline S06–S08.
 
 ---
 
-## Part 3: The panel review and the fixes (Dec 2–5)
+## Part 3: The panel review and the fixes (Dec 2–6)
 
 On Dec 2 we ran a mock judging panel against the merged code (`a799526`): five judge lenses, a fresh clone, no key, and
 about 40 calls the team had never scripted. On Dec 4 we re-ran every finding on Gurnoor's machine **with** the key and

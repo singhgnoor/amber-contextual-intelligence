@@ -741,7 +741,8 @@ The eval feeds voice as timestamped segments, so Whisper (about $0.006 per audio
   optional. Without them, agreement is *unknown*, not 1.0.
 - **Record and replay.** With `AMBER_RECORD=1`, every live response is saved under `backend/replay/`, keyed by a hash
   of the request ([LLM._replay](../backend/src/amber_site/llm.py#L125)). With no key, `AMBER_LLM_MODE` defaults to
-  `replay`, and recorded usage is re-logged with `cached=true` so a replayed run still reports what the live run cost.
+  `replay`, and recorded usage is re-logged with `cached=true`. Replies then report `cost_usd` 0, because nothing was
+  spent; the run log and the dashboard's Cost tab show what the live run cost, labelled as recorded.
   `off` disables model calls entirely.
 - **Privacy by design.** Only roles and device IDs are stored, never names, and role mailboxes use `example.com`.
 - **Metadata stripped at intake.** Phones write GPS position, device serial numbers, owner names and software into
