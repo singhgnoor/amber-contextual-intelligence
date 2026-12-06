@@ -103,7 +103,22 @@ def main() -> None:
     # example: a delivered generator matched to its order line, its laydown area and the work that needs it)
     make("np-gen1-laydown.jpg", nameplate, "DYNAMO (synthetic)",
          [("MODEL", "DG-2000"), ("RATED", "2500 kVA  480 V"), ("PRIME", "2000 kW"), ("SERIAL", "DY-5521")], 7, tilt=-2)
-    print("\n".join(str(p.relative_to(BACKEND)) for p in sorted(OUT.glob("*.jpg"))))
+    # Judge Pack (eval/judge_cases.yaml): new renders the demo never used, with their own seeds and layouts, so a
+    # judge can see how the pipeline does on inputs it wasn't tuned on. Expected outcomes come from the records.
+    judge = OUT / "judge"
+    judge.mkdir(exist_ok=True)
+
+    def make_judge(name: str, *args, **kw) -> None:
+        if force or not (judge / name).exists():
+            nameplate(judge / name, *args, **kw)
+
+    make_judge("np-ups1-correct.jpg", "AURUM POWER (synthetic)",
+               [("MODEL", "APX-750"), ("OUTPUT", "750 kVA"), ("INPUT", "415 V 3PH"), ("SERIAL", "AU-60311")], 11, tilt=-1.5)
+    make_judge("np-crah-b1-120kw.jpg", "BREEZELINE (synthetic)",
+               [("MODEL", "BL-CR120"), ("COOLING", "120 kW"), ("SUPPLY", "415 V 3PH 50 Hz"), ("SERIAL", "BZ-8104-B")], 12, tilt=3.5)
+    make_judge("np-pdu-in-battery-room.jpg", "GRIDWAY (synthetic)",
+               [("MODEL", "GW-PDU300"), ("RATED", "300 kVA"), ("OUTPUT", "415/240 V"), ("SERIAL", "GW-11873")], 13, tilt=-2.5)
+    print("\n".join(str(p.relative_to(BACKEND)) for p in sorted(OUT.rglob("*.jpg"))))
 
 
 if __name__ == "__main__":

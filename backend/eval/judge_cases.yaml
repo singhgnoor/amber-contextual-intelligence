@@ -1,0 +1,50 @@
+# Judge Pack: new inputs the demo never used, to show how the system behaves on things it wasn't tuned on.
+# Same format and runner as site_cases.yaml (see its header), plus input.kind `note` (a typed site note, run through the
+# full capture pipeline). Expected outcomes come from the project records (elements.csv, order_lines.csv, the specs, the
+# seed captures), never from model output. A case may fail: the point is to show the real result.
+#
+#   uv run python eval/run_eval.py --suite judge                                   # replay: recorded cases only
+#   OPENAI_API_KEY=... AMBER_RECORD=1 uv run python eval/run_eval.py --suite judge  # live, saves the responses
+#
+# expect (note): needs_human, flags_include, flags_include_any (at least one of), flags_exclude
+
+- id: J1
+  title: UPS-1 nameplate in UPS Room 305, tapped on the unit → seen installed, nothing to flag
+  input: {kind: install_check, zone: "305", x: 21.0, y: 33.0, photos: [photos/judge/np-ups1-correct.jpg]}
+  expect: {status: installed, tag: UPS-1, needs_human: false, flags_exclude: [WRONG_ITEM_AT_LOCATION, INSTALLED_IN_WRONG_ROOM]}
+
+- id: J2
+  title: CRAH-B1 spot in Data Hall B 302, nameplate reads BL-CR120 / 120 kW (ordered BL-CR160, spec ≥ 150 kW) → wrong unit
+  input: {kind: install_check, zone: "302", x: 62.0, y: 4.0, photos: [photos/judge/np-crah-b1-120kw.jpg]}
+  expect: {status: wrong_item, tag: CRAH-B1, needs_human: true}
+
+- id: J3
+  title: A PDU nameplate photographed in Battery Room 306, where no PDU is planned → wrong room, a person checks
+  input: {kind: install_check, zone: "306", photos: [photos/judge/np-pdu-in-battery-room.jpg]}
+  expect: {status: wrong_room, needs_human: true, flags_exclude: [INSTALLED_IN_WRONG_ROOM]}
+
+- id: J4
+  title: "RFI: minimum cooling capacity of the CRAH units → answered from Spec 23 81 23 (150 kW)"
+  input: {kind: rfi, question: "What is the minimum cooling capacity the CRAH units need to have?"}
+  expect: {status: answered, answer_contains_any: ["150"], needs_human: false}
+
+- id: J5
+  title: "RFI: paint colour of the battery room door (not in the records) → raised to the site manager, no guess"
+  input: {kind: rfi, question: "What colour should the battery room door be painted?", zone: "306"}
+  expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}
+
+- id: J6
+  title: Vague note with no item or measurement → flagged as unclear, a person clarifies
+  input: {kind: note, zone: "305", text: "Shift that unit a bit towards the door when you get a chance, it's too tight back there."}
+  expect: {needs_human: true, flags_include_any: [VAGUE_DECISION, DECISION_NEEDS_INFO, AMBIGUOUS_REFERENCE, UNLINKED]}
+
+- id: J7
+  title: Note names "the PDU in Data Hall A" (PDU-A1 and PDU-A2 are both there) → asks which, never picks one
+  input: {kind: note, zone: "301", text: "Move the PDU in Data Hall A half a metre closer to the wall so the aisle is clear."}
+  expect: {needs_human: true, flags_include_any: [AMBIGUOUS_REFERENCE, DECISION_NEEDS_INFO, UNLINKED]}
+
+- id: J8
+  title: New fact reverses an earlier one (DB-3C stays in 304, the corridor move is cancelled) → both kept, a person picks
+  setup: [seed_captures]
+  input: {kind: note, zone: "304", text: "Engineer of record confirmed on today's call: DB-3C stays in the electrical room as drawn. Cancel the move to the spine corridor."}
+  expect: {needs_human: true, flags_include_any: [CONTRADICTORY_DECISIONS, DECISION_NEEDS_INFO]}

@@ -1,8 +1,18 @@
 # Site Memory for Amber
 
-**Ask any spot on a job site *"why is this here?"* and get a sourced answer.**
+**Reliable eyes on the job site for every manager.** Amber hears what was decided on site, catches the wrong unit, the
+short delivery and the pipe behind the wall before they cost a day, and shows the proof behind every answer.
 
 Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP server Amber can call directly
+
+| It saves you | The proof (sample site, synthetic data) | See it |
+|---|---|---|
+| **Opening a wall to find pipes and wires** | `check_drill` says **stop**: a DN25 water feed runs 37 mm from the drill point, from the record made before the wall was boarded. A wall nobody recorded gets *"no record, scan it"*, never *"clear"* | [Amber in 6 calls](#amber-in-6-calls), step 3 |
+| **Installing the wrong unit** | The SB-2 nameplate photo reads 35 kA; the spec and the PO need 50 kA. A stop-work flag cites the photo line, the spec clause and the order line; a hold and a deviation request are drafted | Dashboard → Today |
+| **Signing for a short delivery** | Delivery note DN-7734 shows 2 of 3 PDUs on PO-1080; procurement is told, a supplier notice is drafted | Dashboard → Stock |
+| **Decisions that never reach the drawing** | A spoken *"move DB-3C to the corridor"* becomes a pinned decision with its recording timestamp. Once a person approves, the MEP coordinator is told and the 3D Ideal map moves the panel | `tools/amber_story.py --with-person` |
+| **Guesses passed off as answers** | Ask what fault rating ATS-1 needs: no clause covers it, so it says so and routes the question to a person | [Amber in 6 calls](#amber-in-6-calls), step 4 |
+| **Being right only on the demo** | The [Judge Pack](#try-it-on-inputs-it-has-never-seen): 8 new inputs the demo never used, with expected results written from the records | `eval/run_eval.py --suite judge` |
 
 `28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `22 MCP tools`
 
@@ -189,6 +199,58 @@ the demo: [docs/camera-pilot.md](docs/camera-pilot.md).
 
 To connect it to **Claude Desktop** over stdio, use `uv run amber-site mcp`. There's an example config in
 [docs/claude_desktop_config.example.json](docs/claude_desktop_config.example.json).
+
+## Amber in 6 calls
+
+Site Memory is a tool for Amber, Kaya's procurement agent. `backend/tools/amber_story.py` plays Amber against the
+running server and prints what it learns, call by call (no model is called, so it is free in replay mode):
+
+```bash
+cd backend && uv run python tools/amber_story.py                 # read-only
+cd backend && uv run python tools/amber_story.py --with-person   # also: a person approves, Amber delivers, the map updates
+```
+
+| # | Amber calls | Site Memory answers (sample site) |
+|---|---|---|
+| 1 | `list_open_flags(severity="critical")` | 6 critical problems: SB-2 late, wrong unit and below spec; CRAH-A1 wrong unit and below spec |
+| 2 | `ask_why(element="DB-3C")` | Still in Electrical Room 304 as drawn. A move to the corridor was said on the 07:30 walk (recording 00:17–00:23) and waits for review; until a person approves it, the drawing stands |
+| 3 | `check_drill(18, 33, 1.15)` · `check_drill(46, 30, 1.0)` | **stop**, water feed 37 mm away · **unknown**, no record of that wall: scan it |
+| 4 | `lookup_spec("what fault rating does SB-2 need?")` · `lookup_spec("… ATS-1 …")` | `sccr_kA ≥ 50 kA`, Spec 26 24 13 §2.3.C, confidence 0.95 · no clause covers a transfer switch: confidence 0.30, a person decides |
+| 5 | `list_raises(status="queued")` · `list_raises(status="held")` | Heads-ups Amber may deliver now · items held because they commit money or change a drawing |
+| 6 | *(a person approves in the portal)* → `list_raises` · `acknowledge_raise` · `close_raise` | The drawing revision is released to Amber, delivered to the MEP coordinator, and the Ideal map becomes version 2 |
+
+Every answer is the same envelope: `result`, `confidence`, `needs_human` with a reason, `sources` (file, row or line,
+recording timestamp, quote), `cost_usd`, `latency_ms`.
+
+### How independent Amber is: a setting, not code
+
+`backend/projects/alpha-l3/routing.yaml` decides, per problem and per drafted action, who is told and whether Amber may
+send it on its own (`dispatch: on_create`) or must wait for a person (`on_approve`). Two files ship:
+
+| File | Amber sends on its own | Waits for a person |
+|---|---|---|
+| `routing.yaml` (default) | Heads-ups on critical problems and on the listed warnings; questions that need a decision | Order changes, procurement requests, supplier notices, drawing revisions |
+| `routing.autonomous.yaml` | The same, plus every warning, and the short-delivery notice to procurement | Order changes, procurement requests, drawing revisions |
+
+Pick one with `AMBER_ROUTING=routing.autonomous.yaml uv run amber-site seed --reset --captures`. In every file, anything
+that commits money or changes a drawing waits for a person, and no MCP tool can approve (a test checks both).
+
+### Try it on inputs it has never seen
+
+The **Judge Pack**, [eval/judge_cases.yaml](backend/eval/judge_cases.yaml): 8 inputs the demo never used, with the
+expected result of each written from the project records before any run:
+
+- 3 new nameplate photos: a correct UPS, a wrong CRAH, a PDU in a room that has none.
+- 2 RFIs: one the spec answers, one nobody recorded the answer to.
+- 3 typed site notes: a vague instruction, an ambiguous "the PDU in Data Hall A", and a new fact that reverses an earlier decision.
+
+```bash
+cd backend && uv run python eval/run_eval.py --suite judge      # replay: no key needed
+```
+
+To try your own input, add a case to that file (a photo under `projects/alpha-l3/photos/`, a question, or a note),
+write the result you expect, and run it with a key: `OPENAI_API_KEY=... uv run python eval/run_eval.py --suite judge`.
+Without a key, a new photo or note comes back *"needs a key"*: it is never guessed.
 
 ## MCP tools
 

@@ -30,10 +30,11 @@ from amber_site.db import rows
 BACKEND = Path(__file__).resolve().parents[1]
 PROJECT = "alpha-l3"
 CASES = BACKEND / "eval" / "site_cases.yaml"
+JUDGE_CASES = BACKEND / "eval" / "judge_cases.yaml"  # the Judge Pack: new inputs the demo never used
 
 
-def load_cases() -> list[dict[str, Any]]:
-    return yaml.safe_load(CASES.read_text(encoding="utf-8"))
+def load_cases(path: Path = CASES) -> list[dict[str, Any]]:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 def _setup(case: dict[str, Any]) -> None:
@@ -61,6 +62,9 @@ def _run(case: dict[str, Any]) -> dict[str, Any]:
     if inp["kind"] == "rfi":
         return S.raise_rfi(project_id=PROJECT, question=inp["question"], element=inp.get("element"), zone=inp.get("zone"),
                            raised_by_role="SITE_ENGINEER", client_rfi_id=f"eval-{case['id']}", trigger="eval")
+    if inp["kind"] == "note":
+        return S.ingest_capture(project_id=PROJECT, kind="text", text=inp["text"], zone_code=inp.get("zone"),
+                                client_capture_id=f"eval-{case['id']}", title=f"Judge pack {case['id']}", uploaded_via="eval")
     raise ValueError(f"unknown input kind {inp['kind']}")
 
 
@@ -72,7 +76,17 @@ def score(case: dict[str, Any], res: dict[str, Any], flags: set[str], live: bool
     exp, errors, got = case["expect"], [], {}
     out: dict[str, Any] = {"id": case["id"], "title": case.get("title"), "kind": case["input"]["kind"],
                            "cost_usd": res.get("cost_usd") or 0.0, "latency_ms": res.get("latency_ms")}
-    if case["input"]["kind"] == "install_check":
+    if case["input"]["kind"] == "note":
+        cap = res["result"]["capture"]
+        got = {"status": cap["status"], "decisions": len(res["result"]["decisions"]),
+               "flags": sorted({f["code"] for f in res["result"]["flags"]})}
+        if not live and cap["status"] == "not_read":
+            return {**out, "needs_key": "no recorded model reading for this note", "errors": []}
+        if cap["status"] != "processed":
+            errors.append(f"capture {cap['status']}: {cap.get('error')}")
+        if exp.get("flags_include_any") and not set(exp["flags_include_any"]) & flags:
+            errors.append(f"none of {exp['flags_include_any']} opened")
+    elif case["input"]["kind"] == "install_check":
         f = (res["result"]["findings"] or [{}])[0]
         got = {"status": f.get("status"), "tag": f.get("tag"), "severity": f.get("severity")}
         if not live and f.get("status") == "not_processed":
@@ -127,9 +141,9 @@ def summarise(results: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def run_site(only: set[str] | None = None) -> dict[str, Any]:
+def run_site(only: set[str] | None = None, path: Path = CASES) -> dict[str, Any]:
     import run_eval as E
-    cases = [c for c in load_cases() if not only or c["id"] in only]
+    cases = [c for c in load_cases(path) if not only or c["id"] in only]
     root = Path(tempfile.mkdtemp(prefix="amber-site-eval-"))
     results, meta = [], {}
     try:
@@ -156,7 +170,7 @@ def run_site(only: set[str] | None = None) -> dict[str, Any]:
 
 def site_markdown(res: dict[str, Any], started: str) -> str:
     s = res["summary"]
-    lines = [f"# Site eval {started}", "", f"Mode: {res['meta'].get('llm_mode')}  ", f"Models: {res['meta'].get('models')}", "",
+    lines = [f"# {res.get('title', 'Site eval')} {started}", "", f"Mode: {res['meta'].get('llm_mode')}  ", f"Models: {res['meta'].get('models')}", "",
              "| Metric | Value |", "|---|---|"]
     lines += [f"| {k} | {', '.join(v) if isinstance(v, list) else v} |" for k, v in s.items()]
     lines += ["", "| Case | Title | Result | Got | Needs a person | Notes |", "|---|---|---|---|---|---|"]

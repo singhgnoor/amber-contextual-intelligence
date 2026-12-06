@@ -11,6 +11,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -67,7 +68,7 @@ def parse_attrs(raw: str) -> dict[str, Any]:
 
 
 def project_hash(root: Path) -> str:
-    h = hashlib.sha256()
+    h = hashlib.sha256(os.environ.get("AMBER_ROUTING", "routing.yaml").encode())  # another routing file is another project state
     for p in sorted(root.rglob("*")):
         if p.is_file() and "captures" not in p.parts:
             h.update(p.relative_to(root).as_posix().encode())
@@ -92,8 +93,13 @@ def seed_project(conn: sqlite3.Connection, root: Path, force: bool = False) -> d
         return {"project_id": pid, "seeded": False, "reason": "sources unchanged"}
 
     # who gets raised what (role mailboxes only); kept with the project so raises can be routed in code
-    if (root / "routing.yaml").exists():
-        meta["routing"] = yaml.safe_load((root / "routing.yaml").read_text(encoding="utf-8")) or {}
+    # AMBER_ROUTING picks another routing file in the project folder, e.g. routing.autonomous.yaml: how much Amber
+    # may send on its own is a setting, not code. Anything that commits money or changes a drawing waits for a
+    # person in every shipped file, and no MCP tool can approve.
+    routing_file = root / os.environ.get("AMBER_ROUTING", "routing.yaml")
+    if routing_file.exists():
+        meta["routing"] = yaml.safe_load(routing_file.read_text(encoding="utf-8")) or {}
+        meta["routing_file"] = routing_file.name
     counts: dict[str, int] = {}
     result_extra: dict[str, Any] = {}
     element_types: set[str] = set()

@@ -1,0 +1,49 @@
+# A more autonomous Amber for the same site. Use it with:  AMBER_ROUTING=routing.autonomous.yaml amber-site seed --reset
+# Compared with routing.yaml:
+#   * the short-delivery notice to procurement goes out at once (it tells people; it commits no money)
+#   * warnings reach a person too, not only critical problems (the default rule below)
+# Still waiting for a person, as in every routing file: order changes, procurement requests, drawing revisions.
+# No MCP tool can approve; only a person in the portal can.
+# Who gets raised what. Roles only: each maps to a role mailbox, never a person's name (Track 02 rule).
+# Amber's mail agent / bid leveler / Client Connect delivers raises; this file only says to whom.
+#
+#   action: <type>  a drafted action. Things that commit (orders, procurement, vendor notices, drawing revisions)
+#                   are held until a person approves the action; requests for a decision go out at once.
+#   flag: <code>    an open flag, sent as a heads-up at once (it commits nobody to anything)
+#   to / cc:        role labels; decided_by_role = whoever made the site decision
+#   dispatch:       on_create | on_approve (default: on_approve for actions, on_create for flags and
+#                   deviation / contradiction requests)
+channel_hint: mail
+contacts:  # synthetic role mailboxes (example.com is reserved for examples)
+  PROCUREMENT_LEAD: procurement@alpha-l3.example.com     # the bid leveler's inbox on the Amber side
+  ENGINEER_OF_RECORD: eor@alpha-l3.example.com
+  MEP_COORDINATOR: mep@alpha-l3.example.com
+  SITE_MANAGER: site-manager@alpha-l3.example.com
+  PLANNER: planning@alpha-l3.example.com
+  SITE_ENGINEER: site-engineering@alpha-l3.example.com
+rules:
+  - {action: order_change, to: PROCUREMENT_LEAD, kind: request}
+  - {action: procurement_request, to: PROCUREMENT_LEAD, cc: [SITE_MANAGER], kind: request}
+  - {action: vendor_notice, to: PROCUREMENT_LEAD, kind: notice, dispatch: on_create}
+  - {action: deviation_request, to: ENGINEER_OF_RECORD, cc: [SITE_MANAGER], kind: request}
+  - {action: drawing_revision, to: MEP_COORDINATOR, kind: request}
+  - {flag: MOVE_TARGET_CONFLICT, to: MEP_COORDINATOR, cc: [decided_by_role, PLANNER], kind: heads_up}
+  - {flag: NOT_IN_INVENTORY, to: PROCUREMENT_LEAD, cc: [SITE_MANAGER], kind: heads_up}
+  - {flag: INSUFFICIENT_STOCK, to: PROCUREMENT_LEAD, kind: heads_up}
+  # an order line that will arrive after the work that needs it starts, or is past its promised date: Amber's own job
+  - {flag: LATE_DELIVERY, to: PROCUREMENT_LEAD, cc: [PLANNER], kind: heads_up}
+  - {flag: SCHEDULE_ZONE_MISMATCH, to: PLANNER, kind: heads_up}
+  # a delivery note photographed in one room that says it was delivered to another: someone confirms where the goods are
+  - {flag: DELIVERY_LOCATION_MISMATCH, to: SITE_MANAGER, cc: [PROCUREMENT_LEAD], kind: heads_up}
+  - {flag: WRONG_ITEM_AT_LOCATION, to: SITE_MANAGER, cc: [PROCUREMENT_LEAD], kind: heads_up}
+  # install checks: a unit in a room it isn't planned for, or installed from the old drawing against a move decision
+  - {flag: INSTALLED_IN_WRONG_ROOM, to: SITE_MANAGER, kind: heads_up}
+  - {flag: INSTALLED_AGAINST_DECISION, to: MEP_COORDINATOR, cc: [SITE_MANAGER], kind: heads_up}
+  - {flag: OBSERVED_SPEC_CONFLICT, to: ENGINEER_OF_RECORD, cc: [SITE_MANAGER], kind: heads_up}
+  - {flag: CAMERA_POSSIBLE_OBSTRUCTION, to: SITE_MANAGER, kind: heads_up}
+  - {flag: DECISION_CONFLICTS_SPEC, to: ENGINEER_OF_RECORD, kind: heads_up}
+  - {flag: DRILL_STRIKE_RISK, to: SITE_MANAGER, cc: [MEP_COORDINATOR], kind: heads_up}
+  # an RFI Amber couldn't answer from the records: the site manager (superintendent) answers it in the portal
+  - {flag: RFI_OPEN, to: SITE_MANAGER, kind: request}
+# anything else at warning or above goes to the site manager as a heads-up
+default: {to: SITE_MANAGER, kind: heads_up, min_severity: warning}

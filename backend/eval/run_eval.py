@@ -308,9 +308,10 @@ def main() -> None:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("--suite", default="capture", choices=["capture", "rag", "rules", "grounding", "site", "all"],
+    ap.add_argument("--suite", default="capture", choices=["capture", "rag", "rules", "grounding", "site", "judge", "all"],
                     help="capture: labelled site captures (default); rag: search; rules: spec rule extraction; "
-                         "grounding: answer checking; site: install checks and RFIs")
+                         "grounding: answer checking; site: install checks and RFIs; judge: the Judge Pack, new "
+                         "inputs the demo never used (eval/judge_cases.yaml)")
     ap.add_argument("--only", help="comma-separated case ids")
     ap.add_argument("--keep", action="store_true", help="keep the temp databases")
     ap.add_argument("--calibrate", action="store_true", help="rag: sweep the dense thresholds (needs embeddings)")
@@ -324,13 +325,15 @@ def main() -> None:
             run_capture_suite(args, started)
             continue
         sys.path.insert(0, str(BACKEND / "eval"))
-        if suite == "site":
+        if suite in ("site", "judge"):
             import site_eval
-            res = site_eval.run_site(only=set(args.only.split(",")) if args.only else None)
+            res = site_eval.run_site(only=set(args.only.split(",")) if args.only else None,
+                                     path=site_eval.JUDGE_CASES if suite == "judge" else site_eval.CASES)
+            res["title"] = "Judge Pack eval" if suite == "judge" else "Site eval"
             md = site_eval.site_markdown(res, started)
-            (out_dir / f"{started}-site.md").write_text(md, encoding="utf-8")
+            (out_dir / f"{started}-{suite}.md").write_text(md, encoding="utf-8")
             print("\n" + md.split("\n| Case |")[0])
-            print(f"written: eval/results/{started}-site.md")
+            print(f"written: eval/results/{started}-{suite}.md")
         elif suite == "rag":
             import rag_eval as R
             res = R.run_rag(calibrate=args.calibrate, only=set(args.only.split(",")) if args.only else None)
