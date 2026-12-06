@@ -677,7 +677,7 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 2. Commit `backend/replay/` and the result files.
 3. Update README and REPORT §11 with that run's commit hash: the capture result (including C17's real status), the rag
    numbers (see Part 5), the site suite with S05–S09, S11 (the GEN-1 photo, G3) and R03 recorded.
-4. Update AGENTS.md with the expected offline site result and the test counts (now 311 + 71; AGENTS.md still says
+4. Update AGENTS.md with the expected offline site result and the test counts (now 327 + 73; AGENTS.md still says
    about 240).
 5. Optional, for the demo: add `np-gen1-laydown.jpg` to `photos.yaml` so the seed shows GEN-1 seen in storage. It is
    left out until its reading is recorded, so the offline demo never shows an unread photo.
@@ -728,6 +728,6 @@ so judges need no setup, and unfit for a real site); the "Current" map is roadma
 - **Site suite:** offline 14/14 runnable of 21 (Dec 5, after G1–G3; the other 7 need a key); live 13/14 (Dec 4,
   before these fixes, on the 14 cases that existed then). Re-quote from the freeze run.
 - **Grounding** 35/35 and **rules** 6/7 with 0 invented: unchanged by these fixes.
-- **Tests:** backend 311 passed, 1 skipped; site map 71 passed (Dec 6, after the unit-move tool; 298 after G1–G3, 241 after the B fixes).
+- **Tests:** backend 327 passed, 1 skipped; site map 73 passed (Dec 6, after the unit-move tool, reopened raises, B9 and N6–N8; 298 after G1–G3, 241 after the B fixes).
 - **Seed:** 9/9 captures processed, 18 open flags, 6 critical (13 and 5 before G1; the 5 new ones are real, see G1).
 - **Cost:** live spend for the whole Dec 4 re-run was about $0.40; the fixes added a few cents of live checks.

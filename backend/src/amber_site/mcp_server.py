@@ -40,8 +40,13 @@ when needs_human is true, hand the item to a person instead of acting on it.
 Raises are what this memory wants a person to hear about (procurement requests for the bid leveler, deviation
 requests for the engineer, heads-ups on conflicts). Poll list_raises(status="queued"), deliver each one through
 your own channel (mail, bid leveler, Client Connect) to its to_role / to_address, then call acknowledge_raise and,
-once delivered, close_raise. Never deliver a held or closed raise. Use check_inventory before ordering and
-check_change_impact before moving equipment: both are read-only.
+once delivered, close_raise. Never deliver a held or closed raise. A raise whose body starts "Open again" is a flag
+that was resolved and came back: thread it with the earlier raise named in payload.reopened.
+Use check_inventory before ordering and check_change_impact before moving equipment: both are read-only.
+check_inventory's where says where each unit was last recorded (never assumed past the record). When a delivered
+unit is taken to another room, record_unit_move stores it (by role, never a name) and says the move out loud, from
+where it was to where it went; a unit already seen installed, or a move dated before its newest record, is refused
+with the reason in error.
 Before anyone drills, fixes or cuts into a wall, call check_drill (verdict stop / check / clear / unknown; unknown means
 nobody recorded that wall before it was closed, never that it is empty). whats_behind_wall lists the pipes and conduits
 recorded in a room's walls; record_wall_contents stores a close-up before boarding. room_brief is the answer behind the

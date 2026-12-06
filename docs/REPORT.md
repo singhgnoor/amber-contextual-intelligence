@@ -600,6 +600,35 @@ and Amber (over MCP) all get the same answer.
   *not an answer*. `not_found`, `insufficient`, `unverified`, `low_confidence` and `unavailable` are kept apart. People
   answer in the portal, which resolves the flag and closes the raise. MCP: `raise_rfi`, `list_rfis`, `get_rfi`.
 
+### 10.6 Procurement context for Amber: late deliveries, where goods are, moves
+
+Added on Dec 5–6, because Amber is Kaya's procurement agent. Each item has its story in
+[DECISIONS.md](DECISIONS.md#the-procurement-context-gaps-g1g3-dec-5).
+
+- **Late deliveries reach Amber** ([record_checks.py](../backend/src/amber_site/record_checks.py)). The order lines,
+  deliveries and schedule raise `LATE_DELIVERY` (promised after the task that needs it, or overdue) and
+  `SCHEDULE_ZONE_MISMATCH`, with the same rule the Ideal map uses. These flags show in `list_open_flags`, room briefs
+  and the outbox, raised to the procurement lead. *"Is the SB-2 delivery late?"* is answered by code. A planning flag
+  makes a room `check`, never `stop`.
+- **Where delivered goods are** ([inventory.where_is](../backend/src/amber_site/inventory.py)). Each delivery records
+  which room it went into, and how that is known: the photo's location, the note's *Deliver to* line, or only the
+  order's receiving point. Each unit gets its last recorded place, from the newest of its delivery, a nameplate photo,
+  an install check or a recorded move. It is always *"last recorded at"*, never *"is at"*. A unit not yet where it is
+  planned gets `move_to`: the room, and the task that needs it there by its start date. A planned unit photographed
+  in the laydown is `in_storage`, not a wrong room. MCP: `check_inventory` (`received_into`, `where`), `room_brief`.
+- **A unit moved after delivery** ([services.record_unit_move](../backend/src/amber_site/services.py)). A site role
+  records that a unit went from the laydown to its room. The reply says it out loud, with what was known before:
+  *"GEN-1 moved from Loading Bay 308 (last recorded there 2027-01-29: delivery DN-7741 …) to Hoist Landing 311 …"*.
+  - **Refused, with the reason and nothing saved:** a unit already seen installed (moving it is a decision for a
+    person) or a move dated before the unit's newest record.
+  - **By role, never by name.**
+  - MCP: `record_unit_move`; REST: `POST /api/projects/{id}/unit-moves`.
+- **The organisers' example, end to end.** GEN-1, a standby generator, is ordered (PO-1090), delivered into the
+  Loading Bay (DN-7741) and needed by A-370 at the Hoist Landing. `check_inventory(item="genset")` and *"Has the
+  generator arrived?"* answer with the order line, the laydown and the work that needs it.
+- **A flag that comes back is raised again.** Flags count their reopenings. Each episode gets one raise, whose body
+  starts *"Open again"* and names the earlier raise, so a problem everyone thought was settled reaches Amber again.
+
 ## 11. Evaluation
 
 All suites live in [backend/eval/](../backend/eval/). Results are committed with timestamps in `eval/results/`.

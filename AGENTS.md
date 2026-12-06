@@ -170,6 +170,9 @@ These are large, generated, or not the current product, so reading them as produ
 - **No approve tool over MCP.** Agents draft actions; only a person approves them in the dashboard.
 - **`needs_human: true` is often the correct answer.** A replay miss, an ambiguous tag (`AMBIGUOUS_REFERENCE`), a vague
   instruction (`VAGUE_DECISION`), or a missing requirement (`needs_info`) must not become a guess.
+- **`record_unit_move` refuses** a unit already seen installed (moving it is a decision for a person) and a move dated
+  before the unit's newest record. The refusal is the envelope's `error`, starting "Not recorded:", with the reason.
+- **Approvals record a role, never a person** (`decided_by_role`), for the same no-tracking reason.
 - **`unknown` ≠ `clear`** in `check_drill`: a wall with no record means "scan it", never "safe".
 - **Unchecked ≠ missing** in install status, and `not_processed` ≠ not installed.
 - **No person-tracking:** roles and random device IDs, never names; GPS/device metadata is stripped from every upload.
