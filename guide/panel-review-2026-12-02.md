@@ -16,7 +16,8 @@ _Written by Claude at Gurnoor's request, for Gurnoor and Parv. Round 1 closes **
 
 ## Contents
 
-- [Dec 6 re-run on `main` after PR #9: what's done, what's left](#00-dec-6-re-run-on-main-after-pr-9-whats-done-whats-left) ← **start here**
+- **Newest: [live re-run on the PR #9 code, Dec 6 evening](panel-review-2026-12-06-live.md)** ← start here
+- [Dec 6 re-run on `main` after PR #9 (replay, morning)](#00-dec-6-re-run-on-main-after-pr-9-whats-done-whats-left)
 
 0. [Dec 4 re-run on Gurnoor's machine, with a key](#0-dec-4-re-run-on-gurnoors-machine-with-a-key)
 1. [Verdict on one screen](#1-verdict-on-one-screen)

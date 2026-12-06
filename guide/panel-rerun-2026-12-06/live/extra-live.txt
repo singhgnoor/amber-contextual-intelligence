@@ -1,0 +1,73 @@
+===== log_site_observation {'text': 'CH-2 lifted into Mechanical Plant 307 today, set on its plinth next to CH-1. Pipework not connected yet.', 'zone': '307'}
+{"capture": {"id": "CAP-0011", "project_id": "alpha-l3", "client_capture_id": "auto-63a27f0b984f0f71", "kind": "text", "title": null, "media_sha256": "63a27f0b984f0f7121b8a56ebe1ac94a65408f23651bcd2707de8ea4664520da", "mime": null, "text": "CH-2 lifted into Mechanical Plant 307 today, set on its plinth next to CH-1. Pipework not connected yet.", "device_id": "MCP-CLIENT", "captured_at": "2027-02-03T13:46:21+00:00", "received_at": "2026-12-06T13:46:21+00:00", "uploaded_via": "mcp", "captured_zone_id": "alpha-l3:Z307", "captured_x": null, "captured_y": null, "captured_marker": null, "captured_loc_source": "picker", "status": "processed", "run_id": "RUN-0030", "error": null, "meta": {}}, "duplicate": false, "decisions": [], "observations": [], "flags": [], "actions": [], "raises": [], "spans": [{"id": "SPN-0085", "kind": "text", "seq": 1, "text": "CH-2 lifted into Mechanical Plant 307 today
+conf 0.0 True no_decision_found sources 0
+===== room_brief {'marker_id': 'QR-L3-307'}
+{"zone": {"id": "alpha-l3:Z307", "code": "307", "name": "Mechanical Plant", "kind": "room", "marker_id": "QR-L3-307"}, "verdict": "ok", "summary": ["Mechanical Plant 307: 2 items planned here (CH-1, CH-2).", "No open flags.", "Latest change (2027-02-03): Nameplate CS-AC1500", "Seen installed: CH-1 (2027-02-03, ICK-0001).", "Not seen here yet, last recorded elsewhere: CH-2 (Loading Bay 308, 2027-01-14, delivery DN-7712; A-330 started 2027-01-25).", "Behind the walls: no record of what went in before they were closed. Scan before drilling.", "Next work here: A-330 Set chillers (2027-01-25 to 2027-02-05).", "Dates follow the project's own calendar; today on it is 2027-02-03."], "summary_by": "code (from the records below; no model)", "elements_here": [{"tag": "CH-1", "type": "chiller", "model_no": "CS-AC1500", "moved_by": null}, {"tag": "CH-2", "type": "chiller", "model_no": "CS-AC1500", "m
+conf 0.95 False None sources 6
+  + Exception Group Traceback (most recent call last):
+  |   File "D:\Programming\Projects\Amber-contextual-intelligence\guide\panel-rerun-2026-12-06\probes\detail.py", line 15, in <module>
+  |     asyncio.run(main())
+  |     ~~~~~~~~~~~^^^^^^^^
+  |   File "C:\Users\singh\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py", line 195, in run
+  |     return runner.run(main)
+  |            ~~~~~~~~~~^^^^^^
+  |   File "C:\Users\singh\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py", line 118, in run
+  |     return self._loop.run_until_complete(task)
+  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  |   File "C:\Users\singh\AppData\Local\Programs\Python\Python313\Lib\asyncio\base_events.py", line 725, in run_until_complete
+  |     return future.result()
+  |            ~~~~~~~~~~~~~^^
+  |   File "D:\Programming\Projects\Amber-contextual-intelligence\guide\panel-rerun-2026-12-06\probes\detail.py", line 7, in main
+  |     async with streamable_http_client("http://127.0.0.1:8020/mcp") as st:
+  |                ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |   File "C:\Users\singh\AppData\Local\Programs\Python\Python313\Lib\contextlib.py", line 235, in __aexit__
+  |     await self.gen.athrow(value)
+  |   File "C:\Users\singh\AppData\Local\Temp\claude\s\106445870286\scratchpad\wt-pr9live\backend\.venv\Lib\site-packages\mcp\client\streamable_http.py", line 771, in streamable_http_client
+  |     anyio.create_task_group() as tg,
+  |     ~~~~~~~~~~~~~~~~~~~~~~~^^
+  |   File "C:\Users\singh\AppData\Local\Temp\claude\s\106445870286\scratchpad\wt-pr9live\backend\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 871, in __aexit__
+  |     raise BaseExceptionGroup(
+  |         "unhandled errors in a TaskGroup", self._exceptions
+  |     ) from None
+  | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+  +-+---------------- 1 ----------------
+    | Exception Group Traceback (most recent call last):
+    |   File "C:\Users\singh\AppData\Local\Temp\claude\s\106445870286\scratchpad\wt-pr9live\backend\.venv\Lib\site-packages\mcp\client\streamable_http.py", line 788, in streamable_http_client
+    |     yield read_stream, write_stream
+    |   File "D:\Programming\Projects\Amber-contextual-intelligence\guide\panel-rerun-2026-12-06\probes\detail.py", line 8, in main
+    |     async with ClientSession(st[0], st[1]) as s:
+    |                ~~~~~~~~~~~~~^^^^^^^^^^^^^^
+    |   File "C:\Users\singh\AppData\Local\Temp\claude\s\106445870286\scratchpad\wt-pr9live\backend\.venv\Lib\site-packages\mcp\client\session.py", line 514, in __aexit__
+    |     result = await self._task_group.__aexit__(exc_type, exc_val, exc_tb)
+    |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |   File "C:\Users\singh\AppData\Local\Temp\claude\s\106445870286\scratchpad\wt-pr9live\backend\.venv\Lib\site-packages\anyio\_backends\_asyncio.py", line 871, in __aexit__
+    |     raise BaseExceptionGroup(
+    |         "unhandled errors in a TaskGroup", self._exceptions
+    |     ) from None
+    | ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)
+    +-+---------------- 1 ----------------
+      | Traceback (most recent call last):
+      |   File "D:\Programming\Projects\Amber-contextual-intelligence\guide\panel-rerun-2026-12-06\probes\detail.py", line 11, in main
+      |     r = d(await s.call_tool(name, args))
+      |   File "D:\Programming\Projects\Amber-contextual-intelligence\guide\panel-rerun-2026-12-06\probes\detail.py", line 5, in d
+      |     return getattr(res, "structured_content", None) or json.loads(res.content[0].text)
+      |                                                        ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+      |   File "C:\Users\singh\AppData\Local\Programs\Python\Python313\Lib\json\__init__.py", line 352, in loads
+      |     return _default_decoder.decode(s)
+      |            ~~~~~~~~~~~~~~~~~~~~~~~^^^
+      |   File "C:\Users\singh\AppData\Local\Programs\Python\Python313\Lib\json\decoder.py", line 345, in decode
+      |     obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+      |                ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+      |   File "C:\Users\singh\AppData\Local\Programs\Python\Python313\Lib\json\decoder.py", line 363, in raw_decode
+      |     raise JSONDecodeError("Expecting value", s, err.value) from None
+      | json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+      +------------------------------------
+===== raise_rfi {'question': 'Where is GEN-1?', 'raised_by_role': 'SITE_ENGINEER'}
+{"rfi": {"id": "RFI-0009", "project_id": "alpha-l3", "client_rfi_id": "auto-4030547529c2f8b4", "question": "Where is GEN-1?", "element_id": "alpha-l3:GEN-1", "zone_id": "alpha-l3:Z311", "subject_x": 67.0, "subject_y": 35.0, "raised_by_role": "SITE_ENGINEER", "needed_by": null, "status": "open", "answered_by": null, "amber_answer": null, "amber_answer_by": null, "amber_status": "insufficient", "amber_reason": "the records found don't answer it", "amber_confidence": 0.5, "amber_sources": [{"source
+conf 0.5 True rfi_open sources 5
+===== raise_rfi {'question': 'Where are the PDUs from PO-1080?', 'raised_by_role': 'SITE_ENGINEER'}
+{"rfi": {"id": "RFI-0010", "project_id": "alpha-l3", "client_rfi_id": "auto-201c065c26a1db7d", "question": "Where are the PDUs from PO-1080?", "element_id": null, "zone_id": null, "subject_x": null, "subject_y": null, "raised_by_role": "SITE_ENGINEER", "needed_by": null, "status": "open", "answered_by": null, "amber_answer": null, "amber_answer_by": null, "amber_status": "insufficient", "amber_reason": "the records found don't answer it", "amber_confidence": 0.5, "amber_sources": [{"source_type"
+conf 0.5 True rfi_open sources 4
+===== raise_rfi {'question': 'Who approved moving DB-3C and when?', 'raised_by_role': 'SITE_ENGINEER'}
+{"rfi": {"id": "RFI-0011", "project_id": "alpha-l3", "client_rfi_id": "auto-8536f5ffdc7f88bf", "question": "Who approved moving DB-3C and when?", "element_id": "alpha-l3:DB-3C", "zone_id": "alpha-l3:Z304", "subject_x": 15.5, "subject_y": 38.5, "raised_by_role": "SITE_ENGINEER", "needed_by": null, "status": "open", "answered_by": null, "amber_answer": null, "amber_answer_by": null, "amber_status": "insufficient", "amber_reason": "the records found don't answer it", "amber_confidence": 0.5, "amber
+conf 0.5 True rfi_open sources 13
