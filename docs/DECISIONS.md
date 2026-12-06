@@ -622,6 +622,40 @@ requests to another host, and 0 console errors on the map and `/setup`.
   file stops matching its recorded checksum.
 - **Docs:** README.sitemap.md now says the map needs no internet.
 
+### N3. The demo's own "why was DB-3C moved?" was a coin flip · Accuracy, Customer value (Dec 6)
+**Gap.** Asked as an RFI, *"why was DB-3C moved?"* went through spec search plus a model answer that had to pass the
+grounding check. `ask_why(DB-3C)` answers the same thing every time, because it reads DB-3C's decision trail
+directly, but the RFI path didn't use it.
+
+**Why it was critical.** It is the story the demo tells. A judge who asks it on a live run gets an answer half the
+time and a hand-off to the site manager the other half.
+
+**Metric that forced it.** Live, Dec 4: R03 passed 2 of 4 runs. One failure was `insufficient` (the search missed the
+walk), the other `unverified` (the grounding check rejected the draft). Both were safe, but neither answered. Offline,
+R03 needed a key, so the offline site suite ran 14 of 21 cases.
+
+**Decision.** A third code answer, next to the spec-rule and delivery answers (`rfi.why_answer`):
+- **When it answers:** the question is a *why*, names an element, and says what changed: moved (or "going to"),
+  swapped or re-rated, or the quantity. Then code answers from that element's decisions of that kind which have a
+  recorded reason.
+- **What it says:** *"From DB-3C's decision trail: DEC-0001 (2026-12-02, mep coordinator): Move DB-3C to the spine
+  corridor … Reason given: Keeps the tray straight and the clearance clear. Not reviewed yet, so the drawing still
+  shows it as drawn."* Each decision's status is said, so a move waiting for review is never read as done.
+- **Its sources** are the recording lines with timestamps (*"Site walk, Electrical Room 304 00:24–00:29"*).
+- **When it doesn't answer:** a delivery question, a why that doesn't say what changed, a kind with no decision, or a
+  decision with no recorded reason. Those go to the model or a person, as before.
+- **A bug caught while building it:** our first version answered any *why* about an element. With the demo seeded,
+  *"Why is SB-2 late?"* was answered with SB-2's rating decisions, which don't answer it. The offline eval missed this
+  because R09 runs without the site walks. That is why it now needs the kind of change named, and a delivery question
+  never gets this answer. New case R11 checks it with the walks seeded.
+- **Chosen against:** sending every *why* RFI to `ask_why`. *"Why is SB-2 in room 304?"* has no decision to explain it,
+  and ask_why would describe the trail instead of saying it doesn't know.
+
+**After.**
+- **R03:** answered by code, offline, every run.
+- **Offline site suite:** 14 → **16 of 22** cases run (R03, and the new R11), all correct, 0 confidently wrong.
+- **Tests:** 9 in `tests/test_rfi_why.py`.
+
 ### N6–N8. Three small things that told people something untrue · Trust, Build quality (Dec 6)
 Each was small, but each made the product say something that wasn't so. We are late in the build, so each fix is
 the smallest one that makes the message true, with a test.
@@ -678,12 +712,12 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 1. `AMBER_RECORD=1` for every suite (capture, site, rag, rules, grounding); about $0.30 at Dec 4 prices.
 2. Commit `backend/replay/` and the result files.
 3. Update README and REPORT §11 with that run's commit hash: the capture result (including C17's real status), the rag
-   numbers (see Part 5), the site suite with S05–S09, S11 (the GEN-1 photo, G3) and R03 recorded.
+   numbers (see Part 5), the site suite with S05–S09 and S11 (the GEN-1 photo, G3) recorded. R03 no longer needs a key (N3).
 4. Update AGENTS.md with the expected offline site result and the test counts (now 327 + 73; AGENTS.md still says
    about 240).
 5. Optional, for the demo: add `np-gen1-laydown.jpg` to `photos.yaml` so the seed shows GEN-1 seen in storage. It is
    left out until its reading is recorded, so the offline demo never shows an unread photo.
-B5 is done when step 2 lands; the offline site suite should then run all 21 cases instead of 14. No offline
+B5 is done when step 2 lands; the offline site suite should then run all 22 cases instead of 16. No offline
 story check for S05–S09 exists before that: commit `73b8098` added documentation only.
 
 ### B8. Licence-plate reading in the camera pilot · on hold
@@ -693,11 +727,6 @@ plate reading or move the pilot to its own branch. The pilot is outside MCP and 
 ### Known limit of the G2 delivery-location check
 - `DELIVER_TO` reads "Deliver to:", "Delivered to:" and "Ship to" lines. A note that writes the room another way falls
   back to the receiving point, and is labelled as such.
-
-### N3. The demo's own "why was DB-3C moved?" RFI is flaky live
-Two passes in four live runs on Dec 4. Both failures were safe (raised to the site manager), but it is the story we tell.
-`ask_why(element="DB-3C")` itself answers reliably; the RFI path could reuse it for *why* questions about a known
-element. Not changed in this branch.
 
 ### G4–G8 and N4. What is left from the brief, and why
 From the same panel review. G1–G3 are built (Part 3). None of these needs a code change to be honest about.
@@ -741,7 +770,7 @@ so judges need no setup, and unfit for a real site); the "Current" map is roadma
   either the Nov 30 result on its own terms, or the Dec 5 result: dev 35/35, held-out 23/25, never confident when it's
   not in the spec 11/11. **These Dec 5 figures are live.** H16–H25 have no recorded embeddings or answers yet, so a
   replay run of `--suite rag` shows lower numbers until the freeze run records them.
-- **Site suite:** offline 14/14 runnable of 21 (Dec 5, after G1–G3; the other 7 need a key); live 13/14 (Dec 4,
+- **Site suite:** offline 16/16 runnable of 22 (Dec 6, after N3; the other 6 need a key); live 13/14 (Dec 4,
   before these fixes, on the 14 cases that existed then). Re-quote from the freeze run.
 - **Grounding** 35/35 and **rules** 6/7 with 0 invented: unchanged by these fixes.
 - **Tests:** backend 327 passed, 1 skipped; site map 73 passed (Dec 6, after the unit-move tool, reopened raises, B9 and N6–N8; 298 after G1–G3, 241 after the B fixes).

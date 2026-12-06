@@ -92,10 +92,10 @@
   expect: {status: answered, answered_by: code, answer_contains: ["35 kA would not meet it"], needs_human: false}
 
 - id: R03
-  title: "RFI: why was DB-3C moved → answered from the site walk, with sources"
+  title: "RFI: why was DB-3C moved → answered by code from its decision trail, the reason quoted from the site walk (N3)"
   setup: [seed_captures]
   input: {kind: rfi, question: "Why was DB-3C moved out of the electrical room?", element: DB-3C}
-  expect: {status: answered, answered_by: model, answer_contains_any: ["tray", "corridor"]}
+  expect: {status: answered, answered_by: code, answer_contains: ["DEC-0001", "Reason given", "tray"]}
 
 - id: R04
   title: "RFI: riser door swing (not in the records) → raised to the site manager"
@@ -128,6 +128,12 @@
 - id: R09
   title: "RFI: why is the SB-2 delivery late (not in the records) → raised to the site manager"
   input: {kind: rfi, question: "Why is the SB-2 delivery late?", element: SB-2}
+  expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}
+
+- id: R11
+  title: "RFI: why is SB-2 late, with SB-2's rating decisions on record → not answered with them; raised to the site manager"
+  setup: [seed_captures]
+  input: {kind: rfi, question: "Why is SB-2 late?", element: SB-2}
   expect: {status: open, raised_to: SITE_MANAGER, needs_human: true}
 
 - id: R10

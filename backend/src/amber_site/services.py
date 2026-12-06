@@ -1307,7 +1307,8 @@ def raise_rfi(project_id: str | None = None, question: str | None = None, raised
         sources = _dedupe_sources(why["sources"] + sources)
 
     answer, status, reason = None, None, None
-    code = None if ask_person else (Q.code_answer(sr, question) or Q.delivery_answer(app.conn, pid, sr, question, el))
+    code = None if ask_person else (Q.code_answer(sr, question) or Q.delivery_answer(app.conn, pid, sr, question, el)
+                                    or Q.why_answer(app.conn, el, question))
     if ask_person:
         status, reason = "asked_for_person", f"{role} asked for a person to answer"
     elif code:
