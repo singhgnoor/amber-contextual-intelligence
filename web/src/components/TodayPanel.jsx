@@ -68,8 +68,8 @@ export default function TodayPanel({ project, version, flags, actions, onGo, onF
           {late.map((r) => (
             <div key={r.key} className="card clickable" onClick={() => onGo("inventory")}>
               <div className="card-head"><b>{r.description}</b><span className="chip crit">{r.status === "overdue" ? "Overdue" : "Late for the programme"}</span></div>
-              {r.lines.filter((l) => l.late).map((l) => (
-                <p key={l.order_line_id}>{l.late.days_overdue
+              {r.lines.filter((l) => l.late).map((l, _, lateLines) => (
+                <p key={l.order_line_id}>{lateLines.length > 1 && l.tag ? <b>{l.tag}: </b> : null}{l.late.days_overdue
                   ? `Was due ${l.promised_date}; ${l.late.days_overdue} day(s) overdue with no new date.`
                   : `Arrives ${l.promised_date}; needed from ${r.needed_by?.start}${r.needed_by?.name ? ` (${r.needed_by.name})` : ""}.`}</p>
               ))}

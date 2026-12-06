@@ -67,7 +67,7 @@ function ActionCard({ a, role, onChanged, raises }) {
       {a.type === "issue_from_stock" && <p className="sub">From the store: {(p.from_stock || []).map((s) => `${s.qty} ${s.unit} ${s.description}${s.where ? ` (${s.where})` : ""}`).join("; ")}</p>}
       {raises.map((r) => (
         <p key={r.id} className="callout info">
-          {r.status === "held" ? "When approved, Amber tells" : "Amber told"} the {roleLower(r.to_role)}: <b>{r.subject}</b>
+          {r.status === "held" ? "When approved, Amber tells" : "Amber told"} the {roleLower(r.to_role)}: <b>{plainRule(r.subject)}</b>
         </p>
       ))}
       <details className="breakdown"><summary>Evidence ({a.citations.length})</summary><Sources sources={a.citations} /></details>

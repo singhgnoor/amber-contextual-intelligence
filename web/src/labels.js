@@ -62,7 +62,7 @@ export const reasonLabel = (r) => REASON[r] || humanize(r).toLowerCase();
 // Spec rule fields, as written by the rule extractor: "sccr_kA ≥ 50 kA" → "fault rating at least 50 kA".
 const FIELD = {
   sccr_kA: "fault rating", front_clearance_m: "clear space in front", cooling_capacity_kW: "cooling capacity",
-  cooling_capacity_kw: "cooling capacity", rated_current_A: "rated current", rated_current_a: "rated current",
+  cooling_capacity_kw: "cooling capacity", cooling_kW: "cooling capacity", rated_current_A: "rated current", rated_current_a: "rated current",
   voltage_V: "voltage", ip_rating: "IP rating", capacity_kVA: "capacity", capacity_kva: "capacity",
 };
 export function plainRule(text) {

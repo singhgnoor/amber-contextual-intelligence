@@ -5,13 +5,16 @@ import { flagLabel, plainRule, roleLabel, roleLower, tagOf } from "../labels.js"
 
 const ROLES = ["SITE_MANAGER", "PROCUREMENT_LEAD", "ENGINEER_OF_RECORD", "MEP_COORDINATOR", "PLANNER", "SITE_ENGINEER"];
 const RANK = { critical: 0, warning: 1, info: 2 };
+// Within one severity, what is wrong with the thing itself leads; a late delivery of it comes after.
+const LATER = new Set(["LATE_DELIVERY"]);
+const byWorst = (a, b) => RANK[a.severity] - RANK[b.severity] || LATER.has(a.code) - LATER.has(b.code);
 
 // One card per piece of equipment (or "General" for problems not tied to one), worst problem first.
 export function groupFlags(flags) {
   const groups = {};
   flags.forEach((f) => { const k = tagOf(f.element_id) || "General"; (groups[k] ||= []).push(f); });
   return Object.entries(groups)
-    .map(([tag, items]) => ({ tag, items: items.sort((a, b) => RANK[a.severity] - RANK[b.severity]) }))
+    .map(([tag, items]) => ({ tag, items: items.sort(byWorst) }))
     .sort((a, b) => RANK[a.items[0].severity] - RANK[b.items[0].severity] || (a.tag === "General") - (b.tag === "General") || b.items.length - a.items.length);
 }
 
