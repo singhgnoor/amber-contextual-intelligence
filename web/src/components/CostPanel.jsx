@@ -10,6 +10,7 @@ export default function CostPanel({ project, version }) {
   return (
     <div>
       <p className="sub">Every model call is logged with tokens, audio seconds, cost and latency. Prices from pricing.yaml (checked: {r.pricing_checked_on}).</p>
+      <p className="sub">Spent: {usd(r.spent_usd)}{r.replay_note ? ` · Recorded: ${usd(r.recorded_usd)}. ${r.replay_note}` : ""}</p>
       <h3>Per run, by input</h3>
       <table className="cost"><thead><tr><th>Input</th><th>Runs</th><th>Avg cost</th><th>Avg latency</th></tr></thead><tbody>
         {Object.entries(r.by_kind).map(([k, v]) => <tr key={k}><td>{k}</td><td>{v.runs}</td><td>{usd(v.avg_cost_usd)}</td><td>{v.avg_latency_ms} ms</td></tr>)}

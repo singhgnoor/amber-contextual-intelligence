@@ -124,10 +124,12 @@ def set_app(app: App | None) -> None:
 # ------------------------------------------------------------------ envelope
 
 def _run_cost(conn, run_ids: list[str]) -> tuple[float, list[str]]:
+    """What these runs spent: live calls only. A replayed call (cached) logs what its recorded live call cost, but
+    nothing was spent now, so it isn't counted here (run_info and the cost summary show it, labelled as recorded)."""
     if not run_ids:
         return 0.0, []
     marks = ",".join("?" * len(run_ids))
-    r = one(conn, f"SELECT COALESCE(SUM(cost_usd), 0) AS c FROM model_calls WHERE run_id IN ({marks})", run_ids)
+    r = one(conn, f"SELECT COALESCE(SUM(cost_usd), 0) AS c FROM model_calls WHERE cached = 0 AND run_id IN ({marks})", run_ids)
     models = [x["model"] for x in rows(conn, f"SELECT DISTINCT model FROM model_calls WHERE run_id IN ({marks})", run_ids)]
     return round(r["c"], 6), models
 
@@ -1577,8 +1579,10 @@ def run_info(run_id: str) -> dict[str, Any]:
     steps = rows(app.conn, "SELECT node, status, latency_ms, error FROM run_steps WHERE run_id = ? ORDER BY id", (run_id,))
     calls = rows(app.conn, "SELECT node, model, purpose, input_tokens, output_tokens, audio_seconds, cost_usd, latency_ms, cached "
                            "FROM model_calls WHERE run_id = ? ORDER BY id", (run_id,))
-    total = round(sum(c["cost_usd"] for c in calls), 6)
+    total = round(sum(c["cost_usd"] for c in calls if not c["cached"]), 6)
+    recorded = round(sum(c["cost_usd"] for c in calls if c["cached"]), 6)
     return envelope(app, {"run": run, "steps": steps, "model_calls": calls, "total_cost_usd": total,
+                          "recorded_cost_usd": recorded,
                           "total_latency_ms": sum(s["latency_ms"] or 0 for s in steps)},
                     confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0, run_ids=[run_id])
 
@@ -1607,8 +1611,16 @@ def cost_summary(project_id: str | None = None) -> dict[str, Any]:
         agg["avg_cost_usd"] = round(agg["cost_usd"] / agg["runs"], 6)
         agg["avg_latency_ms"] = int(agg["latency_ms"] / agg["runs"])
     from .llm import pricing
+    calls = one(app.conn, "SELECT COALESCE(SUM(CASE WHEN m.cached = 0 THEN m.cost_usd END), 0) AS spent, "
+                          "COALESCE(SUM(CASE WHEN m.cached = 1 THEN m.cost_usd END), 0) AS recorded, "
+                          "COALESCE(SUM(m.cached), 0) AS replayed FROM model_calls m JOIN runs r ON r.id = m.run_id "
+                          "WHERE r.project_id = ?", (pid,))
+    n = calls["replayed"]
+    note = (f"{n} of these model calls {'was' if n == 1 else 'were'} served from recorded responses (replay): their cost "
+            "is what the recorded live call cost, and nothing was spent on them now." if n else None)
     return envelope(app, {"per_run": per_run, "by_model": by_model, "by_kind": by_kind,
-                          "pricing_checked_on": pricing().get("checked_on")},
+                          "spent_usd": round(calls["spent"], 6), "recorded_usd": round(calls["recorded"], 6),
+                          "replay_note": note, "pricing_checked_on": pricing().get("checked_on")},
                     confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0)
 
 
