@@ -38,7 +38,7 @@ from .rag.vectors import text_hash
 from .raises import raise_for_candidate, sync_raises
 from .record_checks import sync_record_flags
 from .resolve import (element_position, get_element, nearest_elements, resolve_element, resolve_material,
-                      resolve_zone, zone_point)
+                      resolve_target_zone, zone_point)
 from .schemas import (EXTRACT_SYSTEM, EXTRACT_SYSTEM_B, PHOTO_EXTRACT_SYSTEM, SECOND_READING_PROMPT, VERBATIM_PROMPT,
                       VERBATIM_SYSTEM, PhotoExtraction, TranscriptExtraction, photo_prompt, transcript_prompt)
 from .vocab import attributes, convert, unit_for
@@ -425,9 +425,10 @@ def resolve_decisions(state: State, ctx: Ctx):
                 c["element_match_method"], c["element_candidates"] = "ambiguous", []
         else:
             c["order_line"] = None
-        tz = resolve_zone(conn, pid, c["target_zone_ref"]) if c.get("target_zone_ref") else None
+        tz = resolve_target_zone(conn, pid, c["target_zone_ref"]) if c.get("target_zone_ref") else None
         c["target_zone"] = tz.record if tz else None
         c["target_match_method"] = tz.method if tz else None
+        c["target_landmarks"] = tz.candidates if tz and tz.method == "relative" else []
 
         # subject location: what the decision is about (element > named room > where recorded)
         subj = {"zone_id": None, "x": None, "y": None, "source": "none"}

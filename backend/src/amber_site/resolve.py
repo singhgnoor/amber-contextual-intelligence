@@ -23,7 +23,7 @@ ALIAS_MIN = 90.0
 @dataclass
 class Match:
     record: dict[str, Any] | None
-    method: str  # exact | normalized | alias | marker | tap | none | ambiguous
+    method: str  # exact | normalized | alias | marker | tap | none | ambiguous | relative (a move target beside a landmark)
     score: float
     candidates: list[dict[str, Any]] = field(default_factory=list)
     reason: str | None = None
@@ -126,6 +126,38 @@ def resolve_zone(conn: sqlite3.Connection, project_id: str, ref: str | None) -> 
             return Match(exact[0], "alias", 0.85)
         return Match(None, "ambiguous", 0.4, top, f"'{ref}' could be {', '.join(z['name'] for z in top)}")
     return Match(top[0], "alias", 0.85)
+
+
+DIRECTION = re.compile(r"\b(?:north|south|east|west|left|right|forwards?|backwards?|up|down)\b|"
+                       r"\b\d+(?:\.\d+)?\s*(?:mm|cm|m|metres?|meters?)\b|\b(?:a|one|half a|two)\s+(?:metre|meter|bit)\b", re.I)
+# words that make what follows a landmark ('next to the riser door'), not where the thing goes
+LANDMARK = re.compile(r"\b(?:next to|beside|by|near|towards?|against|opposite|behind|alongside|in front of|across from|"
+                      r"outside)\b", re.I)
+_OF = re.compile(r"\bof\b", re.I)  # 'north of the riser' is beside it; 'the back of the plant room' is in it
+
+
+def resolve_target_zone(conn: sqlite3.Connection, project_id: str, ref: str | None) -> Match:
+    """Where a move goes. A room named only as a landmark is not the destination: '300 mm left of the riser' and
+    'two metres north, by the gate' are positions beside the Riser and the Loading Bay, not moves into them (method
+    'relative', the landmark room in candidates). A place named before the landmark still wins ('the spine corridor,
+    next to the riser door' → Spine Corridor), and 'of' only marks a landmark after a direction or distance, so 'the
+    back of the plant room' stays in the plant room."""
+    if not ref or not ref.strip():
+        return resolve_zone(conn, project_id, ref)
+    cut = LANDMARK.search(ref)
+    of = _OF.search(ref)
+    if of and DIRECTION.search(ref[:of.start()]) and (cut is None or of.start() < cut.start()):
+        cut = of
+    if cut is None:
+        return resolve_zone(conn, project_id, ref)
+    head, tail = ref[:cut.start()].strip(" ,;"), ref[cut.end():].strip(" ,;")
+    if head:
+        hm = resolve_zone(conn, project_id, head)
+        if hm.record is not None or hm.method == "ambiguous":
+            return hm
+    landmark = resolve_zone(conn, project_id, tail).record if tail else None
+    return Match(None, "relative", 0.0, [landmark] if landmark else [],
+                 f"'{ref}' is a position relative to a landmark, not a room")
 
 
 def zone_at(conn: sqlite3.Connection, project_id: str, x: float, y: float) -> dict[str, Any] | None:

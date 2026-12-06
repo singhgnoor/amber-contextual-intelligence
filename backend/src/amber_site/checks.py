@@ -16,7 +16,7 @@ from .geometry import distance
 from .inventory import (check_need, clauses_for_item, ledger_row_for_order_line, needed_by_in_zone, strip_count,
                         summary_line, unclear_reason)
 from .normalize import compare_codes, norm_code, parse_value
-from .resolve import element_position, find_codes, get_element, nearest_elements, order_lines_for_element
+from .resolve import DIRECTION, element_position, find_codes, get_element, nearest_elements, order_lines_for_element
 from .vocab import attributes, convert, unit_for
 
 OP_TEXT = {"gte": "≥", "lte": "≤", "eq": "=", "in": "in"}
@@ -150,8 +150,6 @@ def schedule_context(conn: sqlite3.Connection, element: dict[str, Any]) -> list[
 
 # ------------------------------------------------------------------ decisions
 
-_DIRECTION = re.compile(r"\b(?:north|south|east|west|left|right|forwards?|backwards?|up|down)\b|"
-                        r"\b\d+(?:\.\d+)?\s*(?:mm|cm|m|metres?|meters?)\b|\b(?:a|one|half a|two)\s+(?:metre|meter|bit)\b", re.I)
 # a room code is three digits, unless a distance unit follows ('300 mm to the left' is a distance, '303' is a room)
 _PLACE = re.compile(r"\b(?:room|hall|corridor|bay|plant|riser|store|zone|level|floor|area|yard|laydown|office)\b|"
                     r"\b\d{3}\b(?!\s*(?:mm|cm|m|metres?|meters?)\b)", re.I)
@@ -161,7 +159,7 @@ def _within_room(target_text: str) -> bool:
     """'north to clear the PDU row', 'one metre towards the door': a direction or distance and no place on the plan
     is a move within the element's room, not an unplaced destination. Any place word ('corridor', '303') keeps it a
     destination, so a real place that didn't resolve still goes to a person as UNPLACED."""
-    return bool(_DIRECTION.search(target_text)) and not _PLACE.search(target_text)
+    return bool(DIRECTION.search(target_text)) and not _PLACE.search(target_text)
 
 
 def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
@@ -249,9 +247,19 @@ def check_decision(conn: sqlite3.Connection, cand: dict[str, Any]) -> Outcome:
 
     elif kind == "move":
         tz = cand.get("target_zone")
+        relative = cand.get("target_match_method") == "relative"  # beside a landmark, not into a room (resolve_target_zone)
+        landmark = (cand.get("target_landmarks") or [None])[0]
         if el is None:
             out.verdict = "needs_info"
-        elif tz is None and cand.get("target_zone_ref_raw") and not _within_room(cand["target_zone_ref_raw"]):
+        elif relative and landmark and landmark["id"] != element_position(conn, el)["zone_id"]:
+            # beside another room ('300 mm left of the riser' for a board in 304): not inside its own room, and not a
+            # move into the landmark either, so a person places it
+            out.verdict = "needs_info"
+            out.flag("UNPLACED", "warning", f"Move of {el['tag']} to '{cand['target_zone_ref_raw']}' recorded: a position by "
+                                            f"{landmark['name']} {landmark['code']}, not a move into it, so it isn't placed on "
+                                            "the plan.", ev, "Drag the decision onto the plan.", el["id"])
+            out.reasons.append("unplaced")
+        elif tz is None and not relative and cand.get("target_zone_ref_raw") and not _within_room(cand["target_zone_ref_raw"]):
             out.verdict = "needs_info"
             out.flag("UNPLACED", "warning", f"Move of {el['tag']} to '{cand['target_zone_ref_raw']}' recorded, but that place "
                                             "couldn't be found on the plan.", ev, "Drag the decision onto the plan.", el["id"])

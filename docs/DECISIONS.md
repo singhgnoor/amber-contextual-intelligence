@@ -664,6 +664,45 @@ R03 needed a key, so the offline site suite ran 14 of 21 cases.
 - **Offline site suite:** 14 → **16 of 22** cases run (R03, and the new R11), all correct, 0 confidently wrong.
 - **Tests:** 10 in `tests/test_rfi_why.py`.
 
+### Room matching: a room named as a landmark was read as the destination · Accuracy, Trust (Dec 6)
+**Gap.** A move's destination phrase was matched to room names as a whole, with fuzzy matching. A phrase that only
+uses a room as a landmark took that room as the destination.
+
+**Why it was critical.** A move into the wrong room is a confident wrong answer, the kind the brief scores worst. It
+draws the unit in the landmark room, and it raises conflicts there (schedule tasks, clearances) that don't exist. A
+speaker nudging a board along its own wall is common on a site walk.
+
+**Metric that forced it.** Found while writing the C17 tests, reproduced Dec 6 against the sample plan:
+- *"300 mm left of the riser"* → **Riser 310**;
+- *"two metres north, by the gate"* → **Loading Bay 308** ("gate" is one of its names);
+- *"half a metre left of the hoist"* → **Hoist Landing 311**.
+
+**Decision.** `resolve_target_zone` reads the phrase in two parts, split at the first landmark word: *next to, beside,
+by, near, towards, against, opposite, behind, alongside, in front of, across from, outside*, and *of* only after a
+direction or distance.
+- **A place named before the landmark wins:** *"the spine corridor, on the wall next to the riser door"* (the demo's
+  DB-3C walk) is still Spine Corridor 303.
+- **Otherwise the room after it is a landmark,** not the destination:
+  - **Beside the element's own room:** a nudge inside the room, the existing `MOVE_POSITION_APPROX` (pin stays,
+    position to be set out).
+  - **Beside another room** (*"300 mm left of the riser"* for DB-3C in 304): not inside its room, and not a move into
+    the landmark either. `UNPLACED`, saying *"a position by Riser 310, not a move into it"*, and a person drags it onto
+    the plan.
+- **"of" needs a direction first,** so *"the back of the plant room"* and *"the far end of the loading bay"* stay
+  inside those rooms.
+- **Chosen against:** placing the unit a guessed distance from the landmark. The phrase has no reliable reference
+  point (which side of the riser, measured from what), and a guessed point drawn on the plan looks like a fact.
+- **One change in reading, stated:** *"the corridor by the gate"* used to be ambiguous (the gate's room also
+  scored). Now the head, *"the corridor"*, decides, and resolves the way the matcher already resolves *"the
+  corridor"* on its own.
+
+**After.**
+- The three phrases above are now relative: no move into the Riser, the Loading Bay or the Hoist Landing.
+- **Capture eval in replay:** identical before and after (14 of the 14 cases with recordings fully correct, handoff
+  0.857, 0 confidently wrong, 0 invented). The fresh seed is unchanged (9/9, 18 open flags, 6 critical). The live
+  capture eval, which exercises the matcher on new model output, runs at the freeze.
+- **Tests:** 14 in `tests/test_room_landmark.py` (11 phrases, and the three outcomes end to end).
+
 ### N6–N8. Three small things that told people something untrue · Trust, Build quality (Dec 6)
 Each was small, but each made the product say something that wasn't so. We are late in the build, so each fix is
 the smallest one that makes the message true, with a test.
@@ -721,7 +760,7 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 2. Commit `backend/replay/` and the result files.
 3. Update README and REPORT §11 with that run's commit hash: the capture result (including C17's real status), the rag
    numbers (see Part 5), the site suite with S05–S09 and S11 (the GEN-1 photo, G3) recorded. R03 no longer needs a key (N3).
-4. Update AGENTS.md with the expected offline site result and the test counts (now 327 + 73; AGENTS.md still says
+4. Update AGENTS.md with the expected offline site result and the test counts (now 351 + 73; AGENTS.md still says
    about 240).
 5. Optional, for the demo: add `np-gen1-laydown.jpg` to `photos.yaml` so the seed shows GEN-1 seen in storage. It is
    left out until its reading is recorded, so the offline demo never shows an unread photo.
@@ -756,12 +795,6 @@ quantity change on PO-1085 line 2 was missing. The move's direction, which C17 u
 have not changed the prompt for this. We will report C17's real result from the freeze run (above) rather than call it
 fixed.
 
-### Room matching: a phrase with a room's alias word
-A relative phrase that contains a room's alias word ("… of the riser", "… by the gate") can still be matched to that
-room by the fuzzy room matcher, so it is read as a move *into* that room rather than a nudge inside the current one. We
-found this while writing the C17 tests. It is not changed here, because the matcher runs on every capture and a change
-would need its own eval run.
-
 ### Already listed in REPORT §16
 The live voice path is not in the eval; the rule extractor misses the 480 V half of one clause; a site traced in
 `/setup` doesn't export to the backend yet; all data is synthetic; the API and MCP have no authentication (on purpose,
@@ -781,6 +814,6 @@ so judges need no setup, and unfit for a real site); the "Current" map is roadma
 - **Site suite:** offline 16/16 runnable of 22 (Dec 6, after N3; the other 6 need a key); live 13/14 (Dec 4,
   before these fixes, on the 14 cases that existed then). Re-quote from the freeze run.
 - **Grounding** 35/35 and **rules** 6/7 with 0 invented: unchanged by these fixes.
-- **Tests:** backend 327 passed, 1 skipped; site map 73 passed (Dec 6, after the unit-move tool, reopened raises, B9 and N6–N8; 298 after G1–G3, 241 after the B fixes).
+- **Tests:** backend 351 passed, 1 skipped; site map 73 passed (Dec 6, after the unit-move tool, reopened raises, B9, N3, N6–N8 and room matching; 298 after G1–G3, 241 after the B fixes).
 - **Seed:** 9/9 captures processed, 18 open flags, 6 critical (13 and 5 before G1; the 5 new ones are real, see G1).
 - **Cost:** live spend for the whole Dec 4 re-run was about $0.40; the fixes added a few cents of live checks.
