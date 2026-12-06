@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Chip, Confidence, Sources } from "./Bits.jsx";
-import { roleLabel, roleLower } from "../labels.js";
+import { plainRule, roleLabel, roleLower } from "../labels.js";
 
 const KIND = { heads_up: "Heads-up", request: "Request", notice: "Notice" };
 const FILTERS = [["open", "Not done yet"], ["closed", "Done"], ["all", "All"]];
@@ -52,7 +52,7 @@ function RaiseCard({ r, onFocus }) {
           <Chip status={`raise_${r.status}`}>{status}</Chip>
         </span>
       </div>
-      <p className="card-title">{r.subject}</p>
+      <p className="card-title">{plainRule(r.subject)}</p>
       {r.cc_roles?.length > 0 && <p className="sub">cc {r.cc_roles.map(role).join(", ")}</p>}
       {r.status === "held" && <p className="callout">Sends once someone approves it in Needs your OK.</p>}
       <details className="breakdown">

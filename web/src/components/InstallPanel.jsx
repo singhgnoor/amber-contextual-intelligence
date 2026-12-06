@@ -104,7 +104,7 @@ function CheckResult({ res }) {
       ))}
       {r.not_photographed.length > 0 && <p className="sub">Not in these photos (unchecked, not missing): {r.not_photographed.join(", ")}</p>}
       {r.flags.map((f) => <p key={f.id} className="callout crit"><b>{flagLabel(f.code)}:</b> {plainRule(f.message)}</p>)}
-      {r.raises.map((x) => <p key={x.id} className="callout info">Amber told the {roleLower(x.to_role)}: <b>{x.subject}</b></p>)}
+      {r.raises.map((x) => <p key={x.id} className="callout info">Amber told the {roleLower(x.to_role)}: <b>{plainRule(x.subject)}</b></p>)}
     </div>
   );
 }

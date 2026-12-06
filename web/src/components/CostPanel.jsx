@@ -11,8 +11,15 @@ export default function CostPanel({ project, version, health }) {
     <div>
       {(() => {
         const runs = Object.values(r.by_kind).reduce((n, v) => n + v.runs, 0);
-        const total = Object.values(r.by_kind).reduce((n, v) => n + v.runs * (v.avg_cost_usd || 0), 0);
-        return <div className="big-stat"><span><b>${total.toFixed(2)}</b> spent on AI so far</span><span><b>{runs}</b> site captures and questions</span></div>;
+        // Spent counts live calls only: a replayed (recorded) answer costs nothing now, so it is shown apart.
+        const money = (v) => `$${(v || 0).toFixed((v || 0) < 1 ? 4 : 2)}`;
+        return (
+          <div className="big-stat">
+            <span><b>{money(r.spent_usd)}</b> spent on AI so far</span>
+            <span><b>{runs}</b> site captures and questions</span>
+            {r.recorded_usd > 0 && <span><b>{money(r.recorded_usd)}</b> what the recorded answers cost when first run live</span>}
+          </div>
+        );
       })()}
       {health && <p className="sub">AI mode: {health.llm_mode === "replay" ? "recorded answers (offline, free)" : "live"}. Models: {[...new Set(Object.values(health.models || {}))].join(", ")}.</p>}
       <p className="sub">Every model call is logged with tokens, audio seconds, cost and latency. Prices from pricing.yaml (checked: {r.pricing_checked_on}).</p>

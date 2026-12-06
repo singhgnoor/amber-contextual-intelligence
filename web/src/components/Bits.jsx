@@ -16,14 +16,20 @@ export function Chip({ status, children }) {
   return <span className={`chip ${tone}`}>{children || label}</span>;
 }
 
-export function Confidence({ value, breakdown }) {
+// needsHuman: the answer is handed to a person. Then the chip says so, rather than "Sure" next to "check with a person";
+// how sure Amber is of the facts stays in the tooltip.
+export function Confidence({ value, breakdown, needsHuman }) {
   const word = sureness(value);
   if (!word) return null;
   const pct = Math.round(value * 100);
   const comps = breakdown?.components;
+  const chip = needsHuman ? ["Needs a person", "warn"] : word;
+  const title = needsHuman
+    ? `Amber is ${pct}% sure of the facts, but a person has to decide this`
+    : `How sure Amber is: ${pct}%, built from the evidence (ID match, source check, completeness, agreement, location)`;
   return (
-    <span className="conf" title={`How sure Amber is: ${pct}%, built from the evidence (ID match, source check, completeness, agreement, location)`}>
-      <span className={`chip ${word[1]}`}>{word[0]}</span>
+    <span className="conf" title={title}>
+      <span className={`chip ${chip[1]}`}>{chip[0]}</span>
       {comps && (
         <details className="breakdown">
           <summary>Why</summary>

@@ -39,7 +39,7 @@ function ElementWhy({ res, project }) {
           <h2>{r.element.tag}</h2>
           <p className="sub">{r.element.type.replaceAll("_", " ")} · model {r.element.model_no} · drawing {r.element.drawing_ref}</p>
         </div>
-        <Confidence value={res.confidence} />
+        <Confidence value={res.confidence} needsHuman={res.needs_human} />
       </div>
       <p className="row" style={{ margin: "6px 0 0" }}>
         <a className="btn" href={idealMapUrl(project, r.element.tag)} target="ideal-map" rel="noopener">See it in 3D</a>
