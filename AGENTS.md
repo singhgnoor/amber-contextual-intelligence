@@ -111,7 +111,7 @@ stop `serve`, run `seed --reset --captures` again, and restart.
 |---|---|---|
 | Seed prints `"failed"` for captures; stderr shows `AuthenticationError`/`401`/`model_not_found` | A key is in the environment, so mode is `openai` | Set `AMBER_LLM_MODE=replay` and re-run with `--reset` |
 | Dashboard looks empty or still shows failed captures | `serve` was started before `seed --captures`, or the old DB came from a failed seed | Stop the server, `uv run amber-site seed --reset --captures`, start `serve` again. `--reset` deletes `backend/var/` (DB, media, checkpoints) |
-| Address already in use on 8000 | Another server | `amber-site serve --port 8010` (or `AMBER_PORT`) |
+| `Port 8000 is already in use` (serve stops before starting) | Another server answers on 8000, often an earlier `serve` | Stop it, or `amber-site serve --port 8010` (or `AMBER_PORT`) |
 | `3D map: something already runs on port 8001; /map/ will use it` and `/map/` shows the wrong thing | Another process holds 8001, often an orphaned map from an earlier run | Kill it, or set `SITEMAP_PORT=8011` |
 | `/map/` says "Ideal map is not running" | Map process still installing, failed, or `--no-map` was used | Wait a minute, or run it on its own: `uv run sitemap` from the repo root |
 | Ports still busy after you stopped `serve` (Windows) | Killing the parent process hard can leave the backend and map processes running | Find and stop the processes listening on 8000 and 8001 |
