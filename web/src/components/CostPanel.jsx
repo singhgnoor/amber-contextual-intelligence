@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 
-export default function CostPanel({ project, version }) {
+export default function CostPanel({ project, version, health }) {
   const [res, setRes] = useState(null);
   useEffect(() => { api.cost(project).then(setRes).catch(() => setRes(null)); }, [project, version]);
   if (!res) return <p className="sub">Loading…</p>;
@@ -9,6 +9,19 @@ export default function CostPanel({ project, version }) {
   const usd = (v) => `$${(v || 0).toFixed(5)}`;
   return (
     <div>
+      {(() => {
+        const runs = Object.values(r.by_kind).reduce((n, v) => n + v.runs, 0);
+        // Spent counts live calls only: a replayed (recorded) answer costs nothing now, so it is shown apart.
+        const money = (v) => `$${(v || 0).toFixed((v || 0) < 1 ? 4 : 2)}`;
+        return (
+          <div className="big-stat">
+            <span><b>{money(r.spent_usd)}</b> spent on AI so far</span>
+            <span><b>{runs}</b> site captures and questions</span>
+            {r.recorded_usd > 0 && <span><b>{money(r.recorded_usd)}</b> what the recorded answers cost when first run live</span>}
+          </div>
+        );
+      })()}
+      {health && <p className="sub">AI mode: {health.llm_mode === "replay" ? "recorded answers (offline, free)" : "live"}. Models: {[...new Set(Object.values(health.models || {}))].join(", ")}.</p>}
       <p className="sub">Every model call is logged with tokens, audio seconds, cost and latency. Prices from pricing.yaml (checked: {r.pricing_checked_on}).</p>
       <p className="sub">Spent: {usd(r.spent_usd)}{r.replay_note ? ` · Recorded: ${usd(r.recorded_usd)}. ${r.replay_note}` : ""}</p>
       <h3>Per run, by input</h3>

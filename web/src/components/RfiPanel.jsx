@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { Confidence, Sources } from "./Bits.jsx";
+import { roleLabel, roleLower } from "../labels.js";
 
 // Requests for information. Amber answers from the records only when it can show the source; otherwise the RFI goes
 // to the site manager (an RFI_OPEN flag, raised through the outbox for Amber to deliver) and a person answers here.
@@ -38,7 +39,14 @@ export default function RfiPanel({ project, zones, elements, version, onChanged 
 
   return (
     <div>
-      <form onSubmit={submit}>
+      <div>
+        {list && <p className="sub">{list.counts.open || 0} waiting for a person · {list.counts.answered || 0} answered</p>}
+        {list?.rfis.map((r) => <RfiCard key={r.id} r={r} onChanged={changed} />)}
+        {list && !list.rfis.length && <p className="sub">No questions yet.</p>}
+      </div>
+      <details className="card ask-box" open={list && !list.rfis.length}>
+        <summary><b>+ Ask a question</b></summary>
+        <form onSubmit={submit}>
         <p className="sub">Ask for a fact or a decision. Amber answers from the drawings, spec, orders and site decisions only when it
           can cite them. If it can't, the RFI goes to the site manager, and the answer comes back here.</p>
         <label className="field">Question
@@ -61,7 +69,7 @@ export default function RfiPanel({ project, zones, elements, version, onChanged 
         </div>
         <div className="row">
           <label className="field" style={{ flex: 1 }}>Asked by (role)
-            <select value={role} onChange={(e) => setRole(e.target.value)}>{ASKERS.map((r) => <option key={r}>{r}</option>)}</select>
+            <select value={role} onChange={(e) => setRole(e.target.value)}>{ASKERS.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select>
           </label>
           <label className="field" style={{ flex: 1 }}>Needed by (optional)
             <input type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />
@@ -71,14 +79,10 @@ export default function RfiPanel({ project, zones, elements, version, onChanged 
           <input type="checkbox" checked={askPerson} onChange={(e) => setAskPerson(e.target.checked)} style={{ width: "auto" }} />
           Ask a person directly (skip Amber's answer)
         </label>
-        <button className="btn primary" disabled={busy}>{busy ? "Checking the records…" : "Raise RFI"}</button>
+        <button className="btn primary" disabled={busy}>{busy ? "Checking the records…" : "Ask"}</button>
         {err && <p className="err">{err}</p>}
       </form>
-      <div style={{ marginTop: 16 }}>
-        {list && <h3>RFIs <span className="sub">({list.counts.open || 0} open · {list.counts.answered || 0} answered)</span></h3>}
-        {list?.rfis.map((r) => <RfiCard key={r.id} r={r} onChanged={changed} />)}
-        {list && !list.rfis.length && <p className="sub">No RFIs yet.</p>}
-      </div>
+      </details>
     </div>
   );
 }
@@ -94,20 +98,20 @@ function RfiCard({ r, onChanged }) {
   };
   const byAmber = r.answered_by === "AMBER";
   const head = r.status === "open" ? ["Waiting for a person", "warn"]
-    : byAmber ? [`Answered by Amber (${r.amber_answer_by === "code" ? "checked rule" : "checked answer"})`, "ok"]
-      : [`Answered by ${r.answered_by.replaceAll("_", " ").toLowerCase()}`, "info"];
+    : byAmber ? ["Answered from the records", "ok"]
+      : [`Answered by the ${roleLower(r.answered_by)}`, "info"];
   const raise = r.raises?.[0];
   return (
     <div className={`card ${r.status === "open" ? "raise critical" : ""}`}>
       <div className="card-head"><span className={`chip ${head[1]}`}>{head[0]}</span>
-        <span className="sub mono">{r.id}{r.element ? ` · ${r.element}` : ""}{r.zone ? ` · ${r.zone}` : ""}</span></div>
+        <span className="sub">{[r.element, r.zone && `room ${r.zone}`].filter(Boolean).join(" · ")}</span></div>
       <p className="card-title">{r.question}</p>
-      <p className="sub">Asked by {r.raised_by_role.replaceAll("_", " ").toLowerCase()} · {r.created_at.slice(0, 10)}
+      <p className="sub">Asked by the {roleLower(r.raised_by_role)} · {r.created_at.slice(0, 10)}
         {r.needed_by ? ` · needed by ${r.needed_by}` : ""}</p>
       {r.final_answer && <p className="callout info">{r.final_answer}</p>}
       {r.answered_by && !byAmber && r.amber_answer && <p className="sub">Amber had answered: {r.amber_answer}</p>}
-      {r.status === "open" && <p className="sub">Amber didn't answer: {r.amber_reason || WHY[r.amber_status] || r.amber_status}.
-        {raise ? ` Raised to ${raise.to_role.replaceAll("_", " ").toLowerCase()} (${raise.status.replaceAll("_", " ")}).` : ""}</p>}
+      {r.status === "open" && <p className="sub">Amber didn't answer because {r.amber_reason || WHY[r.amber_status] || r.amber_status}.
+        {raise ? ` Sent to the ${roleLower(raise.to_role)}.` : ""}</p>}
       {byAmber && <Confidence value={r.amber_confidence} />}
       {r.amber_sources?.length > 0 && (
         <details className="breakdown"><summary>{r.status === "open" ? "Closest records Amber found (not an answer)" : "Sources"} ({r.amber_sources.length})</summary>
@@ -117,7 +121,7 @@ function RfiCard({ r, onChanged }) {
         <div style={{ marginTop: 8 }}>
           <textarea rows={2} placeholder={byAmber ? "Answer differently (optional)" : "Your answer"} value={answer} onChange={(e) => setAnswer(e.target.value)} />
           <div className="row" style={{ marginTop: 6 }}>
-            <select value={role} onChange={(e) => setRole(e.target.value)} style={{ width: "auto" }}>{ANSWERERS.map((x) => <option key={x}>{x}</option>)}</select>
+            <select value={role} onChange={(e) => setRole(e.target.value)} style={{ width: "auto" }}>{ANSWERERS.map((x) => <option key={x} value={x}>{roleLabel(x)}</option>)}</select>
             <button className="btn primary" disabled={busy || !answer.trim()} onClick={() => act(() => api.answerRfi(r.id, answer, role))}>Answer</button>
             {byAmber && <button className="btn" disabled={busy} onClick={() => act(() => api.escalateRfi(r.id, r.raised_by_role))}>Ask a person anyway</button>}
             {err && <span className="err">{err}</span>}

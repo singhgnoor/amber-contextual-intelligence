@@ -25,7 +25,7 @@ import urllib.request
 from datetime import UTC, datetime
 from typing import Any
 
-from .models import Amendment, Citation
+from .models import Amendment, Citation, Flag
 from .sources import normalise_tag
 from .store import AmendmentRejected, ProjectStore
 
@@ -35,6 +35,7 @@ TIMEOUT_S = 2.0
 
 _lock = threading.Lock()
 _status: dict[str, dict[str, Any]] = {}
+_flag_cache: dict[str, tuple[float, list[Flag]]] = {}
 
 
 def _get(path: str) -> Any:
@@ -146,3 +147,74 @@ def sync(store: ProjectStore, force: bool = False) -> dict[str, Any]:
 
 def _public(st: dict) -> dict:
     return {k: v for k, v in st.items() if k != "last_try"}
+
+
+# ---------------------------------------------------------------- open problems found on site
+
+_SITE_TYPES = {"span": "recording", "photo": "photo", "ocr": "photo", "capture": "photo", "text": "message", "note": "message",
+               "spec": "spec", "order_line": "po", "delivery_line": "po", "schedule_task": "schedule",
+               "element": "equipment_schedule", "zone": "zones"}
+
+
+def _site_citations(f: dict) -> list[Citation]:
+    out = []
+    for c in f.get("citations") or []:
+        excerpt = (c.get("quote") or c.get("locator") or "").strip()
+        if not excerpt:
+            continue
+        doc = c.get("doc") or "Site Memory"
+        out.append(Citation(source_type=_SITE_TYPES.get(c.get("source_type"), "decision"), doc=doc,
+                            locator=c.get("locator") or f["id"], excerpt=excerpt))
+    return out or [Citation(source_type="decision", doc="Site Memory", locator=f["id"], excerpt=f["message"])]
+
+
+def to_map_flag(f: dict, tags: dict[str, str] | None = None) -> Flag:
+    """A Site Memory flag on the map: tied to the item's tag (as the map spells it), else its room, else the flag."""
+    tag = (f.get("element_id") or "").split(":")[-1]
+    zone = (f.get("subject_zone_id") or "").split(":")[-1].lstrip("Z")
+    subject = (tags or {}).get(normalise_tag(tag), tag) if tag else zone or f["id"]
+    return Flag(code=f["code"], severity=f["severity"], subject=subject,
+                message=f"{_origin(f)}: {f['message']}", citations=_site_citations(f))
+
+
+# Findings that only come from a photo (a nameplate, a delivery note). Photo text is cited as a span like speech is,
+# so the code says which it was.
+_SEEN_CODES = {"OBSERVED_SPEC_CONFLICT", "WRONG_ITEM_AT_LOCATION", "INSTALLED_IN_WRONG_ROOM", "INSTALLED_AGAINST_DECISION",
+               "LOCATION_MISMATCH", "ILLEGIBLE", "CRITICAL_PHOTO_ATTRS", "SHORT_DELIVERY", "OVER_DELIVERY",
+               "UNMATCHED_DELIVERY_LINE", "DELIVERY_LOCATION_MISMATCH"}
+
+
+def _origin(f: dict) -> str:
+    """Say where the finding comes from: a photo of the unit, something said or written on site, or the records
+    (orders, deliveries, programme). A late delivery was never 'seen on site'."""
+    kinds = {c.get("source_type") for c in f.get("citations") or []}
+    if f.get("code") in _SEEN_CODES or kinds & {"photo", "ocr", "capture"}:
+        return "Seen on site"
+    if kinds & {"span", "text", "note"}:
+        return "Decided on site"
+    return "From the records"
+
+
+def site_flags(store: ProjectStore) -> list[Flag]:
+    """The backend's open flags (photos, memos, deliveries), so the map shows what the site found, not only what the
+    drawings and orders say. Throttled like sync; if the backend is away, the map shows its own flags only."""
+    pid = store.src.meta.get("site_memory_project")
+    if not pid:
+        return []
+    key = store.src.meta["id"]
+    with _lock:
+        at, cached = _flag_cache.get(key, (float("-inf"), []))
+        if time.monotonic() - at < MIN_INTERVAL_S:
+            return cached
+        try:
+            raw = _get(f"/api/projects/{pid}/flags")["flags"]
+            tags = {normalise_tag(i.tag): i.tag for i in store.ideal().items}
+            flags = [to_map_flag(f, tags) for f in raw]
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError):
+            flags = cached
+        _flag_cache[key] = (time.monotonic(), flags)
+        return flags
+
+
+def flags_signature(flags: list[Flag]) -> str:
+    return "|".join(sorted(f"{f.subject}:{f.code}:{f.severity}" for f in flags))

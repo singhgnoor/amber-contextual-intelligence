@@ -133,7 +133,7 @@ async def get_capture(capture_id: str):
     return await _t(S.capture_result, capture_id)
 
 
-@app.get("/api/captures/{capture_id}/media")
+@app.api_route("/api/captures/{capture_id}/media", methods=["GET", "HEAD"])  # HEAD: the dashboard asks before playing
 async def get_capture_media(capture_id: str):
     a = await _t(S.get_app)
     from .db import one

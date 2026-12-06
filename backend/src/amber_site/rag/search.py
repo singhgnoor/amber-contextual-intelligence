@@ -88,6 +88,7 @@ class Hit:
     dense: float | None = None
     reasons: list[str] = field(default_factory=list)
     citation: dict[str, Any] | None = None
+    other_type: bool = False  # a spec clause about another element type than the question names (pushed down)
 
     def as_dict(self) -> dict[str, Any]:
         return {"chunk_id": self.chunk_id, "kind": self.kind, "ref_id": self.ref_id, "locator": self.locator,
@@ -538,7 +539,8 @@ def search(conn: sqlite3.Connection, llm: Any, project_id: str, query: str, cfg:
         final = (ls / (ls + LABEL_HALF) + TEXT_WEIGHT * text_rrf.get(cid, 0.0) / max_rrf) * factor
         if c["kind"] == "spec" and c["ref_id"] in q_specs:
             final += 1.0  # the clause asked for by number always comes first
-        hits.append(Hit(cid, c["kind"], c["ref_id"], c["locator"], c["text"], final, ls, bm25_rank.get(cid), d, reasons))
+        hits.append(Hit(cid, c["kind"], c["ref_id"], c["locator"], c["text"], final, ls, bm25_rank.get(cid), d, reasons,
+                        other_type=c["kind"] == "spec" and factor != 1.0))
     hits.sort(key=lambda h: (-h.score, h.chunk_id))
     hits = hits[:cfg.k]
     for h in hits:

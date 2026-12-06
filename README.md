@@ -111,6 +111,20 @@ uv run amber-site serve               # http://127.0.0.1:8000  dashboard · 3D m
 the dashboard flow there). The first start sets up its environment with uv, so give it a minute. `--no-map` skips it;
 `uv run sitemap` from the repo root still runs it on its own.
 
+**Reading the dashboard.** It opens on **Today**: what to stop work on, what waits for your OK, late deliveries and open
+questions. Each problem card is one line (the worst problem and the next step); tap it for every problem, its evidence
+and who to tell. The badge on an answer or a problem says how strong Amber's evidence is:
+
+| Badge | Means | Confidence |
+|---|---|---|
+| **Sure** | The evidence agrees: the tag matched, the values were found in the source, both readings agree | 85% or more |
+| **Likely** | Mostly supported, with a gap (a field not read, a weaker match) | 60 to 85% |
+| **Check this** | Weak evidence: read it as a lead, not a fact | under 60% |
+| **Needs a person** | Amber may be sure of the facts, but the call isn't its to make (a decision waiting for approval, a conflict) | any |
+
+Hover a badge for the exact number. The breakdown is in `confidence_breakdown` on every API and MCP answer
+([confidence.py](backend/src/amber_site/confidence.py)).
+
 **No API key?** It switches to `replay` mode on its own and serves the recorded model responses for the sample walks, so
 the whole demo runs offline. If `OPENAI_API_KEY` is set in your shell but you want the recorded demo, set
 `AMBER_LLM_MODE=replay`. Otherwise every model call goes live on that key. A new input that has no recording gets `needs_human`, never a guess. The first *"why?"* answer

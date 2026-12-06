@@ -483,7 +483,9 @@ export class SiteView3D {
     if (!item) return;
     const target = item.group.getWorldPosition(new THREE.Vector3());
     target.y += item.mesh.position.y;
-    const zoom = Math.max(1, Math.min(5, this.span / Math.max(item.height * 5, item.radius * 8)));
+    // At most 2.5x: close enough to pick the item out, far enough that its room and neighbours stay in view
+    // (at 5x the site went off-screen and the view looked empty).
+    const zoom = Math.max(1, Math.min(2.5, this.span / Math.max(item.height * 5, item.radius * 8)));
     this.flight = {
       start: performance.now(), target, zoom,
       from: this.controls.target.clone(), fromZoom: this.camera.zoom,

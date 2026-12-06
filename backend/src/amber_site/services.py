@@ -480,8 +480,9 @@ def _resolve_target(app: App, pid: str, element: str | None, x: float | None, y:
 def _decision_sentence(app: App, d: dict[str, Any]) -> str:
     when = d["observed_at"][:10]
     who = f" ({d['decided_by_role'].replace('_', ' ').lower()})" if d.get("decided_by_role") else ""
-    reason = f" Reason given: {d['reason']}." if d.get("reason") else ""
-    return f"On {when}{who}: {d['summary']}{reason}"
+    summary = (d.get("summary") or "").rstrip(". ")
+    reason = f" Reason given: {d['reason'].rstrip('. ')}." if d.get("reason") else ""
+    return f"On {when}{who}: {summary}.{reason}"
 
 
 def ask_why(project_id: str | None = None, element: str | None = None, x: float | None = None, y: float | None = None,
@@ -510,6 +511,10 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
     drawn_zone = _zone_label(app, el["zone_id"])
     here_zone = _zone_label(app, pos["zone_id"])
     mover = next((d for d in decisions if d["id"] == pos["moved_by"]), None)
+    # a move someone said on site but nobody has approved yet: it hasn't moved the element, but it isn't "no move"
+    # either. Said plainly, so the why-answer agrees with the open flags and the draft drawing revision.
+    pending_moves = [d for d in decisions if d["change_kind"] == "move" and d is not mover
+                     and d["status"] in {"needs_review", "conflicts"}] if mover is None else []
     def _evidence(d: dict[str, Any]) -> list[dict[str, Any]]:
         """Every recording span a decision quotes (what was said, incl. the value); its other citations (spec,
         drawing, order) are added once for the element below."""
@@ -520,8 +525,15 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
         lines.append(f"{el['tag']} is in {here_zone}, not where {el['drawing_ref']} shows it ({drawn_zone}), because of decision "
                      f"{mover['id']}. {_decision_sentence(app, mover)}")
     else:
-        lines.append(f"{el['tag']} ({el['type'].replace('_', ' ')}, {el['model_no']}) is placed in {here_zone} as drawn on "
-                     f"{el['drawing_ref']}. No site decision has moved it.")
+        placed = (f"{el['tag']} ({el['type'].replace('_', ' ')}, {el['model_no']}) is placed in {here_zone} as drawn on "
+                  f"{el['drawing_ref']}.")
+        if pending_moves:
+            pm = pending_moves[-1]
+            to = _zone_label(app, pm["target_zone_id"]) if pm.get("target_zone_id") else "a new position in the same room"
+            lines.append(f"{placed} A site decision to move it to {to} ({pm['id']}) is waiting for review and not approved; "
+                         f"until a person approves it, the drawing ({drawn_zone}) stands.")
+        else:
+            lines.append(f"{placed} No site decision has moved it.")
     for d in decisions:
         if d is mover:
             continue
@@ -529,12 +541,12 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
         conflict_text = ("conflicts with the spec and is waiting for a person" if d["verdict"] == "conflict"
                          else "contradicts another decision and is waiting for a person")
         state = {"conflicts": conflict_text,
-                 "needs_review": "is uncertain and needs review", "approved": "was approved", "rejected": "was rejected",
+                 "needs_review": "is waiting for review (not approved)", "approved": "was approved", "rejected": "was rejected",
                  "superseded": "was superseded", "recorded": "is recorded"}.get(d["status"], d["status"])
         lines.append(f"{d['id']} {state}. {_decision_sentence(app, d)}")
     for o in observations:
         sources += o["citations"][:2]
-        lines.append(f"Observation {o['id']}: {o['summary']}.")
+        lines.append(f"Observation {o['id']}: {(o['summary'] or '').rstrip('. ')}.")
     for f in flags:
         sources += f["citations"][:2]
     if flags:
@@ -557,7 +569,9 @@ def ask_why(project_id: str | None = None, element: str | None = None, x: float 
     else:
         conf, reason = 0.95, None
     serious = [f for f in flags if f["severity"] in {"critical", "warning"}]
-    needs = bool(serious) or (mover is not None and mover["needs_human"])
+    needs = bool(serious) or (mover is not None and mover["needs_human"]) or bool(pending_moves)
+    if pending_moves and not serious:
+        reason = reason or "pending_decision"
     if serious:
         reason = "open_conflict" if any(f["severity"] == "critical" for f in flags) else (reason or "open_issue")
     result = {"element": {"id": el["id"], "tag": el["tag"], "type": el["type"], "model_no": el["model_no"],
@@ -1720,8 +1734,18 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
     asked_rule = any(r["attribute"] in sr.labels.get("attribute") for r in sr.records["rules"])
     texts = [f"{c['title'] or ''} {c['lead_in'] or ''} {c['text']}" for c in clauses]
     gaps = unanswered_words(question, sr.labels, texts) if question else []
+    # the question names an equipment type ('ATS-1', 'the UPS'), no rule applies to it, and every clause found is
+    # about another type (switchboards): those clauses don't cover it, so the spec has no answer here (judge review)
+    asked_types = set(sr.labels.get("type")) if question else set()
+    uncovered = bool(asked_types and clauses and not sr.records["rules"] and all(h.other_type for h in sr.hits))
     if question and not clauses and not asked_rule:
         result["answer_found"] = False
+        conf, reason = min(conf, 0.3), "not_found"
+    elif uncovered:
+        result["answer_found"] = False
+        result["not_covered"] = sorted(asked_types)
+        result["clauses_are"] = ("the closest clauses, about other equipment; no clause or rule covers "
+                                 + ", ".join(t.replace("_", " ") for t in sorted(asked_types)))
         conf, reason = min(conf, 0.3), "not_found"
     elif gaps:
         result["unanswered_words"] = gaps
@@ -1738,6 +1762,8 @@ def lookup_spec(project_id: str | None = None, question: str | None = None, clau
             # search returns the nearest clauses, but none of them answers the question: say so plainly
             result["answer_found"] = False
             conf, reason = min(conf, 0.3), "not_found"
+        elif uncovered:
+            pass  # code found no clause for that equipment; a fluent answer about other equipment doesn't change it
         elif a["status"] == "verified" and gaps:
             # the clauses answer it in other words ('manufacturer' for 'maker'), and the answer passed the grounding check
             result["answer_found"] = True

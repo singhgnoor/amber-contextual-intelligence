@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { Chip, Confidence, Sources } from "./Bits.jsx";
+import { plainRule, roleLabel, roleLower } from "../labels.js";
 
 const KIND = { heads_up: "Heads-up", request: "Request", notice: "Notice" };
-const FILTERS = [["open", "Open"], ["held", "Held"], ["queued", "Queued"], ["picked_up", "Picked up"], ["closed", "Closed"], ["all", "All"]];
+const FILTERS = [["open", "Not done yet"], ["closed", "Done"], ["all", "All"]];
 const CLOSED = { source_resolved: "settled in the portal", source_rejected: "rejected in the portal", superseded: "superseded",
   done_by_amber: "delivered by Amber" };
-const role = (r) => r.replaceAll("_", " ").toLowerCase();
+const role = (r) => roleLower(r);
 
 export default function RaisedPanel({ raises, onFocus }) {
   const [filter, setFilter] = useState("open");
@@ -20,8 +21,7 @@ export default function RaisedPanel({ raises, onFocus }) {
 
   return (
     <div>
-      <p className="sub">What site memory brings to a person's notice. Amber picks up queued items over MCP and delivers them
-        (mail, bid leveler, Client Connect). Anything that commits stays held until it's approved here.</p>
+      <p className="sub">Who Amber is telling about what. Anything that commits money or work waits until someone approves it.</p>
       <div className="row filters" role="group" aria-label="Filter raises">
         {FILTERS.map(([id, label]) => (
           <button key={id} className={`btn small ${filter === id ? "on" : ""}`} aria-pressed={filter === id} onClick={() => setFilter(id)}>
@@ -32,7 +32,7 @@ export default function RaisedPanel({ raises, onFocus }) {
       {!shown.length && <div className="empty"><p>Nothing here.</p></div>}
       {groups.map(([to, items]) => (
         <section key={to}>
-          <h3>To {role(to)}{items[0].to_address ? <span className="mono addr"> · {items[0].to_address}</span> : null}</h3>
+          <h3>To the {role(to)}</h3>
           {items.map((r) => <RaiseCard key={r.id} r={r} onFocus={onFocus} />)}
         </section>
       ))}
@@ -51,13 +51,12 @@ function RaiseCard({ r, onFocus }) {
           <span className={`chip ${r.kind === "heads_up" ? "warn" : r.kind === "request" ? "info" : "muted"}`}>{KIND[r.kind] || r.kind}</span>
           <Chip status={`raise_${r.status}`}>{status}</Chip>
         </span>
-        <span className="mono sub">{r.id}</span>
       </div>
-      <p className="card-title">{r.subject}</p>
+      <p className="card-title">{plainRule(r.subject)}</p>
       {r.cc_roles?.length > 0 && <p className="sub">cc {r.cc_roles.map(role).join(", ")}</p>}
-      {r.status === "held" && <p className="callout">Waiting for a person to approve <span className="mono">{r.source_id}</span> in Approvals. Amber can't send it before that.</p>}
+      {r.status === "held" && <p className="callout">Sends once someone approves it in Needs your OK.</p>}
       <details className="breakdown">
-        <summary>Message Amber will deliver</summary>
+        <summary>Message</summary>
         <pre className="body">{r.body}</pre>
       </details>
       <details className="breakdown"><summary>Sources ({r.citations.length})</summary><Sources sources={r.citations} /></details>
@@ -70,7 +69,7 @@ function RaiseCard({ r, onFocus }) {
         </ul>
       </details>
       <div className="row" style={{ justifyContent: "space-between", marginTop: 6 }}>
-        <button className="linkish" onClick={() => onFocus(r)}>{r.source_type === "flag" ? "Flag" : "Action"} {r.source_id}{r.payload?.element ? ` · ${r.payload.element}` : ""}</button>
+        <button className="linkish" onClick={() => onFocus(r)}>Open the {r.source_type === "flag" ? "problem" : "approval"}{r.payload?.element ? ` · ${r.payload.element}` : ""}</button>
         <Confidence value={r.confidence} />
       </div>
     </div>

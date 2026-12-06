@@ -12,6 +12,7 @@ import RaisedPanel from "./components/RaisedPanel.jsx";
 import InventoryPanel from "./components/InventoryPanel.jsx";
 import InstallPanel from "./components/InstallPanel.jsx";
 import RfiPanel from "./components/RfiPanel.jsx";
+import TodayPanel from "./components/TodayPanel.jsx";
 
 const FEED_POLL_MS = 5000;
 
@@ -33,7 +34,8 @@ export default function App() {
   const [actions, setActions] = useState([]);
   const [raises, setRaises] = useState([]);
   const [openRfis, setOpenRfis] = useState(0);
-  const [tab, setTab] = useState("why");
+  const [tab, setTab] = useState("today");
+  const [more, setMore] = useState(false);
   const [target, setTarget] = useState(null);
   const [pickMode, setPickMode] = useState(false);
   const [picked, setPicked] = useState(null);
@@ -82,6 +84,8 @@ export default function App() {
     return out;
   }, [raises]);
   const openRaises = raises.filter((r) => r.status !== "closed").length;
+  // Count equipment to stop work on, not individual flags: four flags about SB-2 are one stop-work item.
+  const stopItems = new Set(flags.filter((f) => f.severity === "critical").map((f) => f.element_id || f.id)).size;
   const [selectedZone, setSelectedZone] = useState(null);
 
   const onElement = (e) => { if (pickMode) return; setSelectedZone(null); setTarget({ element: e.tag }); setTab("why"); };
@@ -114,21 +118,20 @@ export default function App() {
           <span>Site Memory<small>{map.project.name}{map.project.synthetic ? " · synthetic data" : ""}</small></span>
         </div>
         <span className="spacer" />
-        <span className={`stat ${map.counts.critical ? "crit" : ""}`}><b>{map.counts.critical}</b> critical</span>
-        <span className="stat warn hide-sm"><b>{map.counts.open_flags}</b> open flags</span>
-        <span className="stat"><b>{map.counts.pending_actions}</b> awaiting approval</span>
-        <span className="stat hide-sm" title="Raised to a person: queued for Amber to deliver / held until approved"><b>{map.counts.raises_queued}</b> queued for Amber{map.counts.raises_held ? ` · ${map.counts.raises_held} held` : ""}</span>
-        <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="Planned state of the site in 2D/3D. Approvals here update it.">Ideal map</a>
-        <a className="btn" href={`/rooms/qr?project=${encodeURIComponent(map.project.id)}`} target="door-qr" rel="noopener" title="Printable QR sign for each room's door: scanning it opens the Amber room brief (what's here, open flags, what changed, what's behind the walls).">Door QR codes</a>
+        <button className={`stat ${stopItems ? "crit" : ""}`} onClick={() => setTab("today")}><b>{stopItems}</b> stop-work</button>
+        <button className="stat warn hide-sm" onClick={() => setTab("flags")}><b>{map.counts.open_flags}</b> problems</button>
+        <button className="stat" onClick={() => setTab("approvals")}><b>{map.counts.pending_actions}</b> need your OK</button>
+        <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="The planned site in 2D and 3D. Approvals here update it.">3D site</a>
+        <a className="btn hide-sm" href={`/rooms/qr?project=${encodeURIComponent(map.project.id)}`} target="door-qr" rel="noopener" title="Printable QR sign for each room's door: scanning it shows what's in the room, open problems and what's behind the walls.">Door QR signs</a>
         <button className="btn" onClick={() => setConnectOpen(true)}>Connect phones</button>
-        {health && <span className="mode" title={JSON.stringify(health.models)}>models: {health.llm_mode}{health.llm_available ? "" : " (offline)"}</span>}
       </header>
       <div className="main">
         <div className="mapwrap">
           <PlanMap data={map} selectedTag={target?.element} selectedZone={selectedZone} picked={picked} pickMode={pickMode}
                    onElement={onElement} onPoint={onPoint} />
           {pickMode && <div className="hint">Tap where the capture was taken</div>}
-          <div className="legend">
+          <details className="legend">
+            <summary>Map key</summary>
             <span><i className="dot" style={{ background: "var(--drawn)" }} /> as drawn</span>
             <span><i className="dot" style={{ background: "var(--info)" }} /> decision recorded</span>
             <span><i className="dot" style={{ background: "var(--warn)" }} /> needs review</span>
@@ -137,27 +140,30 @@ export default function App() {
             <span><i className="dot ring" /> raised to a person</span>
             <span>✓ seen installed</span>
             <span><i className="dot seen" /> seen here, not planned here</span>
-          </div>
+          </details>
           {map.unplaced.length > 0 && (
-            <div className="tray"><b>Unplaced ({map.unplaced.length})</b>
-              {map.unplaced.slice(0, 4).map((p) => <div key={p.id} className="sub">{p.id}: {p.summary}</div>)}
-            </div>
+            <details className="tray"><summary>{map.unplaced.length} site note{map.unplaced.length > 1 ? "s" : ""} not placed on the plan</summary>
+              {map.unplaced.slice(0, 4).map((p) => <div key={p.id} className="sub">{p.summary}</div>)}
+            </details>
           )}
         </div>
         <aside className="panel">
           <nav className="tabs" role="tablist">
-            {[["why", "Why?"], ["feed", "Feed"], ["flags", "Flags", flags.length], ["approvals", "Approvals", actions.length],
-              ["raised", "Raised", openRaises], ["rfis", "RFIs", openRfis], ["installs", "Installed?"], ["inventory", "Inventory"],
-              ["capture", "Capture"], ["cost", "Cost"]].map(([id, label, n]) => (
+            {[["today", "Today"], ["why", "Equipment"], ["flags", "Problems", flags.length], ["approvals", "Needs your OK", actions.length],
+              ["rfis", "Questions", openRfis], ["inventory", "Stock"], ["installs", "Installs"], ["feed", "Site log"],
+              ...(more || ["raised", "capture", "cost"].includes(tab)
+                ? [["raised", "Sent to people", openRaises], ["capture", "Add a note"], ["cost", "Usage & cost"]] : [])].map(([id, label, n]) => (
               <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                 {label}{n ? <span className="count">{n}</span> : null}
               </button>
             ))}
+            {!(more || ["raised", "capture", "cost"].includes(tab)) && <button className="tab more" onClick={() => setMore(true)}>More…</button>}
           </nav>
           <div className="panel-body">
+            {tab === "today" && <TodayPanel project={PROJECT} version={version} flags={flags} actions={actions} onGo={setTab} onFlag={onFlag} />}
             {tab === "why" && <WhyPanel project={PROJECT} target={target} version={version} />}
             {tab === "feed" && <FeedPanel project={PROJECT} captures={feed?.captures} total={feed?.total} onConnect={() => setConnectOpen(true)} />}
-            {tab === "flags" && <FlagsPanel flags={flags} elementsById={elementsById} onFocus={onFlag} raisesBySource={raisesBySource} onChanged={refresh} />}
+            {tab === "flags" && <FlagsPanel flags={flags} onFocus={onFlag} raisesBySource={raisesBySource} onChanged={refresh} />}
             {tab === "approvals" && <ApprovalsPanel actions={actions} onChanged={refresh} raisesBySource={raisesBySource} />}
             {tab === "raised" && <RaisedPanel raises={raises} onFocus={onRaise} />}
             {tab === "rfis" && <RfiPanel project={PROJECT} zones={map.zones} elements={map.elements} version={version} onChanged={refresh} />}
@@ -166,7 +172,7 @@ export default function App() {
             {tab === "inventory" && <InventoryPanel project={PROJECT} version={version} />}
             {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={picked} pickMode={pickMode}
                                                 setPickMode={setPickMode} onDone={refresh} />}
-            {tab === "cost" && <CostPanel project={PROJECT} version={version} />}
+            {tab === "cost" && <CostPanel project={PROJECT} version={version} health={health} />}
           </div>
         </aside>
       </div>

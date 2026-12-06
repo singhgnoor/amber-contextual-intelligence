@@ -850,6 +850,10 @@ async function poll() {
     if (!st.linked) return;
     const versions = await api(`api/projects/${id}/ideal/versions`);
     const shown = $("version").options.length;
+    // new problems found on site (a photo, a memo, a delivery) change the latest map without a new version
+    const flagsChanged = state.siteFlags !== undefined && st.site_flags !== state.siteFlags;
+    state.siteFlags = st.site_flags;
+    if (flagsChanged && versions.length === shown && Number($("version").value) === shown) { await loadMap(shown); return; }
     if (id !== state.projectId || versions.length <= shown) return;
     const onLatest = Number($("version").value) === shown;
     versionOptions(versions);
