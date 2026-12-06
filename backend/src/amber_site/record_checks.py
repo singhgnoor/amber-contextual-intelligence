@@ -157,8 +157,9 @@ def sync_record_flags(conn: sqlite3.Connection, pid: str) -> dict[str, int]:
             counts["opened"] += 1
         elif row["status"] != "open" or row["message"] != f["message"] or row["severity"] != f["severity"]:
             conn.execute("UPDATE flags SET status = 'open', severity = ?, message = ?, suggested_action = ?, needs_human_reason = ?, "
-                         "citations = ? WHERE id = ?", (f["severity"], f["message"], f["suggested_action"], f["reason"],
-                                                        dumps(f["citations"]), row["id"]))
+                         "citations = ?, reopen_count = reopen_count + ? WHERE id = ?",
+                         (f["severity"], f["message"], f["suggested_action"], f["reason"], dumps(f["citations"]),
+                          int(row["status"] != "open"), row["id"]))
             if row["status"] != "open":
                 R.create(conn, pid, "flag", row["id"])
             counts["updated"] += 1

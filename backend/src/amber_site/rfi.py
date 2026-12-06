@@ -152,7 +152,7 @@ def open_flag(conn: sqlite3.Connection, pid: str, rfi: dict[str, Any], why: str,
     key = f"RFI_OPEN:{rfi['id']}"
     row = conn.execute("SELECT id FROM flags WHERE dedupe_key = ?", (key,)).fetchone()
     if row:
-        conn.execute("UPDATE flags SET status = 'open' WHERE id = ?", (row[0],))
+        conn.execute("UPDATE flags SET status = 'open', reopen_count = reopen_count + (status != 'open') WHERE id = ?", (row[0],))
         return row[0]
     found = "; ".join(dict.fromkeys(c.get("locator") or c.get("ref_id") for c in partial[:4] if c))
     suggested = f"Answer {rfi['id']} in the Amber portal (RFIs)."

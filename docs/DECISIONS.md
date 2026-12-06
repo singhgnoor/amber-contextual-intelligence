@@ -561,6 +561,42 @@ store.
 **After.** No code change. B2's future decision, REPORT §16 and the README now say "a signed-in role", not "signed-in
 approvers".
 
+### A flag that came back was never raised again · Customer value, Trust (Dec 6)
+**Gap.** A raise is how a flag reaches Amber. `raises.create` made one raise per flag and role, ever. When the flag
+resolved, its raise closed. If the flag then came back, it showed as open on the dashboard and in `list_open_flags`,
+but no new raise was made, so Amber never heard about it a second time.
+
+**Why a flag comes back.** Flags follow the records, so they reopen whenever a record that settled them goes away
+or changes back:
+- **A late delivery:** `LATE_DELIVERY` resolves when the delivery is recorded, or when a new promised date fits the
+  work. It returns if that delivery record goes away (a corrected delivery file, or a delivery-note capture
+  reprocessed that no longer reads as that order), or if the supplier's date slips again.
+- **A schedule fix:** `SCHEDULE_ZONE_MISMATCH` resolves when the schedule and the drawing agree. It returns if an
+  older schedule is loaded again, or the unit is moved on the drawing.
+
+In each case the problem is back, and the person who handles it has to be told again.
+
+**Why it was critical.** We are Amber's contextual intelligence. A problem that returns quietly is exactly the
+context Amber exists to carry, and it is worse than a new one, because everyone believes it was settled.
+
+**Metric that forced it.** Before: resolve UPS-1's `LATE_DELIVERY` (deliver PO-1050) and lose the delivery again →
+the flag is open, and **0** open raises for it (1 raise in all, closed `source_resolved`).
+
+**Decision.**
+- **Each reopening is a new episode.** Flags now count how often they came back (`flags.reopen_count`, added to
+  older databases on start). The three places that reopen a flag add one, and only when it was actually closed. A
+  flag that just changes its wording or severity is not a reopening.
+- **One raise per episode.** The raise's dedupe key carries the episode (`…:reopen1`). Repeated syncs never raise a
+  steady flag twice. A flag that comes back while its earlier raise is still open does not get a second open raise.
+- **It says it came back.** The new raise's body starts *"Open again: FLG-… was resolved and has come back (raised
+  before as RSE-…, closed 2027-…: source_resolved)."* The payload carries `reopened: {count, earlier_raise}`, so
+  Amber can thread it with the first message.
+- **Chosen against:** reopening the old raise. Its delivery history (picked up, delivered, the mail id) belongs to
+  the first episode, and rewriting it would hide that the problem was ever settled.
+
+**After.** The same probe gives the old raise closed and a new one queued to `PROCUREMENT_LEAD`, saying it is open
+again. A second loss gives a third raise. Tests: 3 new in `tests/test_record_checks.py`.
+
 ---
 
 ## Part 4: Held, deferred and known limits
@@ -593,8 +629,6 @@ blank, while the rest of the product works. The fix is to copy the three files i
 point the imports there.
 
 ### Known limits of the G1 and G2 checks
-- A raise closed because its flag resolved is not raised again if the flag reopens (`raises.create` skips a flag that
-  already has a raise). The flag itself reopens and shows in `list_open_flags`.
 - `DELIVER_TO` reads "Deliver to:", "Delivered to:" and "Ship to" lines. A note that writes the room another way falls
   back to the receiving point, and is labelled as such.
 

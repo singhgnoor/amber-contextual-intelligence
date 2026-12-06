@@ -92,7 +92,8 @@ CREATE TABLE IF NOT EXISTS flags (id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
     element_id TEXT, message TEXT NOT NULL, suggested_action TEXT,
     subject_zone_id TEXT, subject_x REAL, subject_y REAL,
     confidence REAL NOT NULL, needs_human INTEGER NOT NULL, needs_human_reason TEXT,
-    citations TEXT NOT NULL, run_id TEXT, created_at TEXT NOT NULL, dedupe_key TEXT UNIQUE);
+    citations TEXT NOT NULL, run_id TEXT, created_at TEXT NOT NULL, dedupe_key TEXT UNIQUE,
+    reopen_count INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS actions (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, idem_key TEXT NOT NULL UNIQUE,
     type TEXT NOT NULL, title TEXT NOT NULL, decision_id TEXT, flag_id TEXT, element_id TEXT,
     payload TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'draft', decided_by_role TEXT,
@@ -222,6 +223,8 @@ MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "chunks": [("embedding_model", "TEXT"), ("text_hash", "TEXT")],
     # where a delivery was received, and how we know: photo_location | delivery_note | recorded | order (intended only)
     "delivery_lines": [("zone_id", "TEXT"), ("located_by", "TEXT")],
+    # how many times a resolved flag came back: each time is a new episode, raised again (raises.create)
+    "flags": [("reopen_count", "INTEGER NOT NULL DEFAULT 0")],
 }
 
 

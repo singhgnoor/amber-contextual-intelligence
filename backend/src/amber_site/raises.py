@@ -258,11 +258,24 @@ def create(conn: sqlite3.Connection, pid: str, source_type: str, source_id: str,
     else:
         return None
     key = f"{source_type}:{source_id}:{role}"
+    again = (src.get("reopen_count") or 0) if source_type == "flag" else 0
+    earlier = one(conn, "SELECT id, status, closed_reason, closed_at FROM raises WHERE source_type = 'flag' AND source_id = ? "
+                        "AND to_role = ? ORDER BY created_at DESC, id DESC LIMIT 1", (source_id, role)) if again else None
+    if again:  # the flag was resolved and came back: a new episode gets its own raise, unless one is still open
+        if earlier and earlier["status"] in OPEN_STATUSES:
+            return earlier["id"] if to_role else None
+        key += f":reopen{again}"
     existing = one(conn, "SELECT id FROM raises WHERE dedupe_key = ?", (key,))
     if existing:
         return existing["id"] if to_role else None
     kind = rule.get("kind") or ("heads_up" if source_type == "flag" else "request")
     c = _content(conn, source_type, src, decision, kind, note)
+    if again:
+        said = (f"Open again: {source_id} was resolved and has come back" +
+                (f" (raised before as {earlier['id']}, closed {(earlier['closed_at'] or '')[:10]}: {earlier['closed_reason']})"
+                 if earlier else "") + ".")
+        c["body"] = said + "\n" + c["body"]
+        c["payload"]["reopened"] = {"count": again, "earlier_raise": earlier["id"] if earlier else None}
     contacts = routing.get("contacts") or {}
     ccs = [r for r in (_role(x, decision) for x in rule.get("cc", [])) if r and r != role]
     rid = next_id(conn, "RSE")

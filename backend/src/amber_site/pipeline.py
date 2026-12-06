@@ -962,7 +962,8 @@ class Pipeline:
                 key = f"{code}:{run['capture_id']}"
                 if ctx.conn.execute("SELECT 1 FROM flags WHERE dedupe_key = ?", (key,)).fetchone():
                     # seen before (a retry that didn't help): reopen the same flag rather than lose its history
-                    ctx.conn.execute("UPDATE flags SET status = 'open', message = ?, run_id = ? WHERE dedupe_key = ?",
+                    ctx.conn.execute("UPDATE flags SET status = 'open', message = ?, run_id = ?, "
+                                     "reopen_count = reopen_count + (status != 'open') WHERE dedupe_key = ?",
                                      (said, run_id, key))
                 else:
                     fid = next_id(ctx.conn, "FLG")

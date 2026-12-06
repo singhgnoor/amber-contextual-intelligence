@@ -91,6 +91,54 @@ def test_a_delivery_resolves_the_flag_and_its_raise_and_losing_it_reopens(app):
     assert one(app.conn, "SELECT status FROM flags WHERE id = ?", (fid,))["status"] == "open"
 
 
+def _deliver_and_lose(app, n: int) -> None:
+    for i in range(n):
+        with app.lock, tx(app.conn):
+            app.conn.execute("INSERT INTO delivery_lines(id, project_id, note_no, po_number, line_no, qty_received, unit, "
+                             "received_at, citation) VALUES ('t1', 'alpha-l3', 'DN-T1', 'PO-1050', 1, 1, 'ea', '2027-02-03', '{}')")
+            sync_record_flags(app.conn, "alpha-l3")
+        with app.lock, tx(app.conn):
+            app.conn.execute("DELETE FROM delivery_lines WHERE id = 't1'")
+            sync_record_flags(app.conn, "alpha-l3")
+
+
+def test_a_reopened_flag_is_raised_again_and_says_it_came_back(app):
+    """Before: raises.create skipped a flag that already had a raise, so a flag that resolved and came back stayed open
+    on the dashboard with no raise: Amber never heard about it again."""
+    fid = open_flags(app, "LATE_DELIVERY")["UPS-1"]["id"]
+    first = one(app.conn, "SELECT * FROM raises WHERE source_id = ?", (fid,))
+    _deliver_and_lose(app, 1)
+    raised = rows(app.conn, "SELECT * FROM raises WHERE source_id = ? ORDER BY id", (fid,))
+    assert [r["status"] for r in raised] == ["closed", "queued"] and raised[0]["id"] == first["id"]
+    again = raised[1]
+    assert again["to_role"] == "PROCUREMENT_LEAD" and again["payload"]["reopened"] == {"count": 1, "earlier_raise": first["id"]}
+    assert again["body"].startswith(f"Open again: {fid} was resolved and has come back (raised before as {first['id']}, "
+                                    "closed 20")
+    assert "source_resolved)." in again["body"].splitlines()[0]
+    _deliver_and_lose(app, 1)  # a second time is a third episode, raised once more
+    assert [r["status"] for r in rows(app.conn, "SELECT status FROM raises WHERE source_id = ? ORDER BY id", (fid,))] == \
+        ["closed", "closed", "queued"]
+    assert one(app.conn, "SELECT reopen_count FROM flags WHERE id = ?", (fid,))["reopen_count"] == 2
+
+
+def test_a_reopened_flag_never_gets_two_open_raises(app):
+    """If the flag comes back while its raise is still open (nothing closed it in between), no second raise is made."""
+    from amber_site import raises as R
+    fid = open_flags(app, "LATE_DELIVERY")["UPS-1"]["id"]
+    with app.lock, tx(app.conn):
+        app.conn.execute("UPDATE flags SET reopen_count = 1 WHERE id = ?", (fid,))
+        assert R.create(app.conn, "alpha-l3", "flag", fid) is None
+    assert len(rows(app.conn, "SELECT id FROM raises WHERE source_id = ?", (fid,))) == 1
+
+
+def test_a_steady_flag_is_raised_once(app):
+    fid = open_flags(app, "LATE_DELIVERY")["UPS-1"]["id"]
+    for _ in range(3):
+        with app.lock, tx(app.conn):
+            sync_record_flags(app.conn, "alpha-l3")
+    assert len(rows(app.conn, "SELECT id FROM raises WHERE source_id = ?", (fid,))) == 1
+
+
 def test_overdue_turns_critical_once_the_work_starts(app):
     set_clock(app, "2027-02-16")  # A-320 Set UPS modules started on Feb 15
     assert open_flags(app, "LATE_DELIVERY")["UPS-1"]["severity"] == "critical"
