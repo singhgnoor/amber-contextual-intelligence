@@ -144,7 +144,7 @@ the whole demo runs offline. If `OPENAI_API_KEY` is set in your shell but you wa
 `AMBER_LLM_MODE=replay`. Otherwise every model call goes live on that key. A new input that has no recording gets `needs_human`, never a guess. The first *"why?"* answer
 downloads the LettuceDetect grounding model (about 600 MB). Set `AMBER_GROUNDING=off` to skip it.
 
-**Running it with an AI agent?** Point it at [AGENTS.md](AGENTS.md): a one-command start, expected outputs and a fix for each failure we know of.
+**Checking it works?** [docs/NUMBERS.md](docs/NUMBERS.md) lists every expected result and the command that reproduces it.
 
 ### What needs a key
 
