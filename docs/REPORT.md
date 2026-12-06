@@ -707,6 +707,18 @@ live run, which also records them for replay:
 running them on the same seed with the photo readings scripted (as the unit tests do); that check is not a measurement
 of the photo reader.
 
+### 11.4 Site watch suite: CCTV keyframes (17 labelled cases)
+
+`uv run python eval/run_eval.py --suite watch` runs [watch_cases.yaml](../backend/eval/watch_cases.yaml) through
+[watch_eval.py](../backend/eval/watch_eval.py). There are 17 sequences of synthetic CCTV keyframes (30 stills, five
+cameras), each on a fresh database. Every check has a positive case. There are 9 traps (a pallet against the wall, a
+pallet seen once or for one minute, a delivery crate in the bay, a unit at its move's target, the same unit with no
+move decided, a clear corridor, people standing, a dark frame). In a live run, only the keyframes go to the model, and
+the seed site walks are replayed. Two live runs (`gpt-6.1-terra`, Dec 6) both scored 17/17, flag recall 1.00, 0 false
+alarms, 0 confidently wrong, at $0.0027 and about 5 s per keyframe. A run before them scored 16/17: the definition of
+`walkway` covered the whole corridor floor, so cartons against the wall were a false alarm. The definition was
+tightened. Details and limits: [docs/site-watch.md](site-watch.md#does-it-work-the-eval).
+
 ## 12. Models, cost and latency
 
 Models: `whisper-1` (speech, `verbose_json` timestamps); `gpt-6.1-terra` (both extraction passes, both photo readings,

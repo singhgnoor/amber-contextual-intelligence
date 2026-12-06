@@ -49,8 +49,11 @@ class SceneObject(BaseModel):
     category: ObjectCategory = Field(description="fixture = a permanent part of the building (door, sign, light, wall, "
                                                  "window, pipe run); equipment = plant or machinery being installed or used.")
     label: str = Field(description="A short plain noun phrase, e.g. 'pallet of cable drums', 'panelboard'.")
-    placement: Placement = Field(description="walkway = standing on the floor of a passage people walk along; doorway = "
-                                             "standing in an opening so it blocks passage (never the door itself).")
+    placement: Placement = Field(description="walkway = standing in the clear path people walk along (inside marked "
+                                             "walkway lines if there are any), narrowing it; against_wall = on the floor "
+                                             "but pushed to the side, against a wall and outside any marked walkway; "
+                                             "doorway = standing in an opening so it blocks passage (never the door "
+                                             "itself).")
     printed_text: list[str] = Field(description="Text printed on this object that you can read clearly, copied "
                                                 "character for character (tags, model numbers). Empty if none.")
     count: int = Field(ge=1, le=500)
@@ -283,6 +286,12 @@ def check_scene(conn: sqlite3.Connection, pid: str, cam: CameraSpec, zone: dict[
             continue
         if zone is None or pos["zone_id"] == zone["id"]:
             out.notes.append(f"{el['tag']} seen in {zname}, where it is meant to be.")
+            continue
+        if item["detail"].get("placement") != "installed_in_position":
+            # delivered or stored equipment waits in a loading bay or laydown before it is set: only an installed unit
+            # in the wrong room is a problem
+            out.notes.append(f"{el['tag']} seen in {zname}, not installed ({item['detail'].get('placement', 'other').replace('_', ' ')}); "
+                             "it is planned for another room.")
             continue
         if key not in confirmed:
             out.notes.append(f"{el['tag']} seen in {zname}, which is not its room; waiting for a second keyframe.")

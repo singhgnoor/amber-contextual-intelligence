@@ -1,0 +1,48 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 572,
+  "latency_ms": 8471
+ },
+ "response": {
+  "readable": true,
+  "people_count": 1,
+  "objects": [
+   {
+    "category": "fixture",
+    "label": "loading bay door",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "LOADING BAY 308"
+    ],
+    "count": 1
+   },
+   {
+    "category": "other",
+    "label": "framed rectangular units",
+    "placement": "other",
+    "printed_text": [],
+    "count": 3
+   },
+   {
+    "category": "tool",
+    "label": "sparking tool",
+    "placement": "other",
+    "printed_text": [],
+    "count": 1
+   }
+  ],
+  "activities": [
+   {
+    "kind": "welding_or_hot_work",
+    "evidence": "Sparks are visible at the tool's contact point."
+   }
+  ],
+  "conditions": [
+   "sparks"
+  ],
+  "caption": "Sparks are visible in front of a loading bay door."
+ }
+}

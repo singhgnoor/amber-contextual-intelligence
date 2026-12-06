@@ -82,6 +82,7 @@ Run these in `backend/` while `serve` is running (on another port? pass that URL
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` | Exit 0. `check_drill(18,33,1.15)` → `stop` (water pipe 37 mm away) · `lookup_spec` → `sccr_kA ≥ 50 kA` · `room_brief(QR-L3-304)` → `stop` · install check at CH-1 → `installed` · SB-2 fault-rating RFI answered by AMBER · riser-door RFI left open and raised to `SITE_MANAGER` |
 | Backend tests (offline, ~2 min) | `uv run pytest -q` | ~240 passed, 1–2 skipped |
 | Site map tests (from the **repo root**) | `uv run pytest -q tests` | 71 passed |
+| Site watch eval (offline, recorded) | `uv run python eval/run_eval.py --suite watch` | 17/17 cases, 0 false flags, `needs_key` empty |
 | CLI | `uv run amber-site ask DB-3C` / `spot 304` / `flags` | JSON envelopes |
 
 Skips are expected: `test_lettuce_integration` skips when the LettuceDetect model isn't in the local HuggingFace

@@ -217,10 +217,14 @@ def test_tag_where_the_pending_move_puts_it_is_fine_and_an_unknown_tag_is_not_gu
     assert "where DEC-T1 moves it" in notes and "ZX-999' matches no drawn element" in notes
 
 
-def test_tag_in_the_wrong_room(app):
-    rd = reading([obj("equipment", "switchboard", "on_vehicle", ["SB-2"])])
-    send(app, "CAM-L3-308", "2027-02-03T11:00:00+00:00", rd, 51)
-    r = send(app, "CAM-L3-308", "2027-02-03T11:04:00+00:00", rd, 52)
+def test_tag_installed_in_the_wrong_room_but_not_a_delivery_waiting_in_the_bay(app):
+    crate = reading([obj("equipment", "switchboard", "on_vehicle", ["SB-2"])])
+    send(app, "CAM-L3-308", "2027-02-03T11:00:00+00:00", crate, 51)
+    r = send(app, "CAM-L3-308", "2027-02-03T11:04:00+00:00", crate, 52)
+    assert not codes(r)  # delivered equipment waits in the loading bay before it is set
+    assert "not installed" in " ".join(r["result"]["observations"][0]["confidence_breakdown"]["notes"])
+    set_ = reading([obj("equipment", "switchboard", "installed_in_position", ["SB-2"])])
+    r = send(app, "CAM-L3-308", "2027-02-03T12:00:00+00:00", set_, 53)  # same tag, already seen twice: now installed
     assert codes(r) == ["CAMERA_ITEM_IN_WRONG_ROOM"] and "Electrical Room 304" in r["result"]["flags"][0]["message"]
 
 

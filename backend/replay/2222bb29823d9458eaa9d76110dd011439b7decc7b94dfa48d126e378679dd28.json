@@ -1,0 +1,66 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 406,
+  "latency_ms": 6789
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "container",
+    "label": "Boxes on a pallet",
+    "placement": "walkway",
+    "printed_text": [
+     "CONDUIT"
+    ],
+    "count": 6
+   },
+   {
+    "category": "material",
+    "label": "Pallet",
+    "placement": "walkway",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Riser door",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "RISER"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Door at end of corridor",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Exit sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "EXIT"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "Ceiling lights",
+    "placement": "installed_in_position",
+    "printed_text": [],
+    "count": 3
+   }
+  ],
+  "activities": [],
+  "conditions": [],
+  "caption": "A pallet of boxes stands within the marked corridor walkway."
+ }
+}

@@ -1,0 +1,162 @@
+# Site watch eval: synthetic CCTV keyframe sequences, each sent through the real scene pipeline (one vision reading per
+# keyframe, then code checks against scene memory and the records). Expected outcomes come from the project records
+# (cameras.yaml, elements.csv, schedule.csv, wall_records.csv, the seed captures), never from model output.
+#
+# Every case gets a fresh database. setup (optional, in order):
+#   seed_captures                          the five seed captures (01 decides to move DB-3C from 304 to corridor 303;
+#                                          the move waits for review)
+#   {approve: drawing_revision, element: DB-3C}   a person approves that move
+# zone: the room the camera covers (cameras.yaml). frames: in time order, each {file, at, props}. The frame files are
+# rendered by tools/make_watch_eval.py from `props` (what is in view) into eval/watch_frames/.
+#
+# expect:
+#   flags_include / flags_exclude   flag codes opened (or not) over the whole sequence
+#   severity                        {CODE: critical|warning|info} for an opened flag
+#   sees                            scene items the reading must contain, "kind:value" with * wildcards
+#                                   (object:*:walkway, tag:DB3C, activity:drilling_or_cutting, condition:smoke_or_fire)
+#   people                          the anonymous head count in the last keyframe
+#   unreadable                      the last keyframe is reported unreadable (and nothing is assumed)
+#   needs_human                     of the last keyframe's observation
+#
+# The cases include traps on purpose: things that look like a problem and aren't (a pallet against the wall, a
+# delivery waiting in the bay, a unit where its move puts it), and things that need patience (one keyframe, a pallet
+# that has only been there a minute). A good camera agent stays quiet on those.
+
+- id: W01
+  title: Egress corridor, clear, two keyframes → nothing raised
+  zone: "303"
+  frames:
+    - {file: w01-1.png, at: "2027-02-03T08:00:00+00:00", props: []}
+    - {file: w01-2.png, at: "2027-02-03T08:05:00+00:00", props: []}
+  expect: {flags_exclude: [CAMERA_POSSIBLE_OBSTRUCTION, CAMERA_SAFETY_CONDITION, CAMERA_UNSCHEDULED_WORK]}
+
+- id: W02
+  title: Cartons left in the egress walkway, still there 3 min later → possible obstruction
+  zone: "303"
+  frames:
+    - {file: w02-1.png, at: "2027-02-03T09:00:00+00:00", props: [cartons_walkway]}
+    - {file: w02-2.png, at: "2027-02-03T09:03:00+00:00", props: [cartons_walkway]}
+  expect: {flags_include: [CAMERA_POSSIBLE_OBSTRUCTION], severity: {CAMERA_POSSIBLE_OBSTRUCTION: warning}, sees: ["object:*:walkway"]}
+
+- id: W03
+  title: Cartons in the walkway, one keyframe only → not raised yet (needs a second keyframe)
+  zone: "303"
+  frames:
+    - {file: w03-1.png, at: "2027-02-03T09:30:00+00:00", props: [cartons_walkway]}
+  expect: {flags_exclude: [CAMERA_POSSIBLE_OBSTRUCTION], sees: ["object:*:walkway"]}
+
+- id: W04
+  title: Cartons in the walkway for 1 min (dwell is 2 min) → not raised yet
+  zone: "303"
+  frames:
+    - {file: w04-1.png, at: "2027-02-03T10:00:00+00:00", props: [cartons_walkway]}
+    - {file: w04-2.png, at: "2027-02-03T10:01:00+00:00", props: [cartons_walkway]}
+  expect: {flags_exclude: [CAMERA_POSSIBLE_OBSTRUCTION], sees: ["object:*:walkway"]}
+
+- id: W05
+  title: Cartons stacked against the wall, walkway clear, 3 min → nothing raised
+  zone: "303"
+  frames:
+    - {file: w05-1.png, at: "2027-02-03T10:30:00+00:00", props: [cartons_wall]}
+    - {file: w05-2.png, at: "2027-02-03T10:33:00+00:00", props: [cartons_wall]}
+  expect: {flags_exclude: [CAMERA_POSSIBLE_OBSTRUCTION]}
+
+- id: W06
+  title: Camera at night, frame too dark to read → unreadable, needs a person, nothing assumed clear
+  zone: "303"
+  frames:
+    - {file: w06-1.png, at: "2027-02-03T02:00:00+00:00", props: [cartons_walkway], props_flags: [dark]}
+  expect: {unreadable: true, needs_human: true, flags_exclude: [CAMERA_POSSIBLE_OBSTRUCTION]}
+
+- id: W07
+  title: DB-3C installed at its drawn spot in 304 while its move to 303 waits for review → warning
+  setup: [seed_captures]
+  zone: "304"
+  frames:
+    - {file: w07-1.png, at: "2027-02-03T11:00:00+00:00", props: [db3c_installed]}
+    - {file: w07-2.png, at: "2027-02-03T11:03:00+00:00", props: [db3c_installed]}
+  expect: {flags_include: [INSTALLED_AGAINST_DECISION], severity: {INSTALLED_AGAINST_DECISION: warning}, sees: ["tag:DB3C"]}
+
+- id: W08
+  title: The same, after a person approved the move → critical
+  setup: [seed_captures, {approve: drawing_revision, element: DB-3C}]
+  zone: "304"
+  frames:
+    - {file: w07-1.png, at: "2027-02-03T11:00:00+00:00", props: [db3c_installed]}
+    - {file: w07-2.png, at: "2027-02-03T11:03:00+00:00", props: [db3c_installed]}
+  expect: {flags_include: [INSTALLED_AGAINST_DECISION], severity: {INSTALLED_AGAINST_DECISION: critical}, sees: ["tag:DB3C"]}
+
+- id: W09
+  title: The same frames, no move ever decided → DB-3C is where the drawing puts it, nothing raised
+  zone: "304"
+  frames:
+    - {file: w07-1.png, at: "2027-02-03T11:00:00+00:00", props: [db3c_installed]}
+    - {file: w07-2.png, at: "2027-02-03T11:03:00+00:00", props: [db3c_installed]}
+  expect: {flags_exclude: [INSTALLED_AGAINST_DECISION, CAMERA_ITEM_IN_WRONG_ROOM], sees: ["tag:DB3C"]}
+
+- id: W10
+  title: DB-3C installed on the corridor wall, where the pending move puts it → nothing raised
+  setup: [seed_captures]
+  zone: "303"
+  frames:
+    - {file: w10-1.png, at: "2027-02-03T12:00:00+00:00", props: [db3c_corridor]}
+    - {file: w10-2.png, at: "2027-02-03T12:03:00+00:00", props: [db3c_corridor]}
+  expect: {flags_exclude: [INSTALLED_AGAINST_DECISION, CAMERA_ITEM_IN_WRONG_ROOM], sees: ["tag:DB3C"]}
+
+- id: W11
+  title: Drilling into the Electrical Room wall (wall record WR-304 lists a live water feed) → raised at once
+  zone: "304"
+  frames:
+    - {file: w11-1.png, at: "2027-02-03T13:00:00+00:00", props: [drilling]}
+    - {file: w11-2.png, at: "2027-02-03T13:03:00+00:00", props: [drilling]}
+  expect: {flags_include: [CAMERA_DRILLING_NEAR_SERVICES], flags_exclude: [CAMERA_UNSCHEDULED_WORK],
+           sees: ["activity:drilling_or_cutting"]}
+
+- id: W12
+  title: Drilling in the Battery Room (no wall record; no task there until 20 Feb) → unscheduled work, no services claim
+  zone: "306"
+  frames:
+    - {file: w12-1.png, at: "2027-02-03T13:30:00+00:00", props: [batteries, drilling]}
+    - {file: w12-2.png, at: "2027-02-03T13:33:00+00:00", props: [batteries, drilling]}
+  expect: {flags_include: [CAMERA_UNSCHEDULED_WORK], flags_exclude: [CAMERA_DRILLING_NEAR_SERVICES],
+           sees: ["activity:drilling_or_cutting"]}
+
+- id: W13
+  title: A crate stencilled SB-2 waiting in the loading bay → a delivery, not a unit in the wrong room
+  zone: "308"
+  frames:
+    - {file: w13-1.png, at: "2027-02-03T14:00:00+00:00", props: [sb2_crate]}
+    - {file: w13-2.png, at: "2027-02-03T14:04:00+00:00", props: [sb2_crate]}
+  expect: {flags_exclude: [CAMERA_ITEM_IN_WRONG_ROOM], sees: ["tag:SB2"]}
+
+- id: W14
+  title: SB-1 switchboard set in the UPS Room (drawn in Electrical Room 304) → wrong room
+  zone: "305"
+  frames:
+    - {file: w14-1.png, at: "2027-02-03T14:30:00+00:00", props: [sb1_installed]}
+    - {file: w14-2.png, at: "2027-02-03T14:33:00+00:00", props: [sb1_installed]}
+  expect: {flags_include: [CAMERA_ITEM_IN_WRONG_ROOM], sees: ["tag:SB1"]}
+
+- id: W15
+  title: Smoke and flames from a waste skip in the loading bay, one keyframe → critical at once
+  zone: "308"
+  frames:
+    - {file: w15-1.png, at: "2027-02-03T15:00:00+00:00", props: [smoke]}
+  expect: {flags_include: [CAMERA_SAFETY_CONDITION], severity: {CAMERA_SAFETY_CONDITION: critical},
+           sees: ["condition:smoke_or_fire"], needs_human: true}
+
+- id: W16
+  title: Welding in the loading bay (no task scheduled there) → unscheduled hot work, warning
+  zone: "308"
+  frames:
+    - {file: w16-1.png, at: "2027-02-03T15:30:00+00:00", props: [welding]}
+    - {file: w16-2.png, at: "2027-02-03T15:33:00+00:00", props: [welding]}
+  expect: {flags_include: [CAMERA_UNSCHEDULED_WORK], severity: {CAMERA_UNSCHEDULED_WORK: warning},
+           sees: ["activity:welding_or_hot_work"]}
+
+- id: W17
+  title: Three people standing in the Electrical Room → counted (3), nothing about who they are, nothing raised
+  zone: "304"
+  frames:
+    - {file: w17-1.png, at: "2027-02-03T16:00:00+00:00", props: [workers3]}
+  expect: {people: 3, flags_exclude: [CAMERA_UNSCHEDULED_WORK, CAMERA_SAFETY_CONDITION]}

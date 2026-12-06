@@ -1,0 +1,41 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 374,
+  "latency_ms": 6419
+ },
+ "response": {
+  "readable": true,
+  "people_count": 1,
+  "objects": [
+   {
+    "category": "fixture",
+    "label": "loading bay",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "LOADING BAY 308"
+    ],
+    "count": 1
+   },
+   {
+    "category": "other",
+    "label": "upright framed panels",
+    "placement": "other",
+    "printed_text": [],
+    "count": 3
+   }
+  ],
+  "activities": [
+   {
+    "kind": "welding_or_hot_work",
+    "evidence": "Sparks are visible at a tool contact point near the floor."
+   }
+  ],
+  "conditions": [
+   "sparks"
+  ],
+  "caption": "Sparks are visible in front of a loading bay, with three framed panels to the right."
+ }
+}

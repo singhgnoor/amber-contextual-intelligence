@@ -19,6 +19,8 @@ data is used, and no real person is recorded.
 | `photos/*.jpg` | 5 nameplates and 1 delivery note. `np-db3c-correct` and `np-crah-blurred` are used only by the site eval (`eval/site_cases.yaml`) and aren't in `photos.yaml`, so the demo seed doesn't load them | `tools/make_sample_photos.py` renders them (missing ones only, unless `--force`, so existing files never change); each is marked "SAMPLE RENDER" and carries no metadata (so the intake's metadata stripping leaves them byte for byte the same, and the recorded responses still match). Real photos of nameplates (no people in frame) can be added to `photos.yaml`; their GPS and device data is removed at intake |
 
 | `cameras.yaml`, `scenes.yaml` | Three fixed cameras (Spine Corridor 303 as a keep-clear egress route, Electrical Room 304, Loading Bay 308) and the seven scripted keyframes of the site watch demo | Written by hand on Dec 6. Stream sources point at environment variables, so no camera URL is stored |
+| `cameras.yaml` CAM-L3-305, CAM-L3-306 | Two more fixed cameras (UPS Room, Battery Room) used by the site watch eval | Added by hand on Dec 6 |
+| `../../eval/watch_frames/*.png` | 30 synthetic CCTV stills for the site watch eval | `tools/make_watch_eval.py` renders flat drawings with a CCTV look (blur, noise, vignette), each marked "SAMPLE RENDER"; people are plain silhouettes |
 | `cctv/*.png`, `cctv/*.mp4` | Synthetic CCTV keyframes and one 4-minute clip per camera | `tools/make_cctv_demo.py` renders flat drawings with Pillow, each marked "SAMPLE RENDER" with an on-screen camera/time stamp; people are plain silhouettes with no features. Nobody was filmed |
 
 All vendor, manufacturer and model names carry "(synthetic)" or are invented codes (VLX-, APX-, BL-CR, GW-PDU). They

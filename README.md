@@ -235,6 +235,15 @@ installed at the move's target, spec-rule and model-answered RFIs, RFIs nobody r
 ([eval/results/20261202-134344-site.md](backend/eval/results/20261202-134344-site.md)). The other 6 use new photos or a
 model-written answer, so they need a live run: `AMBER_RECORD=1 uv run python eval/run_eval.py --suite site`.
 
+**Site watch (CCTV)** has its own labelled suite, [eval/watch_cases.yaml](backend/eval/watch_cases.yaml): 17 keyframe
+sequences (30 synthetic CCTV stills, five cameras) covering every check, plus 9 **traps** that look like a problem and
+aren't (cartons against the wall, a pallet there only a minute, one keyframe, a delivery crate waiting in the bay, a
+unit where its move puts it, the same unit with no move decided). Two live runs with `gpt-6.1-terra` both scored
+**17 / 17, flag recall 1.00, 0 false alarms (9 / 9 traps quiet), 0 confidently wrong**, perception recall 1.00,
+**$0.0027 and ~5 s per keyframe** ([run 1](backend/eval/results/20261206-131618-watch.md),
+[run 2](backend/eval/results/20261206-131905-watch.md)). The readings are recorded, so it reruns offline with no key:
+`uv run python eval/run_eval.py --suite watch` ([offline run](backend/eval/results/20261206-132305-watch.md)).
+
 ## Models, cost and speed
 
 | Step | Model |

@@ -27,3 +27,15 @@ cameras:
     heartbeat_seconds: 600
     max_keyframes_per_hour: 30
     note: Loading Bay and site store.
+  - camera_id: CAM-L3-305
+    zone: "305"
+    source: env:AMBER_CAM_305_URL
+    heartbeat_seconds: 300
+    max_keyframes_per_hour: 20
+    note: UPS Room, looking at the UPS line-up wall.
+  - camera_id: CAM-L3-306
+    zone: "306"
+    source: env:AMBER_CAM_306_URL
+    heartbeat_seconds: 300
+    max_keyframes_per_hour: 20
+    note: Battery Room, looking at the battery racks.

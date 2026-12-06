@@ -1,0 +1,38 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 212,
+  "latency_ms": 4419
+ },
+ "response": {
+  "readable": true,
+  "people_count": 0,
+  "objects": [
+   {
+    "category": "container",
+    "label": "waste bin",
+    "placement": "other",
+    "printed_text": [
+     "WASTE"
+    ],
+    "count": 1
+   },
+   {
+    "category": "fixture",
+    "label": "loading area sign",
+    "placement": "installed_in_position",
+    "printed_text": [
+     "LOADING"
+    ],
+    "count": 1
+   }
+  ],
+  "activities": [],
+  "conditions": [
+   "smoke_or_fire"
+  ],
+  "caption": "Flames and smoke rise from a waste bin near a loading area."
+ }
+}

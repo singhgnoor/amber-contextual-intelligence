@@ -1,0 +1,17 @@
+{
+ "purpose": "scene_reading",
+ "usage": {
+  "model": "gpt-6.1-terra",
+  "input_tokens": 1372,
+  "output_tokens": 73,
+  "latency_ms": 2639
+ },
+ "response": {
+  "readable": false,
+  "people_count": 0,
+  "objects": [],
+  "activities": [],
+  "conditions": [],
+  "caption": "The frame is too dark to reliably identify the scene."
+ }
+}

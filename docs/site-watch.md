@@ -52,9 +52,46 @@ hackathon build. On a real camera feed that means stills of real people on an op
 for demos. A real deployment needs the access control in REPORT §10.1, plus blurring or retention limits on stored
 keyframes.
 
+## Does it work? The eval
+
+[`eval/watch_cases.yaml`](../backend/eval/watch_cases.yaml) holds 17 labelled keyframe sequences: 30 synthetic CCTV
+stills from five cameras, rendered by [`tools/make_watch_eval.py`](../backend/tools/make_watch_eval.py) with a CCTV look
+(blur, noise, vignette, muted colour, timestamp). [`eval/watch_eval.py`](../backend/eval/watch_eval.py) runs each case
+on a fresh database, through the real pipeline, and scores what the site manager would be told. Expected outcomes come
+from the records, never from a model. Every check has a positive case, and 9 cases are **traps**: a good camera agent
+stays quiet on them.
+
+| Metric | Live run 1 | Live run 2 (recorded) |
+|---|---|---|
+| Cases fully correct | 17 / 17 | 17 / 17 |
+| Flag recall (warnings that should fire) | 1.00 | 1.00 |
+| False alarms / traps quiet | 0 / 9 of 9 | 0 / 9 of 9 |
+| Severity right (warning vs critical) | 1.00 | 1.00 |
+| Perception recall (tags, activities, conditions) | 1.00 | 1.00 |
+| Head count exact | 1.00 | 1.00 |
+| Unreadable frame handed to a person | 1.00 | 1.00 |
+| Confidently wrong | 0 | 0 |
+| Cost per keyframe / median latency | $0.0026 / 4.4 s | $0.0027 / 5.1 s |
+
+Results: [run 1](../backend/eval/results/20261206-131618-watch.md),
+[run 2](../backend/eval/results/20261206-131905-watch.md), and the same suite replayed offline from the recordings
+([offline](../backend/eval/results/20261206-132305-watch.md)): `uv run python eval/run_eval.py --suite watch`.
+
+**What the first live run caught.** Before these two runs, a run scored 16/17. Trap W05 (cartons stacked against the
+corridor wall) raised a false obstruction: the model's caption was right ("on the right side of a corridor"), but our
+definition of `walkway` ("the floor of a passage") covered the whole corridor floor. It now means the clear path
+inside the marked lines, and `against_wall` means pushed to the side. Planning the cases also caught a rule bug: a crate
+stencilled SB-2 waiting in the loading bay would have been flagged as "SB-2 in the wrong room". Only an *installed*
+unit in the wrong room is flagged now (W13 vs W14).
+
+**What the eval does not show.** These are clean synthetic renders with large, legible tags. Real CCTV has glare, night,
+occlusion and tags too small to read from a ceiling camera. Each case is one scene type, so it measures the checks
+end to end, not detection accuracy at scale.
+
 ## Cost and speed
 
-The gate decides what the model reads, so cost depends on how much happens, not on hours of video. On the demo
+The gate decides what the model reads, so cost depends on how much happens, not on hours of video. In the eval a keyframe costs about
+$0.0027 and takes about 5 s to read. On the demo
 clips (4 minutes each at 2 fps), the worker looks at 480 frames per camera at about 100 frames a second on a laptop
 CPU and sends 3 keyframes: the baseline, the change and one heartbeat. A quiet camera costs one reading per
 `heartbeat_seconds`. `max_keyframes_per_hour` caps a busy camera. Each keyframe is one structured vision call to the
