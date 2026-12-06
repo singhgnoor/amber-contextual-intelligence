@@ -213,11 +213,10 @@ is exactly what we want an agent to do, and it commits nothing.
 open and the map isn't revised. Tests in `tests/test_approvals.py`. Matching is by whole words of the role, and
 every role used in the project data, the routing file, the eval cases and the dashboard was checked against the
 refusal: none is refused.
-**Future decision (documented, not built).** A role string is still self-declared: a person can type any role. For a
-real site, approvals need **signed-in staff identities and a per-decision approver** (who may approve a deviation on
-SB-2), optionally with a short approver PIN on the dashboard. This does not conflict with Track 02's no-tracking rule:
-approvers are named staff acting in their job, which is different from tracking workers on site. It sits with
-production access control in REPORT §16 (roadmap item 6) and is out of scope for Round 1.
+**Decided later (Dec 6): a role, never a person.** A role string is still self-declared: a person can type any role.
+We record the approver's role and never the person, because of the no-tracking rule. A real site would get
+access control per role (a signed-in role, or a PIN per role), not named approvers. See
+[Approver identity](#approver-identity-a-role-never-a-person--trust-track-02-rules-dec-6).
 
 ### B3. `lookup_spec` was confident about things the spec doesn't say · Trust, Accuracy (`3d48d90`)
 **Gap.** The brief says a *"not sure, check with a human"* scores better than a confident wrong answer.
@@ -490,6 +489,67 @@ location, order line, laydown, and the task that needs the unit. Only the genera
 - **Fresh seed:** unchanged at 18 open flags, 6 critical.
 - **Tests:** 19 in `tests/test_generator.py`.
 
+### G2 follow-up. A unit moved after delivery: the 22nd MCP tool · Customer value, Trust (Dec 6)
+**Gap.** G2 taught `where_is` three kinds of record: the delivery, a nameplate photo, an install check. It could not
+know that a forklift took a unit from the laydown to its room. GEN-1 stayed *"received into Loading Bay 308 … It goes
+to Hoist Landing 311"* until somebody happened to photograph it at 311.
+
+**Why it was critical.** Amber's "where is it?" answer would go stale the moment goods move, which on a real site
+happens every day. A stale answer that looks current is worse than no answer: the warehouse lead sends someone to the
+laydown for a unit that is already upstairs. We had written "last recorded at", never "is at", so the answer was
+honest, but it had no way to become current except by luck.
+
+**Metric that forced it.** Dec 5, after G3: there was no call, over MCP or REST, that could change where GEN-1 was
+last recorded. The only way was a nameplate photo, which needs a model to read it (and, offline, a recorded reading).
+
+**Decision.** A small write tool, `record_unit_move` (MCP) and `POST /api/projects/{id}/unit-moves` (REST):
+- **What it takes:** the unit's tag, the room it went to (code, name or QR marker), and `moved_by_role`. Optional:
+  `moved_at` (default: now on the project's clock), a photo already uploaded, a note, and `client_move_id`, so a retry
+  is safe.
+- **By role, never by name.** `moved_by_role` must be a role label (`SITE_ENGINEER`). A personal name is refused, as
+  everywhere else (H4).
+- **The newest record still wins.** `where_is` reads moves alongside deliveries, photos and install checks. A later
+  photo or install check overrides a move. A move dated before the delivery doesn't override the delivery, and the
+  reply says so (`current: false`) instead of pretending. On the same day a move wins over the delivery, because the
+  unit cannot move before it arrives.
+- **A move is not an install.** The sentence is *"GEN-1: recorded moved to Hoist Landing 311 on 2027-02-03 (move
+  MOV-0001 by site engineer). Not seen installed yet."* A move to a room that isn't the planned one keeps `move_to`.
+- **An installed unit is refused (409).** Moving something already installed is a decision for a person to capture
+  as a site observation (it would revise the drawing). It is not a logistics note.
+- **Nothing is guessed.** An unknown unit or room, an unreadable time, or a photo id that isn't a photo is refused
+  with the reason, and nothing is saved.
+- **Chosen against:** inferring the move from the schedule ("A-370 started, so GEN-1 must be at 311"). That is the
+  kind of guess the whole product refuses.
+
+The tool count goes from 21 to 22 in README, REPORT, AGENTS and the Devpost text.
+
+**After.**
+- `record_unit_move(GEN-1 → 311)` → `where_is` says moved to Hoist Landing 311, with no `move_to`.
+- The 308 brief no longer lists GEN-1 as stored there, and the 311 brief no longer lists it as waiting.
+- `check_inventory` shows the move in the order line's `where`.
+- All of this works offline, with no model call.
+- **Tests:** 13 in `tests/test_unit_moves.py`. The MCP tool list test now expects 22 tools.
+
+### Approver identity: a role, never a person · Trust, Track 02 rules (Dec 6)
+**Gap.** B2 left a "future decision": approvals record a self-declared role (`SITE_MANAGER`), not which person
+approved, and we had written that a real site would need signed-in, named approvers.
+
+**Why we decided it now.** Track 02 asks that the product not track people, and our own rule since H4 is roles and
+random device IDs, never names. Keeping a named-approver roadmap item contradicted that rule in our own documents.
+
+**Decision.** **We record the approver's role, never the person.** Every approval, rejection and RFI answer carries
+the role that made it and when, and the agent and superseded-decision refusals from B2 stay. Which person in that
+role approved is the site's own business, in its own systems (the mail thread, the signed drawing), not ours to
+store.
+- **Chosen against:** named approver accounts. They would make Site Memory a record of who did what on site, which
+  is the tracking we promised not to do.
+- **What it costs, said plainly:** a role string is self-declared, so anyone can type any role. For a real site the
+  fix is access control *per role* (a signed-in role, or a PIN per role on the dashboard), not per person. That stays
+  in REPORT §16, roadmap item 6.
+
+**After.** No code change. B2's future decision, REPORT §16 and the README now say "a signed-in role", not "signed-in
+approvers".
+
 ---
 
 ## Part 4: Held, deferred and known limits
@@ -504,7 +564,7 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 2. Commit `backend/replay/` and the result files.
 3. Update README and REPORT §11 with that run's commit hash: the capture result (including C17's real status), the rag
    numbers (see Part 5), the site suite with S05–S09, S11 (the GEN-1 photo, G3) and R03 recorded.
-4. Update AGENTS.md with the expected offline site result and the test counts (now 298 + 71; AGENTS.md still says
+4. Update AGENTS.md with the expected offline site result and the test counts (now 311 + 71; AGENTS.md still says
    about 240).
 5. Optional, for the demo: add `np-gen1-laydown.jpg` to `photos.yaml` so the seed shows GEN-1 seen in storage. It is
    left out until its reading is recorded, so the offline demo never shows an unread photo.
@@ -520,12 +580,6 @@ Three.js, OrbitControls and pdf.js load from cdnjs/jsDelivr (`src/sitemap/static
 `setup.js:5-6`). On a site or campus network that blocks CDNs, or offline, the 3D map and the PDF tracing page come up
 blank, while the rest of the product works. The fix is to copy the three files into `src/sitemap/static/vendor/` and
 point the imports there.
-
-### Proposed, not built: recording that a unit was moved after delivery (G2)
-`where_is` knows where a unit was received, seen in storage or seen installed. It can't know that a forklift took it
-from the laydown to its room, until someone photographs it there. A small write tool, *"GEN-1 moved to 311"* (role,
-time, optional photo), would close that loop. It would be the 22nd MCP tool and changes the tool count quoted
-everywhere, so it waits for a team decision. Until then the answer is always "last recorded at", never a guess.
 
 ### Known limits of the G1 and G2 checks
 - A raise closed because its flag resolved is not raised again if the flag reopens (`raises.create` skips a flag that
@@ -556,9 +610,6 @@ room by the fuzzy room matcher, so it is read as a move *into* that room rather 
 found this while writing the C17 tests. It is not changed here, because the matcher runs on every capture and a change
 would need its own eval run.
 
-### Approver identity
-See the future decision under [B2](#b2-agents-could-approve-and-a-reversed-decision-could-be-approved).
-
 ### Already listed in REPORT §16
 The live voice path is not in the eval; the rule extractor misses the 480 V half of one clause; a site traced in
 `/setup` doesn't export to the backend yet; all data is synthetic; the API and MCP have no authentication (on purpose,
@@ -578,6 +629,6 @@ so judges need no setup, and unfit for a real site); the "Current" map is roadma
 - **Site suite:** offline 14/14 runnable of 21 (Dec 5, after G1–G3; the other 7 need a key); live 13/14 (Dec 4,
   before these fixes, on the 14 cases that existed then). Re-quote from the freeze run.
 - **Grounding** 35/35 and **rules** 6/7 with 0 invented: unchanged by these fixes.
-- **Tests:** backend 298 passed, 1 skipped; site map 71 passed (Dec 5, after G1–G3; 241 after the B fixes).
+- **Tests:** backend 311 passed, 1 skipped; site map 71 passed (Dec 6, after the unit-move tool; 298 after G1–G3, 241 after the B fixes).
 - **Seed:** 9/9 captures processed, 18 open flags, 6 critical (13 and 5 before G1; the 5 new ones are real, see G1).
 - **Cost:** live spend for the whole Dec 4 re-run was about $0.40; the fixes added a few cents of live checks.
