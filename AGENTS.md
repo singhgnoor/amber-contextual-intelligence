@@ -16,7 +16,7 @@ uv 0.13.7). The other troubleshooting rows come from the code and the team's not
 decisions made on a construction site (voice memos, photos, notes), pins each one to the spot it is about, checks it
 against the spec, purchase orders, deliveries and schedule, and answers *"why is this here?"* with sources. It is a
 Python backend (FastAPI + LangGraph + SQLite) with a React dashboard, a 3D "Ideal" site map, an Android capture app,
-and an **MCP server with 21 tools** so Kaya's agent, Amber, can call it. The design rule throughout: **the LLM
+and an **MCP server with 22 tools** so Kaya's agent, Amber, can call it. The design rule throughout: **the LLM
 extracts, code decides**, and anything uncertain goes to a person (`needs_human`) instead of being guessed.
 
 ## Run it: one command
@@ -135,7 +135,7 @@ Read these first, in this order:
 3. Code, in `backend/src/amber_site/`:
    - `pipeline.py`: the LangGraph capture pipeline (transcribe/read → extract twice → ground → resolve → check → score → pin → draft actions)
    - `services.py`: everything the API, MCP and CLI share; `envelope()` defines the response shape
-   - `mcp_server.py`: the 21 MCP tools · `api.py`: REST routes · `cli.py`: `serve`, `seed`, `mcp`, `ask`, …
+   - `mcp_server.py`: the 22 MCP tools · `api.py`: REST routes · `cli.py`: `serve`, `seed`, `mcp`, `ask`, …
    - `grounding.py`, `rag/grounding/`: checks that every extracted value really appears in its source
    - `checks.py`, `confidence.py`, `resolve.py`: rule checks in plain Python, confidence from evidence, linking tags across records
    - `llm.py`: the only place models are called; replay and recording; per-call cost log

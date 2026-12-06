@@ -45,7 +45,7 @@ the locally cached LettuceDetect model) + 71 site map, all passing offline (re-r
 Added on Dec 1–2, on top of that core: a **QR code on every room door** (the room brief), **what's behind this wall**
 with a drill check, **install checks from photos** (*"Seen installed ✓"*, wrong unit, ghost markers), and **RFIs that
 Amber answers first** ([§10.5](#105-on-site-checks-door-qr-behind-the-walls-install-checks-and-rfis)). The MCP server
-now has **21 tools**, guards the media it fetches, and strips location metadata from every photo and recording at
+now has **22 tools**, guards the media it fetches, and strips location metadata from every photo and recording at
 intake ([§13](#13-reliability-and-operations)). The capture numbers above were measured on Nov 30, before these
 features. Install checks and RFIs have their own labelled suite of 14 cases: the 8 that run without a key are all
 correct, with 0 confidently wrong and 0 false flags; the other 6 need a live run ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)).
@@ -445,14 +445,14 @@ A rule that fails is stored as `rejected` (flag `SPEC_RULE_UNCLEAR`). A rule who
 
 ### 10.1 MCP server
 
-[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L191) registers 21 tools:
+[mcp_server.build_mcp](../backend/src/amber_site/mcp_server.py#L191) registers 22 tools:
 
 | Group | Tools |
 |---|---|
 | Why and what's here | `ask_why`, `check_spot`, `list_open_flags`, `get_spot_history`, `lookup_spec`, `room_brief` |
 | Before acting | `check_inventory`, `check_change_impact`, `check_drill`, `whats_behind_wall` |
 | Drafts and the outbox | `list_pending_actions`, `list_raises`, `acknowledge_raise`, `close_raise` |
-| Recording from site | `log_site_observation`, `log_install_check`, `record_wall_contents` |
+| Recording from site | `log_site_observation`, `log_install_check`, `record_wall_contents`, `record_unit_move` |
 | Installed and RFIs | `install_status`, `raise_rfi`, `list_rfis`, `get_rfi` |
 
 Each one runs its service function in a worker thread and returns the **envelope**
@@ -762,7 +762,7 @@ on the recorded responses, or with the reviewer's own key.
 |---|---|---|
 | Unit and integration tests | `uv run pytest -q` | 190 passed, 2 skipped |
 | Site map tests (repo root) | `uv run pytest -q tests` | 71 passed |
-| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 21 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
+| MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 22 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
 | Capture eval (live) | `uv run python eval/run_eval.py` | Writes `eval/results/<ts>.md` |
 | Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
 | Install checks and RFIs | `uv run python eval/run_eval.py --suite site` | No key: 8 of 14 run, all correct; 6 listed as needing a key ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)) |
@@ -815,7 +815,7 @@ evidence ages, plus a diff engine with a time slider.
 (3) Lead-time forecasts given as ranges, from delivery history (`LATE_DELIVERY` today is a single date comparison).
 (4) IFC/DXF import as another compiler adapter, with vision-assisted tracing that a person confirms.
 (5) A measured live voice eval and more held-out retrieval questions.
-(6) Production access control: a token per MCP client, signed-in approvers, and audit of who called which tool.
+(6) Production access control: a token per MCP client, a signed-in role for approvals (a role, never a named person: we don't track people), and audit of who called which tool.
 (7) Opt-in, checked photo location (see [§13](#13-reliability-and-operations)), so a sighting can be placed with the
 workers' consent when no one tapped the plan.
 

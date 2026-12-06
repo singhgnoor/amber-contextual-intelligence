@@ -277,6 +277,19 @@ def build_mcp() -> MCPServer:
         when it still has to go where it is planned."""
         return await _in_thread(S.inventory, project_id, item, tag, po, qty, unit)
 
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False))
+    async def record_unit_move(element: str, moved_by_role: str, zone: str | None = None, marker_id: str | None = None,
+                               moved_at: str | None = None, photo_capture_id: str | None = None, note: str | None = None,
+                               client_move_id: str | None = None, project_id: str | None = None) -> dict[str, Any]:
+        """A delivered unit was taken to another room (e.g. GEN-1 from the Loading Bay 308 laydown to Hoist Landing
+        311). Give the element tag, the room it went to (code, name or QR marker_id) and moved_by_role (a role label
+        like SITE_ENGINEER, never a name). Optional: moved_at (ISO time, default now), photo_capture_id (upload the photo
+        with log_site_observation first), note. After this, check_inventory's where and room_brief say where it was
+        last recorded, from the newest record (a later photo or install check still wins). A unit already seen
+        installed is refused: that move is a decision for a person. Safe to retry with the same client_move_id."""
+        return await _in_thread(S.record_unit_move, project_id, element, zone, marker_id, moved_by_role, moved_at,
+                                photo_capture_id, note, client_move_id, "mcp")
+
     @mcp.tool(annotations=READ_ONLY)
     async def check_change_impact(element: str, target_zone: str, project_id: str | None = None) -> dict[str, Any]:
         """Dry run before moving equipment: what is already planned in the target room (overlapping schedule

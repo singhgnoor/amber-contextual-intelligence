@@ -148,6 +148,15 @@ CREATE TABLE IF NOT EXISTS install_checks (id TEXT PRIMARY KEY, project_id TEXT 
     note TEXT, capture_ids TEXT NOT NULL DEFAULT '[]', uploaded_via TEXT NOT NULL, created_at TEXT NOT NULL,
     UNIQUE (project_id, client_check_id));
 
+-- unit moves: someone on site says a delivered unit was taken from one room to another (the laydown to its room).
+-- Recorded by role, never by name; from_zone_id is where the unit was last recorded when the move came in. where_is
+-- reads these with deliveries, nameplate photos and install checks: the newest record says where it last was.
+CREATE TABLE IF NOT EXISTS unit_moves (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, element_id TEXT NOT NULL,
+    from_zone_id TEXT, to_zone_id TEXT NOT NULL, moved_at TEXT NOT NULL, moved_by_role TEXT NOT NULL,
+    capture_id TEXT, note TEXT, client_move_id TEXT, uploaded_via TEXT NOT NULL, citation TEXT NOT NULL,
+    created_at TEXT NOT NULL, UNIQUE (project_id, client_move_id));
+CREATE INDEX IF NOT EXISTS unit_moves_element ON unit_moves(project_id, element_id);
+
 -- requests for information: Amber answers from the records when it can (with sources); otherwise the RFI goes to a
 -- person through an RFI_OPEN flag and the outbox. status: answered | open. answered_by: AMBER or a role label.
 CREATE TABLE IF NOT EXISTS rfis (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, client_rfi_id TEXT NOT NULL,

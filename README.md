@@ -4,7 +4,7 @@
 
 Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP server Amber can call directly
 
-`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `21 MCP tools`
+`28/30 eval cases correct` · `0 confidently wrong` · `0 invented values` · `$0.006 and 13.5 s per capture` · `22 MCP tools`
 
 Runs on your machine in three commands, **fully offline** on recorded model responses. An OpenAI key is needed only to
 read *your own* photos and voice memos ([what needs a key](#what-needs-a-key)). There is no hosted demo ([why](#why-there-is-no-hosted-demo)).
@@ -77,7 +77,7 @@ person, or for Amber over MCP.**
 | Requirement | How | Where |
 |---|---|---|
 | Structured output | Every tool returns one JSON envelope: `result, confidence, confidence_breakdown, needs_human, needs_human_reason, sources[], run_id, cost_usd, latency_ms, models[]` | [services.py:119](backend/src/amber_site/services.py#L119) |
-| Callable by another agent | MCP server with 21 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
+| Callable by another agent | MCP server with 22 tools, over streamable HTTP at `/mcp` (same process as the API) or stdio for Claude Desktop. Every failure comes back as the same envelope, never a bare exception | [mcp_server.py](backend/src/amber_site/mcp_server.py) |
 | Sources for every answer | Recording + timestamp, photo + reading line, drawing row, spec clause + file lines, PO / delivery line, schedule task | [pipeline.py:119](backend/src/amber_site/pipeline.py#L119) |
 | Confidence + handoff | Computed from evidence (ID match, grounding, completeness, agreement between two passes, location) with hard caps. `needs_human_reason` separates *"not sure"* from *"sure, but needs sign-off"* | [confidence.py](backend/src/amber_site/confidence.py) |
 | Never make things up | Each extracted field must quote the recording or photo, and code re-checks every number and code against the real text. Photos are read twice. Model-written prose is grounding-checked. **0 invented values in the eval** | [grounding.py](backend/src/amber_site/grounding.py) |
@@ -201,7 +201,7 @@ envelope with `error` and `needs_human_reason: "request_error"`; anything unexpe
 stack trace. A `media_url` is fetched only from public addresses (internal, private and cloud-metadata addresses are
 refused, at every redirect), up to 25 MB, and only if it really is a photo, recording or video.
 **`/mcp` and the API have no login, on purpose for the hackathon**, so anyone can connect with no setup. On a real
-site we would add a token per MCP client and signed-in approvers ([report §10.1](docs/REPORT.md#101-mcp-server)).
+site we would add a token per MCP client and a signed-in role for approvals, never a named person ([report §10.1](docs/REPORT.md#101-mcp-server)).
 
 ## Results
 

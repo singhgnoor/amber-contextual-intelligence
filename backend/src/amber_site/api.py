@@ -272,6 +272,17 @@ class DrillSpot(BaseModel):
     z: float | None = None
 
 
+class UnitMove(BaseModel):
+    element: str
+    moved_by_role: str
+    zone: str | None = None
+    marker_id: str | None = None
+    moved_at: str | None = None
+    photo_capture_id: str | None = None
+    note: str | None = None
+    client_move_id: str | None = None
+
+
 class WallContents(BaseModel):
     zone: str | None = None
     marker_id: str | None = None
@@ -305,6 +316,13 @@ async def drill_check_flag(project_id: str, body: DrillSpot):
 async def wall_records(project_id: str, body: WallContents):
     return await _t(S.record_wall_contents, project_id, body.zone, body.marker_id, body.services, body.recorded_by_role,
                     body.closed_on, body.method, body.note, body.photo_capture_id, body.client_record_id)
+
+
+@app.post("/api/projects/{project_id}/unit-moves")
+async def unit_moves(project_id: str, body: UnitMove):
+    """A delivered unit was taken to another room; where_is follows it from the newest record."""
+    return await _t(S.record_unit_move, project_id, body.element, body.zone, body.marker_id, body.moved_by_role,
+                    body.moved_at, body.photo_capture_id, body.note, body.client_move_id, "api")
 
 
 @app.get("/api/projects/{project_id}/rooms/{room}/brief")

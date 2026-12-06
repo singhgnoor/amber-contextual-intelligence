@@ -287,7 +287,7 @@ LOCATED_BY = {"photo_location": "photographed there", "delivery_note": "from the
 
 def where_is(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
     """Where each tagged unit last was, from the newest of: an install check that saw it installed, its nameplate
-    photographed (at its spot, or in a storage area), or the delivery that brought it. Always "last recorded at", never "is at": nothing is assumed
+    photographed (at its spot, or in a storage area), a move recorded from site, or the delivery that brought it. Always "last recorded at", never "is at": nothing is assumed
     past the record. A unit not installed and not where it is planned gets `move_to`: the room, and the schedule task
     that needs it there by its start date (the warehouse lead's "what do I send where, by when")."""
     from .installs import element_statuses
@@ -321,6 +321,11 @@ def where_is(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
         if s["status"] == "in_storage":
             note(norm_code(s["tag"]), {"state": "in_storage", "zone_id": s["zone_id"], "at": (s["captured_at"] or "")[:10],
                                        "source": f"install check {s['check_id']}", "citation": (s["citations"] or [None])[0]})
+    # a recorded move (the laydown to its room) is noted last, so on the same day it wins over the delivery or a photo
+    for m in rows(conn, "SELECT * FROM unit_moves WHERE project_id = ? ORDER BY moved_at, id", (pid,)):
+        note(norm_code(m["element_id"].split(":", 1)[1]),
+             {"state": "moved", "zone_id": m["to_zone_id"], "at": m["moved_at"][:10],
+              "source": f"move {m['id']} by {m['moved_by_role'].replace('_', ' ').lower()}", "citation": m["citation"]})
     out = {}
     for el in rows(conn, "SELECT * FROM elements WHERE project_id = ?", (pid,)):
         tag, s = norm_code(el["tag"]), installed.get(el["id"])
@@ -345,7 +350,7 @@ def where_is(conn: sqlite3.Connection, pid: str) -> dict[str, dict[str, Any]]:
 
 def where_sentence(w: dict[str, Any]) -> str:
     verb = {"installed": "seen installed in", "seen": "photographed in", "in_storage": "seen in storage in",
-            "received": "received into"}[w["state"]]
+            "received": "received into", "moved": "recorded moved to"}[w["state"]]
     s = f"{w['tag']}: {verb} {w['zone']} on {w['at']} ({w['source']})."
     if w["state"] != "installed":
         s += " Not seen installed yet."

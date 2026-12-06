@@ -837,6 +837,71 @@ def record_wall_contents(project_id: str | None = None, zone: str | None = None,
                     sources=rec["citations"] + [c for svc in mine for c in svc["citations"][:1]], t0=t0)
 
 
+# ------------------------------------------------------------------ unit moved after delivery
+
+def record_unit_move(project_id: str | None = None, element: str | None = None, zone: str | None = None,
+                     marker: str | None = None, moved_by_role: str | None = None, moved_at: str | None = None,
+                     photo_capture_id: str | None = None, note: str | None = None, client_move_id: str | None = None,
+                     uploaded_via: str = "api") -> dict[str, Any]:
+    """Record that a delivered unit was taken to another room (the laydown to its room, by forklift or hoist), so
+    where_is follows it. By role, never by name. A unit already seen installed is refused: moving an installed unit
+    is a decision for a person, not a logistics note."""
+    from .inventory import where_is
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    role = _role_label(moved_by_role, "moved_by_role", required=True)
+    if not element:
+        raise ServiceError("Give the unit that was moved (element tag like GEN-1).")
+    el, _, _ = _resolve_target(app, pid, element, None, None, None, None)
+    z = _zone_ref(app, pid, zone, marker)
+    try:
+        when = parse_time(moved_at) if moved_at else project_now(app.conn, pid)
+    except ServiceError:
+        raise ServiceError(f"moved_at must be an ISO 8601 time like 2027-02-10T09:30, got {moved_at!r}") from None
+    cap = None
+    if photo_capture_id:
+        cap = one(app.conn, "SELECT id, kind, title, captured_at FROM captures WHERE project_id = ? AND (id = ? OR client_capture_id = ?)",
+                  (pid, photo_capture_id, photo_capture_id))
+        if cap is None or cap["kind"] != "photo":
+            raise ServiceError(f"No photo capture '{photo_capture_id}' in this project. Upload the photo first.", 404)
+    tag, zl = norm_code(el["tag"]), f"{z['name']} {z['code']}"
+    with app.lock, tx(app.conn):
+        hit = one(app.conn, "SELECT * FROM unit_moves WHERE project_id = ? AND client_move_id = ?",
+                  (pid, client_move_id)) if client_move_id else None
+        dup = hit is not None
+        if not dup:
+            before = where_is(app.conn, pid).get(tag)
+            if before and before["state"] == "installed":
+                raise ServiceError(f"{el['tag']} was seen installed in {before['zone']} ({before['source']}). Moving an "
+                                   "installed unit is a decision for a person: record it as a site observation instead.", 409)
+            mid = next_id(app.conn, "MOV")
+            cite = {"source_type": "unit_move", "ref_id": mid, "doc": "Site Memory",
+                    "locator": f"{mid}: {el['tag']} moved to {zl} on {when[:10]} by {role.replace('_', ' ').lower()}",
+                    "quote": note or f"{el['tag']} moved to {zl}"}
+            app.conn.execute("INSERT INTO unit_moves(id, project_id, element_id, from_zone_id, to_zone_id, moved_at, moved_by_role, "
+                             "capture_id, note, client_move_id, uploaded_via, citation, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                             (mid, pid, el["id"], (before or {}).get("zone_id"), z["id"], when, role, (cap or {}).get("id"), note,
+                              client_move_id, uploaded_via, dumps(cite), now_iso()))
+            hit = one(app.conn, "SELECT * FROM unit_moves WHERE id = ?", (mid,))
+    w = where_is(app.conn, pid).get(tag)
+    move = {"id": hit["id"], "element": el["tag"], "from": _zone_label(app, hit["from_zone_id"]) if hit["from_zone_id"] else None,
+            "to": _zone_label(app, hit["to_zone_id"]), "moved_at": hit["moved_at"], "moved_by_role": hit["moved_by_role"],
+            "photo_capture_id": hit["capture_id"], "note": hit["note"], "citation": hit["citation"]}
+    current = bool(w) and w["source"].startswith(f"move {hit['id']} ")
+    msg = (w["sentence"] if current else
+           f"Move {hit['id']} is recorded, but a newer record still decides where {el['tag']} last was: {w['sentence']}" if w else
+           f"Move {hit['id']} is recorded.")
+    sources = [hit["citation"], el["citation"]]
+    if hit["capture_id"]:
+        c = one(app.conn, "SELECT id, title, captured_at FROM captures WHERE id = ?", (hit["capture_id"],))
+        if c:
+            sources.append({"source_type": "photo", "ref_id": c["id"], "doc": "Site Memory",
+                            "locator": f"{c['id']} ({c['title'] or 'photo'}, {(c['captured_at'] or '')[:10]})",
+                            "quote": c["title"] or "photo"})
+    return envelope(app, {"move": move, "where": w, "duplicate": dup, "current": current, "message": msg},
+                    confidence=1.0, needs_human=False, reason=None, sources=sources, t0=t0)
+
+
 # ------------------------------------------------------------------ room brief (the QR on each door)
 
 def spot_verdict(flags: list[dict[str, Any]]) -> str:
