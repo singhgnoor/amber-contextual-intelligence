@@ -34,7 +34,7 @@ from .db import dumps, next_id, now_iso, one, rows, tx
 from .grounding import appears_in_reading, code_in_text, ground_evidence, ground_value
 from .inventory import identify_item, item_in_line, strip_count
 from .llm import LLM, LLMUnavailable, current_node, current_run
-from .normalize import norm_code, parse_value, simplify_text
+from .normalize import norm_code, parse_value, parse_values, simplify_text
 from .rag.labels import extract_labels, store_labels
 from .rag.vectors import text_hash
 from .raises import raise_for_candidate, sync_raises
@@ -528,11 +528,27 @@ def resolve_decisions(state: State, ctx: Ctx):
     return {"candidates": out}
 
 
+def _value_from_quoted_line(conn: sqlite3.Connection, c: dict[str, Any]) -> dict[str, Any] | None:
+    """The model sometimes records 'SB1 stays at 50KA, confirmed' as an `other` decision with no value (voice eval
+    V10, 1 run in 2). Code reads the value from the line the decision quotes, only if that line holds exactly one
+    value with a unit, and only for a change with no target and no item. It is used for one thing: deciding whether
+    the decision just confirms what is drawn, so it can only remove a decision, never add or change one."""
+    if c["change_kind"] not in {"substitute", "requirement", "other"} or c.get("target_zone_ref") or c.get("material_ref"):
+        return None
+    ids = {s["ref_id"] for s in c.get("evidence_citations") or [] if s.get("source_type") == "span"}
+    texts = [r["text"] for r in rows(conn, f"SELECT text FROM spans WHERE id IN ({','.join('?' * len(ids))})", list(ids))] if ids else []
+    vals = {(v.value, v.unit): v for t in texts for v in parse_values(t) if v.unit}
+    if len(vals) != 1:
+        return None
+    v = next(iter(vals.values()))
+    return {"value": v.value, "unit": v.unit, "raw": v.raw}
+
+
 def _confirms_current(conn: sqlite3.Connection, c: dict[str, Any]) -> bool:
     """'SB-1 stays at 50 kA': the value said is what the element is already drawn as, nobody is reversing anything,
     and no open decision changes that attribute. That's a confirmation, not a decision (eval C25). A reversal like
     'keep SB-2 at 50 kA' after a 35 kA substitution is NOT one: the open substitution keeps it a decision (gap 1)."""
-    el, val = c.get("element"), c.get("to_parsed")
+    el, val = c.get("element"), c.get("to_parsed") or _value_from_quoted_line(conn, c)
     if (not el or not val or not val.get("unit") or c.get("reverses_previous") or not c.get("is_final", True)
             or c["change_kind"] not in {"substitute", "requirement", "other"}):
         return False

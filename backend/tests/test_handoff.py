@@ -74,6 +74,23 @@ def test_confirmation_that_changes_nothing_is_not_a_decision(app):
         assert r["result"]["decisions"] == [], kind
 
 
+def test_confirmation_with_no_value_from_the_model_is_not_a_decision(app):
+    # voice eval V10: from real speech ('SB1 stays at 50KA'), the model sometimes records `other` with no value.
+    # Code reads the one value in the quoted line, sees it equals the drawing, and records nothing.
+    r = _text(app, "SB1 stays at 50KA confirmed with the consultant.", "304", "confirm-novalue", decision(
+        summary="SB-1 stays as it is.", element_ref="SB1", element_evidence=ev("S1", "SB1 stays"),
+        change_kind="other", attribute=None, to_value=None, value_evidence=None))
+    assert r["result"]["decisions"] == []
+
+
+def test_a_real_change_with_no_value_from_the_model_is_still_recorded(app):
+    # the fallback can only drop a confirmation: a value that differs from the drawing keeps the decision
+    r = _text(app, "SB-1 goes to the 35 kA board from the other job.", "304", "change-novalue", decision(
+        summary="SB-1 changes board.", element_ref="SB-1", element_evidence=ev("S1", "SB-1 goes"),
+        change_kind="other", attribute=None, to_value=None, value_evidence=None))
+    assert len(r["result"]["decisions"]) == 1
+
+
 def test_keeping_the_drawn_value_after_a_change_is_still_a_decision(app):
     # the SB-2 reversal ('keep SB-2 at 50 kA') equals the drawing, but an open 35 kA substitution makes it a decision
     S.seed_demo_captures("alpha-l3", include_photos=False)
