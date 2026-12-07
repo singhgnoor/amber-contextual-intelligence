@@ -65,7 +65,7 @@ person, or for Amber over MCP.**
 </tr>
 <tr>
 <td><img src="docs/img/phone-upload.jpg" alt="Eyes of Amber web capture form on a phone" width="170"></td>
-<td><b>Eyes of Amber (Android + web form).</b> Workers scan the dashboard's QR code once, then send a photo, a voice memo or a note with the room they are in. A failed send stays on the phone and can be retried without creating a duplicate. The app sends a random device ID and never a name. <a href="mobile/README.md">App</a> · <a href="https://github.com/singhgnoor/amber-contextual-intelligence/releases/tag/v0.1-round1">APK</a></td>
+<td><b>Eyes of Amber (Android + web form).</b> Workers scan the dashboard's QR code once, then send a photo, a voice memo or a note with the room they are in. A failed send stays on the phone and can be retried without creating a duplicate. The app sends a random device ID and never a name. <a href="mobile/README.md">App</a> · <a href="https://github.com/singhgnoor/amber-contextual-intelligence/releases/latest">APK</a></td>
 </tr>
 <tr>
 <td><img src="docs/img/flags-approvals-raised.jpg" alt="Flags, Approvals and Raised panels side by side"></td>
@@ -356,7 +356,7 @@ tests your key against each one.
 
 | | |
 |---|---|
-| **[Technical report](docs/REPORT.md)** ([PDF, 14 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
+| **[Technical report](docs/REPORT.md)** | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
 | [Architecture](docs/architecture.md) · [Data model](docs/data-model.md) | The decisions we locked in, and the SQLite schema |
 | [Decision log](docs/DECISIONS.md) | Every gap we found, the number that made it critical, what we changed and what it measured afterwards, from the first commit to the panel-review fixes |
 | [Site Maps](README.sitemap.md) · [Eyes of Amber](mobile/README.md) | The Ideal map, 3D view, photos on walls, new-site setup · the Android app |

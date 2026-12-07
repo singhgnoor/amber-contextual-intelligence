@@ -521,8 +521,8 @@ photos and memos survive an app restart ([restoreDrafts](../mobile/app/src/main/
 The sender is a random per-install `device_id` and never a name.
 [Portal.kt](../mobile/app/src/main/java/com/amber/eyes/Portal.kt) handles link parsing, health checks, rooms and
 multipart upload. A cloudflared quick tunnel gives HTTPS (which the camera and mic need in the browser) and gets past
-campus Wi-Fi blocking devices from each other. The fallback is the phone's hotspot. A debug APK is attached to the
-GitHub release `v0.1-round1`.
+campus Wi-Fi blocking devices from each other. The fallback is the phone's hotspot. A debug APK built from the current
+code is attached to the [latest GitHub release](https://github.com/singhgnoor/amber-contextual-intelligence/releases/latest).
 
 ### 10.4 Site Maps: Ideal map, 3D and photos on walls
 
@@ -872,7 +872,9 @@ on the recorded responses, or with the reviewer's own key.
 | Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
 | Install checks and RFIs | `uv run python eval/run_eval.py --suite site` | 22 / 22, offline on the recorded responses or live ([§11.3](#113-site-suite-install-checks-and-rfis-22-labelled-cases)) |
 
-**What we verified for this report (2026-12-02):** both test suites passed (190 + 2 skipped, and 71). `serve`
+**What we verified on a fresh clone (2026-12-07):** 420 backend tests passed (1 skipped) and 76 site map tests passed;
+`seed --reset --captures` in replay mode processed 9 / 9 captures; every eval suite replayed offline with the results
+above. **Earlier checks (2026-12-02):** `serve`
 started the 3D map, and `/map/` answered through the dashboard. The site suite ran offline as in [§11.3](#113-site-suite-install-checks-and-rfis-22-labelled-cases). A fresh
 database seeded **with no API key** reproduced the demo records (7 decisions from the five scripted captures and four
 photos), and the MCP smoke test passed against it, including the install check and both RFIs. Bad MCP input (broken
