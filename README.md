@@ -65,7 +65,7 @@ person, or for Amber over MCP.**
 </tr>
 <tr>
 <td><img src="docs/img/phone-upload.jpg" alt="Eyes of Amber web capture form on a phone" width="170"></td>
-<td><b>Eyes of Amber (Android + web form).</b> Workers scan the dashboard's QR code once, then send a photo, a voice memo or a note with the room they are in. A failed send stays on the phone and can be retried without creating a duplicate. The app sends a random device ID and never a name. <a href="mobile/README.md">App</a> · <a href="https://github.com/singhgnoor/amber-contextual-intelligence/releases/tag/v0.1-round1">APK</a></td>
+<td><b>Eyes of Amber (Android + web form).</b> Workers scan the dashboard's QR code once, then send a photo, a voice memo or a note with the room they are in. A failed send stays on the phone and can be retried without creating a duplicate. The app sends a random device ID and never a name. <a href="mobile/README.md">App</a> · <a href="https://github.com/singhgnoor/amber-contextual-intelligence/releases/latest">APK</a></td>
 </tr>
 <tr>
 <td><img src="docs/img/flags-approvals-raised.jpg" alt="Problems, Needs your OK and Sent to people panels side by side"></td>
@@ -75,7 +75,7 @@ person, or for Amber over MCP.**
 <td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A unit installed where the drawing puts it while a recorded decision moves it elsewhere gets <b>⚠ Installed against a move decision</b>, with a line to where the decision puts it: a warning while the move waits for review, critical once it is approved. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installs</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
 </tr>
 <tr>
-<td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>RFIs</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), the order line and deliveries ("is it late?"), the element's decision trail with the reason given on the recording ("Why was DB-3C moved?"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
+<td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>Questions</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), the order line and deliveries ("is it late?"), the element's decision trail with the reason given on the recording ("Why was DB-3C moved?"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
 </tr>
 <tr>
 <td colspan="2"><b>Procurement context for Amber.</b> A delivery that will miss the work it is for becomes a <code>LATE_DELIVERY</code> flag raised to the procurement lead, and <i>"Is the SB-2 delivery late?"</i> is answered by code. Every delivery records which room it went into and how that is known; every unit has a <i>last recorded</i> place (never "is at") and, until it reaches its room, the task that needs it there and by when. A unit photographed in the laydown is <i>in storage</i>, not a wrong room. When a unit is moved, <code>record_unit_move</code> says it out loud: <i>"GEN-1 moved from Loading Bay 308 (last recorded there … delivery DN-7741) to Hoist Landing 311"</i>. A flag that resolves and comes back is raised again. MCP <code>check_inventory</code> / <code>record_unit_move</code> / <code>room_brief</code> (<a href="docs/REPORT.md#106-procurement-context-for-amber-late-deliveries-where-goods-are-moves">report §10.6</a>).</td>
@@ -150,6 +150,9 @@ downloads the LettuceDetect grounding model (about 600 MB). Set `AMBER_GROUNDING
 
 **Checking it works?** [docs/NUMBERS.md](docs/NUMBERS.md) lists every expected result and the command that reproduces it.
 If something looks wrong, see [When something goes wrong](#when-something-goes-wrong).
+
+**Reviewing it with an agent?** Point it at [AGENTS.md](AGENTS.md): a one-command start, a 10-minute tour, the expected
+outputs and a fix for each failure we know of.
 
 ### What needs a key
 
@@ -366,7 +369,7 @@ unit where its move puts it, the same unit with no move decided). Two live runs 
 | Grounding check on model-written prose | LettuceDetect (ModernBERT), local CPU |
 
 Average **$0.0062 per capture** (30 cases cost $0.18 in total), median **9.7 s**, p90 16.0 s (live, 2026-12-06). To see it per run:
-`uv run amber-site report`, or the dashboard's **Usage & cost** tab. Models are set in `.env`, and `uv run amber-site models-check`
+`uv run amber-site report`, or the dashboard's **Usage & cost** tab (under **More…**). Models are set in `.env`, and `uv run amber-site models-check`
 tests your key against each one.
 
 ## Why you can trust it
@@ -405,5 +408,5 @@ RAG-assistant/   our earlier project (Oct 2026), kept for reference; parts porte
 
 ## License
 
-Copyright © 2026 Gurnoor Singh and Parv Singla. All rights reserved.
-Shared publicly for evaluation in the Kaya AI Grand Challenge: organisers and judges may download, build and run it to evaluate it. Any other use needs our written permission. To ask, [open an issue](https://github.com/singhgnoor/amber-contextual-intelligence/issues). Third-party components remain under their own licenses. Full terms are in [LICENSE](LICENSE).
+Copyright © 2026 KAYA. Written by Gurnoor Singh and Parv Singla for the Superdawn Hackathon (Kaya AI Grand Challenge).
+Under the hackathon's IP terms, submitting this repository assigns all rights, title and interest in it to KAYA. No license is granted to anyone else, and any other use needs permission from KAYA. Third-party open source components stay under their own licenses. Full terms are in [LICENSE](LICENSE).

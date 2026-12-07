@@ -550,8 +550,8 @@ photos and memos survive an app restart ([restoreDrafts](../mobile/app/src/main/
 The sender is a random per-install `device_id` and never a name.
 [Portal.kt](../mobile/app/src/main/java/com/amber/eyes/Portal.kt) handles link parsing, health checks, rooms and
 multipart upload. A cloudflared quick tunnel gives HTTPS (which the camera and mic need in the browser) and gets past
-campus Wi-Fi blocking devices from each other. The fallback is the phone's hotspot. A debug APK is attached to the
-GitHub release `v0.1-round1`.
+campus Wi-Fi blocking devices from each other. The fallback is the phone's hotspot. A debug APK built from the current
+code is attached to the [latest GitHub release](https://github.com/singhgnoor/amber-contextual-intelligence/releases/latest).
 
 ### 10.4 Site Maps: Ideal map, 3D and photos on walls
 
@@ -935,6 +935,10 @@ on the recorded responses, or with the reviewer's own key.
 Every eval row replays offline with no key and gives the result shown; with `OPENAI_API_KEY` set (and
 `AMBER_LLM_MODE` unset) the same command runs live and writes a new file in `eval/results/`. Add
 `AMBER_RECORD=1` to record the live responses for replay.
+
+**What we verified on a fresh clone (2026-12-07):** 420 backend tests passed (1 skipped) and 76 site map tests passed;
+`seed --reset --captures` in replay mode processed 9 / 9 captures; every eval suite replayed offline with the results
+above.
 
 **What we verified for this report (2026-12-06, `main` after PR #10, fresh checkout):** both test suites
 passed (420 + 1 skipped, and 76). `seed --reset --captures` gave 9/9 items processed (18 open flags, 6 critical,

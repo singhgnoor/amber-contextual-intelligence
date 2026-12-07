@@ -1,6 +1,6 @@
 # Numbers we quote
 
-This is the one source for every figure in the README, the report, the decision log, the deck and the video.
+This is the one source for every figure in the README, AGENTS.md, the report, the decision log, the deck and the video.
 Each figure names the file it comes from and how to reproduce it. If a figure isn't here, don't quote it.
 
 **Code under test:** the Dec 6 freeze run (`5977bbc`, every suite live after the red-team fixes), then `main` after

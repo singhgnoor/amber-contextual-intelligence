@@ -26,3 +26,8 @@ runtime/
 web/node_modules/
 
 submission/
+
+# Local agent settings (each person keeps their own; AGENTS.md is the shared one)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
