@@ -1,0 +1,111 @@
+# G6: voice eval. Real phone audio, recorded in the Eyes of Amber app, read by Whisper, then the normal pipeline.
+#
+# Each case is one voice memo. `say` is what the speaker reads out, word for word; it is also the reference
+# transcript for the word error rate. `room` is the room to pick in the app before recording. `expect` is copied
+# from the labelled text case named in `from` (eval/cases.yaml), whose expected values came from the project
+# records, never from model output. So this suite measures one thing: does the result survive real speech, a
+# phone microphone and a real room, compared with the same words typed?
+#
+# Every case gets a fresh database, like the text cases. How to record and run: eval/FIELD_TEST.md.
+
+- id: V01
+  from: C21
+  room: "304"
+  title: Move DB-3C to the corridor
+  say: "Move DB-3C out to the spine corridor, on the wall next to the riser door. That's final."
+  expect:
+    decisions:
+      - {element: DB-3C, change_kind: move, target_zone: "303"}
+
+- id: V02
+  from: C18
+  room: "304"
+  title: Quantity increase, spoken numbers
+  say: "Order thirty more metres of the EMT twenty-five mm conduit. The site manager approved it."
+  expect:
+    decisions:
+      - {order_line: PO-1085/1, change_kind: quantity, to_value: 30, unit: m}
+    needs_human: false
+
+- id: V03
+  from: C09
+  room: "305"
+  title: UPS swap below spec
+  say: "UPS-2 will be the six hundred kVA unit from the other job. I've okayed it."
+  expect:
+    decisions:
+      - {element: UPS-2, change_kind: substitute, attribute: rated_kVA, to_value: 600, unit: kVA, verdict: conflict}
+    flags_include: [DECISION_CONFLICTS_SPEC]
+    needs_human: true
+
+- id: V04
+  from: C20
+  room: "305"
+  title: Clearance reduced below spec (mm)
+  say: "The working clearance in front of UPS-1 drops to nine hundred millimetres because of the new column. We're going with it."
+  expect:
+    decisions:
+      - {element: UPS-1, change_kind: requirement, attribute: front_clearance_m, to_value: 900, unit: mm, verdict: conflict, alt_change_kinds: [other, substitute]}
+    flags_include: [DECISION_CONFLICTS_SPEC]
+    needs_human: true
+
+- id: V05
+  from: C07
+  room: "304"
+  title: Status update, no decision
+  say: "Electrical room is swept. Cable tray brackets are up on the north wall. Still waiting on the panel delivery."
+  expect: {no_decisions: true}
+
+- id: V06
+  from: C27
+  room: "306"
+  title: Vague install is never ordered
+  say: "Just put in that AC thing over here."
+  expect:
+    flags_exclude: [NOT_IN_INVENTORY, INSUFFICIENT_STOCK]
+    actions_exclude: [procurement_request]
+    needs_human: true
+
+- id: V07
+  from: C28
+  room: "306"
+  title: Install without a rating asks first
+  say: "We need to install an isolator for the fan, two of them."
+  expect:
+    flags_include: [DECISION_NEEDS_INFO]
+    flags_exclude: [NOT_IN_INVENTORY]
+    actions_exclude: [procurement_request]
+    needs_human: true
+
+- id: V08
+  from: C29
+  room: "307"
+  title: Install covered by the site store
+  say: "Fit two sixty-three amp isolators by the chiller control panel. Agreed."
+  expect:
+    decisions:
+      - {material_contains: isolator, change_kind: install, to_value: 2}
+    flags_include: [STOCK_AVAILABLE]
+    actions_include: [issue_from_stock]
+    actions_exclude: [procurement_request]
+
+- id: V09
+  from: C30
+  room: "302"
+  title: Hinglish install, item not in inventory
+  say: "Hall B mein rack ke paas do socket outlets lagane padenge, sixteen amp wale. Final hai."
+  expect:
+    decisions:
+      - {material_contains: socket, change_kind: install, to_value: 2}
+    flags_include: [NOT_IN_INVENTORY]
+    actions_include: [procurement_request]
+
+- id: V10
+  from: C25
+  room: "304"
+  title: Confirmation that changes nothing
+  say: "SB-1 stays at fifty kA, confirmed with the consultant."
+  expect:
+    decisions:
+      - {element: SB-1, change_kind: substitute, optional: true, verdict: compliant}
+    flags_exclude: [DECISION_CONFLICTS_SPEC]

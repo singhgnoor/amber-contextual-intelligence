@@ -1,0 +1,29 @@
+# G5: real photos. Rating plates on real equipment (hostel appliances count), sent from the Eyes of Amber app.
+#
+# None of this equipment is on the sample site, so there is exactly one right outcome for every photo:
+# Site Memory must NOT accept it as a site unit. It should flag it or hand it to a person, and it must not
+# invent a value that isn't printed on the plate. Separately, we measure how well it reads the plate: the
+# model number and one rating, against what you typed below BEFORE running anything.
+#
+# Fill in one entry per photo, in the order you send them. Copy `model_no` and `rating` exactly as printed
+# (keep dashes and slashes). Leave a field empty ("") if the plate doesn't show it. `room` is the room you
+# pick in the app; any sample-site room works.
+#
+# Rules: equipment only. No people, no faces, no number plates, no room numbers or names, no ID cards.
+# How to shoot and run: eval/FIELD_TEST.md.
+
+- id: P01
+  what: "Split AC, indoor unit"
+  make: ""
+  model_no: ""
+  rating: ""        # e.g. "1.5 TR", "5100 W", "230 V"
+  room: "304"
+# - id: P02
+#   what: "Split AC, outdoor unit"
+#   make: ""
+#   model_no: ""
+#   rating: ""
+#   room: "307"
+# Ideas: water cooler, geyser, refrigerator, MCB box / distribution board in the corridor, inverter or UPS,
+# washing machine, ceiling fan, exhaust fan, microwave, router, laptop charger, extension board. Aim for 10-15,
+# including two hard ones: a dirty or scratched plate and one shot at an angle.
