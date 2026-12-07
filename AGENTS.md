@@ -261,7 +261,8 @@ From REPORT §16:
   (`AMBER_RECORD=1` writes them).
 - Don't change product code to make a check pass without telling the person what you changed and why.
 - Quote figures only from [docs/NUMBERS.md](docs/NUMBERS.md).
-- License: shared for **evaluation in the Kaya AI Grand Challenge only**. Organisers and judges may download, build and
-  run it to evaluate it. Any other use needs written permission ([LICENSE](LICENSE)).
+- License: **assigned to KAYA** under the Superdawn Hackathon IP terms. All rights, title and interest belong to KAYA,
+  and any other use needs KAYA's permission. Third-party open source components stay under their own licenses
+  ([LICENSE](LICENSE)).
 
 Team: Gurnoor Singh and Parv Singla, IIT Ropar.

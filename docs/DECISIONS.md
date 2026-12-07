@@ -162,6 +162,10 @@ The fixes below are on branch `fix/panel-review-bugs`, one commit per fix, each 
 **Decision (Gurnoor, on `main`, Dec 3).** The repo is public under evaluation-only terms (`LICENSE`): organisers and
 judges may download, build and run it to evaluate it; anything else needs written permission. Before going public,
 the whole history was scanned: no key in any commit, and `.env` was never tracked.
+**Update (Gurnoor, Dec 7).** KAYA published the Superdawn Hackathon IP terms: submitting assigns all rights, title and
+interest to KAYA. `LICENSE` now names KAYA as copyright holder and the two of us as authors, and replaces the
+evaluation-only terms. Everything in the repo, `RAG-assistant/` included, is part of the assignment. Third-party
+components (dependencies, vendored three.js and PDF.js, the uv docs corpus) stay under their own licenses.
 
 ### C17 / C30. Two capture misses: the model dropped a word the code needed · Accuracy (`bc8998f`, `af49520`)
 **Gap.** The two remaining live misses were flaky, not fixed. On Dec 4 each failed once and passed once.
