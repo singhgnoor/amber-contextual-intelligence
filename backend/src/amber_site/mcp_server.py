@@ -406,9 +406,10 @@ def build_mcp() -> MCPServer:
                         marker_id: str | None = None, needed_by: str | None = None, ask_person: bool = False,
                         client_rfi_id: str | None = None, project_id: str | None = None) -> dict[str, Any]:
         """Request for information from site (raised_by_role is a role label like SITE_ENGINEER, never a name).
-        Amber answers first from the project records, only with sources: a checked spec rule (answered_by AMBER,
-        amber_answer_by code) or a grounding-checked answer over the decision trail, spec clauses and transcripts
-        (amber_answer_by model). If it can't (amber_status not_found / insufficient / unverified / low_confidence /
+        Amber answers first from the project records, only with sources: by code (answered_by AMBER, amber_answer_by
+        code) from a checked spec rule, the order line and its deliveries ("is it late?"), a unit's last recorded place
+        ("where is the generator?"), or the element's decision trail ("why was DB-3C moved?"); or a grounding-checked
+        answer over the decision trail, spec clauses and transcripts (amber_answer_by model). If it can't (amber_status not_found / insufficient / unverified / low_confidence /
         unavailable) or ask_person is true, the RFI is open and raised to the site manager through the outbox, with
         the closest records attached as not-an-answer. Safe to retry with the same client_rfi_id."""
         return await _in_thread(S.raise_rfi, project_id, question, raised_by_role, element, zone, marker_id, needed_by,

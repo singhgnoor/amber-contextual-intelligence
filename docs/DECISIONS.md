@@ -668,6 +668,43 @@ R03 needed a key, so the offline site suite ran 14 of 21 cases.
 - **Offline site suite:** 14 → **16 of 22** cases run (R03, and the new R11), all correct, 0 confidently wrong.
 - **Tests:** 10 in `tests/test_rfi_why.py`.
 
+### N9–N11. "Where is the generator stored?" went to a person · Customer value, Accuracy (Dec 8)
+**Gap.** An RFI was answered by code for spec rules, deliveries and *why*, but not for *"where is X?"*. So *"Where is
+the generator stored?"* went to the model. In replay there was no recorded answer, and the RFI went to the site manager
+saying *"no model answer was available"*, although `where_is` and `check_inventory` knew GEN-1 was received into Loading
+Bay 308 and is needed on Hoist Landing 311 for A-370. Two smaller findings from the same review:
+- **N10:** `check_inventory(item="generator", qty=1)` found GEN-1 (count 1), but its message said *"nothing is matched
+  or ordered"*.
+- **N11:** the open-RFI reason *"no model answer was available"* reads like a fault, not like a hand-off by design.
+
+**Why it was critical.** It is the track's own example: a warehouse lead who can't find material. The answer was in the
+records, and Amber still sent it to a person.
+
+**Decision.** A fourth code answer, `rfi.where_answer`, next to the spec-rule, delivery and why answers:
+- **When it answers:** the question asks where a unit is (*where, which room, can I find, located*) and names a tag or
+  an equipment type, and at least one unit it names has a record.
+- **What it says:** *"Last recorded, from the project records: GEN-1: received into Loading Bay 308 on 2027-01-29
+  (delivery DN-7741, …). Not seen installed yet. It goes to Hoist Landing 311: A-370 … needs it there from
+  2027-02-15."* Always "last recorded", never "is at", cited to the delivery line, photo, move or install check.
+- **A move nobody approved is said next to it.** *"Where is DB-3C?"* gives the drawn room (Electrical Room 304) and then
+  *"A move recorded for it is not approved: DEC-0001 … spine corridor … Not reviewed yet"*, so the demo's own pending
+  decision is never left out. Approve the drawing revision in **Needs your OK** and the answer becomes *"It goes to
+  Spine Corridor 303"*; reject it and the drawing stands, with no pending note. Both are tested through the real
+  approval call, not by editing the database.
+- **Asked by type** (*"Where are the CRAH units?"*), every unit is listed, and one with no record is said to have none.
+- **When it doesn't answer:** advice, plan or spec questions (*should, must, go, drawing, spec, why, who, when*), bulk
+  items with no tag (`check_inventory` answers those), or no unit with a record (*"Where are the UPS units?"*). Those go
+  to the model or a person, as before.
+- **N10:** `check_inventory` still checks nothing without a size (a 500 kVA ask never takes the 2500 kVA unit), but
+  its message now says what is recorded: *"… so the need isn't checked and nothing is ordered. Recorded: Standby diesel
+  generator 2500 kVA (DG-2000): received. Say the size or rating to check it."* `check_need`, shared with the capture
+  pipeline, is unchanged.
+- **N11:** the reason now reads *"it had no answer it could check against the records, so a person answers"* (the
+  dashboard shows *"Amber didn't answer because …"*). The status code `unavailable` is unchanged.
+
+**After.** *"Where is the generator stored?"* is answered by code, offline, with the delivery line as its source.
+**Tests:** 23 in `tests/test_rfi_where.py`.
+
 ### Room matching: a room named as a landmark was read as the destination · Accuracy, Trust (Dec 6)
 **Gap.** A move's destination phrase was matched to room names as a whole, with fuzzy matching. A phrase that only
 uses a room as a landmark took that room as the destination.
@@ -859,7 +896,7 @@ the figures that used to be here:
   set) next to 23/25 (the 25-case set)** as if one improved into the other.
 - **Site watch:** 17/17 in two live runs, 0 false flags (PR #10).
 - **Red team:** 6 confidently wrong answers and 3 contradictions found and fixed, each with a test.
-- **Tests:** backend 420 passed, 1 skipped; site map 76 passed. **MCP tools:** 23.
+- **Tests:** backend 443 passed, 1 skipped; site map 76 passed. **MCP tools:** 23.
 - **Seed:** 9/9 captures processed, 18 open flags, 6 critical.
 - **Cost:** about $0.0062 and 9.7 s median per capture; the whole Dec 6 freeze run cost about $0.43.
 

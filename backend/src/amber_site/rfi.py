@@ -4,8 +4,9 @@ Amber answers first, from what the project already holds, and only when it can s
 
   1. code   a checked spec rule that applies to the element or type asked about, on the attribute asked about
             (and, if the question gives a value, whether that value meets it); or, for "is it late / when does it
-            arrive / how many have we received", the order line, its deliveries and the schedule task that needs it.
-            Built by code, works offline.
+            arrive / how many have we received", the order line, its deliveries and the schedule task that needs it;
+            for "where is it?", the unit's last recorded place (delivery, photo, move or install check) and where it
+            still has to go; for "why was it moved?", the element's decision trail. Built by code, works offline.
   2. model  a short answer written only from the numbered records found (decision trail, spec clauses, transcript
             lines, orders), then grounding-checked; anything short of `verified` isn't used.
   3. person when neither holds (nothing found, nothing checkable, no model available), the RFI goes to the site
@@ -197,6 +198,75 @@ def why_answer(conn: sqlite3.Connection, element: dict[str, Any] | None, questio
              for d in decs]
     return {"text": f"From {element['tag']}'s decision trail: " + " ".join(lines), "by": "code", "status": "verified",
             "confidence": 0.9, "sources": [c for d in decs for c in (d["citations"] or [])[:2]]}
+
+
+# "where is the generator stored?", "where are the PDUs?", "which room is SB-1 in?": the warehouse lead's question.
+# where_is (inventory.py) already holds each unit's last recorded place and where it still has to go; this says it.
+WHERE_CUE = re.compile(r"\b(where(?:'s|s)?|whereabouts|located|last seen|which (?:room|zone|area|bay|level|floor)|"
+                       r"(?:can i|do i|to|we) find)\b", re.I)
+# asks for advice, a decision, the plan or the spec, not for where a unit is: left to the other answers or a person
+NOT_WHERE = re.compile(r"\b(why|reason|how come|who|whom|when|approv\w*|decid\w*|decision|should|supposed|must|"
+                       r"allowed|requir\w*|spec\w*|clearance|drawing|drawn|plan\w*|go(es|ing)?|belong\w*|mov(e|ed|ing)|"
+                       r"relocat\w*|shift\w*|route\w*|run|cable|conduit|note)\b", re.I)
+PENDING = {"recorded", "needs_review", "conflicts"}
+MAX_WHERE = 8
+
+
+def asks_where(question: str) -> bool:
+    return bool(WHERE_CUE.search(question)) and not NOT_WHERE.search(question)
+
+
+def where_answer(conn: sqlite3.Connection, pid: str, sr: Any, question: str, element: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Answer "where is X?" from each unit's last recorded place: the newest install check, nameplate photo, recorded
+    move or delivery (inventory.where_is), and the room and work that still need it. Always "last recorded", never
+    "is at". A move someone recorded but nobody has approved yet is said next to it, so the drawn room is never given
+    as the whole story. Asked by type ('where are the PDUs?'), every unit of that type is listed, and one with no record
+    is said to have none. None when the question asks something else, names no unit, or no unit it names has a record
+    with a source: then the model or a person answers."""
+    if not asks_where(question) or sr.labels.suggested:
+        return None
+    from .db import rows
+    from .inventory import where_is
+    from .normalize import norm_code
+    tag_ids = ({element["id"]} if element else set()) | set(sr.labels.get("tag"))
+    if tag_ids:
+        els = rows(conn, f"SELECT * FROM elements WHERE id IN ({','.join('?' * len(tag_ids))}) ORDER BY tag", list(tag_ids))
+    elif sr.labels.get("type"):
+        types = sorted(sr.labels.get("type"))
+        els = rows(conn, f"SELECT * FROM elements WHERE project_id = ? AND type IN ({','.join('?' * len(types))}) ORDER BY tag",
+                   [pid, *types])
+    else:
+        return None
+    if not els:
+        return None
+    places = where_is(conn, pid)
+    sentences, sources, known = [], [], 0
+    for el in els[:MAX_WHERE]:
+        w = places.get(norm_code(el["tag"]))
+        cite = w and (w["citation"] or {"source_type": "record", "ref_id": el["id"], "locator": w["source"]})
+        if w:
+            known += 1
+            sentences.append(w["sentence"])
+            sources.append(cite)
+        else:
+            sentences.append(f"{el['tag']}: no delivery, photo, install check or move is recorded for it yet, so it has no "
+                             "last recorded place.")
+        # a move whose drawing revision a person rejected is not pending: the drawing stands (installs.open_move)
+        pend = [d for d in rows(conn, "SELECT * FROM decisions WHERE element_id = ? AND change_kind = 'move' AND NOT EXISTS "
+                                      "(SELECT 1 FROM actions a WHERE a.decision_id = decisions.id AND a.type = 'drawing_revision' "
+                                      "AND a.status = 'rejected') ORDER BY observed_at DESC, id DESC", (el["id"],))
+                if d["status"] in PENDING][:1]
+        for d in pend:
+            by = f", {d['decided_by_role'].replace('_', ' ').lower()}" if d["decided_by_role"] else ""
+            sentences.append(f"A move recorded for it is not approved: {d['id']} ({d['observed_at'][:10]}{by}): "
+                             f"{(d['summary'] or 'move').rstrip('.')}. {STATUS_SAID.get(d['status'], '')}".rstrip())
+            sources += (d["citations"] or [])[:1]
+    if not known:
+        return None
+    if len(els) > MAX_WHERE:
+        sentences.append(f"{len(els) - MAX_WHERE} more of that kind not listed here; ask for one by its tag.")
+    return {"text": "Last recorded, from the project records: " + " ".join(sentences), "by": "code", "status": "verified",
+            "confidence": 0.9, "sources": list({(c.get("ref_id"), c.get("locator")): c for c in sources if c}.values())}
 
 
 def rfi_citation(rfi: dict[str, Any]) -> dict[str, Any]:

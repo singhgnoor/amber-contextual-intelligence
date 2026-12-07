@@ -924,7 +924,7 @@ async function switchView(to3d) {
       view3d.setLayers(layerSpec());
     } catch (err) {
       if (request !== viewRequest) return;
-      $("view-status").textContent = "3D is unavailable. Check WebGL and the connection to the script CDNs.";
+      $("view-status").textContent = "3D is unavailable. Check that this browser has WebGL turned on.";
       console.error(err);
       return;
     }
