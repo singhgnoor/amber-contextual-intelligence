@@ -61,7 +61,7 @@ person, or for Amber over MCP.**
 </tr>
 <tr>
 <td><img src="docs/img/room-brief-phone.jpg" alt="Room brief on a phone: Electrical Room 304 with a red Stop badge and a summary" width="170"></td>
-<td><b>A QR code on every door.</b> Print the signs from the dashboard (<b>Door QR codes</b>). Scanning one opens the room brief, written by code from the records: what's here, open flags, approvals waiting, recent changes, notes left in the room and what's in the walls. Notes left in a room also show as cards on its wall in 3D, with what Amber did with them.</td>
+<td><b>A QR code on every door.</b> Print the signs from the dashboard (<b>Door QR signs</b>). Scanning one opens the room brief, written by code from the records: what's here, open flags, approvals waiting, recent changes, notes left in the room and what's in the walls. Notes left in a room also show as cards on its wall in 3D, with what Amber did with them.</td>
 </tr>
 <tr>
 <td><img src="docs/img/phone-upload.jpg" alt="Eyes of Amber web capture form on a phone" width="170"></td>
@@ -72,10 +72,10 @@ person, or for Amber over MCP.**
 <td><b>Flags, approvals and an outbox for Amber.</b> Every flag cites its evidence. Drafted actions wait for a person. What someone off site must hear about is <i>raised</i> to a <b>role</b> (engineer of record, bid leveler, MEP coordinator). Amber's agents pick these up over MCP or a signed webhook.</td>
 </tr>
 <tr>
-<td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A unit installed where the drawing puts it while a recorded decision moves it elsewhere gets <b>⚠ Installed against a move decision</b>, with a line to where the decision puts it: a warning while the move waits for review, critical once it is approved. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installed?</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
+<td colspan="2"><b>Seen installed ✓ (install checks).</b> A worker finishes a job, picks the room and sends 1-3 photos of the unit's nameplate or tag sticker (or one short pan). Amber reads the printed text twice, and code decides: the 3D and 2D maps show <b>✓ Seen installed</b> on the planned item, <b>✗ Wrong unit</b> when the model doesn't match the drawing and order, or a dashed <b>ghost</b> where a unit was actually seen, with a line back to its planned spot. A unit installed where the drawing puts it while a recorded decision moves it elsewhere gets <b>⚠ Installed against a move decision</b>, with a line to where the decision puts it: a warning while the move waits for review, critical once it is approved. A wrong unit or a unit in the wrong room opens a flag raised to the site manager. Rooms with identical units (CH-1/CH-2) need a tap or the item's name: a nameplate alone never picks one. Dashboard tab <b>Installs</b>, MCP <code>log_install_check</code> / <code>install_status</code>.</td>
 </tr>
 <tr>
-<td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>RFIs</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), the order line and deliveries ("is it late?"), the element's decision trail with the reason given on the recording ("Why was DB-3C moved?"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
+<td colspan="2"><b>RFIs: Amber answers first, a person when it can't.</b> A site engineer asks for a fact or a decision (dashboard tab <b>Questions</b>, or MCP <code>raise_rfi</code>). Amber answers only when it can cite the source: a checked spec rule built by code ("Spec 26 24 13 §2.3.C requires at least 50 kA … 35 kA would not meet it"), the order line and deliveries ("is it late?"), the element's decision trail with the reason given on the recording ("Why was DB-3C moved?"), or a grounding-checked answer over the decision trail, spec clauses and transcripts. Otherwise the RFI is raised to the site manager through the outbox, with the closest records attached as <i>not an answer</i>. The person answers in the portal; that closes the raise. "Nothing found", "not verified" and "no model available" are kept apart.</td>
 </tr>
 <tr>
 <td colspan="2"><b>Procurement context for Amber.</b> A delivery that will miss the work it is for becomes a <code>LATE_DELIVERY</code> flag raised to the procurement lead, and <i>"Is the SB-2 delivery late?"</i> is answered by code. Every delivery records which room it went into and how that is known; every unit has a <i>last recorded</i> place (never "is at") and, until it reaches its room, the task that needs it there and by when. A unit photographed in the laydown is <i>in storage</i>, not a wrong room. When a unit is moved, <code>record_unit_move</code> says it out loud: <i>"GEN-1 moved from Loading Bay 308 (last recorded there … delivery DN-7741) to Hoist Landing 311"</i>. A flag that resolves and comes back is raised again. MCP <code>check_inventory</code> / <code>record_unit_move</code> / <code>room_brief</code> (<a href="docs/REPORT.md#106-procurement-context-for-amber-late-deliveries-where-goods-are-moves">report §10.6</a>).</td>
@@ -146,6 +146,9 @@ downloads the LettuceDetect grounding model (about 600 MB). Set `AMBER_GROUNDING
 
 **Checking it works?** [docs/NUMBERS.md](docs/NUMBERS.md) lists every expected result and the command that reproduces it.
 
+**Reviewing it with an agent?** Point it at [AGENTS.md](AGENTS.md): a one-command start, a 10-minute tour, the expected
+outputs and a fix for each failure we know of.
+
 ### What needs a key
 
 Most of Site Memory is code over the project records, so it needs no model at all. Models read new photos and speech,
@@ -192,10 +195,10 @@ frames with the bundled ffmpeg; frames from a new video have no recorded reading
 **Check it works** (in `backend/`):
 
 ```bash
-uv run pytest -q                                            # backend: ~240 tests, offline
+uv run pytest -q                                            # backend tests, offline (420 passed, 1 skipped)
 uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp  # call the MCP tools like Amber would
-uv run python eval/run_eval.py                              # 30 labelled cases (needs a key)
-uv run python eval/run_eval.py --suite site                 # 14 install-check and RFI cases (8 run with no key)
+uv run python eval/run_eval.py                              # 30 labelled captures (replays offline; live needs a key)
+uv run python eval/run_eval.py --suite site                 # 22 install-check and RFI cases (replays offline)
 ```
 
 **Site watch (CCTV).** `seed --reset --captures --scenes` adds seven synthetic keyframes from three fixed cameras, and
@@ -335,7 +338,7 @@ unit where its move puts it, the same unit with no move decided). Two live runs 
 | Grounding check on model-written prose | LettuceDetect (ModernBERT), local CPU |
 
 Average **$0.0062 per capture** (30 cases cost $0.18 in total), median **9.7 s**, p90 16.0 s (live, 2026-12-06). To see it per run:
-`uv run amber-site report`, or the dashboard's Cost tab. Models are set in `.env`, and `uv run amber-site models-check`
+`uv run amber-site report`, or the dashboard's **Usage & cost** tab (under **More…**). Models are set in `.env`, and `uv run amber-site models-check`
 tests your key against each one.
 
 ## Why you can trust it

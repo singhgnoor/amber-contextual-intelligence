@@ -1,6 +1,6 @@
 # Numbers we quote
 
-This is the one source for every figure in the README, the report, the decision log, the deck and the video.
+This is the one source for every figure in the README, AGENTS.md, the report, the decision log, the deck and the video.
 Each figure names the file it comes from and how to reproduce it. If a figure isn't here, don't quote it.
 
 **Code under test:** `main` after PR #10 (site watch) was merged, 2026-12-06. **Models:** `gpt-6.1-terra` for extraction,

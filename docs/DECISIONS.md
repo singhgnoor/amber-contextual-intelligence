@@ -244,7 +244,7 @@ confident (dev 1, held-out 6). Offline, those stay at ≤ 0.5. We accept that: a
 confident wrong one is not.
 
 ### B6. Raw errors reached the people on site · Trust, Customer value (`991f03e`; `check_spot` part in `3221b58`)
-**Gap.** In replay mode, which is how Kaya's automated eval runs, a capture with no recorded response showed
+**Gap.** In replay mode, which is how Kaya's automated eval runs (AGENTS.md), a capture with no recorded response showed
 `PROCESSING_FAILED … LLMUnavailable…` as **the room's "Most serious" issue** on the door-QR brief, and sat in the
 Unplaced tray.
 **Decision: name what happened, in words a site worker understands.** The user asked us to pick the names; the rule is
@@ -729,7 +729,7 @@ the smallest one that makes the message true, with a test.
 - **Decision:** before starting, `serve` checks by **connecting** (not by binding, which is the check Windows lets
   through). If anything answers, it stops with *"Port 8000 is already in use: another server answers there (often an
   earlier `amber-site serve` still running). Stop it, or start this one on another port: amber-site serve --port
-  8010"*. The 3D map's own port check uses the same helper. The troubleshooting notes now quote the message.
+  8010"*. The 3D map's own port check uses the same helper. The AGENTS.md troubleshooting row now quotes the message.
   The README, the phone-app README and the dashboard's *Connect phones* box now say `127.0.0.1:8000`, not
   `localhost:8000`, as the panel asked: `localhost` can resolve to another server on the same port.
 - **Tests:** 3 in `tests/test_serve_port.py`, covering a listener on `0.0.0.0` and on `127.0.0.1`, and a free port that
@@ -760,7 +760,7 @@ responses, so an offline judge can't see it. B7: README and REPORT quote numbers
 2. Commit `backend/replay/` and the result files.
 3. Update README and REPORT §11 with that run's commit hash: the capture result (including C17's real status), the rag
    numbers (see Part 5), the site suite with S05–S09 and S11 (the GEN-1 photo, G3) recorded. R03 no longer needs a key (N3).
-4. Update the run notes with the expected offline site result and the test counts (now 351 + 73; the notes still said
+4. Update AGENTS.md with the expected offline site result and the test counts (now 351 + 73; AGENTS.md still says
    about 240).
 5. Optional, for the demo: add `np-gen1-laydown.jpg` to `photos.yaml` so the seed shows GEN-1 seen in storage. It is
    left out until its reading is recorded, so the offline demo never shows an unread photo.

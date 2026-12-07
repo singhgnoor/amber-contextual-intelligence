@@ -48,9 +48,8 @@ Added on Dec 1–2, on top of that core: a **QR code on every room door** (the r
 with a drill check, **install checks from photos** (*"Seen installed ✓"*, wrong unit, ghost markers), and **RFIs that
 Amber answers first** ([§10.5](#105-on-site-checks-door-qr-behind-the-walls-install-checks-and-rfis)). The MCP server
 now has **23 tools**, guards the media it fetches, and strips location metadata from every photo and recording at
-intake ([§13](#13-reliability-and-operations)). The capture numbers above were measured on Nov 30, before these
-features. Install checks and RFIs have their own labelled suite of 14 cases: the 8 that run without a key are all
-correct, with 0 confidently wrong and 0 false flags; the other 6 need a live run ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)).
+intake ([§13](#13-reliability-and-operations)). Install checks and RFIs have their own labelled suite, now 22 cases,
+all correct live with 0 confidently wrong and 0 false flags ([§11.3](#113-site-suite-install-checks-and-rfis-22-labelled-cases)).
 Added on Dec 6: **site watch**, fixed CCTV streams read against the records ([§10.7](#107-site-watch-fixed-cctv-read-against-the-records)).
 
 Three rules shape every component:
@@ -506,9 +505,10 @@ The same functions are served under `/api/*` (OpenAPI at `/docs`). `GET /upload`
 ([api.py:468](../backend/src/amber_site/api.py#L468)) and `GET /app.apk` serves the Android build. The dashboard is React +
 react-leaflet with `CRS.Simple`, so the plan is drawn in metres, not on a world map
 ([PlanMap.jsx:20](../web/src/components/PlanMap.jsx#L20)). Its built `web/dist/` is committed, so Node isn't needed. It has
-ten tabs: **Why?** (tap an element or a spot), **Feed** (phone captures, polled every 5 s), **Flags**, **Approvals**
-(decide as a role), **Raised**, **RFIs**, **Installed?**, **Inventory**, **Capture** and **Cost**. The **Door QR codes**
-button prints a sign for each room.
+twelve tabs: **Today** (what to stop work on, what waits for your OK, late deliveries, open questions), **Equipment**
+(tap an element or a spot), **Problems**, **Needs your OK** (decide as a role), **Questions** (RFIs), **Stock**,
+**Installs**, **Cameras**, **Site log** (phone captures, polled every 5 s), and under **More…**: **Sent to people**,
+**Add a note** and **Usage & cost**. The **Door QR signs** button prints a sign for each room.
 
 ### 10.3 Eyes of Amber: phones on site
 
@@ -868,12 +868,12 @@ on the recorded responses, or with the reviewer's own key.
 | Unit and integration tests | `uv run pytest -q` | 420 passed, 1 skipped |
 | Site map tests (repo root) | `uv run pytest -q tests` | 76 passed |
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 23 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
-| Capture eval (live) | `uv run python eval/run_eval.py` | Writes `eval/results/<ts>.md` |
+| Capture eval | `uv run python eval/run_eval.py` | 30 / 30, offline on the recorded responses or live; writes `eval/results/<ts>.md` |
 | Retrieval / rules / grounding | `uv run python eval/run_eval.py --suite rag` (or `rules`, `grounding`) | As in [§11.2](#112-retrieval-rules-and-grounding-suites) |
-| Install checks and RFIs | `uv run python eval/run_eval.py --suite site` | No key: 8 of 14 run, all correct; 6 listed as needing a key ([§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases)) |
+| Install checks and RFIs | `uv run python eval/run_eval.py --suite site` | 22 / 22, offline on the recorded responses or live ([§11.3](#113-site-suite-install-checks-and-rfis-22-labelled-cases)) |
 
 **What we verified for this report (2026-12-02):** both test suites passed (190 + 2 skipped, and 71). `serve`
-started the 3D map, and `/map/` answered through the dashboard. The site suite ran offline as in [§11.3](#113-site-suite-install-checks-and-rfis-14-labelled-cases). A fresh
+started the 3D map, and `/map/` answered through the dashboard. The site suite ran offline as in [§11.3](#113-site-suite-install-checks-and-rfis-22-labelled-cases). A fresh
 database seeded **with no API key** reproduced the demo records (7 decisions from the five scripted captures and four
 photos), and the MCP smoke test passed against it, including the install check and both RFIs. Bad MCP input (broken
 base64, a private or unreachable `media_url`, an unknown tag) returned the error envelope every time. The screenshots
@@ -906,12 +906,12 @@ eval, which uses transcript segments, so its accuracy hasn't been measured. Hing
 up as `clarify` instead of a procurement request (safe, but slower). Rule extraction missed half of one compound clause
 (the 480 V part; the 50 kA part was found). A site created in Site Maps `/setup` doesn't export to
 `backend/projects/<id>` yet, so phones can't capture against it. All data is synthetic, because we had no real project
-we could show. **Not everything added on Dec 1–2 is measured live yet:** install checks and RFIs have a labelled suite,
-but 6 of its 14 cases (new photos, a model-written answer) still need a live run, and the drill check is covered by
-offline tests only. **The API and MCP are open** (no authentication; see
+we could show. Install checks and RFIs are measured live (22/22, [§11.3](#113-site-suite-install-checks-and-rfis-22-labelled-cases)),
+but the drill check is covered by offline tests only. **The API and MCP are open** (no authentication; see
 [§10.1](#101-mcp-server)), which is fine on a laptop or a private tunnel for the hackathon, and not for a real site.
-**Site watch is offline-tested only:** its checks run on scripted readings in the tests, and its demo keyframes are
-flat renders, not real CCTV; a live run on recorded footage hasn't been measured. The older YOLO **fixed-camera pilot**
+**Site watch is measured on synthetic stills only:** its labelled suite scored 17/17 in two live runs
+([§11.4](#114-site-watch-suite-cctv-keyframes-17-labelled-cases)), but its keyframes are flat renders, not real CCTV,
+and a run on real recorded footage hasn't been measured. The older YOLO **fixed-camera pilot**
 (`amber-site camera`) stays an experiment outside MCP, now without licence-plate reading ([docs/camera-pilot.md](camera-pilot.md)).
 
 **Roadmap (Round 2).**
