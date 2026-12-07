@@ -45,6 +45,11 @@ freeze-run recordings above stay the offline answer):
 **Total live spend for the Dec 6 freeze run:** about $0.43 (capture $0.184 + $0.098 re-record, site $0.058, Judge Pack
 $0.034 + $0.019 re-record, plus spec search embeddings).
 
+**Re-run offline after the Dec 8 "where is it?" change** (2026-12-08, replay, $0; panel review N9–N11 in
+[DECISIONS.md](DECISIONS.md)): capture **30/30**, site **22/22**, Judge Pack **8/8**, site watch **17/17**, the same as
+above. The change adds a code answer for "where is X?" RFIs and rewords two messages; it calls no model, so the live
+runs above were not repeated.
+
 ## Red team (2026-12-06)
 
 An agent whose only job was to make the system confidently wrong found **6 confidently wrong answers and 3
@@ -55,7 +60,7 @@ contradictions between tools**. **All 9 are fixed**, each with a regression test
 | Figure | Value | Where it comes from |
 |---|---|---|
 | MCP tools | **23** | `@mcp.tool` count in `backend/src/amber_site/mcp_server.py` |
-| Backend tests | **420 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached) |
+| Backend tests | **443 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached). 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
 | Site map tests | **76 passed** | `uv run pytest -q tests` at the repo root |
 | Demo seed | 9 / 9 captures processed · 18 open flags, 6 critical · 11 drafts waiting for a person | `amber-site seed --reset --captures` |
 | Demo seed with cameras | 16 / 16 items processed (+ 7 keyframes) · 21 open flags, 6 critical · 11 drafts | `amber-site seed --reset --captures --scenes` |

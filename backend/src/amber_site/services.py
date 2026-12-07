@@ -1484,7 +1484,7 @@ def raise_rfi(project_id: str | None = None, question: str | None = None, raised
 
     answer, status, reason = None, None, None
     code = None if ask_person else (Q.code_answer(sr, question) or Q.delivery_answer(app.conn, pid, sr, question, el)
-                                    or Q.why_answer(app.conn, el, question))
+                                    or Q.why_answer(app.conn, el, question) or Q.where_answer(app.conn, pid, sr, question, el))
     if ask_person:
         status, reason = "asked_for_person", f"{role} asked for a person to answer"
     elif code:
@@ -1494,7 +1494,7 @@ def raise_rfi(project_id: str | None = None, question: str | None = None, raised
             and not trail:
         status, reason = "not_found", "nothing in the project records matches the question"
     elif not app.llm.available:
-        status, reason = "unavailable", "no model is available to read the records it found"
+        status, reason = "unavailable", "no model is set up to read the records it found, so a person answers"
     else:
         facts = []
         if trail:
@@ -1504,7 +1504,7 @@ def raise_rfi(project_id: str | None = None, question: str | None = None, raised
         run_id = run_id or _start_query_run(app, pid, trigger, "rfi")
         a = grounded_answer(app, run_id, question, "\n".join(facts) or "No compiled facts.", sources, RFI_SYSTEM, "rfi_answer")
         if a["status"] == "unavailable":
-            status, reason = "unavailable", "no model answer was available"
+            status, reason = "unavailable", "it had no answer it could check against the records, so a person answers"
         elif a.get("insufficient"):
             status, reason = "insufficient", "the records found don't answer it"
         elif a["status"] != "verified" or not a["text"]:
@@ -2264,6 +2264,12 @@ def inventory(project_id: str | None = None, item: str | None = None, tag: str |
     if need and need["status"] in {"unclear_item", "needs_size", "needs_quantity"}:
         reason, conf = "needs_info", min(conf, 0.7)
         message = need.get("message") or message
+        if items and need["status"] == "needs_size" and message.startswith("No size or rating was said"):
+            # the need still isn't checked without a size (a 500 kVA ask never takes the 2500 kVA unit), but the rows
+            # that match the item are said, so 'generator, qty 1' never reads as "we have no generator"
+            message = (f"No size or rating was said for the {need['item_label']}, so the need isn't checked and nothing is "
+                       f"ordered. Recorded: " + "; ".join(f"{say(r)}: {r['status'].replace('_', ' ')}" for r in items[:3])
+                       + ("…" if len(items) > 3 else ".") + " Say the size or rating to check it.")
     elif need:
         message = f"{message} Need: {need['status'].replace('_', ' ')}" + (f", short {need['short']:g} {need['unit']}." if need.get("short") else ".")
     if reason is None and late:

@@ -44,7 +44,7 @@ the demo never used, **22/22** install checks and RFIs, **0** confidently wrong,
 **1.00**, **$0.0062** and **9.7 s** median per capture. Every suite is recorded and replays offline with the same result,
 and the four headline suites were run live again after site watch was merged, with the same scores
 ([NUMBERS.md](NUMBERS.md#evaluations-live-runs-2026-12-06-after-the-red-team-fixes)).
-Tests: 420 backend (1 skipped: the locally cached LettuceDetect model) + 76 site map, all passing offline. Every figure,
+Tests: 443 backend (1 skipped: the locally cached LettuceDetect model) + 76 site map, all passing offline. Every figure,
 with its file, is in [NUMBERS.md](NUMBERS.md).
 
 On top of the capture core, all measured in the numbers above:
@@ -628,7 +628,9 @@ and Amber (over MCP) all get the same answer.
   [services.raise_rfi](../backend/src/amber_site/services.py#L1448)). A site engineer asks a question. Amber answers
   only with a source: first a **checked spec rule** built by code (works offline, e.g. *"Spec 26 24 13 §2.3.C requires
   at least 50 kA … 35 kA would not meet it"*); the order line and its deliveries for *"is it late / has it
-  arrived?"*; or, for a *why* that names the element and what changed, its **decision trail** with the reason given
+  arrived?"*; for *"where is the generator stored?"*, the unit's **last recorded place** (delivery, nameplate photo,
+  recorded move or install check), the room and work that still need it, and any move recorded for it that nobody has
+  approved yet; or, for a *why* that names the element and what changed, its **decision trail** with the reason given
   on the recording (*"Why was DB-3C moved?"* → DEC-0001, *"Reason given: Keeps the tray straight …"*, cited to the
   walk at 00:24). Then a short **model answer** over the decision trail, spec clauses,
   transcripts and orders, used only if the grounding check returns `verified`. Otherwise the RFI opens as an
@@ -922,7 +924,7 @@ on the recorded responses, or with the reviewer's own key.
 
 | Check | Command (in `backend/`) | Expected |
 |---|---|---|
-| Unit and integration tests | `uv run pytest -q` | 420 passed, 1 skipped |
+| Unit and integration tests | `uv run pytest -q` | 443 passed, 1 skipped |
 | Site map tests (repo root) | `uv run pytest -q tests` | 76 passed |
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 23 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
 | Amber's story | `uv run python tools/amber_story.py` (add `--with-person` to approve and deliver) | The six calls of [§10.8](#108-amber-in-6-calls-and-how-independent-it-is), $0 in replay |
