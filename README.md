@@ -3,7 +3,8 @@
 **Reliable eyes on the job site for every manager.** Amber hears what was decided on site, catches the wrong unit, the
 short delivery and the pipe behind the wall before they cost a day, and shows the proof behind every answer.
 
-Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP server Amber can call directly
+Kaya AI Grand Challenge · **Track 02, Contextual Intelligence** · an MCP server Amber can call directly ·
+**[Pitch deck](docs/pitch-deck.pdf)** (10 slides, [PPTX](docs/pitch-deck.pptx))
 
 | It saves you | The proof (sample site, synthetic data) | See it |
 |---|---|---|
@@ -387,6 +388,7 @@ tests your key against each one.
 
 | | |
 |---|---|
+| **[Pitch deck](docs/pitch-deck.pdf)** ([PPTX](docs/pitch-deck.pptx)) | The product in 10 slides: the problem, what it does, why you can trust it, the measured results, the 23 tools for Amber and what's next. Speaker notes in the PPTX |
 | **[Technical report](docs/REPORT.md)** ([PDF, 21 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
 | [Numbers](docs/NUMBERS.md) | Every figure we quote, with the file it comes from and the command that reruns it |
 | [Architecture](docs/architecture.md) · [Data model](docs/data-model.md) | The decisions we locked in, and the SQLite schema with every flag code and action type |

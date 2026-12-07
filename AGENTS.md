@@ -178,6 +178,9 @@ is documented). Real environment variables win over `.env`. Never commit `.env`.
 Read these first, in this order:
 
 1. [README.md](README.md): what it does, a superintendent's day with it, the 23 MCP tools, results, models and cost.
+   The [pitch deck](docs/pitch-deck.pdf) tells the same story in 10 slides: the problem we chose, why the
+   design looks the way it does, and what we measured. The team's narration is in the speaker notes of
+   [the PPTX](docs/pitch-deck.pptx).
 2. [docs/NUMBERS.md](docs/NUMBERS.md): every figure we quote, its file and how to reproduce it.
 3. [docs/REPORT.md](docs/REPORT.md): the technical report. Architecture (§3–5), grounding (§6), confidence and handoff
    (§7), actions and the outbox for Amber (§8), spec search (§9), MCP (§10.1), procurement context (§10.6), site watch
