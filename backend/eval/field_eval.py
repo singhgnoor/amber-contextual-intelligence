@@ -80,6 +80,7 @@ def collect(suite: str, since: str, db: Path | None) -> None:
     if len(app_caps) != len(cases):
         print(f"warning: {len(app_caps)} {kind} upload(s) from the app since {since}, but {len(cases)} case(s) in "
               f"{SUITES[suite][0]}. They are matched in order; check the list below, then rename files in {out} if needed.")
+    sent_rooms: dict[str, str] = {}
     for case, cap in zip(cases, app_caps):
         src = Path(cap["media_path"])
         if not src.is_absolute():
@@ -87,10 +88,13 @@ def collect(suite: str, since: str, db: Path | None) -> None:
         dst = out / f"{case['id']}{src.suffix.lower()}"
         shutil.copyfile(src, dst)
         room = (cap["captured_zone_id"] or "").split(":Z")[-1] or "?"
+        sent_rooms[case["id"]] = room
         flag = "" if room == str(case.get("room")) else f"   <- room {room}, case says {case.get('room')}"
         print(f"{case['id']}  {cap['id']}  {cap['received_at']}  room {room}  -> {dst.name}{flag}")
     for cap in app_caps[len(cases):]:
         print(f"unmatched extra upload: {cap['id']} {cap['received_at']}")
+    # the room the phone actually sent: run() replays it, so a wrong room pick is tested, not hidden
+    (out / "rooms.json").write_text(json.dumps(sent_rooms, indent=1), encoding="utf-8")
 
 
 # ------------------------------------------------------------------ voice scoring helpers
@@ -177,11 +181,11 @@ def find_media(folder: Path, case_id: str) -> Path | None:
     return hits[0] if hits else None
 
 
-def ingest(app: S.App, case: dict[str, Any], media: Path, kind: str, n: int) -> dict[str, Any]:
+def ingest(app: S.App, case: dict[str, Any], media: Path, kind: str, n: int, room: str | None = None) -> dict[str, Any]:
     mime = {".m4a": "audio/mp4", ".mp4": "audio/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
             ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}.get(media.suffix.lower())
     return S.ingest_capture(project_id=R.PROJECT, kind=kind, media=media.read_bytes(), filename=media.name, mime=mime,
-                            client_capture_id=f"field-{case['id']}", zone_code=str(case.get("room") or "") or None,
+                            client_capture_id=f"field-{case['id']}", zone_code=room or str(case.get("room") or "") or None,
                             title=case.get("title") or case.get("what"), uploaded_via="eval",
                             captured_at=f"2027-02-03T{10 + n // 60:02d}:{n % 60:02d}:00+05:30")
 
@@ -245,6 +249,7 @@ def run(suite: str, only: set[str] | None, dry: bool = False) -> None:
         sys.exit(f"LLM mode is {settings.llm_mode}: new recordings can only be read live. Set OPENAI_API_KEY and "
                  "AMBER_LLM_MODE=openai (about $0.01 per item).")
     folder = field_dir(suite)  # before new_app(), which points AMBER_VAR_DIR at each case's temp database
+    sent = json.loads((folder / "rooms.json").read_text(encoding="utf-8")) if (folder / "rooms.json").is_file() else {}
     root = Path(tempfile.mkdtemp(prefix=f"amber-field-{suite}-"))
     started = datetime.now().strftime("%Y%m%d-%H%M%S")
     results, meta = [], {"started": started, "suite": suite}
@@ -257,11 +262,14 @@ def run(suite: str, only: set[str] | None, dry: bool = False) -> None:
         meta.update(llm_mode=app.settings.llm_mode, models=app.llm.models)
         t0 = time.perf_counter()
         try:
-            res = ingest(app, case, media, kind, n)
+            room = sent.get(case["id"]) or str(case.get("room") or "")
+            res = ingest(app, case, media, kind, n, room)
             scored = (score_voice if suite == "voice" else score_photo)(app, case, res)
         except Exception as exc:  # a crash is a failed case, not a failed eval
             scored = {"id": case["id"], "title": case.get("title"), "errors": [f"crashed: {type(exc).__name__}: {exc}"],
                       "cost_usd": 0.0, "latency_ms": int((time.perf_counter() - t0) * 1000)}
+        scored["room_sent"] = sent.get(case["id"])
+        scored["room_expected"] = str(case.get("room") or "")
         results.append(scored)
         extra = f"WER {scored.get('wer')}" if suite == "voice" else f"model_no {scored.get('model_no_read')!r}"
         print(f"{'ok ' if not scored['errors'] else 'ERR'} {case['id']} {str(scored.get('title'))[:40]:<40} {extra:<24} "
