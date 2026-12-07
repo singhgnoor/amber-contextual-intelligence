@@ -202,6 +202,13 @@ def score_voice(app: S.App, case: dict[str, Any], res: dict[str, Any]) -> dict[s
     out["transcript"] = heard
     out["wer"] = wer(case["say"], heard) if heard else None
     out["tags_lost"] = tags_heard(case["say"], heard)
+    want = (case.get("expect") or {}).get("subject_zone")
+    if want:
+        got = [d.get("subject_zone_id") for d in (res.get("result") or {}).get("decisions", [])]
+        out["subject_zones"] = got
+        wrong = [z for z in got if z != f"{R.PROJECT}:Z{want}"]
+        if wrong:
+            out["errors"].append(f"pinned to {', '.join(str(z).split(':Z')[-1] for z in wrong)}, not {want}")
     if cap.get("status") not in ("processed", None):
         out["errors"].insert(0, f"capture {cap.get('status')}: {cap.get('error') or ''}"[:160])
     return out

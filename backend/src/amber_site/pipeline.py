@@ -40,7 +40,7 @@ from .rag.vectors import text_hash
 from .raises import raise_for_candidate, sync_raises
 from .record_checks import sync_record_flags
 from .resolve import (element_position, get_element, nearest_elements, resolve_element, resolve_material,
-                      resolve_target_zone, zone_point)
+                      resolve_target_zone, rooms_named, zone_point)
 from .schemas import (EXTRACT_SYSTEM, EXTRACT_SYSTEM_B, PHOTO_EXTRACT_SYSTEM, SECOND_READING_PROMPT, VERBATIM_PROMPT,
                       VERBATIM_SYSTEM, PhotoExtraction, TranscriptExtraction, photo_prompt, transcript_prompt)
 from .vocab import attributes, convert, unit_for
@@ -511,9 +511,22 @@ def resolve_decisions(state: State, ctx: Ctx):
             if subj["x"] is None:
                 z = one(conn, "SELECT polygon FROM zones WHERE id = ?", (captured["zone_id"],))
                 subj["x"], subj["y"] = (round(v, 2) for v in zone_point(z))
+        # the room picked in the app vs the room said: 'In Hall B, we have to install 2 socket outlets', sent with
+        # Mechanical Plant still picked (voice eval V09). When the decision's own lines name exactly one other room,
+        # the decision goes where it was said, and a person is asked to check (LOCATION_MISMATCH).
+        c["room_said"] = None
+        if subj["source"] == "capture" and not c["refers_to_here"]:
+            ids = {s["ref_id"] for s in c.get("evidence_citations") or [] if s.get("source_type") == "span"}
+            lines = " ".join(r["text"] for r in rows(conn, f"SELECT text FROM spans WHERE id IN ({','.join('?' * len(ids))})",
+                                                     list(ids))) if ids else ""
+            said = rooms_named(conn, pid, lines)
+            if len(said) == 1 and said[0]["id"] != captured.get("zone_id"):
+                x, y = zone_point(said[0])
+                c["room_said"] = {"said_zone": said[0]["id"], "captured_zone": captured["zone_id"]}
+                subj = {"zone_id": said[0]["id"], "x": round(x, 2), "y": round(y, 2), "source": "zone_ref"}
         c["subject"] = subj
 
-        # LOCATION_MISMATCH only when speech points at *here* and the named element is elsewhere
+        # LOCATION_MISMATCH when speech points at *here* and the named element is elsewhere, or names another room
         c["location_mismatch"] = None
         if c["refers_to_here"] and c["element"] and captured.get("zone_id"):
             pos = element_position(conn, c["element"])
@@ -583,6 +596,13 @@ def check_decisions(state: State, ctx: Ctx):
                    f"Speaker says '{c['element']['tag']}' is here ({z_cap['name']} {z_cap['code']}), but it's drawn in "
                    f"{z_el['name']} {z_el['code']}.", c["evidence_citations"], "Check which one is right before acting.",
                    c["element"]["id"])
+        if c.get("room_said"):
+            z_said = one(ctx.conn, "SELECT name, code FROM zones WHERE id = ?", (c["room_said"]["said_zone"],))
+            z_cap = one(ctx.conn, "SELECT name, code FROM zones WHERE id = ?", (c["room_said"]["captured_zone"],))
+            o.flag("LOCATION_MISMATCH", "warning",
+                   f"The speaker names {z_said['name']} {z_said['code']}, but this was sent from {z_cap['name']} "
+                   f"{z_cap['code']}. It is placed in {z_said['name']} {z_said['code']}, as said.",
+                   c["evidence_citations"], "Check the room before acting on it.", None)
         c["outcome"] = o.__dict__
         out.append(c)
     return {"candidates": out}

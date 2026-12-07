@@ -160,6 +160,32 @@ def resolve_target_zone(conn: sqlite3.Connection, project_id: str, ref: str | No
                  f"'{ref}' is a position relative to a landmark, not a room")
 
 
+_GENERIC_ROOM_WORDS = {"corridor", "hallway", "gate", "hoist", "riser", "laydown"}
+
+
+def rooms_named(conn: sqlite3.Connection, project_id: str, text: str | None) -> list[dict[str, Any]]:
+    """Rooms a line names as a place: 'room 302', or a room's name or alias as whole words ('In Hall B, ...').
+    Not a room named as a landmark ('next to the riser door'), and not the one-word generic aliases ('corridor',
+    'gate'), which are too often just words. Used to catch a memo sent with the wrong room picked (voice eval V09)."""
+    if not text:
+        return []
+    found: dict[str, dict[str, Any]] = {}
+    for m in re.finditer(r"\b(?:room|rm)\s*(?:no\.?|number)?\s*([A-Za-z]?\d{3}[A-Za-z]?)\b", words_to_numbers(text), re.I):
+        z = one(conn, "SELECT * FROM zones WHERE project_id = ? AND code = ?", (project_id, m.group(1)))
+        if z:
+            found[z["id"]] = z
+    low = text.lower()
+    for z in rows(conn, "SELECT * FROM zones WHERE project_id = ?", (project_id,)):
+        for name in sorted({z["name"].lower(), *(a.lower() for a in z["aliases"])}, key=len, reverse=True):
+            if name in _GENERIC_ROOM_WORDS:
+                continue
+            for m in re.finditer(rf"\b{re.escape(name)}\b", low):
+                if not LANDMARK.search(low[max(0, m.start() - 14):m.start()]):
+                    found[z["id"]] = z
+                    break
+    return list(found.values())
+
+
 def zone_at(conn: sqlite3.Connection, project_id: str, x: float, y: float) -> dict[str, Any] | None:
     for z in rows(conn, "SELECT * FROM zones WHERE project_id = ?", (project_id,)):
         if point_in_polygon((x, y), z["polygon"]):

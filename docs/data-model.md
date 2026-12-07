@@ -146,7 +146,7 @@ code made, in `confidence_breakdown.comparisons`:
 | **Moves** | `MOVE_TARGET_CONFLICT` | The target room already has something planned: a task on the same days, another move into it, equipment in a corridor, or less space than the working clearance |
 | | `MOVE_POSITION_APPROX` | A relative move inside a room; the exact new position isn't on the plan yet |
 | | `SCHEDULE_ZONE_STALE` | A schedule task still plans an element in the room it moved out of |
-| | `LOCATION_MISMATCH` | The speech says "here", but the named thing is somewhere else |
+| | `LOCATION_MISMATCH` | The speech says "here", but the named thing is somewhere else; or the memo names another room than the one picked in the app (the decision goes where it was said) |
 | **Deliveries and stock** | `SHORT_DELIVERY` / `OVER_DELIVERY` | The delivered quantity differs from what was ordered |
 | | `UNMATCHED_DELIVERY_LINE` | A delivery-note line matches no order line |
 | | `NOT_IN_INVENTORY` | A needed item (type, size and quantity given) is on no order and not in the site store |

@@ -37,6 +37,12 @@ current_node: ContextVar[str | None] = ContextVar("current_node", default=None)
 _NO_TEMPERATURE: set[str] = set()  # models that rejected the temperature parameter in this process
 
 
+# Whisper's prompt: style only. Its example deliberately shares no words with any eval case.
+TRANSCRIBE_HINT = ("Construction site memo. Speakers may mix English and Hindi; write Hindi words in Latin letters, "
+                   "as spoken: 'Panel ko yahan shift karna hai, cable tray ka order badhao.' Write equipment tags "
+                   "as letters and digits.")
+
+
 class LLMUnavailable(RuntimeError):
     """No model answer is available (mode off, replay miss, missing key, API error)."""
 
@@ -187,13 +193,15 @@ class LLM:
     def transcribe(self, audio_path: Path, *, purpose: str = "transcribe") -> Transcript:
         """Segment-timestamped transcript (whisper-1 verbose_json)."""
         model = self.models["transcribe"]
-        key = _sha({"k": "transcribe", "m": model, "f": _file_sha(audio_path)})
+        key = _sha({"k": "transcribe", "m": model, "f": _file_sha(audio_path), "p": TRANSCRIBE_HINT})
 
         def live():
+            # no language="en": forcing English made Whisper translate Hinglish into English (voice eval V09), so
+            # the quote cited was a translation, not what was said. The hint keeps Hindi words in Latin letters.
             with open(audio_path, "rb") as fh:
                 resp = self.client().audio.transcriptions.create(
                     model=model, file=fh, response_format="verbose_json", timestamp_granularities=["segment"],
-                    language="en")
+                    prompt=TRANSCRIBE_HINT)
             data = resp.model_dump() if hasattr(resp, "model_dump") else dict(resp)
             segs = [{"start": float(s["start"]), "end": float(s["end"]), "text": s["text"].strip()}
                     for s in (data.get("segments") or [])]

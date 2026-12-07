@@ -6,6 +6,9 @@
 # records, never from model output. So this suite measures one thing: does the result survive real speech, a
 # phone microphone and a real room, compared with the same words typed?
 #
+# `expect.subject_zone` (voice only): every decision must be pinned to this room. The runner replays the room the
+# phone actually sent, so a wrong room pick in the app is tested, not hidden.
+#
 # Every case gets a fresh database, like the text cases. How to record and run: eval/FIELD_TEST.md.
 
 - id: V01
@@ -76,6 +79,7 @@
     flags_exclude: [NOT_IN_INVENTORY]
     actions_exclude: [procurement_request]
     needs_human: true
+    subject_zone: "306"
 
 - id: V08
   from: C29
@@ -88,6 +92,7 @@
     flags_include: [STOCK_AVAILABLE]
     actions_include: [issue_from_stock]
     actions_exclude: [procurement_request]
+    subject_zone: "307"
 
 - id: V09
   from: C30
@@ -99,6 +104,7 @@
       - {material_contains: socket, change_kind: install, to_value: 2}
     flags_include: [NOT_IN_INVENTORY]
     actions_include: [procurement_request]
+    subject_zone: "302"   # where the work is, as said ('Hall B'), whatever room was picked in the app
 
 - id: V10
   from: C25
