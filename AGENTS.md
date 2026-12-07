@@ -249,7 +249,7 @@ These are large, generated or not the current product, so reading them as produc
 ## Known limitations (stated by the team)
 
 From REPORT §16:
-- The live voice path (Whisper on phone audio) works, but it isn't in the eval.
+- The voice eval is 10 memos from one speaker on one phone (10/10 live, [docs/NUMBERS.md](docs/NUMBERS.md)); it needs a key and the recordings, so it doesn't replay offline.
 - The drill check is covered by offline tests only.
 - Site watch was measured live on synthetic stills, not on real CCTV footage.
 - A site created on the map's `/setup` page doesn't export to the backend yet.

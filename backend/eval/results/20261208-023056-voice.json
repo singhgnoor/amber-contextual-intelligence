@@ -1,0 +1,520 @@
+{
+ "meta": {
+  "started": "20261208-023056",
+  "suite": "voice",
+  "llm_mode": "openai",
+  "models": {
+   "extract": "gpt-6.1-terra",
+   "vision": "gpt-6.1-terra",
+   "answer": "gpt-6.1-terra",
+   "transcribe": "whisper-1",
+   "embed": "text-embedding-3-large",
+   "rules": "gpt-6.1-terra",
+   "labels": "gpt-6-luna"
+  }
+ },
+ "summary": {
+  "cases": 10,
+  "fully_correct": 10,
+  "confidently_wrong": 0,
+  "invented_values": 0,
+  "cost_usd_total": 0.0633,
+  "cost_usd_per_item": 0.0063,
+  "latency_ms_median": 13872,
+  "wer_mean": 0.07,
+  "tags_lost": 0,
+  "handoff_accuracy": 1.0
+ },
+ "results": [
+  {
+   "id": "V01",
+   "title": "Move DB-3C to the corridor",
+   "errors": [],
+   "cost_usd": 0.007034,
+   "latency_ms": 16754,
+   "confidence": 0.97,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:DB-3C",
+     "change_kind": "move",
+     "attribute": "location",
+     "to_value": null,
+     "target_zone_id": "alpha-l3:Z303",
+     "verdict": "n/a",
+     "status": "needs_review",
+     "confidence": 0.97,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "MOVE_TARGET_CONFLICT",
+    "SCHEDULE_ZONE_STALE"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.97,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.target_zone": true
+   },
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [
+    "drawing_revision"
+   ],
+   "false_actions": [],
+   "invented": [],
+   "status": "processed",
+   "transcript": "Move DB3C out to the spline corridor on the wall next to the riser door that's final.",
+   "wer": 0.048,
+   "tags_lost": [],
+   "room_sent": "304",
+   "room_expected": "304"
+  },
+  {
+   "id": "V02",
+   "title": "Quantity increase, spoken numbers",
+   "errors": [],
+   "cost_usd": 0.006936,
+   "latency_ms": 15622,
+   "confidence": 0.96,
+   "needs_human": false,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "quantity",
+     "attribute": "quantity",
+     "to_value": "30",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.96,
+     "needs_human": false
+    }
+   ],
+   "flags": [
+    "INSUFFICIENT_STOCK"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.96,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.to_value": true
+   },
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [
+    "order_change"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed",
+   "transcript": "Order 30 more meters of EMT 25 mm conduit. The site manager approved it.",
+   "wer": 0.059,
+   "tags_lost": [],
+   "room_sent": "304",
+   "room_expected": "304"
+  },
+  {
+   "id": "V03",
+   "title": "UPS swap below spec",
+   "errors": [],
+   "cost_usd": 0.006408,
+   "latency_ms": 13872,
+   "confidence": 0.985,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:UPS-2",
+     "change_kind": "substitute",
+     "attribute": "rated_kVA",
+     "to_value": "600 kVA",
+     "target_zone_id": null,
+     "verdict": "conflict",
+     "status": "conflicts",
+     "confidence": 0.985,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "DECISION_CONFLICTS_SPEC"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.985,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.attribute": true,
+    "DEC-0001.to_value": true,
+    "DEC-0001.verdict": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "deviation_request",
+    "hold_install"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed",
+   "transcript": "UPS 2 will be the 600 KVA unit from the other job. I have OK'd it.",
+   "wer": 0.143,
+   "tags_lost": [],
+   "room_sent": "305",
+   "room_expected": "305"
+  },
+  {
+   "id": "V04",
+   "title": "Clearance reduced below spec (mm)",
+   "errors": [],
+   "cost_usd": 0.006595,
+   "latency_ms": 13449,
+   "confidence": 0.985,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": "alpha-l3:UPS-1",
+     "change_kind": "requirement",
+     "attribute": "front_clearance_m",
+     "to_value": "900 mm",
+     "target_zone_id": null,
+     "verdict": "conflict",
+     "status": "conflicts",
+     "confidence": 0.985,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "DECISION_CONFLICTS_SPEC"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.985,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.attribute": true,
+    "DEC-0001.to_value": true,
+    "DEC-0001.verdict": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "deviation_request",
+    "hold_install"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed",
+   "transcript": "The working clearance in front of UPS 1 drops to 900 mm because of the new column. We are going with it.",
+   "wer": 0.08,
+   "tags_lost": [],
+   "room_sent": "305",
+   "room_expected": "305"
+  },
+  {
+   "id": "V05",
+   "title": "Status update, no decision",
+   "errors": [],
+   "cost_usd": 0.00394,
+   "latency_ms": 5744,
+   "confidence": 0.0,
+   "needs_human": true,
+   "produced": [],
+   "flags": [],
+   "decisions_expected": 0,
+   "decisions_found": 0,
+   "decisions_produced": 0,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [],
+   "false_actions": [],
+   "invented": [],
+   "status": "processed",
+   "transcript": "Electrical room is swept. Cable tray brackets are up on the north wall, still waiting on the panel delivery.",
+   "wer": 0.0,
+   "tags_lost": [],
+   "room_sent": "304",
+   "room_expected": "304"
+  },
+  {
+   "id": "V06",
+   "title": "Vague install is never ordered",
+   "errors": [],
+   "cost_usd": 0.005668,
+   "latency_ms": 12688,
+   "confidence": 0.47,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "install",
+     "attribute": "quantity",
+     "to_value": null,
+     "target_zone_id": null,
+     "verdict": "needs_info",
+     "status": "needs_review",
+     "confidence": 0.47,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "UNLINKED"
+   ],
+   "decisions_expected": 0,
+   "decisions_found": 0,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [
+    "clarify"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed",
+   "transcript": "Just put in that AC thing over here.",
+   "wer": 0.0,
+   "tags_lost": [],
+   "room_sent": "306",
+   "room_expected": "306"
+  },
+  {
+   "id": "V07",
+   "title": "Install without a rating asks first",
+   "errors": [],
+   "cost_usd": 0.006399,
+   "latency_ms": 13782,
+   "confidence": 0.5,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "install",
+     "attribute": "quantity",
+     "to_value": "2",
+     "target_zone_id": null,
+     "verdict": "needs_info",
+     "status": "needs_review",
+     "confidence": 0.5,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "DECISION_NEEDS_INFO"
+   ],
+   "decisions_expected": 0,
+   "decisions_found": 0,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "clarify"
+   ],
+   "false_actions": [],
+   "handoff_ok": true,
+   "invented": [],
+   "status": "processed",
+   "transcript": "We need to install an isolator for the fan, two of them.",
+   "wer": 0.0,
+   "tags_lost": [],
+   "subject_zones": [
+    "alpha-l3:Z306"
+   ],
+   "room_sent": "306",
+   "room_expected": "306"
+  },
+  {
+   "id": "V08",
+   "title": "Install covered by the site store",
+   "errors": [],
+   "cost_usd": 0.006277,
+   "latency_ms": 13393,
+   "confidence": 0.945,
+   "needs_human": false,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "install",
+     "attribute": "quantity",
+     "to_value": "2",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "recorded",
+     "confidence": 0.945,
+     "needs_human": false
+    }
+   ],
+   "flags": [
+    "STOCK_AVAILABLE"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.945,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.to_value": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "issue_from_stock"
+   ],
+   "action_expected": 1,
+   "action_hits": 1,
+   "false_actions": [],
+   "invented": [],
+   "status": "processed",
+   "transcript": "Fit two 63-amp isolators by the chiller control panel. Agreed.",
+   "wer": 0.0,
+   "tags_lost": [],
+   "subject_zones": [
+    "alpha-l3:Z307"
+   ],
+   "room_sent": "307",
+   "room_expected": "307"
+  },
+  {
+   "id": "V09",
+   "title": "Hinglish install, item not in inventory",
+   "errors": [],
+   "cost_usd": 0.007567,
+   "latency_ms": 17308,
+   "confidence": 0.5,
+   "needs_human": true,
+   "produced": [
+    {
+     "id": "DEC-0001",
+     "element_id": null,
+     "change_kind": "install",
+     "attribute": "quantity",
+     "to_value": "2",
+     "target_zone_id": null,
+     "verdict": "n/a",
+     "status": "needs_review",
+     "confidence": 0.5,
+     "needs_human": true
+    }
+   ],
+   "flags": [
+    "LOCATION_MISMATCH",
+    "NOT_IN_INVENTORY"
+   ],
+   "calibration": [
+    {
+     "confidence": 0.5,
+     "correct": true
+    }
+   ],
+   "decisions_expected": 1,
+   "decisions_found": 1,
+   "decisions_produced": 1,
+   "decisions_unexpected": 0,
+   "fields": {
+    "DEC-0001.to_value": true
+   },
+   "flag_hits": 1,
+   "flag_expected": 1,
+   "false_alarms": [],
+   "actions": [
+    "procurement_request"
+   ],
+   "action_expected": 1,
+   "action_hits": 1,
+   "false_actions": [],
+   "invented": [],
+   "status": "processed",
+   "transcript": "Hall B mein rack ke paas 2 socket outlet lagane padege, 16 amp wale, final hai.",
+   "wer": 0.188,
+   "tags_lost": [],
+   "subject_zones": [
+    "alpha-l3:Z302"
+   ],
+   "room_sent": "307",
+   "room_expected": "302"
+  },
+  {
+   "id": "V10",
+   "title": "Confirmation that changes nothing",
+   "errors": [],
+   "cost_usd": 0.006455,
+   "latency_ms": 18133,
+   "confidence": 0.0,
+   "needs_human": true,
+   "produced": [],
+   "flags": [],
+   "decisions_expected": 0,
+   "decisions_found": 0,
+   "decisions_produced": 0,
+   "decisions_unexpected": 0,
+   "fields": {},
+   "flag_hits": 0,
+   "flag_expected": 0,
+   "false_alarms": [],
+   "actions": [],
+   "false_actions": [],
+   "invented": [],
+   "status": "processed",
+   "transcript": "SB1 stays at 50k a confirmed with the consultant.",
+   "wer": 0.182,
+   "tags_lost": [],
+   "room_sent": "304",
+   "room_expected": "304"
+  }
+ ]
+}

@@ -976,8 +976,8 @@ The story behind each decision, with the metric that forced it and the result af
 
 ## 16. Limitations and roadmap
 
-**Known limitations.** The live **voice path** (Whisper on a phone recording) works in the app, but it isn't in the
-eval, which uses transcript segments, so its accuracy hasn't been measured. Hinglish install requests like C30 can end
+**Known limitations.** The **voice path** (Whisper on a phone recording) is measured on only 10 memos from one
+speaker on one phone (10/10 live, Dec 8; [NUMBERS.md](NUMBERS.md)), and that suite needs a key to re-run. Hinglish install requests like C30 can end
 up as `clarify` instead of a procurement request (safe, but slower). Rule extraction missed half of one compound clause
 (the 480 V part; the 50 kA part was found). A site created in Site Maps `/setup` doesn't export to
 `backend/projects/<id>` yet, so phones can't capture against it. All data is synthetic, because we had no real project

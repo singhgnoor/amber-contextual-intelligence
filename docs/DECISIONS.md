@@ -705,6 +705,32 @@ records, and Amber still sent it to a person.
 **After.** *"Where is the generator stored?"* is answered by code, offline, with the delivery line as its source.
 **Tests:** 23 in `tests/test_rfi_where.py`.
 
+### Voice memos: what real speech broke · Accuracy, Trust (Dec 8)
+**Gap.** Voice (G6) had never been measured. A team member recorded ten memos on a phone in the Eyes of Amber app,
+each one the spoken version of a labelled text case, and sent one of them from the wrong room on purpose.
+**Metric that forced it.** First live run: **9/10, 1 confidently wrong**, and a wrong-room install the eval didn't check.
+- **V09, wrong room picked.** *"Hall B mein … socket outlets"* was sent with Mechanical Plant 307 still picked. The
+  install, its `NOT_IN_INVENTORY` flag and the procurement request all said Mechanical Plant 307, due by the chiller task.
+- **V10, a confirmation recorded as a decision.** From speech (*"SB1 stays at 50KA"*), the model sometimes recorded
+  `other` with no value, so the confirmation rule (C25) had nothing to compare, and the empty decision went out with no
+  hand-off.
+- **Whisper translated Hinglish.** It was called with `language="en"`, so V09's cited quote was an English translation,
+  not what was said.
+
+**Decision.**
+- When a decision with no named element quotes a line that names exactly one other room, it goes where it was said,
+  and `LOCATION_MISMATCH` asks a person to check. Landmarks (*"next to the riser"*) and generic words (*"corridor"*)
+  are not rooms (`resolve.rooms_named`).
+- When the model gives no value, code reads the one value with a unit from the quoted line, only to test for a
+  confirmation. It can drop a confirmation, never add or change a decision; a test checks that a real change with no
+  value is still recorded.
+- Whisper auto-detects the language, with a style-only hint (no eval words) to keep Hindi in Latin letters.
+- The voice eval now checks the room each install is pinned to, using the room the phone actually sent.
+
+**Rejected.** Trusting the room picked over the room said: people forget to change the picker.
+**After.** **10/10 live, 0 confidently wrong, 0 invented**, mean word error rate 0.07 (was 0.12), $0.063. The offline
+suites are unchanged (30/30, 22/22, 8/8, 17/17). Tests: `tests/test_room_said.py` and two in `tests/test_handoff.py`.
+
 ### Room matching: a room named as a landmark was read as the destination · Accuracy, Trust (Dec 6)
 **Gap.** A move's destination phrase was matched to room names as a whole, with fuzzy matching. A phrase that only
 uses a room as a landmark took that room as the destination.
@@ -862,10 +888,9 @@ From the same panel review. G1–G3 are built (Part 3). None of these needs a co
 - **G5, real photos:** every nameplate and delivery note is a clean render. It needs a person to photograph 10–15
   real nameplates (equipment only, no people) and a key to read them. The honest expected result is
   `unknown_unit` or `wrong_item`, never an invented match. Waiting on the team.
-- **G6 (with N4), voice not measured:** the voice path works live (one walk, Dec 4), but there is no audio eval. It
-  needs about 5 cases from `tools/make_audio.py` and a key. N4, an extra `VAGUE_DECISION` on the voice walk, may come
-  from a database that already held the text walk, so it is not read as a bug until that eval runs on a fresh
-  database.
+- **G6 (with N4), voice: measured Dec 8.** Ten memos recorded on a real phone, each in a fresh database: 10/10 live
+  after the fixes in "Voice memos" below (NUMBERS.md). The spoken DB-3C move (V01) raised no `VAGUE_DECISION` on a fresh
+  database. The full walk-01 audio behind N4 was not re-run, so N4 stays unconfirmed either way.
 - **G7, generalisation beyond one site, and G8, forecast ranges:** Round 2. Both go on the roadmap slide in the
   brief's words.
 
@@ -876,7 +901,7 @@ have not changed the prompt for this. **Freeze run (Dec 6):** C17 passed, and th
 call it variance, not fixed: no prompt or rule changed for the tray reading.
 
 ### Already listed in REPORT §16
-The live voice path is not in the eval; the rule extractor misses the 480 V half of one clause; a site traced in
+The voice eval is small (10 memos, one speaker); the rule extractor misses the 480 V half of one clause; a site traced in
 `/setup` doesn't export to the backend yet; all data is synthetic; the API and MCP have no authentication (on purpose,
 so judges need no setup, and unfit for a real site); the "Current" map is roadmap.
 

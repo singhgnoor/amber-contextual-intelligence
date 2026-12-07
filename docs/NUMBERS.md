@@ -50,6 +50,23 @@ $0.034 + $0.019 re-record, plus spec search embeddings).
 above. The change adds a code answer for "where is X?" RFIs and rewords two messages; it calls no model, so the live
 runs above were not repeated.
 
+## Voice memos on a real phone (live, 2026-12-08)
+
+Ten memos recorded in the Eyes of Amber app on a phone, read by Whisper, then the normal pipeline
+([eval/voice_cases.yaml](../backend/eval/voice_cases.yaml), how-to in [eval/FIELD_TEST.md](../backend/eval/FIELD_TEST.md)).
+Each memo is the spoken version of a labelled text case, with the same expected result, so this measures what speech
+changes. Recorded by a team member in his own voice, with his consent. The audio stays off the repo; only the transcripts and
+scores are committed. Room picked in the app is replayed as sent, and one memo was deliberately sent from the wrong room.
+
+| Suite | Result | Cost | Speed | File |
+|---|---|---|---|---|
+| Voice (10 memos, 1 Hinglish, 1 wrong room picked) | **10 / 10 fully correct** · **0 confidently wrong** · **0 invented values** · handoff accuracy 1.00 · mean word error rate **0.07** · 0 equipment tags lost | $0.063 total, **$0.0063 per memo** | median 13.9 s | [20261208-023056-voice.md](../backend/eval/results/20261208-023056-voice.md) |
+
+The first live run on the same recordings was 9/10 with **1 confidently wrong** (V10, a confirmation recorded as a
+decision) and a wrong-room install that the eval didn't check yet (V09). Both were fixed, along with Whisper translating
+Hinglish into English, before the run above (DECISIONS.md, "Voice memos"). Re-scoring needs a key and the recordings,
+so this suite doesn't replay offline.
+
 ## Red team (2026-12-06)
 
 An agent whose only job was to make the system confidently wrong found **6 confidently wrong answers and 3
@@ -60,7 +77,7 @@ contradictions between tools**. **All 9 are fixed**, each with a regression test
 | Figure | Value | Where it comes from |
 |---|---|---|
 | MCP tools | **23** | `@mcp.tool` count in `backend/src/amber_site/mcp_server.py` |
-| Backend tests | **443 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached). 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
+| Backend tests | **448 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached). 443 before the Dec 8 voice fixes; 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
 | Site map tests | **76 passed** | `uv run pytest -q tests` at the repo root |
 | Demo seed | 9 / 9 captures processed · 18 open flags, 6 critical · 11 drafts waiting for a person | `amber-site seed --reset --captures` |
 | Demo seed with cameras | 16 / 16 items processed (+ 7 keyframes) · 21 open flags, 6 critical · 11 drafts | `amber-site seed --reset --captures --scenes` |
