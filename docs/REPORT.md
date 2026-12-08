@@ -1,13 +1,13 @@
 # Site Memory for Amber: Technical Report
 
 **Kaya AI Grand Challenge 2026 · Track 02, Contextual Intelligence**<br>
-Repository: `singhgnoor/amber-contextual-intelligence` · Report state: 2026-12-06, `main` (after site watch, PR #10)
+Repository: `singhgnoor/amber-contextual-intelligence` · Report state: 2026-12-08, `main`
 
 > [!NOTE]
 > This report is the complete reference for the project: what we built, why each decision was taken, which file and
 > line does what, how we measured it, and how to reproduce every number. The [README](../README.md) is the short
 > version, and every figure we quote is listed with its source file in [NUMBERS.md](NUMBERS.md). Line numbers refer to
-> `main` on 2026-12-06. Every link opens the exact file.
+> `main` on 2026-12-08. Every link opens the exact file.
 
 ## Contents
 
@@ -44,8 +44,9 @@ the demo never used, **22/22** install checks and RFIs, **0** confidently wrong,
 **1.00**, **$0.0062** and **9.7 s** median per capture. Every suite is recorded and replays offline with the same result,
 and the four headline suites were run live again after site watch was merged, with the same scores
 ([NUMBERS.md](NUMBERS.md#evaluations-live-runs-2026-12-06-after-the-red-team-fixes)).
-Tests: 443 backend (1 skipped: the locally cached LettuceDetect model) + 76 site map, all passing offline. Every figure,
+Tests: 448 backend (1 skipped: the locally cached LettuceDetect model) + 76 site map, all passing offline. Every figure,
 with its file, is in [NUMBERS.md](NUMBERS.md).
+On Dec 8, ten voice memos recorded on a real phone scored **10/10** live ([§11.6](#116-voice-suite-memos-recorded-on-a-real-phone-10-cases)).
 
 On top of the capture core, all measured in the numbers above:
 
@@ -163,7 +164,7 @@ segments from a site engineer and an MEP coordinator in Electrical Room 304.
    location and owner metadata from photos and recordings ([§13](#13-reliability-and-operations)), hashes the
    media, and returns the existing capture if this `client_capture_id` was seen before. It then resolves *where the person
    was* (QR marker first, then the room picker, then a tap on the plan, in
-   [resolve.capture_location](../backend/src/amber_site/resolve.py#L170)) and starts the pipeline.
+   [resolve.capture_location](../backend/src/amber_site/resolve.py#L196)) and starts the pipeline.
 2. **Two independent extractions.** [extract_decisions](../backend/src/amber_site/pipeline.py#L332) calls the model
    twice with different system prompts (`variant="a"` and `"b"`) under a strict JSON schema. Each field comes back with
    evidence: `{span_id, quote}`.
@@ -189,9 +190,9 @@ This exact flow was reproduced from an empty database with no API key ([§14.2](
 
 ## 5. The capture pipeline, node by node
 
-The graph is built in [pipeline.build_graph](../backend/src/amber_site/pipeline.py#L949). A conditional edge after
+The graph is built in [pipeline.build_graph](../backend/src/amber_site/pipeline.py#L985). A conditional edge after
 `intake` routes audio, text, photos, CCTV keyframes and camera-pilot events
-([route](../backend/src/amber_site/pipeline.py#L205), [pipeline.py:959](../backend/src/amber_site/pipeline.py#L959)),
+([route](../backend/src/amber_site/pipeline.py#L205), [pipeline.py:995](../backend/src/amber_site/pipeline.py#L995)),
 and every branch meets at `score → persist`.
 
 ```mermaid
@@ -216,20 +217,20 @@ flowchart LR
 | `transcribe` | [pipeline.py:305](../backend/src/amber_site/pipeline.py#L305) | ffmpeg (bundled) to 16 kHz mono ([to_wav16k](../backend/src/amber_site/pipeline.py#L176)), then `whisper-1` `verbose_json`. **Segments with timestamps** become `spans`, which is what makes a citation like *"01:12 in the recording"* possible |
 | `extract_decisions` | [pipeline.py:332](../backend/src/amber_site/pipeline.py#L332) | Two structured calls with different prompts (schema in [schemas.py](../backend/src/amber_site/schemas.py)). Agreement between independent passes is evidence that doesn't rely on the model rating itself |
 | `ground_decisions` | [pipeline.py:375](../backend/src/amber_site/pipeline.py#L375) | Checks every field's quote and value, records `cleared` fields with a reason, and computes `grounding` and [`agreement`](../backend/src/amber_site/pipeline.py#L357) ([§6](#6-grounding-how-we-stop-invented-values)) |
-| `resolve_decisions` | [pipeline.py:469](../backend/src/amber_site/pipeline.py#L469) | Resolves element, room and order line, and the subject location. Raises `LOCATION_MISMATCH` only for "here" references. Drops confirmations that change nothing ([_confirms_current](../backend/src/amber_site/pipeline.py#L531)) |
-| `check_decisions` | [pipeline.py:556](../backend/src/amber_site/pipeline.py#L556) → [check_decision](../backend/src/amber_site/checks.py#L165) | Spec, contradictions, move target, schedule, orders, inventory and install checks, in pure Python |
-| `read_photo` · `extract_photo` | [pipeline.py:584](../backend/src/amber_site/pipeline.py#L584) · [:604](../backend/src/amber_site/pipeline.py#L604) | **Two independent verbatim readings**, then structured fields that must quote the first reading. Transcription is kept apart from interpretation |
-| `ground_photo` | [pipeline.py:620](../backend/src/amber_site/pipeline.py#L620) | The value must be printed in the cited line, and critical values must also be in the second reading ([appears_in_reading](../backend/src/amber_site/grounding.py#L91)). Otherwise: "retake photo" |
-| `check_photo` | [pipeline.py:687](../backend/src/amber_site/pipeline.py#L687) → [check_nameplate](../backend/src/amber_site/checks.py#L605), [check_delivery_note](../backend/src/amber_site/checks.py#L714) | Wrong item at location, observed spec conflict, short/over/unmatched delivery lines, and where the delivery went |
+| `resolve_decisions` | [pipeline.py:469](../backend/src/amber_site/pipeline.py#L469) | Resolves element, room and order line, and the subject location. Raises `LOCATION_MISMATCH` only for "here" references. Drops confirmations that change nothing ([_confirms_current](../backend/src/amber_site/pipeline.py#L560)) |
+| `check_decisions` | [pipeline.py:585](../backend/src/amber_site/pipeline.py#L585) → [check_decision](../backend/src/amber_site/checks.py#L165) | Spec, contradictions, move target, schedule, orders, inventory and install checks, in pure Python |
+| `read_photo` · `extract_photo` | [pipeline.py:620](../backend/src/amber_site/pipeline.py#L620) · [:640](../backend/src/amber_site/pipeline.py#L640) | **Two independent verbatim readings**, then structured fields that must quote the first reading. Transcription is kept apart from interpretation |
+| `ground_photo` | [pipeline.py:656](../backend/src/amber_site/pipeline.py#L656) | The value must be printed in the cited line, and critical values must also be in the second reading ([appears_in_reading](../backend/src/amber_site/grounding.py#L91)). Otherwise: "retake photo" |
+| `check_photo` | [pipeline.py:723](../backend/src/amber_site/pipeline.py#L723) → [check_nameplate](../backend/src/amber_site/checks.py#L605), [check_delivery_note](../backend/src/amber_site/checks.py#L714) | Wrong item at location, observed spec conflict, short/over/unmatched delivery lines, and where the delivery went |
 | `read_scene` · `check_scene` | [pipeline.py:211](../backend/src/amber_site/pipeline.py#L211) · [:226](../backend/src/amber_site/pipeline.py#L226) | Site watch: one structured reading of a CCTV keyframe, then scene memory and the record checks ([§10.7](#107-site-watch-fixed-cctv-read-against-the-records)) |
 | `check_camera` | [pipeline.py:273](../backend/src/amber_site/pipeline.py#L273) | The experimental camera pilot's structured events (no model call) |
-| `score` · `persist` | [pipeline.py:749](../backend/src/amber_site/pipeline.py#L749) · [:836](../backend/src/amber_site/pipeline.py#L836) | Confidence and handoff ([§7.3](#73-confidence-from-evidence)), then decisions, flags (`dedupe_key`), links, draft actions (`idem_key`) and raises, all safe to repeat |
+| `score` · `persist` | [pipeline.py:785](../backend/src/amber_site/pipeline.py#L785) · [:872](../backend/src/amber_site/pipeline.py#L872) | Confidence and handoff ([§7.3](#73-confidence-from-evidence)), then decisions, flags (`dedupe_key`), links, draft actions (`idem_key`) and raises, all safe to repeat |
 
 **Every node is logged.** The [`@node` decorator](../backend/src/amber_site/pipeline.py#L83) writes a `run_steps` row
 with status, latency, an output summary and the error, and it tags every model call made inside with the run and node
 (context variables `current_run` / `current_node`). That is how cost per run becomes a single query.
 
-**Every node is resumable.** [Pipeline](../backend/src/amber_site/pipeline.py#L972) compiles the graph with a
+**Every node is resumable.** [Pipeline](../backend/src/amber_site/pipeline.py#L1008) compiles the graph with a
 `SqliteSaver` checkpointer, keyed by `thread_id = run_id`. `resume(run_id)` continues from the last finished node.
 When no model could read a capture (no key, replay has no recording for it, or the model service didn't answer), the
 capture is marked `not_read` and an info flag `NOT_READ` says so in plain words: stored, nothing guessed, send it
@@ -264,7 +265,7 @@ If a key field is cleared, confidence is capped at 0.5 ([§7.3](#73-confidence-f
 ### 6.2 Photos: two readings
 
 A photo is read verbatim twice, independently. Extraction must quote the first reading. The quoted value must appear
-character for character in that line ([pipeline.py:636](../backend/src/amber_site/pipeline.py#L636)). Critical values
+character for character in that line ([pipeline.py:672](../backend/src/amber_site/pipeline.py#L672)). Critical values
 (model number, ratings, quantities) must also appear in the second reading. If they don't, the observation gets the
 gate `unreadable_critical_field` (cap 0.5, reason `illegible`) and a `retake_photo` action.
 
@@ -300,7 +301,7 @@ corruptions, which is why the literal checks exist ([§11.2](#112-retrieval-rule
    2 points of the best, the result is ambiguous.
 
 Rooms, materials and order lines resolve the same way ([resolve_zone](../backend/src/amber_site/resolve.py#L101),
-[resolve_material](../backend/src/amber_site/resolve.py#L229)). Why not let the model pick? Because a wrong link is
+[resolve_material](../backend/src/amber_site/resolve.py#L255)). Why not let the model pick? Because a wrong link is
 a confidently wrong answer, and ambiguity is information the site needs.
 
 ### 7.2 Checks and flag codes
@@ -334,11 +335,11 @@ applies hard caps:
 | `id_match` | 0.30 | exact 1.0 · normalised 0.95 · alias/model 0.8 · ambiguous 0.4 · none 0 ([method_score](../backend/src/amber_site/confidence.py#L68)) |
 | `grounding` | 0.25 | Share of filled fields whose quote (and value) verified |
 | `agreement` | 0.20 | Field agreement between the two extraction passes or the two photo readings |
-| `completeness` | 0.15 | Required fields present for this change kind ([REQUIRED](../backend/src/amber_site/pipeline.py#L718)) |
-| `location` | 0.10 | Element named 1.0 · room named 0.85 · tap 0.8 · picker 0.7 · capture spot 0.6 ([LOC_SCORE](../backend/src/amber_site/pipeline.py#L741)) |
+| `completeness` | 0.15 | Required fields present for this change kind ([REQUIRED](../backend/src/amber_site/pipeline.py#L754)) |
+| `location` | 0.10 | Element named 1.0 · room named 0.85 · tap 0.8 · picker 0.7 · capture spot 0.6 ([LOC_SCORE](../backend/src/amber_site/pipeline.py#L777)) |
 
 Components that don't apply are left out and the weights renormalised. **Gates** cap the score whatever the mean says
-([pipeline.py:754](../backend/src/amber_site/pipeline.py#L754)):
+([pipeline.py:790](../backend/src/amber_site/pipeline.py#L790)):
 
 | Gate | Cap | Reason |
 |---|---|---|
@@ -389,7 +390,7 @@ is rejected.
   an action moves its held raise to `queued`.
 - Amber uses `list_raises`, `acknowledge_raise` and `close_raise` over MCP. All three are safe to repeat, and
   `close_raise` never settles the underlying flag or action.
-- Optional push: [deliver_webhooks](../backend/src/amber_site/services.py#L2315) POSTs queued raises to
+- Optional push: [deliver_webhooks](../backend/src/amber_site/services.py#L2321) POSTs queued raises to
   `AMBER_RAISE_WEBHOOK_URL`, signed with `X-Amber-Signature: sha256=<HMAC-SHA256>`, with three tries per raise.
 
 ### 8.3 Inventory and change impact
@@ -403,7 +404,7 @@ is rejected.
   the quantity, a needed-by date from the schedule ([needed_by_in_zone](../backend/src/amber_site/inventory.py#L560))
   and similar items we do have. **An unclear item, size or quantity gets a `clarify` question, never a request.**
   In the eval, *"that AC thing"* drew no procurement request (false actions: 0).
-- **Change impact** ([services.change_impact](../backend/src/amber_site/services.py#L2277)) is a dry run of a move. It
+- **Change impact** ([services.change_impact](../backend/src/amber_site/services.py#L2283)) is a dry run of a move. It
   shows what is already planned in the target room and which tasks would go stale, and it saves nothing.
 
 ## 9. Search over site data, built for labels
@@ -832,6 +833,17 @@ alarms, 0 confidently wrong, at $0.0027 and about 5 s per keyframe. A run before
 `walkway` covered the whole corridor floor, so cartons against the wall were a false alarm. The definition was
 tightened. Details and limits: [docs/site-watch.md](site-watch.md#does-it-work-the-eval).
 
+### 11.6 Voice suite: memos recorded on a real phone (10 cases)
+
+Ten memos recorded in the Eyes of Amber app, each the spoken version of a labelled text case with the same expected
+result ([voice_cases.yaml](../backend/eval/voice_cases.yaml), [FIELD_TEST.md](../backend/eval/FIELD_TEST.md)). Live on
+Dec 8 ([20261208-023056-voice.md](../backend/eval/results/20261208-023056-voice.md)): **10 / 10** fully correct, 0
+confidently wrong, 0 invented values, handoff accuracy 1.00, mean word error rate 0.07, no equipment tag lost, $0.0063
+per memo, median 13.9 s. The first run on the same recordings scored 9 / 10 with 1 confidently wrong (a confirmation
+recorded as a decision); that was fixed, along with two other voice faults
+([DECISIONS.md](DECISIONS.md)). One speaker, one phone. The audio stays off the repo, so this suite doesn't replay
+offline.
+
 ## 12. Models, cost and latency
 
 Models: `whisper-1` (speech, `verbose_json` timestamps); `gpt-6.1-terra` (both extraction passes, both photo readings,
@@ -841,8 +853,8 @@ about 600 MB, downloaded once).
 
 The models are set in `.env` ([config.py](../backend/src/amber_site/config.py)). Models that reject `temperature` are
 detected on the first call and called without it from then on
-([llm.py:152](../backend/src/amber_site/llm.py#L152)). Every call goes through
-[LLM._log](../backend/src/amber_site/llm.py#L112) into `model_calls` (tokens, audio seconds, cost from
+([llm.py:158](../backend/src/amber_site/llm.py#L158)). Every call goes through
+[LLM._log](../backend/src/amber_site/llm.py#L118) into `model_calls` (tokens, audio seconds, cost from
 [pricing.yaml](../backend/src/amber_site/pricing.yaml), checked against OpenAI's pricing page on 2026-11-30, latency,
 run, node). Per input kind on the Dec 6 freeze run of the 30 capture cases
 ([20261206-175803.json](../backend/eval/results/20261206-175803.json); $0.0062 and 9.7 s per capture overall):
@@ -857,7 +869,8 @@ run, node). Per input kind on the Dec 6 freeze run of the 30 capture cases
 
 A site watch keyframe costs about $0.0027 and takes about 5 s ([§11.5](#115-site-watch-suite-cctv-keyframes-17-labelled-cases)).
 
-The eval feeds voice as timestamped segments, so Whisper (about $0.006 per audio minute) isn't included.
+The capture eval feeds voice as timestamped segments, so these figures don't include Whisper (about $0.006 per audio
+minute). The [voice suite](#116-voice-suite-memos-recorded-on-a-real-phone-10-cases) runs real audio.
 `uv run amber-site report` and the dashboard's **Usage & cost** tab show cost and latency per run.
 
 ## 13. Reliability and operations
@@ -866,12 +879,12 @@ The eval feeds voice as timestamped segments, so Whisper (about $0.006 per audio
   `idem_key` (UNIQUE), flags have `dedupe_key` and raises have their own keys, so phones can retry freely and approvals
   can be clicked twice.
 - **Crash recovery.** Checkpoints are kept per node; unread captures become `NOT_READ` and failed runs
-  `PROCESSING_FAILED` flags, and both resolve on a later successful run. Logging can never break a run ([llm.py:122](../backend/src/amber_site/llm.py#L122)).
+  `PROCESSING_FAILED` flags, and both resolve on a later successful run. Logging can never break a run ([llm.py:128](../backend/src/amber_site/llm.py#L128)).
 - **Model outages.** Network errors, quota and refusals become `LLMUnavailable`, never an answer
-  ([llm.py:142](../backend/src/amber_site/llm.py#L142)). The second extraction pass and the second photo reading are
+  ([llm.py:148](../backend/src/amber_site/llm.py#L148)). The second extraction pass and the second photo reading are
   optional. Without them, agreement is *unknown*, not 1.0.
 - **Record and replay.** With `AMBER_RECORD=1`, every live response is saved under `backend/replay/`, keyed by a hash
-  of the request ([LLM._replay](../backend/src/amber_site/llm.py#L125)). With no key, `AMBER_LLM_MODE` defaults to
+  of the request ([LLM._replay](../backend/src/amber_site/llm.py#L131)). With no key, `AMBER_LLM_MODE` defaults to
   `replay`, and recorded usage is re-logged with `cached=true`. Replies then report `cost_usd` 0, because nothing was
   spent; the run log and the dashboard's **Usage & cost** tab show what the live run cost, labelled as recorded.
   `off` disables model calls entirely.
@@ -924,7 +937,7 @@ on the recorded responses, or with the reviewer's own key.
 
 | Check | Command (in `backend/`) | Expected |
 |---|---|---|
-| Unit and integration tests | `uv run pytest -q` | 443 passed, 1 skipped |
+| Unit and integration tests | `uv run pytest -q` | 448 passed, 1 skipped |
 | Site map tests (repo root) | `uv run pytest -q tests` | 76 passed |
 | MCP end to end | `uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp` (on Windows, set `PYTHONIOENCODING=utf-8`) | 23 tools listed; `ask_why DB-3C`, `check_spot QR-L3-304` → `stop`, `lookup_spec` → `sccr_kA ≥ 50 kA`, `check_drill(18, 33, 1.15)` → `stop`, install check at CH-1 → `installed`, RFI on SB-2's fault rating answered by AMBER |
 | Amber's story | `uv run python tools/amber_story.py` (add `--with-person` to approve and deliver) | The six calls of [§10.8](#108-amber-in-6-calls-and-how-independent-it-is), $0 in replay |
@@ -997,7 +1010,7 @@ evidence ages, plus a diff engine with a time slider.
 (2) Export from setup into the backend, so a traced site is live on phones at once.
 (3) Lead-time forecasts given as ranges, from delivery history (`LATE_DELIVERY` today is a single date comparison).
 (4) IFC/DXF import as another compiler adapter, with vision-assisted tracing that a person confirms.
-(5) A measured live voice eval and more held-out retrieval questions.
+(5) A wider voice eval (more speakers, real site noise) and more held-out retrieval questions.
 (6) Production access control: a token per MCP client, a signed-in role for approvals (a role, never a named person: we don't track people), and audit of who called which tool.
 (7) Opt-in, checked photo location (see [§13](#13-reliability-and-operations)), so a sighting can be placed with the
 workers' consent when no one tapped the plan.
@@ -1006,17 +1019,17 @@ workers' consent when no one tapped the plan.
 
 | Area | Files (lines) |
 |---|---|
-| Pipeline and verdicts | [pipeline.py](../backend/src/amber_site/pipeline.py) (1,051) · [checks.py](../backend/src/amber_site/checks.py) (883) · [grounding.py](../backend/src/amber_site/grounding.py) (113) · [confidence.py](../backend/src/amber_site/confidence.py) (70) · [resolve.py](../backend/src/amber_site/resolve.py) (249) · [normalize.py](../backend/src/amber_site/normalize.py) (194) · [schemas.py](../backend/src/amber_site/schemas.py) (228) |
-| Services and interfaces | [services.py](../backend/src/amber_site/services.py) (2,356) · [mcp_server.py](../backend/src/amber_site/mcp_server.py) (456) · [api.py](../backend/src/amber_site/api.py) (584) · [cli.py](../backend/src/amber_site/cli.py) (186) · [pages.py](../backend/src/amber_site/pages.py) (148) |
+| Pipeline and verdicts | [pipeline.py](../backend/src/amber_site/pipeline.py) (1,087) · [checks.py](../backend/src/amber_site/checks.py) (883) · [grounding.py](../backend/src/amber_site/grounding.py) (113) · [confidence.py](../backend/src/amber_site/confidence.py) (70) · [resolve.py](../backend/src/amber_site/resolve.py) (275) · [normalize.py](../backend/src/amber_site/normalize.py) (194) · [schemas.py](../backend/src/amber_site/schemas.py) (228) |
+| Services and interfaces | [services.py](../backend/src/amber_site/services.py) (2,362) · [mcp_server.py](../backend/src/amber_site/mcp_server.py) (457) · [api.py](../backend/src/amber_site/api.py) (584) · [cli.py](../backend/src/amber_site/cli.py) (186) · [pages.py](../backend/src/amber_site/pages.py) (148) |
 | Outbox, stock and procurement | [raises.py](../backend/src/amber_site/raises.py) (443) · [inventory.py](../backend/src/amber_site/inventory.py) (568) · [record_checks.py](../backend/src/amber_site/record_checks.py) (171): late deliveries and schedule-room checks |
-| On-site checks | [installs.py](../backend/src/amber_site/installs.py) (417) · [rfi.py](../backend/src/amber_site/rfi.py) (226) · [walls.py](../backend/src/amber_site/walls.py) (397) · [geometry.py](../backend/src/amber_site/geometry.py) (42) |
+| On-site checks | [installs.py](../backend/src/amber_site/installs.py) (417) · [rfi.py](../backend/src/amber_site/rfi.py) (296) · [walls.py](../backend/src/amber_site/walls.py) (397) · [geometry.py](../backend/src/amber_site/geometry.py) (42) |
 | Site watch (CCTV) | [scene.py](../backend/src/amber_site/scene.py) (418): schema, prompt, scene memory, checks · [site_watch.py](../backend/src/amber_site/site_watch.py) (332): the edge worker |
 | Camera pilot (experimental) | [camera_worker.py](../backend/src/amber_site/camera_worker.py) (414) · [camera_events.py](../backend/src/amber_site/camera_events.py) (46) |
 | Privacy | [media_meta.py](../backend/src/amber_site/media_meta.py) (252): lossless metadata stripping at intake |
-| Storage, models, setup | [db.py](../backend/src/amber_site/db.py) (323; 32 tables + an FTS5 index) · [llm.py](../backend/src/amber_site/llm.py) (266) · [models_check.py](../backend/src/amber_site/models_check.py) (89) · [seed.py](../backend/src/amber_site/seed.py) (365) · [config.py](../backend/src/amber_site/config.py) (89) |
+| Storage, models, setup | [db.py](../backend/src/amber_site/db.py) (323; 32 tables + an FTS5 index) · [llm.py](../backend/src/amber_site/llm.py) (274) · [models_check.py](../backend/src/amber_site/models_check.py) (89) · [seed.py](../backend/src/amber_site/seed.py) (365) · [config.py](../backend/src/amber_site/config.py) (89) |
 | Search | [rag/search.py](../backend/src/amber_site/rag/search.py) (619) · [labels.py](../backend/src/amber_site/rag/labels.py) (309) · [rules.py](../backend/src/amber_site/rag/rules.py) (222) · [spec_parser.py](../backend/src/amber_site/rag/spec_parser.py) (195) · [vectors.py](../backend/src/amber_site/rag/vectors.py) (120) · [grounding/](../backend/src/amber_site/rag/grounding/) (776) |
-| Evaluation and tools | [backend/eval/](../backend/eval/) (1,265; seven suites) · [results/](../backend/eval/results/) · [backend/tools/](../backend/tools/) (962: Amber's story, the MCP smoke test, sample photos, audio and CCTV renders) |
-| Tests | [backend/tests/](../backend/tests/) (39 files, 4,506 lines) · [tests/](../tests/) (Site Maps) |
+| Evaluation and tools | [backend/eval/](../backend/eval/) (1,633; eight suites) · [results/](../backend/eval/results/) · [backend/tools/](../backend/tools/) (962: Amber's story, the MCP smoke test, sample photos, audio and CCTV renders) |
+| Tests | [backend/tests/](../backend/tests/) (44 files, 4,705 lines) · [tests/](../tests/) (Site Maps) |
 | Dashboard · phones | [web/src/](../web/src/) (1,759, React) · [mobile/…/eyes/](../mobile/app/src/main/java/com/amber/eyes/) (898, Kotlin) |
 | Site Maps | [src/sitemap/](../src/sitemap/) (2,494 Python + 2,594 JavaScript for the 2D/3D viewer): compiler, store, Site Memory sync, photos, walls, setup, API |
 

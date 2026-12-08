@@ -224,7 +224,7 @@ These are large, generated or not the current product, so reading them as produc
 - `projects/dc-alpha/`, `projects/house-g1/`: fixtures for the map compiler. `projects/alpha-l3/` is generated from
   `backend/projects/alpha-l3/` (`uv run sitemap-import`), and a test catches drift between the two.
 - `web/dist/assets/*.js`: minified build output.
-- `docs/REPORT.pdf`: an export of the report from Dec 6. `docs/REPORT.md` is the current version.
+- `docs/REPORT.pdf`: a PDF export of `docs/REPORT.md` (Dec 8). The Markdown is the source.
 
 ## Behaviour that is intentional (don't "fix" it)
 

@@ -921,7 +921,7 @@ the figures that used to be here:
   set) next to 23/25 (the 25-case set)** as if one improved into the other.
 - **Site watch:** 17/17 in two live runs, 0 false flags (PR #10).
 - **Red team:** 6 confidently wrong answers and 3 contradictions found and fixed, each with a test.
-- **Tests:** backend 443 passed, 1 skipped; site map 76 passed. **MCP tools:** 23.
+- **Tests:** backend 448 passed, 1 skipped (as of Dec 8); site map 76 passed. **MCP tools:** 23.
 - **Seed:** 9/9 captures processed, 18 open flags, 6 critical.
 - **Cost:** about $0.0062 and 9.7 s median per capture; the whole Dec 6 freeze run cost about $0.43.
 

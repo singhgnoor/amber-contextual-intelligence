@@ -203,7 +203,7 @@ frames with the bundled ffmpeg; frames from a new video have no recorded reading
 **Check it works** (in `backend/`):
 
 ```bash
-uv run pytest -q                                            # backend: 443 passed, 1 skipped, offline (~4 min)
+uv run pytest -q                                            # backend: 448 passed, 1 skipped, offline (~4 min)
 uv run python tools/mcp_smoke.py http://127.0.0.1:8000/mcp  # call the MCP tools like Amber would
 uv run python eval/run_eval.py --suite capture              # 30 labelled captures: 30/30
 uv run python eval/run_eval.py --suite site                 # 22 install-check and RFI cases: 22/22
@@ -346,6 +346,11 @@ decisions, and spoken install requests. Earlier runs: 15/25 on Nov 29, 20/30, th
 [report](docs/REPORT.md#11-evaluation) covers what changed. **All suites are recorded and replay offline with the same
 results**: `uv run python eval/run_eval.py --suite capture` (or `site`, `judge`, `watch`), no key needed.
 
+**Voice memos on a real phone** (live, Dec 8): **10 / 10** fully correct, 0 confidently wrong, 0 invented values, mean
+word error rate 0.07 ([file](backend/eval/results/20261208-023056-voice.md)). It is one speaker on one phone, with one
+Hinglish memo and one sent from the wrong room. The first run scored 9 / 10, and we fixed what it found. This suite
+needs a key and the recordings, so it doesn't replay offline.
+
 **Install checks and RFIs** ([eval/site_cases.yaml](backend/eval/site_cases.yaml)) cover seen installed, identical units,
 wrong room, wrong unit, unreadable photos, installs against a pending or approved move, a delivered generator matched
 to its order, spec-rule and model-answered RFIs, and RFIs nobody recorded the answer to.
@@ -389,7 +394,7 @@ tests your key against each one.
 | | |
 |---|---|
 | **[Pitch deck](docs/pitch-deck.pdf)** ([PPTX](docs/pitch-deck.pptx)) | The product in 10 slides: the problem, what it does, why you can trust it, the measured results, the 23 tools for Amber and what's next. Speaker notes in the PPTX |
-| **[Technical report](docs/REPORT.md)** ([PDF, 21 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
+| **[Technical report](docs/REPORT.md)** ([PDF, 23 pages](docs/REPORT.pdf)) | Architecture, every design decision and why, code walkthrough with line references, evaluation, full reproduction guide |
 | [Numbers](docs/NUMBERS.md) | Every figure we quote, with the file it comes from and the command that reruns it |
 | [Architecture](docs/architecture.md) · [Data model](docs/data-model.md) | The decisions we locked in, and the SQLite schema with every flag code and action type |
 | [Decision log](docs/DECISIONS.md) | Every gap we found, the number that made it critical, what we changed and what it measured afterwards, from the first commit to the Dec 6 freeze run |
