@@ -178,3 +178,96 @@ def test_bad_site_data_is_refused_with_a_clear_message(tmp_path, file, old, new,
     edit_csv(root / file, replace={old: new})
     with pytest.raises(ValueError, match=msg):
         load_site(root)
+
+
+# ------------------------------------------------------------------ panel review (safety): regression tests
+
+def _mini(tmp_path, schedule: str, state: str = "", docs: dict | None = None, fixtures: dict | None = None):
+    import hashlib
+    import json
+    root = tmp_path / "mini"
+    (root / "docs").mkdir(parents=True)
+    (root / "llm_fixtures").mkdir()
+    (root / "site.yaml").write_text("name: mini\nas_of: 2026-12-16\n", encoding="utf-8")
+    (root / "schedule.csv").write_text(schedule, encoding="utf-8")
+    if state:
+        (root / "site_state.csv").write_text(state, encoding="utf-8")
+    for name, text in (docs or {}).items():
+        (root / "docs" / name).write_text(text, encoding="utf-8")
+        if fixtures and name in fixtures:
+            (root / "llm_fixtures" / f"{name}.json").write_text(json.dumps({
+                "_comment": "HAND-AUTHORED FIXTURE for a test", "provenance": "hand-authored", "source_doc": name,
+                "doc_sha256": hashlib.sha256(text.encode()).hexdigest(), "response": fixtures[name]}), encoding="utf-8")
+    return root
+
+
+def test_a_suggested_covers_on_a_schedule_order_link_is_kept_and_not_cleared(tmp_path):
+    """The schedule only says A before B; a document says B covers A. That must stay a suggestion a person confirms,
+    and the room must not be CLEAR while A is unfinished."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish,predecessors\nA,Data cabling 302,302,,2026-12-10,2026-12-20,\n"
+                           "B,Raised floor 302,302,,2026-12-22,2026-12-24,A\n",
+                 "code,progress_pct,material,material_eta,crew,verified_by_role,verified_on,recent_progress_pct\nA,40,on_site,,normal,,,\n",
+                 {"n.txt": "Room 302: the raised floor covers the data cabling."},
+                 {"n.txt": {"links": [{"relation": "covers", "arg1": "B", "arg2": "A",
+                                       "quote": "Room 302: the raised floor covers the data cabling."}]}})
+    site, graph, g = _gates(root)
+    assert graph.find("covers(B,A)").status == "suggested"
+    assert g["302"]["status"] != "CLEAR"
+    record_link_confirmation(site, "covers(B,A)", "SITE_ENGINEER")
+    _, graph, g = _gates(root)
+    assert graph.find("covers(B,A)").status == "confirmed" and g["302"]["status"] == "HOLD"
+
+
+@pytest.mark.parametrize("word", ["NONE", "PENDING", "no", "TBD", "n/a"])
+def test_words_meaning_not_verified_are_refused(tmp_path, word):
+    root = demo_copy(tmp_path)
+    edit_csv(root / "site_state.csv", replace={"T-204-CON,60,ordered,2026-12-21,normal,,,0": f"T-204-CON,60,ordered,2026-12-21,normal,{word},,0"})
+    with pytest.raises(ValueError, match="verified_by_role"):
+        load_site(root)
+
+
+def test_verified_but_not_finished_is_refused(tmp_path):
+    root = demo_copy(tmp_path)
+    edit_csv(root / "site_state.csv", replace={"T-204-CON,60,ordered,2026-12-21,normal,,,0": "T-204-CON,60,ordered,2026-12-21,normal,SITE_ENGINEER,,0"})
+    with pytest.raises(ValueError, match="verified work is 100% done"):
+        load_site(root)
+
+
+def test_a_cover_reported_finished_over_unverified_work_keeps_the_room_on_hold(tmp_path):
+    root = demo_copy(tmp_path)
+    text = (root / "site_state.csv").read_text(encoding="utf-8") + "T-204-SCR,100,on_site,,normal,,,\n"
+    (root / "site_state.csv").write_text(text, encoding="utf-8")
+    _, _, g = _gates(root)
+    assert g["204"]["status"] == "HOLD" and "already started" in g["204"]["headline"]
+
+
+def test_a_recognised_but_unlinked_task_before_the_cover_blocks_clear(tmp_path):
+    """Chilled water pipework (hvac) has no rule to screed: we can't tell whether it is under it."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n"
+                           "P,Chilled water pipework 1,1,,2026-12-01,2026-12-20\nS,Floor screed 1,1,,2026-12-22,2026-12-23\n",
+                 "code,progress_pct,material,material_eta,crew,verified_by_role,verified_on,recent_progress_pct\n"
+                 "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\nP,10,on_site,,normal,,,\n")
+    _, _, g = _gates(root)
+    s = next(x for x in g["1"]["gates"] if x["task"] == "S")
+    assert s["status"] == "UNVERIFIED" and any("Not linked" in r for r in s["reasons"])
+
+
+def test_saved_links_for_tasks_no_longer_in_the_schedule_are_dropped(tmp_path):
+    from amber_site.foresight.engine import analyse, live_room, save
+    root = demo_copy(tmp_path)
+    save(analyse(root, forecast=False))
+    record_link_confirmation(load_site(root), "covers(T-302-RAF,T-302-DAT)", "SITE_ENGINEER")
+    edit_csv(root / "schedule.csv", replace={"T-302-DAT,": "T-302-DCB,"})
+    edit_csv(root / "site_state.csv", replace={"T-302-DAT,": "T-302-DCB,"})
+    rep = live_room(root, "302")  # no KeyError
+    assert rep["status"] != "CLEAR"
+
+
+@pytest.mark.parametrize("content", ["[1, 2]", "not json", '{"doc_sha256": "x", "response": 5}'])
+def test_malformed_fixture_is_rejected_not_a_crash(tmp_path, content):
+    from amber_site.foresight.extraction import FixtureProvider, extract_links
+    root = demo_copy(tmp_path)
+    (root / "llm_fixtures" / "site_note_2026-12-15.txt.json").write_text(content, encoding="utf-8")
+    site = load_site(root)
+    res = extract_links(site, FixtureProvider(root / "llm_fixtures"), build_graph(site).edges)
+    assert any(r["source_doc"] == "site_note_2026-12-15.txt" for r in res.rejected)

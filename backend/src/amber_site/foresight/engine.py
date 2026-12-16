@@ -28,14 +28,23 @@ def out_dir(site: Site) -> Path:
     return human_dir(site.slug)
 
 
+def schedule_sha(site: Site) -> str:
+    return doc_sha((site.root / "schedule.csv").read_text(encoding="utf-8"))
+
+
+class NoSuchRoom(ValueError):
+    """The Site Foresight site has no such room (not an error in the data)."""
+
+
 def _saved_suggestions(site: Site) -> list[dict[str, Any]] | None:
     """The link suggestions saved by the last `run`, if they were made from these exact documents."""
     path = out_dir(site) / "extraction.json"
     if not path.is_file():
         return None
     data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("doc_sha256") != {k: doc_sha(v) for k, v in site.docs.items()}:
-        return None
+    docs = {k: doc_sha(v) for k, v in site.docs.items()}
+    if data.get("doc_sha256") != docs or data.get("schedule_sha256") != schedule_sha(site):
+        return None  # documents or schedule changed since: extract again (offline fixtures) instead of trusting old links
     return data["accepted"]
 
 
@@ -64,7 +73,7 @@ def analyse(site_root: str | Path = DEFAULT_SITE, provider: LinkProvider | None 
     reports = {}
     for room in rooms or site.rooms():
         if room not in site.rooms():
-            raise ValueError(f"no room {room!r} in {site.name} (rooms: {', '.join(site.rooms())})")
+            raise NoSuchRoom(f"no room {room!r} in {site.name} (rooms: {', '.join(site.rooms())})")
         gate = gate_room(graph, room)
         forecasts = []
         if model is not None:
@@ -93,6 +102,7 @@ def save(result: dict[str, Any], folder: Path | None = None) -> Path:
     (folder / "report.json").write_text(json.dumps(clean, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
     ex = dict(result["extraction"])
     ex["doc_sha256"] = {k: doc_sha(v) for k, v in site.docs.items()}
+    ex["schedule_sha256"] = schedule_sha(site)
     if ex.get("provider") != "saved":
         (folder / "extraction.json").write_text(json.dumps(ex, indent=1, ensure_ascii=False), encoding="utf-8")
     for room, rep in result["rooms"].items():
@@ -112,7 +122,7 @@ def live_room(site_root: str | Path, room: str) -> dict[str, Any]:
     from .report import room_report
     site = load_site(site_root)
     if room not in site.rooms():
-        raise ValueError(f"no room {room!r} in {site.name}")
+        raise NoSuchRoom(f"no room {room!r} in {site.name}")
     graph, _ = links(site)
     gate = gate_room(graph, room)
     saved = saved_report(site)

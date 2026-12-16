@@ -26,9 +26,11 @@ def _short(site: Site, codes: list[str]) -> str:
 
 def key_line(site: Site, room: str, gate: dict[str, Any], forecasts: list[dict[str, Any]]) -> str:
     """The single most important line for the door: the gate, then the decision for the most urgent covering task."""
-    holds = [g for g in gate["gates"] if g["status"] == "HOLD" and not g["done"]]
+    holds = [g for g in gate["gates"] if g["status"] == "HOLD"]
     if gate["status"] == "HOLD" and holds:
-        g = min(holds, key=lambda g: g["starts"])
+        g = min(holds, key=lambda g: (not g["started"], g["starts"]))  # work already going on over it comes first
+        if g["started"]:
+            return g["headline"]
         k = site.tasks[g["task"]]
         verb = VERB.get(k.trade or "", f"start {k.name.lower()} in")
         un = g["unverified_under"]
@@ -117,7 +119,8 @@ def foresight_card(rep: dict[str, Any], made_at: str | None = None) -> str:
     """The Site Foresight block for a room brief: the gate status and the single most important line."""
     st = rep["status"]
     cls = {"HOLD": "crit", "UNVERIFIED": "warn", "CLEAR": ""}[st]
-    rows = "".join(f"<li>{_e(g['headline'])}</li>" for g in rep["gates"] if not g["done"])
+    rows = "".join(f"<li>{_e(g['headline'])}</li>" for g in rep["gates"]
+                   if not ((g["verified"] or (g["done"] and g["status"] == "CLEAR")) and g["status"] != "HOLD"))
     fc = ""
     for f in rep["forecasts"]:
         if f.get("forecast") != "ok":
@@ -135,6 +138,20 @@ def foresight_card(rep: dict[str, Any], made_at: str | None = None) -> str:
             f"{f'<ul class=small>{rows}</ul>' if rows else ''}{fc}"
             f"<div class='muted small'>Gate written by code from the dependency graph and what people verified; forecast "
             f"from the trained world model{age}.</div></div>")
+
+
+def error_card(message: str) -> str:
+    """Shown instead of the gate when Site Foresight can't read its data: never silence, never CLEAR."""
+    return (f"<div class='card warn'><div class=code>SITE FORESIGHT · <span class='verdict v-unverified'>UNVERIFIED</span></div>"
+            f"<p><b>UNVERIFIED — scan before covering.</b> Site Foresight could not read its site data, so it can't say "
+            f"what is under the work here.</p><div class='muted small'>{_e(message)}</div></div>")
+
+
+def error_page(room: str, message: str) -> str:
+    from ..pages import FAVICON, STYLE
+    return (f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            f"<title>Room {_e(room)} · Site Foresight</title>{FAVICON}<style>{STYLE}{CSS}</style></head><body><main>"
+            f"<div class=code>ROOM {_e(room)}</div><h1>Room {_e(room)}</h1>{error_card(message)}</main></body></html>")
 
 
 def door_page(rep: dict[str, Any], made_at: str | None = None) -> str:

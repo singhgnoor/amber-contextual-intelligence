@@ -94,7 +94,12 @@ class FixtureProvider:
         if not path.is_file():
             log.info("no fixture for %s; no proposals from it", doc_name)
             return None
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            return {"_refused": f"fixture is not valid JSON ({type(exc).__name__})"}
+        if not isinstance(data, dict):
+            return {"_refused": "fixture is not a JSON object"}
         if data.get("doc_sha256") != doc_sha(doc_text):
             log.warning("fixture %s was written for a different version of %s; refused", path.name, doc_name)
             return {"_refused": "fixture is for a different version of this document (SHA-256 mismatch)"}
@@ -190,6 +195,9 @@ def validate(raw: dict[str, Any] | None, doc_name: str, doc_text: str, site: Sit
     """Check one document's proposals. Accepted ones go to result.accepted (still only `suggested`), every other one to
     result.rejected with the reason, so the log shows what the model said and why it was not used."""
     if raw is None:
+        return
+    if not isinstance(raw, dict):
+        result.rejected.append({"source_doc": doc_name, "reason": "response is not a JSON object", "proposal": None})
         return
     if "_refused" in raw:
         result.rejected.append({"source_doc": doc_name, "reason": raw["_refused"], "proposal": None})

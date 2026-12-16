@@ -31,6 +31,9 @@ from . import rules as R
 MATERIAL = {"on_site", "ordered", "not_ordered"}
 CREW = {"reduced": -1, "normal": 0, "boosted": 1}
 ROLE_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,40}$")
+# words people type in a "verified by" cell that mean "not verified": never accepted as a role
+NOT_A_ROLE = {"NONE", "NO", "NA", "N_A", "NIL", "NULL", "PENDING", "TBD", "TBC", "FALSE", "UNVERIFIED", "NOT_VERIFIED",
+              "NOBODY", "UNKNOWN", "WAITING", "OPEN"}
 
 
 @dataclass
@@ -175,9 +178,13 @@ def load_site(root: str | Path, as_of: date | None = None) -> Site:
             if crew not in CREW:
                 raise ValueError(f"{where}: crew must be one of {sorted(CREW)}, not {crew!r}")
             t.crew = crew
-            role = (row.get("verified_by_role") or "").upper() or None
-            if role and not ROLE_RE.match(role):
-                raise ValueError(f"{where}: verified_by_role must be a role like SITE_ENGINEER, not {role!r}")
+            role = (row.get("verified_by_role") or "").strip().upper().replace(" ", "_").replace("/", "_") or None
+            if role and (not ROLE_RE.match(role) or role in NOT_A_ROLE):
+                raise ValueError(f"{where}: verified_by_role must be the role that verified it, like SITE_ENGINEER, or "
+                                 f"empty; not {row.get('verified_by_role')!r}")
+            if role and (pct is None or pct < 100):
+                raise ValueError(f"{where}: {t.code} is marked verified by {role} but progress_pct is "
+                                 f"{'empty' if pct is None else format(pct, 'g')}; verified work is 100% done. Fix one of them.")
             t.verified_by_role = role
             t.verified_on = _date(row.get("verified_on"), f"{where} verified_on")
             rr = _float(row.get("recent_progress_pct"), f"{where} recent_progress_pct", 0, 100)
@@ -212,7 +219,7 @@ def _save_human(site: Site) -> None:
 
 def _check_role(role: str) -> str:
     role = (role or "").strip().upper()
-    if not ROLE_RE.match(role):
+    if not ROLE_RE.match(role) or role in NOT_A_ROLE:
         raise ValueError(f"role must be a role such as SITE_ENGINEER or SITE_MANAGER (roles, never names), not {role!r}")
     return role
 

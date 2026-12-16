@@ -91,6 +91,28 @@ class Graph:
             stack += [e.first for e in self.confirmed("covers") if e.then == c]
         return out
 
+    def ancestors(self, code: str) -> set[str]:
+        """Every task that must be finished before `code`, through confirmed links of either kind."""
+        out: set[str] = set()
+        stack = [e.first for e in self.confirmed() if e.then == code]
+        while stack:
+            c = stack.pop()
+            if c not in out and c != code:
+                out.add(c)
+                stack += [e.first for e in self.confirmed() if e.then == c]
+        return out
+
+    def descendants(self, code: str) -> set[str]:
+        """Every task that waits for `code`, through confirmed links."""
+        out: set[str] = set()
+        stack = [e.then for e in self.confirmed() if e.first == code]
+        while stack:
+            c = stack.pop()
+            if c not in out and c != code:
+                out.add(c)
+                stack += [e.then for e in self.confirmed() if e.first == c]
+        return out
+
     def direct_covers(self, code: str) -> list[Edge]:
         return [e for e in self.confirmed("covers") if e.then == code]
 
@@ -191,20 +213,35 @@ def build_graph(site: Site, suggestions: list[dict[str, Any]] | None = None) -> 
 
     confirmed_ids = {c["edge_id"]: c for c in site.human.get("confirmed_links", [])}
     for s in suggestions or []:
+        if s["first"] not in site.tasks or s["then"] not in site.tasks:
+            # saved from an older schedule: a link to a task that is gone is dropped, and said
+            g.problems.append(f"{edge_id(s['kind'], s['first'], s['then'])} names a task no longer in the schedule; ignored.")
+            continue
         key = (s["first"], s["then"])
         old = seen.get(key)
-        if old is not None and old.status == "confirmed":
-            # code already knows this link (schedule or rule): the suggestion corroborates it, nothing new is trusted
-            g.corroborated.append({"suggestion": edge_id(s["kind"], s["first"], s["then"]), "matched": old.id,
-                                   "by": old.provenance, "quote": s["quote"], "source_doc": s["source_doc"]})
-            continue
         eid = edge_id(s["kind"], s["first"], s["then"])
+        if old is not None and old.status == "confirmed" and (old.kind == s["kind"] or old.kind == "covers"):
+            # code already knows this link (schedule or rule; covers implies the order): the suggestion only corroborates
+            g.corroborated.append({"suggestion": eid, "matched": old.id, "by": old.provenance, "quote": s["quote"],
+                                   "source_doc": s["source_doc"]})
+            continue
         if eid in confirmed_ids:
-            if would_cycle(g.confirmed(), s["first"], s["then"]):
+            if would_cycle([e for e in g.confirmed() if (e.first, e.then) != key], s["first"], s["then"]):
                 g.problems.append(f"{eid} was confirmed by a person but now closes a dependency loop; ignored.")
                 continue
+            why = f"confirmed by {confirmed_ids[eid]['by_role']}"
+            if old is not None:  # the schedule had only the order; a person says it is also buried: upgrade the edge
+                old.kind, old.provenance, old.quote, old.source_doc, old.why = (
+                    s["kind"], f"{old.provenance}+human_confirmed", s["quote"], s["source_doc"], why)
+                continue
             add(s["kind"], s["first"], s["then"], "human_confirmed", "confirmed", quote=s["quote"],
-                source_doc=s["source_doc"], why=f"confirmed by {confirmed_ids[eid]['by_role']}")
+                source_doc=s["source_doc"], why=why)
+        elif old is not None:
+            # a confirmed order-only link exists, but the document says more (it is buried): keep it as a suggestion
+            # beside the confirmed edge, so a person is asked and the gate treats the task as covering work
+            g.edges.append(Edge(s["kind"], s["first"], s["then"], "llm_suggested", "suggested", quote=s["quote"],
+                                source_doc=s["source_doc"], why="proposed by the model from a document; not used until "
+                                                                "code or a person confirms it"))
         else:
             add(s["kind"], s["first"], s["then"], "llm_suggested", "suggested", quote=s["quote"], source_doc=s["source_doc"],
                 why="proposed by the model from a document; not used until code or a person confirms it")

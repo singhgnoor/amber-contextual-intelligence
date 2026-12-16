@@ -462,6 +462,9 @@ async def room_page(room: str, request: Request, project: str | None = None):
         env = await _t(S.room_brief, pid, None, room)
     except S.ServiceError as exc:
         foresight = await _t(_foresight_room, room)  # a room only the Site Foresight site has: its own door brief
+        if foresight and "error" in foresight:
+            from .foresight.report import error_page
+            return HTMLResponse(error_page(room, foresight["error"]))
         if foresight:
             from .foresight.report import door_page
             return HTMLResponse(door_page(foresight, foresight.get("forecast_made_at")))
@@ -471,22 +474,29 @@ async def room_page(room: str, request: Request, project: str | None = None):
     foresight = await _t(_foresight_room, z)
     card = ""
     if foresight:
-        from .foresight.report import CSS, foresight_card
-        card = f"<style>{CSS}</style>" + foresight_card(foresight, foresight.get("forecast_made_at"))
+        from .foresight.report import CSS, error_card, foresight_card
+        card = f"<style>{CSS}</style>" + (error_card(foresight["error"]) if "error" in foresight else
+                                          foresight_card(foresight, foresight.get("forecast_made_at")))
     return render(env, pid, f"/map/?project={pid}&zone={z}&view=3d", card)
 
 
 def _foresight_room(room: str) -> dict[str, Any] | None:
     """Site Foresight's live view of a room (gate now, forecast from the last `site-foresight run`), or None when the
     Foresight site has no such room. Never breaks the room brief: any failure is logged and the brief shows without it."""
-    from .foresight.engine import DEFAULT_SITE, live_room
+    from .foresight.engine import DEFAULT_SITE, NoSuchRoom, live_room
+    from .foresight.site import load_site
     try:
         return live_room(DEFAULT_SITE, room)
-    except ValueError:
+    except NoSuchRoom:
         return None
-    except Exception:  # noqa: BLE001 - the door brief must render even if the forecast side is broken
+    except Exception as exc:  # noqa: BLE001 - the door brief must render even if the Foresight side is broken
         log.exception("site foresight unavailable for room %s", room)
-        return None
+        try:  # only say so on rooms the Foresight site has (or when its data can't be read at all)
+            if room not in load_site(DEFAULT_SITE).rooms():
+                return None
+        except Exception:  # noqa: BLE001
+            pass
+        return {"error": f"{type(exc).__name__}: {exc}"[:300]}
 
 
 @app.get("/api/foresight/rooms/{room}")
@@ -496,16 +506,21 @@ async def foresight_room(room: str):
     rep = await _t(_foresight_room, room)
     if rep is None:
         raise HTTPException(404, f"no room {room!r} in the Site Foresight site")
+    if "error" in rep:
+        raise HTTPException(500, f"Site Foresight could not read its site data: {rep['error']}. Treat the room as "
+                                 "UNVERIFIED — scan before covering.")
     return rep
 
 
 @app.get("/foresight/room/{room}", response_class=HTMLResponse, include_in_schema=False)
 async def foresight_door(room: str):
     """The Site Foresight door brief for a room, on its own."""
-    from .foresight.report import door_page
+    from .foresight.report import door_page, error_page
     rep = await _t(_foresight_room, room)
     if rep is None:
         raise HTTPException(404, f"no room {room!r} in the Site Foresight site")
+    if "error" in rep:
+        return HTMLResponse(error_page(room, rep["error"]))
     return HTMLResponse(door_page(rep, rep.get("forecast_made_at")))
 
 

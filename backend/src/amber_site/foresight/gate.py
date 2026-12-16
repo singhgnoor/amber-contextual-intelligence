@@ -50,6 +50,13 @@ def gate_task(graph: Graph, code: str, coverage: dict[str, Any] | None = None) -
                        "but none is in this room's schedule. Something may be missing from the data.")
     if not under:
         reasons.append("Nothing is recorded under this work. That is not proof nothing is there.")
+    # a task that starts before this one in the same room but isn't linked to it could be under it: we can't tell
+    before = graph.ancestors(code)
+    loose = [t for t in site.room_tasks(k.zone) if t.code != code and t.code not in before and t.start <= k.start
+             and t.code not in graph.descendants(code)]
+    if loose:
+        reasons.append("Not linked to this work, so we can't tell whether it is under it: "
+                       + ", ".join(f"{t.name} ({t.code})" for t in loose) + ".")
     for e in graph.suggested():
         if e.then == code:
             reasons.append(f"A document suggests {e.id} (“{e.quote}”, {e.source_doc}). Not confirmed yet: a person "
@@ -72,7 +79,7 @@ def gate_task(graph: Graph, code: str, coverage: dict[str, Any] | None = None) -
         status = "CLEAR"
         headline = f"CLEAR: everything under {k.name} ({k.code}) is verified done and this room's dependencies are all known."
     return {"task": code, "name": k.name, "trade": k.trade, "status": status, "headline": headline, "starts": k.start.isoformat(),
-            "days_to_start": days, "started": started, "done": k.done,
+            "days_to_start": days, "started": started, "done": k.done, "verified": k.verified,
             "under": [{"code": u, "name": site.tasks[u].name, "verified": site.tasks[u].verified,
                        "verified_by_role": site.tasks[u].verified_by_role, "progress": round(site.tasks[u].progress, 3)}
                       for u in under],
@@ -83,7 +90,10 @@ def gate_room(graph: Graph, room: str) -> dict[str, Any]:
     """The room's gate: one entry per covering task not yet finished, and the worst status as the room's status."""
     cov = graph.coverage(room)
     gates = [gate_task(graph, c, cov) for c in covering_tasks(graph, room)]
-    active = [g for g in gates if not g["done"]]
+    # a covering task that only REPORTS itself finished is still gated (self-reported progress is not verification):
+    # the room is never better than its worst gate. Covering work a person has verified is history, unless something
+    # under it is still unverified (contradictory data: keep the HOLD).
+    active = [g for g in gates if not ((g["verified"] or (g["done"] and g["status"] == "CLEAR")) and g["status"] != "HOLD")]
     if active:
         worst = min(active, key=lambda g: (ORDER[g["status"]], g["starts"]))
         status, headline = worst["status"], worst["headline"]
