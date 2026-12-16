@@ -42,6 +42,11 @@ def key_line(site: Site, room: str, gate: dict[str, Any], forecasts: list[dict[s
             line += " " + f["summary"]
         return line
     if gate["status"] == "UNVERIFIED":
+        if gate["coverage"]["complete"]:
+            # every dependency is known, so the reason is in a gate: say it rather than "known for 3 of 3"
+            g = next((g for g in gate["gates"] if g["status"] == "UNVERIFIED" and g["reasons"]), None)
+            if g:
+                return f"UNVERIFIED — scan before covering. {g['reasons'][-1]}"
         return f"UNVERIFIED — scan before covering. {gate['coverage']['text']}"
     return gate["headline"]
 

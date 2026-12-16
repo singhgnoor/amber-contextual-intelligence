@@ -37,6 +37,9 @@ def covering_tasks(graph: Graph, room: str) -> list[str]:
     codes = {t.code for t in tasks}
     out = {t.code for t in tasks if t.trade in R.covering_types()}
     out |= {e.then for e in graph.edges if e.kind == "covers" and e.then in codes}
+    # an unrecognised task that must wait for other work in the same room may be laid over it (a raised floor after
+    # data cabling): an order link says "after", never "not over". Gate it, so the room can't pass as "no covering work".
+    out |= {t.code for t in tasks if not t.trade and any(p in codes for p in graph.predecessors(t.code))}
     return [t.code for t in tasks if t.code in out]
 
 
@@ -63,6 +66,13 @@ def gate_task(graph: Graph, code: str, coverage: dict[str, Any] | None = None) -
     if loose:
         reasons.append("Not linked to this work, so we can't tell whether it is under it: "
                        + ", ".join(f"{t.name} ({t.code})" for t in loose) + ".")
+    # linked only by order (depends_on), not by covers: "must finish first" doesn't say whether it ends up underneath,
+    # so unfinished, unverified work linked that way blocks CLEAR exactly like unlinked work does
+    order_only = sorted((site.tasks[a] for a in before if a not in under and site.tasks[a].zone == k.zone
+                         and not site.tasks[a].verified), key=lambda t: (t.start, t.code))
+    if order_only:
+        reasons.append("Must be finished before this work, but nothing says whether it ends up under it, and it is not "
+                       "verified: " + ", ".join(f"{t.name} ({t.code})" for t in order_only) + ".")
     for e in graph.suggested():
         if e.then == code:
             reasons.append(f"A document suggests {e.id} (“{e.quote}”, {e.source_doc}). Not confirmed yet: a person "

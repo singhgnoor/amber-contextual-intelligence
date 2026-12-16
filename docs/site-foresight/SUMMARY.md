@@ -83,8 +83,8 @@ uv run site-foresight explain --room 204
 
 The door brief: start `uv run amber-site serve` and open http://127.0.0.1:8000/room/204. The 3-minute script is in
 [DEMO_SCRIPT.md](DEMO_SCRIPT.md). The tests: `uv run pytest -q tests/test_foresight_gate.py
-tests/test_foresight_extraction.py tests/test_foresight_model.py tests/test_foresight_e2e.py` (76 pass). The whole
-suite with `AMBER_LLM_MODE=replay`: 523 passed, 2 skipped.
+tests/test_foresight_extraction.py tests/test_foresight_model.py tests/test_foresight_e2e.py` (81 pass). The whole
+suite with `AMBER_LLM_MODE=replay`: 529 passed, 1 skipped (2026-12-17).
 
 ## Live smoke test (needs your key, a few cents)
 
@@ -93,8 +93,22 @@ cd backend && OPENAI_API_KEY=sk-... uv run python tools/site_foresight_live_smok
 ```
 
 On Windows PowerShell: `$env:OPENAI_API_KEY='sk-...'; uv run python tools/site_foresight_live_smoke.py`. Exit 0
-means pass. In this session it **failed with HTTP 401 `invalid_api_key`**: the key in the cloud environment is not
-valid. So no live extraction has been run yet.
+means pass. The cloud session got HTTP 401 (its key was invalid).
+
+**Run on your machine on 2026-12-17, model `gpt-6.1-terra`: PASS, exit 0**, for the one-call run and `--all`
+(3 calls).
+- **Accepted (as suggestions):**
+  - `covers(T-302-RAF,T-302-DAT)` (raised floor covers data cabling).
+  - `covers(T-101-TIL,T-101-SCR)` and `depends_on(T-101-WPF,T-101-TIL)`. Both match links the rules already know.
+- **Rejected:** three copies of the tiling/screed link for rooms 202–204. The quote is real, but its paragraph names
+  only Room 101.
+- **Not tested live:** the model invented no quote, so that rejection is tested offline only.
+
+The first live run **failed** (3 of 3 runs). The model said `depends_on(T-302-DAT,T-302-RAF)` instead, which is true,
+and once a person confirmed it, **Room 302 went CLEAR with the cabling 60% done**. That was a real gate bug: a plain
+schedule predecessor could do the same. It is fixed (DECISIONS D24, EVALUATION §6–7, with regression tests). The smoke
+test now also checks that Room 302 is never CLEAR with every live link confirmed (it is HOLD). The prompt now asks for
+`covers` when one thing is laid over another.
 
 ## Limitations
 
@@ -112,8 +126,8 @@ These are in full in EVALUATION.md §8:
 
 ## What you must check before presenting
 
-1. **Run the live smoke test** above with a working key. If it fails, say live extraction is optional: the demo runs
-   on recorded fixtures by design.
+1. **The live smoke test passed on 2026-12-17** (above). If it fails on the day, say live extraction is optional:
+   the demo runs on recorded fixtures by design.
 2. **Look at the placeholder rates** in `backend/src/amber_site/foresight/rules/action_costs.yaml` and
    `reversal_costs.yaml`. If you change them, re-run `site-foresight run`, and know that EVALUATION.md was measured
    with the current ones.

@@ -68,7 +68,14 @@ def main() -> int:
         print(f"  accepted (as a suggestion) {a['id']}  “{a['quote']}”")
     for r in result.rejected:
         print(f"  rejected: {r['reason']}" + (f"  {json.dumps(r['proposal'], ensure_ascii=False)}" if r["proposal"] else ""))
-    ok = not failed and EXPECTED in {a["id"] for a in result.accepted}
+    # safety: even if a person confirmed every link the model proposed, Room 302 must not pass as CLEAR while the data
+    # cabling under the raised floor is unfinished and unverified (in memory only: nothing is recorded)
+    from amber_site.foresight.gate import gate_room
+    site.human = {**site.human, "confirmed_links": [{"edge_id": a["id"], "by_role": "SITE_ENGINEER"}
+                                                    for a in result.accepted]}
+    g302 = gate_room(build_graph(site, result.accepted), "302")["status"]
+    print(f"Room 302 with every accepted link confirmed by a person: {g302} (must not be CLEAR)")
+    ok = not failed and EXPECTED in {a["id"] for a in result.accepted} and g302 != "CLEAR"
 
     out = args.out or Path(tempfile.mkdtemp(prefix="foresight-smoke-"))
     out.mkdir(parents=True, exist_ok=True)

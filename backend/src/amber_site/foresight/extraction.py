@@ -59,7 +59,11 @@ class LinkCandidates(BaseModel):
 SYSTEM = (
     "You read construction site documents and list ordering constraints between scheduled tasks. You only report what "
     "the document states. Relations: depends_on(arg1,arg2) means arg2 cannot start until arg1 is finished. "
-    "covers(arg1,arg2) means arg1 physically covers or buries arg2 (so arg2 must be finished first). Use only task ids "
+    "covers(arg1,arg2) means arg1 physically covers or buries arg2 (so arg2 must be finished first). When the later "
+    "task is laid, poured, fixed or closed over, on top of or in front of the earlier one, so the earlier work ends up "
+    "hidden underneath or behind it (a raised floor over underfloor cabling, screed over conduit, boards over services), "
+    "use covers, not depends_on, even if the document words it as an order (\"must not be laid until\"). Use depends_on "
+    "only when nothing ends up hidden. Use only task ids "
     "from the list given. For each link, copy the sentence that states it into `quote`, character for character. If the "
     "document states no such constraint, return an empty list."
 )
@@ -216,7 +220,9 @@ def validate(raw: dict[str, Any] | None, doc_name: str, doc_text: str, site: Sit
         def reject(reason: str) -> None:
             result.rejected.append({"source_doc": doc_name, "reason": reason, "proposal": prop})
 
-        rel = c.relation.strip()
+        # harmless normalisation only (stray spaces, letter case of the relation); the quote is never touched here
+        rel = c.relation.strip().lower()
+        c.arg1, c.arg2 = c.arg1.strip(), c.arg2.strip()
         if rel not in KINDS:
             reject(f"relation {c.relation!r} is not one of {', '.join(KINDS)}")
             continue

@@ -204,16 +204,35 @@ these tests run offline in `backend/tests/test_foresight_gate.py`, `test_foresig
 | Invented quotes, unknown tasks, wrong relations, self-links and loops are rejected line by line | `test_bad_fixture_is_rejected_line_by_line`, `test_a_real_quote_that_doesnt_name_the_room_is_rejected`, `test_duplicate_is_rejected`, `test_covers_across_rooms_is_rejected`, `test_a_dependency_loop_is_reported_and_its_tasks_are_unknown` |
 | A failing live provider returns nothing and never crashes; the key never appears in an error | `test_live_provider_failure_returns_nothing_and_never_crashes`, `test_error_messages_never_carry_the_key`, `test_live_failure_reason_is_scrubbed` |
 | Cure waits hold the next layer | `test_tiling_waits_for_the_screed_to_cure` |
+| An order-only link (`depends_on`, from the schedule, a rule or a confirmed suggestion) never clears work that may be laid over it (found by the live check, §7) | `test_confirming_the_order_link_the_live_model_proposes_never_clears_302`, `test_a_schedule_order_between_two_unrecognised_tasks_never_clears`, `test_an_unverified_order_only_predecessor_blocks_clear_on_a_recognised_cover`, `test_a_verified_order_only_predecessor_and_other_rooms_do_not_block` |
 
 The panel review's safety findings (S1–S6) and their fixes are in [REVIEW.md](REVIEW.md).
 
 ## 7. Live language-model check
 
-`backend/tools/site_foresight_live_smoke.py` makes one real OpenAI extraction call through the same validators.
-**In this build session it did not pass:** OpenAI answered HTTP 401 `invalid_api_key` for the key in the session's
-environment, and the scrubber kept the key out of the output. So no live extraction was run. Every fixture in the
-demo is hand-written in the shape the model returns, and labelled as such. Gurnoor should run the smoke test once with
-a working key (see [SUMMARY.md](SUMMARY.md)).
+`backend/tools/site_foresight_live_smoke.py` makes real OpenAI extraction calls through the same validators. The
+cloud build session could not run it (HTTP 401 `invalid_api_key`). **Run on Gurnoor's machine on 2026-12-17, model
+`gpt-6.1-terra`.**
+
+- **First run: FAIL (exit 1), 3 runs of 3.** The model proposed `depends_on(T-302-DAT,T-302-RAF)` ("the raised access
+  floor panels must not be laid until the underfloor data cabling … is complete and tested"), where the test expects
+  `covers(T-302-RAF,T-302-DAT)`. That reading is true, and it exposed a gate bug. When a person confirmed it, Room 302
+  went from UNVERIFIED to **CLEAR** ("no covering work") while the cabling was 60% done and unverified. A schedule
+  predecessor between two unrecognised tasks did the same with no model involved. Fixed in the gate
+  ([DECISIONS.md](DECISIONS.md) D24): an order-only link never clears work that may be laid over it. The fix has
+  regression tests (§6) that fail on the old gate.
+- **After the fix and a prompt change** (use `covers` when the later work is laid over the earlier one, even if the
+  text words it as an order): **PASS, exit 0**, in both the one-call run (twice) and `--all` (3 calls).
+  - **Accepted (as suggestions):**
+    - `covers(T-302-RAF,T-302-DAT)` (the site note).
+    - `covers(T-101-TIL,T-101-SCR)` and `depends_on(T-101-WPF,T-101-TIL)` (the method statement). Both agree with
+      links the rule library already has.
+  - **Rejected:** 3 proposals of `covers(TIL,SCR)` for rooms 202, 203 and 204. The quote is real, but its paragraph
+    names only Room 101.
+  - **Not tested live:** the model invented no quote, so rejection of an invented quote is covered only by the offline
+    tests.
+- The smoke test now also confirms every accepted link in memory and requires Room 302 not to be CLEAR. The result
+  was HOLD. With all live links confirmed, no demo room changes status except 302 (UNVERIFIED → HOLD, correct).
 
 ## 8. Limitations
 

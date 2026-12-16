@@ -255,3 +255,22 @@ with the costs of acting 50% higher and reversal 50% lower, and the reverse, and
 **Why.** In the rollouts an action that turns out unneeded costs nothing, so the near-best band runs right up to the
 cover day; a date with no time left to act is not useful advice. The rates are placeholders, so the reader needs to
 know whether the ranking depends on them.
+
+## D24. An order-only link never clears what may be laid over it (live check, 2026-12-17)
+
+**Decision.**
+- An unrecognised task that must wait for other work in its room is gated as possible covering work.
+- Any unverified work in the same room that must finish before a covering task, but is not known to be under it,
+  blocks CLEAR (UNVERIFIED, with that work named).
+- The extraction prompt asks for `covers` when the later work is laid over the earlier one. The validator trims stray
+  spaces in task ids and ignores the letter case of the relation. The quote is still matched verbatim.
+
+**Why.** The first live run read "the raised floor must not be laid until the data cabling is complete" as
+`depends_on`, which is true. Confirmed by a person, it made Room 302 CLEAR while the cabling was 60% done:
+- `known()` counted the link, so coverage was complete;
+- only `covers` edges or a recognised covering trade made a task covering work;
+- so the room had "no covering work".
+
+A schedule predecessor between two unrecognised tasks did the same. "After" never means "not over". Evaluation figures
+are unaffected: the evaluation does not use the gate, and resequencing (the planner's one use of it) only becomes more
+careful.

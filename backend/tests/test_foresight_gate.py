@@ -325,3 +325,72 @@ def test_a_far_off_hold_says_it_is_normal_sequence():
     assert scr["status"] == "HOLD" and "Normal sequence" in scr["headline"]
     con = next(x for x in g["204"]["gates"] if x["task"] == "T-204-SCR")
     assert "Normal sequence" not in con["headline"]
+
+
+# ------------------------------------------------------------------ live smoke test (2026-12-17): order-only links
+
+def test_confirming_the_order_link_the_live_model_proposes_never_clears_302(tmp_path):
+    """The live model reads 'the raised floor must not be laid until the cabling is complete' as depends_on, which is
+    true. Confirmed by a person, it made Room 302 CLEAR ('no covering work') with the cabling 60% done. Never again."""
+    root = demo_copy(tmp_path)
+    fx = root / "llm_fixtures" / "site_note_2026-12-15.txt.json"
+    import json
+    data = json.loads(fx.read_text(encoding="utf-8"))
+    data["response"] = {"links": [{"relation": "depends_on", "arg1": "T-302-DAT", "arg2": "T-302-RAF",
+                                   "quote": data["response"]["links"][0]["quote"]}]}
+    fx.write_text(json.dumps(data), encoding="utf-8")
+    record_link_confirmation(load_site(root), "depends_on(T-302-DAT,T-302-RAF)", "SITE_ENGINEER")
+    site, graph, g = _gates(root)
+    assert graph.find("depends_on(T-302-DAT,T-302-RAF)").status == "confirmed"
+    assert g["302"]["status"] == "UNVERIFIED" and g["302"]["coverage"]["complete"]
+    raf = next(x for x in g["302"]["gates"] if x["task"] == "T-302-RAF")
+    assert any("nothing says whether it ends up under it" in r and "T-302-DAT" in r for r in raf["reasons"])
+    from amber_site.foresight.report import key_line
+    line = key_line(site, "302", g["302"], [])
+    assert "T-302-DAT" in line and "known for 3 of 3" not in line
+
+
+def test_a_schedule_order_between_two_unrecognised_tasks_never_clears(tmp_path):
+    """No model at all: the schedule's predecessor column alone made both tasks 'known' and the room CLEAR."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish,predecessors\nA,Data cabling 9,9,,2026-12-10,2026-12-20,\n"
+                           "B,Raised floor 9,9,,2026-12-22,2026-12-24,A\n", STATE_HEAD + "A,40,on_site,,normal,,,\n")
+    _, _, g = _gates(root)
+    assert g["9"]["coverage"]["complete"]
+    assert g["9"]["status"] == "UNVERIFIED", g["9"]
+
+
+def test_an_unverified_order_only_predecessor_blocks_clear_on_a_recognised_cover(tmp_path):
+    """Screed's conduit is verified, but chilled water pipework must finish first (schedule) and isn't verified:
+    'must finish first' says nothing about whether it is under the screed."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish,predecessors\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05,\n"
+                           "P,Chilled water pipework 1,1,,2026-12-01,2026-12-20,\nS,Floor screed 1,1,,2026-12-22,2026-12-23,P\n",
+                 STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\nP,10,on_site,,normal,,,\n")
+    _, _, g = _gates(root)
+    s = next(x for x in g["1"]["gates"] if x["task"] == "S")
+    assert s["status"] == "UNVERIFIED" and any("P)" in r and "nothing says" in r for r in s["reasons"])
+
+
+def test_a_verified_order_only_predecessor_and_other_rooms_do_not_block(tmp_path):
+    """The same, with the pipework verified: CLEAR. Unfinished work in another room never blocks this one."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish,predecessors\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05,\n"
+                           "P,Chilled water pipework 1,1,,2026-12-01,2026-12-08,\nX,Chilled water pipework 2,2,,2026-12-01,2026-12-20,\n"
+                           "S,Floor screed 1,1,,2026-12-22,2026-12-23,P;X\n",
+                 STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\nP,100,on_site,,normal,SITE_ENGINEER,2026-12-09,\n"
+                 "X,10,on_site,,normal,,,\n")
+    _, _, g = _gates(root)
+    s = next(x for x in g["1"]["gates"] if x["task"] == "S")
+    assert s["status"] == "CLEAR", s
+
+
+def test_stray_spaces_and_case_in_a_proposal_are_normalised_but_the_quote_is_still_verbatim():
+    from amber_site.foresight.extraction import ExtractionResult, validate
+    site = load_site(DEMO)
+    doc = "site_note_2026-12-15.txt"
+    text = site.docs[doc]
+    q = "the raised access floor panels must not be laid until the underfloor data cabling to the floor boxes is complete and tested"
+    res = ExtractionResult()
+    validate({"links": [{"relation": " Covers ", "arg1": " T-302-RAF", "arg2": "T-302-DAT ", "quote": q},
+                        {"relation": "covers", "arg1": "T-302-RAF", "arg2": "T-302-DAT", "quote": q + " today"}]},
+             doc, text, site, build_graph(site).edges, res)
+    assert [a["id"] for a in res.accepted] == ["covers(T-302-RAF,T-302-DAT)"]
+    assert len(res.rejected) == 1 and "quote does not appear" in res.rejected[0]["reason"]
