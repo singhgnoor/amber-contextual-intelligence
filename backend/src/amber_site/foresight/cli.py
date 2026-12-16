@@ -20,6 +20,8 @@ import shutil
 import sys
 from pathlib import Path
 
+import yaml
+
 
 def _print(obj) -> None:
     print(json.dumps(obj, indent=2, ensure_ascii=False, default=str))
@@ -60,8 +62,9 @@ def main(argv: list[str] | None = None) -> None:
     args = p.parse_args(argv)
     try:
         _run(args)
-    except ValueError as exc:
-        p.exit(2, f"site-foresight: {exc}\n")
+    except (ValueError, KeyError, OSError, yaml.YAMLError) as exc:  # bad data, a broken human.json, an unwritable folder
+        p.exit(2, f"site-foresight: {type(exc).__name__}: {exc}\n" if not isinstance(exc, ValueError)
+               else f"site-foresight: {exc}\n")
 
 
 def _run(args) -> None:

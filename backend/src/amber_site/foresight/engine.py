@@ -14,7 +14,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .extraction import FixtureProvider, LinkProvider, doc_sha, extract_links, provider_from_env
+from .extraction import (
+    FixtureProvider,
+    LinkProvider,
+    doc_sha,
+    extract_links,
+    provider_from_env,
+)
 from .gate import gate_room
 from .graph import Graph, build_graph
 from .site import Site, human_dir, load_site
@@ -114,6 +120,17 @@ def save(result: dict[str, Any], folder: Path | None = None) -> Path:
 def saved_report(site: Site) -> dict[str, Any] | None:
     path = out_dir(site) / "report.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def site_project(site_root: str | Path = DEFAULT_SITE) -> str | None:
+    """The Amber project this Foresight site belongs to (site.yaml `project`), or None for a stand-alone site. Its card
+    is added to Amber's room briefs only for that project, so a room number two sites share never mixes them up."""
+    import yaml
+    p = Path(site_root) / "site.yaml"
+    try:
+        return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("project") if p.is_file() else None
+    except Exception:  # noqa: BLE001 - a broken site.yaml is reported by load_site where it matters
+        return None
 
 
 def live_room(site_root: str | Path, room: str) -> dict[str, Any]:

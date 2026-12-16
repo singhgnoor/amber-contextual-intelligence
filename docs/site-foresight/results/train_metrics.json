@@ -1,0 +1,61 @@
+{
+ "seed": 7,
+ "splits": {
+  "train": {
+   "first_seed": 10000,
+   "sites": 360
+  },
+  "val": {
+   "first_seed": 20000,
+   "sites": 80
+  },
+  "test": {
+   "first_seed": 30000,
+   "sites": 80
+  }
+ },
+ "members": 5,
+ "versions": {
+  "scikit-learn": "1.9.1",
+  "numpy": "2.5.5"
+ },
+ "metrics": {
+  "test": {
+   "progress_next_day_mae": {
+    "world_model": 0.05275401794281418,
+    "plan": 0.06381276272968349,
+    "trade_average": 0.05869565181936198
+   },
+   "delivery_next_day_brier": {
+    "world_model": 0.03692634148933515,
+    "plan": 0.06861989205859677,
+    "trade_average": 0.03828017122369391
+   },
+   "rows": {
+    "progress": 15517,
+    "delivery": 7782
+   }
+  },
+  "validation": {
+   "progress_next_day_mae": {
+    "world_model": 0.053714772325012546,
+    "plan": 0.06464352767576635,
+    "trade_average": 0.06018916669170443
+   },
+   "delivery_next_day_brier": {
+    "world_model": 0.033047054398943565,
+    "plan": 0.059930403402500325,
+    "trade_average": 0.03527534362239771
+   },
+   "rows": {
+    "progress": 15764,
+    "delivery": 7759
+   }
+  }
+ },
+ "train_rows": {
+  "progress": 70745,
+  "delivery": 35748
+ },
+ "train_seconds": 1012.4
+}

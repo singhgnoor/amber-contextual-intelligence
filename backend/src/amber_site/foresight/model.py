@@ -113,8 +113,17 @@ def get_model(folder: Path = MODEL_DIR, train_if_missing: bool = True) -> WorldM
         except (FileNotFoundError, ValueError) as exc:
             if not train_if_missing:
                 raise
-            log.warning("world model not usable (%s); training it now (a few minutes, fixed seed)", exc)
-            from .train import train
-            train(folder=folder)
-            _CACHE[key] = load(folder)
+            # never overwrite the committed model in the source tree: retrain into the var dir and use that copy
+            target = folder
+            if folder == MODEL_DIR:
+                from ..config import get_settings
+                target = get_settings().var_dir / "foresight" / "models"
+            try:
+                _CACHE[key] = load(target)
+            except (FileNotFoundError, ValueError):
+                log.warning("world model not usable (%s); training it into %s now (about 15 minutes on a laptop, "
+                            "fixed seed)", exc, target)
+                from .train import train
+                train(folder=target)
+                _CACHE[key] = load(target)
     return _CACHE[key]

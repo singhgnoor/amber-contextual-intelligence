@@ -17,13 +17,17 @@ option), so differences between options come from the options, not from luck.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
 
 import numpy as np
 
 from . import rules as R
 from .features import build, trade_index
 from .model import WorldModel
+
+try:
+    from threadpoolctl import threadpool_limits
+except ImportError:  # pragma: no cover - threadpoolctl comes with scikit-learn
+    threadpool_limits = None
 
 OPTIONS = ("do_nothing", "expedite_material", "add_crew", "hold_cover", "resequence")
 
@@ -85,6 +89,16 @@ def combos_for(unit: Unit, resequence_shift: int | None, max_days: int = 15) -> 
 
 def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, seed: int = 0,
              horizon: int | None = None, trace: bool = False) -> dict[str, np.ndarray]:
+    """See _simulate. Runs single-threaded: each day predicts on small batches, and letting OpenMP spread those over
+    every core makes a busy machine tens of times slower (a review measured 7 s vs more than 26 CPU-minutes)."""
+    if threadpool_limits is None:
+        return _simulate(model, unit, combos, n, seed, horizon, trace)
+    with threadpool_limits(limits=1):
+        return _simulate(model, unit, combos, n, seed, horizon, trace)
+
+
+def _simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, seed: int = 0,
+              horizon: int | None = None, trace: bool = False) -> dict[str, np.ndarray]:
     """Run n futures for every combo. Returns arrays of shape (combos, n); with trace=True also the progress of every
     task at the end of each day ("trace", shape (days, combos, n, tasks)), for the drift evaluation."""
     costs = R.action_costs()

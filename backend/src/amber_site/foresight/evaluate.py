@@ -15,11 +15,10 @@ and fresh random draws; the forecast only sees the observable state. Fixed seeds
 from __future__ import annotations
 
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any
-
-import math
 
 import numpy as np
 

@@ -32,9 +32,9 @@ def key_line(site: Site, room: str, gate: dict[str, Any], forecasts: list[dict[s
         if g["started"]:
             return g["headline"]
         k = site.tasks[g["task"]]
-        verb = VERB.get(k.trade or "", f"start {k.name.lower()} in")
+        what = f"{VERB[k.trade]} Room {room}" if k.trade in VERB else f"start {k.name} ({k.code})"
         un = g["unverified_under"]
-        line = f"HOLD — do not {verb} Room {room} until {_short(site, un)} {'is' if len(un) == 1 else 'are'} verified."
+        line = f"HOLD — do not {what} until {_short(site, un)} {'is' if len(un) == 1 else 'are'} verified."
         f = next((f for f in forecasts if f["task"] == g["task"]), None)
         if f and f.get("forecast") == "ok":
             line += " " + f["recommendation"]["text"]
@@ -91,7 +91,10 @@ def room_markdown(rep: dict[str, Any]) -> str:
                 continue
             out.append(f"| {o['label']}{' (' + o['note'] + ')' if o.get('note') else ''} | {o['best_date'] or 'n/a'} | "
                        f"{o['decide_by'] or 'n/a'} | {o['p_conflict']:.0%} | {money(o['expected_cost'])} | "
-                       f"{money(o['cost_range'][0])}–{money(o['cost_range'][1])} | {o['schedule_impact_days']:g} days |")
+                       f"{money(o['cost_range'][0])}–{money(o['cost_range'][1])} | {o['schedule_impact_days']:g} "
+                       f"day{'' if o['schedule_impact_days'] == 1 else 's'} |")
+        out += ["", "_Expected cost is the average over the imagined futures; when a costly conflict is unlikely it "
+                    "can sit outside the 10–90% range._"]
         out += ["", "If nothing is done, most likely: " + f["consequence_chain"]["text"], "", "Assumptions:"]
         out += [f"- {a}" for a in f["assumptions"]]
         out.append(f"\n_{f['rollouts']} imagined futures per option and day, seed {f['seed']}._")

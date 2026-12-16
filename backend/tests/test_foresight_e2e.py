@@ -35,7 +35,7 @@ def test_run_gives_the_demo_story(ran):
     assert f["recommendation"]["option"] == "expedite_material" and "Decide by" in f["recommendation"]["text"]
     assert "covers unfinished" in f["consequence_chain"]["text"] and "₹" in f["consequence_chain"]["text"]
     f203 = next(f for f in rooms["203"]["forecasts"] if f["task"] == "T-203-SCR")
-    assert f203["recommendation"]["option"] == "do_nothing" and "You can wait until" in f203["recommendation"]["text"]
+    assert f203["recommendation"]["option"] == "do_nothing" and "Re-check by" in f203["recommendation"]["text"]
     assert f203["recommendation"]["decide_by"] > f["recommendation"]["decide_by"]
     assert rooms["302"]["coverage"]["text"] == "Dependencies known for 1 of 3 tasks in this room."
     assert rooms["101"]["coverage"]["complete"]
@@ -53,7 +53,7 @@ def test_run_gives_the_demo_story(ran):
 def test_explain_prints_the_options_table(ran, capsys):
     main(["explain", "--room", "204"])
     text = capsys.readouterr().out
-    assert "| Do nothing (keep the programme as it is) |" in text and "Expedite the late material" in text
+    assert "| Do nothing (ignore the risk; the covering crew starts as programmed) |" in text and "Expedite the late material" in text
     assert "If nothing is done, most likely:" in text and "placeholder rates" in text
 
 
@@ -68,6 +68,11 @@ def test_door_brief_and_api(ran, app):
     assert c.get("/api/foresight/rooms/999").status_code == 404
     amber = c.get("/room/QR-L3-304", params={"project": "alpha-l3"})  # Amber's own room brief is unchanged
     assert amber.status_code == 200 and "SITE FORESIGHT" not in amber.text
+    # Amber's data halls 301 and 302 share room numbers with the stand-alone demo site: never mixed up
+    for qr in ("QR-L3-301", "QR-L3-302"):
+        r = c.get(f"/room/{qr}", params={"project": "alpha-l3"})
+        assert r.status_code == 200 and "SITE FORESIGHT" not in r.text
+    assert c.get("/room/204", params={"project": "nope"}).status_code == 404  # an unknown project is not a Foresight room
 
 
 def test_confirm_then_verify_closes_the_loop(ran, capsys):

@@ -185,6 +185,11 @@ def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: 
             last = max(r["day"] for r in acts if r["option"] == top_act["option"] and r["expected_cost"] <= band)
         else:
             last = max(0, unit.cover_in - 1)
+        # an action that turns out unneeded costs nothing in the rollouts, so the band alone can run up to the cover
+        # day; re-check early enough that the slowest action (expedite lead, crew mobilisation) could still help
+        costs = R.action_costs()
+        slowest = max(int(costs["expedite_material"]["lead_days"]), int(costs["add_crew"].get("mobilise_days", 0)))
+        last = max(0, min(last, unit.cover_in - slowest - 1))
         decide_by = _day(site, last)
         rec = {"option": "do_nothing", "decide_by": decide_by.isoformat(),
                "text": (f"The forecast says no action is needed now (expected {money(nothing['expected_cost'])} if the "

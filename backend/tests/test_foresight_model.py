@@ -52,11 +52,12 @@ def test_cover_conflict_is_charged_at_the_outermost_layer():
 
 
 def test_hold_prevents_the_conflict_and_costs_standby():
-    site = _tiny(conduit_progress=0.9, eta=None)
+    site = _tiny(conduit_progress=0.5, eta=None)  # about 5 days of conduit left; the screed is due on day 3
     site.tasks["c"].material_on_site = True
     S.run(site, 25, actions=[(0, "hold_cover", "s", 0)])
     cost = S.unit_cost(site, "s")
-    assert not cost["conflict"] and cost["hold_days"] >= 0
+    assert not cost["conflict"] and cost["hold_days"] > 0  # the screed waited, and the standby was charged
+    assert cost["total"] >= cost["hold_days"] * 22000
     assert site.tasks["s"].started_day > site.tasks["c"].done_day
 
 
@@ -92,7 +93,8 @@ def test_features_are_the_same_in_training_and_rollout():
     assert np.allclose(X[0], y[0])
 
 
-def test_saved_model_beats_both_baselines_on_held_out_sites(model):
+def test_saved_model_metrics_beat_both_baselines_on_held_out_sites(model):
+    """Reads the held-out metrics train.py stored with the model (recomputing them means regenerating 80 sites)."""
     meta = json.loads((MODEL_DIR / "world_model.json").read_text(encoding="utf-8"))
     mae = meta["metrics"]["test"]["progress_next_day_mae"]
     assert mae["world_model"] < mae["plan"] and mae["world_model"] < mae["trade_average"]

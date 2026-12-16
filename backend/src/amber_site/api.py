@@ -461,7 +461,9 @@ async def room_page(room: str, request: Request, project: str | None = None):
     try:
         env = await _t(S.room_brief, pid, None, room)
     except S.ServiceError as exc:
-        foresight = await _t(_foresight_room, room)  # a room only the Site Foresight site has: its own door brief
+        # a room this project doesn't have may be a Site Foresight room: its own door brief (not for other errors,
+        # such as an unknown project)
+        foresight = await _t(_foresight_room, room) if exc.status == 404 and project is None else None
         if foresight and "error" in foresight:
             from .foresight.report import error_page
             return HTMLResponse(error_page(room, foresight["error"]))
@@ -471,7 +473,7 @@ async def room_page(room: str, request: Request, project: str | None = None):
         return HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                             f"<body style='font:16px system-ui;padding:20px'><h1>Room not found</h1><p>{exc}</p>", status_code=exc.status)
     z = env["result"]["zone"]["code"]
-    foresight = await _t(_foresight_room, z)
+    foresight = await _t(_foresight_room, z, pid)
     card = ""
     if foresight:
         from .foresight.report import CSS, error_card, foresight_card
@@ -480,11 +482,15 @@ async def room_page(room: str, request: Request, project: str | None = None):
     return render(env, pid, f"/map/?project={pid}&zone={z}&view=3d", card)
 
 
-def _foresight_room(room: str) -> dict[str, Any] | None:
+def _foresight_room(room: str, project: str | None = None) -> dict[str, Any] | None:
     """Site Foresight's live view of a room (gate now, forecast from the last `site-foresight run`), or None when the
-    Foresight site has no such room. Never breaks the room brief: any failure is logged and the brief shows without it."""
-    from .foresight.engine import DEFAULT_SITE, NoSuchRoom, live_room
+    Foresight site has no such room. With `project`, only if the Foresight site belongs to that Amber project (site.yaml
+    `project`): the stand-alone demo site never adds its card to Amber's rooms, even where room numbers coincide.
+    Never breaks the room brief: any failure is logged and the brief shows without it."""
+    from .foresight.engine import DEFAULT_SITE, NoSuchRoom, live_room, site_project
     from .foresight.site import load_site
+    if project is not None and site_project(DEFAULT_SITE) != project:
+        return None
     try:
         return live_room(DEFAULT_SITE, room)
     except NoSuchRoom:

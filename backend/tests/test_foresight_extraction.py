@@ -7,8 +7,15 @@ import json
 
 import pytest
 
-from amber_site.foresight.extraction import (ExtractionResult, FixtureProvider, OpenAIProvider, extract_links, provider_from_env,
-                                             quote_in_doc, validate)
+from amber_site.foresight.extraction import (
+    ExtractionResult,
+    FixtureProvider,
+    OpenAIProvider,
+    extract_links,
+    provider_from_env,
+    quote_in_doc,
+    validate,
+)
 from amber_site.foresight.graph import build_graph
 from amber_site.foresight.site import load_site
 from amber_site.llm import LLMUnavailable

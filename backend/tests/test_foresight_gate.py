@@ -8,7 +8,11 @@ from amber_site.foresight import rules as R
 from amber_site.foresight.engine import links
 from amber_site.foresight.gate import gate_room, gate_task
 from amber_site.foresight.graph import build_graph, edge_id, parse_edge_id
-from amber_site.foresight.site import load_site, record_link_confirmation, record_verification
+from amber_site.foresight.site import (
+    load_site,
+    record_link_confirmation,
+    record_verification,
+)
 from tests.foresight_helpers import DEMO, demo_copy, edit_csv
 
 
