@@ -1,0 +1,4 @@
+# Site Foresight demo site. All data is SYNTHETIC (made up for the demo; no real project, company or person).
+name: Foresight demo block
+as_of: 2026-12-16     # "today" for the forecast; fixed so the demo and the tests give the same answer every day
+floors: 3

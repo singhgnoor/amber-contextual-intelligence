@@ -1,0 +1,40 @@
+{
+ "_comment": "HAND-AUTHORED FIXTURE (written for the offline demo and tests, not recorded from a model). It stands in for what a model might return for this document. DELIBERATELY BAD hand-authored fixture: an invented quote, an unknown task id (T-301-DRN), a wrong relation type (precedes), a self-link and a link that closes a dependency loop. Every proposal must be rejected.",
+ "provenance": "hand-authored",
+ "source_doc": "rfi_017_room_301.txt",
+ "doc_sha256": "034b4fd60e3715ec6d02937f6a957e2659ee258b1859e3d9a637ce1a6a9583b9",
+ "response": {
+  "links": [
+   {
+    "relation": "covers",
+    "arg1": "T-301-WPF",
+    "arg2": "T-301-PLB",
+    "quote": "Waterproofing in Room 301 must wait until the drainage is pressure tested and signed off."
+   },
+   {
+    "relation": "depends_on",
+    "arg1": "T-301-PLB",
+    "arg2": "T-301-DRN",
+    "quote": "the drainage layout in Room 301 has changed"
+   },
+   {
+    "relation": "precedes",
+    "arg1": "T-301-PLB",
+    "arg2": "T-301-WPF",
+    "quote": "Can waterproofing start before the revised drain points are confirmed?"
+   },
+   {
+    "relation": "depends_on",
+    "arg1": "T-301-WPF",
+    "arg2": "T-301-WPF",
+    "quote": "Can waterproofing start before the revised drain points are confirmed?"
+   },
+   {
+    "relation": "depends_on",
+    "arg1": "T-301-TIL",
+    "arg2": "T-301-PLB",
+    "quote": "the drainage layout in Room 301 has changed"
+   }
+  ]
+ }
+}

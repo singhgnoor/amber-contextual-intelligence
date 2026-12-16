@@ -1,0 +1,30 @@
+# Site Foresight action costs: what each option the planner compares costs to take.
+#
+# PLACEHOLDER VALUES for the synthetic demo (same basis as reversal_costs.yaml). Replace with the client's rates.
+# Amounts are in the currency of reversal_costs.yaml. The effect fields are used by BOTH the simulator (ground truth) and
+# the planner, so the planner is never told an action works better than the simulated site lets it.
+do_nothing:
+  label: Do nothing (keep the programme as it is)
+  money: 0
+expedite_material:
+  label: Expedite the late material
+  money: 45000                # one-off: express freight + supplier premium
+  lead_days: 2                # material arrives this many days after the order is expedited (if not sooner anyway)
+  assumption: courier/express truck and a priority-dispatch premium for one room's conduit and fittings
+add_crew:
+  label: Add a crew to the unfinished work
+  money_per_day: 18000        # paid every day the extra gang works, until the work is finished
+  rate_multiplier: 1.6        # extra gang of 3 on top of the usual 5: about 1.6x the daily output
+  assumption: 3 extra electricians at about 6,000 per day each
+hold_cover:
+  label: Hold the covering crew until the work under it is verified
+  standby_per_day: 22000      # covering crew and plant stood down or re-planned, per day of hold
+  verify_lag_days: 1          # a hold releases the day after the covered work is finished (the check takes a day)
+  assumption: screed/tiling gang standby, pump hire, re-booking
+resequence:
+  label: Send the covering crew to another ready room first
+  money: 8000                 # remobilisation; the crew stays productive, so no standby is paid
+  assumption: moving the gang and materials to another room on the same floor
+delay:
+  per_day: 15000              # site overhead per day a room's finish slips (prolongation, supervision)
+  assumption: share of preliminaries for one room of a small fit-out

@@ -1,0 +1,102 @@
+# Site Foresight reversal costs: what it costs to put right a `covering` task that went on over an unfinished `covered`
+# task. Irreversibility is a cost, not yes/no: buried conduit can be surface-run, chased in or the floor lifted.
+#
+# PLACEHOLDER VALUES. These are planning assumptions for the synthetic demo (mid-size commercial fit-out in India, 2026,
+# one room of about 20-30 m2), not quotes and not a client's rates. Replace them with the client's own rates before any
+# real use. Currency: see `currency` below (amounts are in that currency's units).
+#
+# Keyed by covered type, then covering type. money = direct rework cost; days = extra days the room is held up;
+# disruption = what else stops meanwhile (said in the report, not priced twice).
+currency: INR
+reversal:
+  conduit:
+    screed:
+      money: 85000
+      days: 4
+      method: cut chases in the new screed, lay the missing conduit, re-screed the chases
+      disruption: room out of use; floor finishes blocked until the patch cures
+      assumption: 2 electricians + 2 screeders for 2 days, saw hire, patch screed and cure time
+    tiling:
+      money: 160000
+      days: 6
+      method: lift tiles along the route, chase the screed, lay conduit, re-screed and re-tile (or surface-run it)
+      disruption: room out of use; tiles may not match a later batch
+      assumption: as for screed plus tile removal, about 30% tile wastage and re-laying
+    plaster:
+      money: 40000
+      days: 2
+      method: chase the wall, lay conduit, patch plaster
+      disruption: painting held in this room
+      assumption: 1 electrician + 1 plasterer for 2 days
+    drywall:
+      money: 30000
+      days: 2
+      method: cut access openings, fish conduit, re-board and finish
+      disruption: painting held in this room
+      assumption: 1 electrician + 1 dryliner for 2 days
+  plumbing_roughin:
+    screed:
+      money: 110000
+      days: 5
+      method: break out screed along the pipe route, complete and pressure-test pipework, re-screed
+      disruption: room out of use; wet trades blocked
+      assumption: 2 plumbers + 2 screeders, breaker hire, pressure test
+    waterproofing:
+      money: 70000
+      days: 3
+      method: cut the membrane round the new pipework, re-lay and re-test the membrane
+      disruption: tiling held until the flood test passes again
+      assumption: 1 plumber + waterproofing crew, membrane material, 24 h flood test
+    tiling:
+      money: 190000
+      days: 7
+      method: lift tiles and screed, complete pipework, re-waterproof, re-screed, re-tile
+      disruption: room out of use; leak risk if patched badly
+      assumption: the worst wet-room case
+    plaster:
+      money: 45000
+      days: 2
+      method: chase the wall, complete pipework, patch plaster
+      disruption: painting held
+      assumption: 1 plumber + 1 plasterer for 2 days
+    drywall:
+      money: 35000
+      days: 2
+      method: open the boarding, complete pipework, re-board
+      disruption: painting held
+      assumption: 1 plumber + 1 dryliner for 2 days
+  hvac_roughin:
+    plaster:
+      money: 50000
+      days: 3
+      method: open the wall or ceiling, complete ductwork, make good
+      disruption: painting held
+      assumption: HVAC fitter pair + plasterer
+    drywall:
+      money: 40000
+      days: 2
+      method: open the boarding, complete ductwork, re-board
+      disruption: painting held
+      assumption: HVAC fitter pair + dryliner
+  waterproofing:
+    tiling:
+      money: 140000
+      days: 5
+      method: lift tiles, repair or re-lay the membrane, flood-test, re-tile
+      disruption: room out of use; leak risk
+      assumption: tile removal + membrane + 24 h flood test + re-tiling
+  screed:
+    tiling:
+      money: 60000
+      days: 3
+      method: lift the tiles laid on unfinished or uncured screed, make good the screed, re-tile
+      disruption: room out of use
+      assumption: tile removal, screed repair, re-laying
+# Used for a covered/covering pair that has no entry above (for example a link a person confirmed between two tasks the
+# rule library doesn't know). Deliberately not small: an unpriced burial should not look cheap.
+default:
+  money: 100000
+  days: 4
+  method: open up the covering work, finish the covered work, make good
+  disruption: room out of use
+  assumption: generic default for a pair with no rate; replace with a real rate

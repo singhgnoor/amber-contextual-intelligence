@@ -1,0 +1,16 @@
+{
+ "_comment": "HAND-AUTHORED FIXTURE (written for the offline demo and tests, not recorded from a model). It stands in for what a model might return for this document.",
+ "provenance": "hand-authored",
+ "source_doc": "site_note_2026-12-15.txt",
+ "doc_sha256": "936c089290df1b97899a841be95f705ec170d10732adccb97cb544f4f60788da",
+ "response": {
+  "links": [
+   {
+    "relation": "covers",
+    "arg1": "T-302-RAF",
+    "arg2": "T-302-DAT",
+    "quote": "the raised access floor panels must not be laid until the underfloor data cabling to the floor boxes is complete and tested"
+   }
+  ]
+ }
+}

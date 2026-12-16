@@ -1,0 +1,7 @@
+Method statement MS-07: floor finishes, Levels 1 to 3
+
+1. Before any screed is laid, all conduit and pipework in the floor zone shall be complete, tested and signed off by the
+   site engineer.
+2. Waterproofing in wet rooms shall be flood-tested for 24 hours before tiling starts.
+3. Tiling shall not start until the screed has cured and been checked for level.
+4. In Room 101 the tiling follows the waterproofing; the flood test was passed on 11 Dec.

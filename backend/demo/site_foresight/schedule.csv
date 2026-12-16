@@ -1,0 +1,28 @@
+code,name,zone,tags,start,finish
+T-101-CON,Electrical conduit rough-in Room 101,101,,2026-11-23,2026-11-28
+T-101-PLB,Plumbing rough-in Room 101,101,,2026-11-23,2026-11-29
+T-101-SCR,Floor screed Room 101,101,,2026-12-02,2026-12-04
+T-101-WPF,Waterproofing Room 101,101,,2026-12-08,2026-12-09
+T-101-TIL,Floor tiling Room 101,101,,2026-12-18,2026-12-22
+T-102-CON,Electrical conduit rough-in Room 102,102,,2026-12-07,2026-12-14
+T-102-PLS,Wall plaster Room 102,102,,2026-12-21,2026-12-25
+T-102-PNT,Painting Room 102,102,,2027-01-04,2027-01-07
+T-201-HVC,HVAC rough-in Room 201,201,,2026-12-09,2026-12-15
+T-201-DRY,Drywall boarding Room 201,201,,2026-12-21,2026-12-24
+T-201-PNT,Painting Room 201,201,,2027-01-05,2027-01-07
+T-202-CON,Electrical conduit rough-in Room 202,202,,2026-12-01,2026-12-06
+T-202-SCR,Floor screed Room 202,202,,2027-01-11,2027-01-13
+T-202-TIL,Floor tiling Room 202,202,,2027-01-18,2027-01-22
+T-203-CON,Electrical conduit rough-in Room 203,203,,2026-12-10,2026-12-19
+T-203-SCR,Floor screed Room 203,203,,2027-01-06,2027-01-08
+T-203-TIL,Floor tiling Room 203,203,,2027-01-13,2027-01-17
+T-204-CON,Electrical conduit rough-in Room 204,204,,2026-12-10,2026-12-17
+T-204-SCR,Floor screed Room 204,204,,2026-12-24,2026-12-26
+T-204-TIL,Floor tiling Room 204,204,,2026-12-31,2027-01-04
+T-204-PNT,Painting Room 204,204,,2027-01-05,2027-01-07
+T-301-PLB,Plumbing rough-in Room 301,301,,2026-12-14,2026-12-21
+T-301-WPF,Waterproofing Room 301,301,,2026-12-28,2026-12-29
+T-301-TIL,Floor tiling Room 301,301,,2027-01-04,2027-01-08
+T-302-DAT,Underfloor data cabling to floor boxes Room 302,302,,2026-12-14,2026-12-21
+T-302-RAF,Raised access floor Room 302,302,,2026-12-28,2027-01-02
+T-302-PNT,Painting Room 302,302,,2027-01-04,2027-01-06
