@@ -125,12 +125,20 @@ class OpenAIProvider:
             out = self._llm().structured(LinkCandidates, system=SYSTEM, user=user_prompt(doc_name, doc_text, site),
                                          purpose="foresight_links")
         except LLMUnavailable as exc:
-            log.error("live link extraction failed for %s: %s (continuing without model proposals)", doc_name, exc)
-            return {"_refused": f"live call failed: {exc}"}
+            msg = scrub(str(exc))
+            log.error("live link extraction failed for %s: %s (continuing without model proposals)", doc_name, msg)
+            return {"_refused": f"live call failed: {msg}"}
         except Exception as exc:  # noqa: BLE001 - a model failure must never stop the engine
             log.error("live link extraction failed for %s: %s", doc_name, type(exc).__name__)
             return {"_refused": f"live call failed: {type(exc).__name__}"}
         return out.model_dump(mode="json")
+
+
+def scrub(message: str) -> str:
+    """Remove anything key-like from an error message before it is logged or saved (OpenAI's 401 text echoes part of
+    the key)."""
+    message = re.sub(r"(API key provided:\s*)\S+", r"\1[hidden]", message)
+    return re.sub(r"\b(sk|sess|org)-[A-Za-z0-9_\-*]{6,}", "[hidden]", message)
 
 
 def provider_from_env(site: Site) -> LinkProvider:

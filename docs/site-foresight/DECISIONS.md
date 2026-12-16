@@ -1,0 +1,209 @@
+# Site Foresight: design decisions
+
+Each entry: **context → decision → why → alternatives rejected**. Written during the build (Dec 16, 2026) by the agent
+that built it, because nobody was available to ask. Where the brief left a choice open, the reasoning is here. Numbers
+quoted here come from [EVALUATION.md](EVALUATION.md).
+
+---
+
+## D1. A small, RSSM-inspired transition model, not JEPA and not a neural RSSM (for this build)
+
+**Context.** Site Foresight has to imagine a site's next weeks under each option, step by step, and explain each step
+in site terms ("the conduit material arrives about 21 Dec, the conduit finishes about 26 Dec, the screed starts 24 Dec").
+**Decision.** A transition model over a few decision-relevant variables per task (progress, material arrival, crew,
+slip), conditioned on the action through the state it changes, with an ensemble for epistemic uncertainty and a
+two-part residual (persistent per task, day-to-day) for aleatoric uncertainty. It is *inspired by* the RSSM in
+DreamerV3 (Hafner et al.) and World Models (Ha & Schmidhuber): action-conditioned steps, a stochastic part sampled once
+per imagined future (our persistent residual, like the latent *z*), planning by imagined rollouts.
+**Why.**
+- Every imagined step must be readable. RSSM-style models can decode each step to real fields; JEPA predicts an
+  abstract embedding and needs a decoder bolted on to say "step 4: delivery late".
+- JEPA's main gain (not wasting capacity on unpredictable pixel detail) doesn't apply to a few structured fields.
+- We borrow one JEPA / TD-MPC2 lesson: model only what the decision needs, not every column of the site log.
+- In the terms of *Agentic World Modeling* (Chu et al., 2026), the model is an **L1 predictor** (one-step transitions)
+  composed into an **L2 simulator** (multi-step, action-conditioned rollouts that respect domain laws: the trade
+  rules and the covers graph are code). **L3** (the model revising itself from new evidence) is roadmap.
+**Rejected.** A full neural RSSM: no real logs to train it on, and it would not train reliably overnight. JEPA: see
+above. An LLM as the world model: it can't be measured or calibrated the way a trained model can, and it breaks the
+repo's rule that the LLM never decides (D9).
+
+## D2. Gradient-boosted ensemble (scikit-learn HistGradientBoosting), not LightGBM
+
+**Context.** The brief asked for LightGBM if it installs cleanly, else scikit-learn's HistGradientBoosting.
+**Decision.** scikit-learn `HistGradientBoostingRegressor` / `Classifier`, 5 members each.
+**Why.** scikit-learn was already in `uv.lock` (pulled in by an existing dependency), so the only change is declaring
+it directly: no new wheel to download, nothing to compile. LightGBM on macOS needs `libomp` from Homebrew, a real
+failure mode on a judge's laptop. The two algorithms are the same idea (histogram gradient boosting); on a few
+hundred thousand rows there is no accuracy reason to prefer either. Training takes about 15 s.
+**Rejected.** LightGBM (install risk), a small GRU (slower to train, harder to explain, no gain on these features).
+
+## D3. Irreversibility is a cost, not yes/no
+
+**Decision.** Every `covers` pair has a reversal cost in `rules/reversal_costs.yaml`: money, days, method, disruption
+and the assumption behind it. A pair with no rate falls back to a deliberately *not small* default (₹1,00,000, 4 days)
+and is labelled "default rate". The cost charged is the **outermost** layer that went on before the buried work was
+finished: tiling over a screed that buried unfinished conduit costs the (conduit, tiling) rate.
+**Why.** Tiling over missing conduit is not impossible: you can surface-run it, cut a chase or lift tiles. A sharp
+judge would attack "impossible". The output says "≈ ₹85,000 and 4 days to put right", and a test checks the word
+"impossible" never appears in any report.
+**Rejected.** A binary "blocked" flag (overstated); one flat rework cost (hides that each layer makes it worse).
+**Note.** All rates are placeholder planning assumptions in INR (currency set in the file). They must be replaced by
+the client's own rates before real use.
+
+## D4. Coverage, and "unknown → scan it, never clear"
+
+**Context.** `schedule.csv` has no predecessor links. A missing dependency would make a naive model say "no
+conflict", which is worse than saying nothing.
+**Decision.** A task's dependencies are *known* only if the rule library recognises its trade, or the schedule or a
+person gave it a link. Every room reports "Dependencies known for k of n tasks". A covering task is **CLEAR** only if
+everything under it is verified done **and** its room's coverage is complete **and** something is recorded under it
+**and** no unconfirmed suggested link points at it **and** any layer it normally sits on (`requires_any`, e.g. tile
+on screed) is in the schedule. Otherwise it is UNVERIFIED (or HOLD if known work under it is unverified).
+**Why.** It is the same rule as Amber's drill check (`walls.py`: a wall with no record is `unknown`, "scan it", never
+`clear`). The room-level rule is deliberately conservative: an unrecognised task could be anything, including
+something under the floor.
+**Rejected.** Per-task coverage only (an unknown task next to the tiling could be the thing under it). Treating "nothing
+recorded under it" as clear (absence of a record is not evidence).
+**Tests.** `test_foresight_gate.py`: remove a dependency → UNVERIFIED; make each task in turn unrecognisable → no room
+with an unknown task is ever CLEAR; a dependency loop → its tasks become unknown.
+
+## D5. Self-reported 100% is not verified
+
+**Decision.** Only a person's verification (`verified_by_role` in the state file, or `site-foresight verify-task`)
+counts as done for the gate. A task reported at 100% but not verified keeps the HOLD; the forecast says "reported
+finished but not verified: verify before the screed starts; no other action needed" (Room 202 in the demo).
+**Why.** The cost of a wrong CLEAR is burying unfinished work; the cost of a wrong HOLD is a short inspection.
+**Rejected.** Treating progress ≥ 100% as done (trusts the least reliable field in a site log).
+
+## D6. Decide-by date and an option table, never just "act now"
+
+**Decision.** For each covering task on HOLD the planner compares `do_nothing` (always a row), `expedite_material`,
+`add_crew`, `hold_cover` and `resequence`, each on every day from today until the cover starts. It reports the
+expected cost (10th–90th percentile), the chance of a conflict, the schedule impact and a **decide-by date**: the latest
+day the best option is still within the tolerance of its best expected cost. When doing nothing is within that band of
+the best, the planner recommends waiting and gives the slack ("you can wait until Tue 05 Jan 2027; deciding earlier
+gains you nothing").
+**Why.** Acting early isn't free (expediting costs money, an early decision can lock in the wrong choice) and waiting
+buys information. Deferred actions in the rollouts are *conditional*, as a decide-by plan would be carried out: an
+expedite planned for day 5 is only bought if the material still isn't there on day 5. That is where the value of
+waiting comes from.
+**Rejected.** A single recommended action (hides the cost of the alternative), a fixed "act N days before" rule.
+
+## D7. Decide-by tolerance: 10%, with a ₹5,000 floor
+
+**Decision.** "Near best" = within max(10% of the best expected cost, ₹5,000). If doing nothing is inside that band,
+wait.
+**Why.** Monte Carlo estimates of a few hundred futures have noise of a few percent; a 10% band keeps the decide-by
+date stable from run to run. The absolute floor stops a 10% band of a tiny number (₹700 vs ₹617) from being read as a
+real difference and recommending action for nothing. Both are constants in `planner.py`.
+**Rejected.** A zero tolerance (decide-by date jumps between runs); a purely relative band (see the floor).
+
+## D8. Where dependencies come from, and what a model suggestion may do
+
+**Decision.** Edges come from (1) schedule predecessor columns (P6 / MS Project exports), (2) the trade rule library,
+matched by code within a room, (3) model suggestions from documents, stored as `suggested` with the verbatim quote.
+Provenance is kept on every edge (`schedule`, `rule:<id>`, `llm_suggested`, `human_confirmed`). A suggestion is
+**never used to clear anything**: it counts only if a rule already has the same link (then the rule edge counts and
+the suggestion is logged as corroborating) or a person confirms it (`site-foresight confirm-link`). An unconfirmed
+suggestion can only make a task *more* cautious (UNVERIFIED), never less.
+**Why.** The repo's architecture rule: the LLM extracts, code decides. "Covers" relations usually live in people's
+heads; documents are where they leak out, so a model is useful for finding them, but not for trusting them.
+
+## D9. The LLM's one job, and how its output is checked
+
+**Decision.** The only model call extracts candidate links with a quote. Code rejects a proposal unless: it parses
+against the schema; the relation is `depends_on` or `covers`; both task ids exist and differ; the quote appears
+**verbatim** in that document after whitespace normalisation only; for `covers`, both tasks are in one room and that
+room is named in the quote or its paragraph; it is not a duplicate; it does not close a dependency loop.
+**Why verbatim, not fuzzy.** Amber's own grounding check is fuzzy for speech transcripts (ASR writes "35kA" for
+"35 kA"). Documents are text: there is no reason to accept a paraphrase, and a fuzzy match is how a paraphrase
+becomes "evidence". **Why the room check.** A real quote attached to the wrong room's tasks would otherwise pass; this
+is what rejects the generic method-statement clause attached to Room 203 in the demo.
+**Rejected.** Letting the model fill trade types or costs (it would then be deciding).
+
+## D10. Providers: fixture by default, live OpenAI only when asked
+
+**Decision.** `AMBER_FORESIGHT_PROVIDER=fixture` (default) replays responses from `<site>/llm_fixtures/<document>.json`;
+`=openai` calls the model through Amber's own `llm.py` (key from `OPENAI_API_KEY`, timeouts, retries with backoff,
+cost log, the repo's `AMBER_MODEL_EXTRACT` model). A failed live call logs the reason and returns no proposals; the
+engine carries on with schedule and rule links. Each fixture records whether it was hand-authored or recorded, and the
+SHA-256 of the document it was written for; a fixture for an edited document is refused.
+**Why fixture is the default even when a key is set.** AGENTS.md: a key that happens to be in the shell silently
+switched Amber's demo to paid live calls (and a bad key made every capture fail). Site Foresight should never spend
+money or change its answer because of a stray key. **Why not reuse `AMBER_LLM_MODE=replay`.** Replay files are keyed
+by a hash of the exact request, so they can't be hand-authored readably, and a deliberately bad fixture must be
+readable to be convincing. The live path still goes through `llm.py`, so there is one place that talks to OpenAI.
+**What happened in this session.** The session's `OPENAI_API_KEY` was rejected by OpenAI (HTTP 401
+`invalid_api_key`; see PROGRESS.md), so no live call could be recorded. All fixtures are hand-authored and labelled;
+the deliberately bad one is `rfi_017_room_301.txt.json`. `backend/tools/site_foresight_live_smoke.py` is ready for
+Gurnoor to run with a working key.
+
+## D11. Split by site, not by row
+
+**Decision.** Train, validation and test use different synthetic sites (seed ranges 10000+, 20000+, 30000+). Ensemble
+members bootstrap whole sites.
+**Why.** Each task has a hidden productivity and each site a hidden supplier reliability. A row split would put day 5
+of a task in training and day 6 in test, so the model would be scored on tasks it has effectively seen: inflated
+numbers. Splitting by site is the honest version of "held-out data".
+
+## D12. A hand-written simulator as layer 1
+
+**Decision.** `simulator.py` generates synthetic sites from the trade rules and simulates them day by day with hidden
+causes (site productivity, per-task factor, autocorrelated disruption, supplier reliability, crew spells). The world
+model only ever sees the observable log.
+**Why.** There are no real logs. A simulator gives training data *and* a ground truth to score recommendations
+against (counterfactual evaluation), which real logs never could (you can't replay a real site under another option).
+**Honest limit.** Everything measured is measured against this simulator: the sim-to-real gap is the first limitation
+in EVALUATION.md.
+
+## D13. Shared accounting between ground truth and planner
+
+**Decision.** The planner's rollouts and the simulator use the same rules for when the covering crew starts (on its
+programmed day, unless held or moved), what counts as a conflict, and what it costs. The action effects (lead days,
+rate multiplier, standby) come from one file, `action_costs.yaml`.
+**Why.** If the planner believed an action works better than the "real" site lets it, the counterfactual evaluation
+would flatter it. What the planner does not get is the simulator's hidden state: it has to learn that from data.
+
+## D14. Resequence only to a CLEAR room; no delay charged for the swap
+
+**Decision.** `resequence` is offered only if another room has a task of the same covering trade, planned later, not
+started and whose gate is CLEAR. The swap moves this room's cover later by that task's duration, costs a
+remobilisation fee, and charges no delay (the other room moves earlier by as much).
+**Why.** A swap that moves the crew into another room with unverified work under it would just move the problem.
+**Honest limit.** The "no delay" assumption is optimistic if the other room's follow-on trades can't move up. It is
+listed in every report's assumptions. The counterfactual evaluation does not include resequence (the simulator has no
+notion of a second room being ready), so no number in EVALUATION.md depends on it.
+
+## D15. Where it plugs into Amber (minimal edits to existing files)
+
+| File | Change | Why |
+|---|---|---|
+| `backend/pyproject.toml`, `uv.lock` | `scikit-learn>=1.5` declared (already locked at 1.9.1); `site-foresight` script | the model; the CLI the brief asked for |
+| `backend/src/amber_site/pages.py` | `room_page()` takes an optional `foresight_html` and prints it under the summary | the gate on the existing QR door brief |
+| `backend/src/amber_site/api.py` | `/room/{room}` adds the Foresight card when the Foresight site has that room, and serves the Foresight door brief for a room only the Foresight site has; new `GET /api/foresight/rooms/{room}` and `GET /foresight/room/{room}` | the door brief and an API for Amber |
+
+Everything else is new code under `backend/src/amber_site/foresight/`, new data under `backend/demo/site_foresight/`,
+new tests `backend/tests/test_foresight_*.py`, and these docs. Any failure on the Foresight side is logged and the
+room brief renders without it.
+**Not done (and why).** No new MCP tool: the README, NUMBERS.md and tests all say "23 tools", and adding a 24th would
+ripple through docs and figures the team owns. Amber reaches Site Foresight through the REST endpoint; an MCP tool is a
+small follow-up. No change to Amber's `room_brief` service result or verdict, so nothing existing changes meaning.
+
+## D16. The demo site is separate from Amber's sample project
+
+**Decision.** The demo lives in `backend/demo/site_foresight/` (a 3-floor block, rooms 101–302), not in
+`backend/projects/alpha-l3/`.
+**Why.** `alpha-l3` is Level 3 of a data centre whose schedule has no covering work, and its README, numbers and tests
+depend on it staying as it is. The brief asked for a Room 204 story. The demo uses Amber's `schedule.csv` format
+unchanged and adds `site_state.csv` for progress, material and verification. `AMBER_FORESIGHT_SITE` points the API and
+CLI at any other site folder.
+
+## D17. Small deviations from the brief
+
+- The live smoke script is `backend/tools/site_foresight_live_smoke.py`, not `scripts/…`: the repo keeps scripts in
+  `backend/tools/`.
+- Code lives in `backend/src/amber_site/foresight/` (next to `rag/`), named `foresight` inside the package, and the
+  console command is `site-foresight` as asked. The brief's `rules/` folder is a package with the three YAML files.
+- Verification records a **role** (`SITE_ENGINEER`), never a name: the repo's rule for approvals applies here too.
+- Dates are calendar days; working calendars (Sundays, holidays) are not modelled.
+- `site-foresight reset` was added so a demo can be run twice from clean.

@@ -126,3 +126,23 @@ def test_default_provider_is_the_offline_fixture(monkeypatch):
     monkeypatch.setenv("AMBER_FORESIGHT_PROVIDER", "magic")
     with pytest.raises(ValueError):
         provider_from_env(load_site(DEMO))
+
+
+def test_error_messages_never_carry_the_key():
+    from amber_site.foresight.extraction import scrub
+    msg = "Error code: 401 - Incorrect API key provided: _GgQudWT****51sA. You can find your API key at https://x"
+    assert "GgQud" not in scrub(msg) and "[hidden]" in scrub(msg)
+    assert "abcdef123456" not in scrub("bad key sk-proj-abcdef123456 here")
+
+
+class _AuthFail:
+    mode = "openai"
+
+    def structured(self, *a, **k):
+        raise LLMUnavailable("AuthenticationError: Error code: 401 - Incorrect API key provided: sk-abc*****xyz1.")
+
+
+def test_live_failure_reason_is_scrubbed():
+    site = load_site(DEMO)
+    res = extract_links(site, OpenAIProvider(llm=_AuthFail()), build_graph(site).edges)
+    assert all("abc" not in r["reason"] and "[hidden]" in r["reason"] for r in res.rejected)

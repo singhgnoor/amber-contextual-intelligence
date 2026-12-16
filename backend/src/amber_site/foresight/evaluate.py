@@ -58,10 +58,11 @@ def _sites(n: int | None = None) -> list[int]:
 # ------------------------------------------------------------------ 1 + 2: accuracy and drift
 
 def drift_and_finish(model: WorldModel, seeds: list[int], horizons=(1, 3, 7, 14), n: int = 100,
-                     per_site: int = 6) -> dict[str, Any]:
+                     per_site: int = 8) -> dict[str, Any]:
     """From a snapshot of each working task, roll its progress forward h days (model: mean of n futures) and compare with
     what really happened; also the predicted finish day. Baselines: the plan, and the trade-average rate."""
     err = {h: {"world_model": [], "plan": [], "trade_average": []} for h in horizons}
+    open_err = {h: {"world_model": [], "plan": [], "trade_average": []} for h in horizons}  # truth still unfinished
     fin = {"world_model": [], "plan": [], "trade_average": []}
     rng = np.random.default_rng(11)
     for seed in seeds:
@@ -69,10 +70,10 @@ def drift_and_finish(model: WorldModel, seeds: list[int], horizons=(1, 3, 7, 14)
         truth = S.run(S.generate_site(seed), end, record=True)
         by = {(r["code"], r["day"]): r for r in truth.log}
         cands = [c for c, t in truth.tasks.items() if t.done_day is not None and
-                 any(r["code"] == c and r["started"] and r["material_on_site"] and r["progress"] < 0.9 for r in truth.log)]
+                 any(r["code"] == c and r["started"] and r["material_on_site"] and r["progress"] < 0.4 for r in truth.log)]
         for code in sorted(rng.choice(cands, size=min(per_site, len(cands)), replace=False)) if cands else []:
             t = truth.tasks[code]
-            days = [r["day"] for r in truth.log if r["code"] == code and r["started"] and r["material_on_site"] and r["progress"] < 0.9]
+            days = [r["day"] for r in truth.log if r["code"] == code and r["started"] and r["material_on_site"] and r["progress"] < 0.4]
             t0 = int(rng.choice(days))
             snap = S.run(S.generate_site(seed), t0)  # same seed, same history up to t0
             c = covered_from_sim(snap, snap.tasks[code])
@@ -89,10 +90,17 @@ def drift_and_finish(model: WorldModel, seeds: list[int], horizons=(1, 3, 7, 14)
                 r = by.get((code, t0 + h))
                 actual = r["progress"] if r else 1.0  # no row: finished (done tasks are not logged)
                 pred = float(res["trace"][h - 1, 0, :, 0].mean())  # end of day t0+h-1 = state seen on day t0+h
-                err[h]["world_model"].append(abs(pred - actual))
-                err[h]["plan"].append(abs(min(1.0, c.progress + h / t.duration) - actual))
-                err[h]["trade_average"].append(abs(min(1.0, c.progress + h * avg / t.duration) - actual))
+                e = {"world_model": abs(pred - actual), "plan": abs(min(1.0, c.progress + h / t.duration) - actual),
+                     "trade_average": abs(min(1.0, c.progress + h * avg / t.duration) - actual)}
+                for k, v in e.items():
+                    err[h][k].append(v)
+                    if r is not None:
+                        open_err[h][k].append(v)
     return {"progress_mae_by_horizon": {str(h): {k: round(float(np.mean(v)), 4) for k, v in e.items()} for h, e in err.items()},
+            "progress_mae_by_horizon_unfinished_only": {
+                str(h): {k: (round(float(np.mean(v)), 4) if v else None) for k, v in e.items()} | {"tasks": len(e["plan"])}
+                for h, e in open_err.items()},
+            "snapshot": "a random day while the task is working with its material and under 40% done",
             "finish_day_mae": {k: round(float(np.mean(v)), 3) for k, v in fin.items()},
             "tasks": len(fin["plan"])}
 
@@ -152,7 +160,7 @@ def calibration(model: WorldModel, eps: list[tuple[int, str, int]], n: int = 200
             "reliability": bins}
 
 
-def lead_time(model: WorldModel, seeds: list[int], n: int = 150, window: int = 14) -> dict[str, Any]:
+def lead_time(model: WorldModel, seeds: list[int], n: int = 150, window: int = 21) -> dict[str, Any]:
     """On one true do-nothing future per site, re-forecast every day before each cover starts (as a daily run would) and
     record the first day the risk was flagged (P >= AT_RISK)."""
     caught, leads, missed, false_alarms, quiet = 0, [], 0, 0, 0
@@ -187,7 +195,8 @@ def lead_time(model: WorldModel, seeds: list[int], n: int = 150, window: int = 1
             "mean_lead_days": round(float(np.mean(leads)), 2) if leads else None,
             "lead_days_distribution": {str(d): leads.count(d) for d in sorted(set(leads))},
             "no_conflict_episodes": false_alarms + quiet, "flagged_but_no_conflict": false_alarms,
-            "threshold": AT_RISK}
+            "threshold": AT_RISK, "window_days": window,
+            "note": "a lead equal to the window means the risk was already flagged on the first day checked"}
 
 
 def counterfactual(model: WorldModel, eps: list[tuple[int, str, int]], n: int = 200) -> dict[str, Any]:
@@ -241,7 +250,10 @@ def evaluate(out: Path, quick: bool = False) -> dict[str, Any]:
     eps = episodes(seeds)
     cal = calibration(model, eps, n=100 if quick else 200)
     lead = lead_time(model, seeds[: (4 if quick else 40)], n=100 if quick else 150)
-    cf = counterfactual(model, eps if not quick else eps[:20], n=100 if quick else 200)
+    # one decision point per covering task (5 days before the cover) on half the test sites: each episode runs the
+    # planner and four policies x TRUTH_FUTURES true futures, so this is the slow part
+    cf_eps = episodes(seeds[: (4 if quick else 40)], leads=(5,))
+    cf = counterfactual(model, cf_eps, n=100 if quick else 200)
     res = {"quick": quick, "test_sites": len(seeds), "one_step_accuracy": acc, "drift": drift, "calibration": cal,
            "lead_time": lead, "counterfactual": cf, "seconds": round(time.perf_counter() - t0, 1),
            "model": {"seed": model.meta.get("seed"), "versions": model.meta.get("versions")}}
