@@ -116,8 +116,11 @@ def train(folder: Path = MODEL_DIR, results: Path | None = None) -> dict[str, An
     arrival_avg = float(tr["ya"][overdue].mean()) if overdue.any() else 0.5
     model = WorldModel(progress, arrival, np.zeros(1), np.zeros(1), trade_avg, arrival_avg)
     # residual noise from VALIDATION sites, split into a per-task persistent part and a day-to-day part
-    resid = va["yp"] - model.progress_mean(va["Xp"])
-    tasks = va["taskp"]
+    # residuals of each MEMBER (not of the ensemble mean): a rollout adds the noise to one member's prediction, so the
+    # noise must be measured the same way, or the members' spread would be counted twice
+    members = model.progress_members(va["Xp"])
+    resid = np.concatenate([va["yp"] - m for m in members])
+    tasks = np.concatenate([np.char.add(f"{i}:", va["taskp"].astype(str)) for i in range(len(members))])
     uniq, inv = np.unique(tasks, return_inverse=True)
     task_mean = np.bincount(inv, weights=resid) / np.bincount(inv)
     counts = np.bincount(inv)

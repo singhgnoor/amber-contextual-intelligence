@@ -93,6 +93,7 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
     rng = np.random.default_rng(seed)
     lag = int(costs["hold_cover"]["verify_lag_days"])
     lead = int(costs["expedite_material"]["lead_days"])
+    mobilise = int(costs["add_crew"].get("mobilise_days", 0))
 
     # state, (C, n, U)
     shape = (C, n, U)
@@ -133,7 +134,9 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
 
     # common random numbers: the same draws for every combo
     z = _from_quantiles(model.persistent, rng.random((n, U)))
-    member_draw = rng.integers(0, len(model.progress), size=(H, n))
+    # one ensemble member per imagined future, for the whole future (TS-inf, as in PETS): drawing a new member every day
+    # would average their disagreement away over a multi-week horizon
+    member_draw = rng.integers(0, len(model.progress), size=n)
     arrive_u = rng.random((H, n, U))
     eps = _from_quantiles(model.transient, rng.random((H, n, U)))
 
@@ -149,10 +152,9 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
                     eta[ci] = np.where(need, np.fmin(np.nan_to_num(eta[ci], nan=1e9), t + lead), eta[ci])
                     exped[ci] = np.where(need, 1.0, exped[ci])
                     money[ci] += need.sum(axis=1) * costs["expedite_material"]["money"]
-                elif o == "add_crew":
-                    need = done_day[ci] == -999
-                    crew[ci] = np.where(need, 1.0, crew[ci])
-                    crew_from[ci] = np.where(need, t, crew_from[ci])
+                elif o == "add_crew":  # the extra crew arrives mobilise_days later (see step 4)
+                    need = (done_day[ci] == -999) & np.isnan(crew_from[ci])
+                    crew_from[ci] = np.where(need, t + mobilise, crew_from[ci])
                 elif o == "hold_cover":
                     held[ci] = np.isnan(k_start[ci])
                 elif o == "resequence":
@@ -170,14 +172,15 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
             if t == max(l_in, 0):  # a layer above goes on as programmed; if K is down over unfinished work, it escalates
                 buried = (~np.isnan(k_start))[:, :, None] & conflict_u & (done_day == -999)
                 outer = np.where(buried, li, outer)
+        crew = np.where(crew_from <= t, 1.0, crew)  # an extra crew that has arrived works from today
         # 3. material deliveries
         waiting = (~mat) & (done_day == -999)
         if waiting.any():
             idx = np.nonzero(waiting)
             X = build(trade[idx[2]], dur[idx[2]], prog[idx], np.clip((plan_off[idx[2]] + t) / dur[idx[2]], 0, 1),
                       dss[idx], crew[idx], _recent_rate(hist[idx], hcount[idx], dur[idx[2]]), 0.0, eta[idx] - t,
-                      exped[idx], np.where(np.isnan(k_start[idx[0], idx[1]]), k_planned[idx[0], idx[1]] - t, np.nan))
-            p = _pick(model.arrival_members(X), member_draw[t][idx[1]], member_pin[idx[0]])
+                      exped[idx])
+            p = _pick(model.arrival_members(X), member_draw[idx[1]], member_pin[idx[0]])
             got = arrive_u[t][idx[1], idx[2]] < p
             mat[idx] = got
             arrival_day[idx] = np.where(got, t, arrival_day[idx])
@@ -189,8 +192,8 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
             idx = np.nonzero(prog_rows)
             X = build(trade[idx[2]], dur[idx[2]], prog[idx], np.clip((plan_off[idx[2]] + t) / dur[idx[2]], 0, 1),
                       dss[idx], crew[idx], _recent_rate(hist[idx], hcount[idx], dur[idx[2]]), 1.0, eta[idx] - t,
-                      exped[idx], np.where(np.isnan(k_start[idx[0], idx[1]]), k_planned[idx[0], idx[1]] - t, np.nan))
-            rate = _pick(model.progress_members(X), member_draw[t][idx[1]], member_pin[idx[0]])
+                      exped[idx])
+            rate = _pick(model.progress_members(X), member_draw[idx[1]], member_pin[idx[0]])
             inc = np.maximum(0.0, rate + z[idx[1], idx[2]] + eps[t][idx[1], idx[2]]) / dur[idx[2]]
             prog[idx] = np.minimum(1.0, prog[idx] + inc)
             hist[idx] = np.concatenate([hist[idx][:, 1:], inc[:, None]], axis=1)
@@ -212,7 +215,8 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
     done_final = np.where(done_day == -999, H, done_day)
     k_final = np.where(np.isnan(k_start), H, k_start)
     hold_days = np.where(held, np.maximum(0, k_final - k_planned), 0)
-    crew_days = np.where(np.isnan(crew_from), 0, np.maximum(0, done_final + 1 - np.fmax(crew_from, 0))).sum(axis=2)
+    # the extra crew is paid from the later of the decision and the task's own start, as in simulator.unit_cost
+    crew_days = np.where(np.isnan(crew_from), 0, np.maximum(0, done_final + 1 - np.fmax(crew_from, np.maximum(start_in, 0)))).sum(axis=2)
     rev_money = np.zeros((C, n))
     rev_days = np.zeros((C, n))
     trades_layers = [unit.covering_trade] + [l[1] for l in unit.layers]

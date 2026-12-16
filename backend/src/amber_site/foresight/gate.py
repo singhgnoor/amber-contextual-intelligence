@@ -3,24 +3,29 @@
 This is the "stop" in predict → gate → detect → stop. It is plain code over the dependency graph and what people have
 verified. It uses no model and no forecast, so it is always current and can't be talked out of a HOLD by a prediction:
 
-- HOLD — do not cover: a task under it (directly or through other layers) is not verified done.
+- HOLD — do not cover: a task under it (directly or through other layers) is not verified done, or it is verified but
+  its cure or test time (trade_rules.yaml `min_gap_days`) has not passed. More than LOOKAHEAD_DAYS ahead, the headline
+  says it is normal sequence, so a room full of work in progress doesn't read as an emergency.
 - UNVERIFIED — scan before covering: nothing known is unverified, but we can't show that nothing else is under it
   (dependencies unknown for a task in the room, an expected layer missing from the schedule, nothing recorded under it,
   or a link a model suggested that nobody has confirmed).
 - CLEAR: every task under it is verified done AND the room's dependency coverage is complete.
 
 "Unknown → scan it, never clear" is the same rule as check_drill's `unknown` (walls.py): no record is not a safe answer.
-Self-reported progress of 100% is not verification; only a person's check (or the state file's verified_by_role) is.
+Self-reported progress of 100% is not verification; only an inspecting role's check (trade_rules.yaml `inspectors`, so a
+trade can't sign off its own work) is.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from . import rules as R
 from .graph import Graph
 
 ORDER = {"HOLD": 0, "UNVERIFIED": 1, "CLEAR": 2}
+LOOKAHEAD_DAYS = 14  # a HOLD further ahead than this is normal sequence, and the headline says so
 
 
 def _join(names: list[str]) -> str:
@@ -52,8 +57,9 @@ def gate_task(graph: Graph, code: str, coverage: dict[str, Any] | None = None) -
         reasons.append("Nothing is recorded under this work. That is not proof nothing is there.")
     # a task that starts before this one in the same room but isn't linked to it could be under it: we can't tell
     before = graph.ancestors(code)
+    # (work a person has verified finished can't be unfinished work under it, so it never blocks)
     loose = [t for t in site.room_tasks(k.zone) if t.code != code and t.code not in before and t.start <= k.start
-             and t.code not in graph.descendants(code)]
+             and t.code not in graph.descendants(code) and not t.verified]
     if loose:
         reasons.append("Not linked to this work, so we can't tell whether it is under it: "
                        + ", ".join(f"{t.name} ({t.code})" for t in loose) + ".")
@@ -61,6 +67,18 @@ def gate_task(graph: Graph, code: str, coverage: dict[str, Any] | None = None) -
         if e.then == code:
             reasons.append(f"A document suggests {e.id} (“{e.quote}”, {e.source_doc}). Not confirmed yet: a person "
                            "must confirm or reject it.")
+    # cure or test time: verified work under it with a minimum gap (rules `min_gap_days`) must have had that long
+    waits = []
+    for e in graph.direct_covers(code):
+        rule = R.rule(e.provenance.split(":", 1)[1]) if e.provenance.startswith("rule:") else None
+        a = site.tasks[e.first]
+        if rule is None or not rule.min_gap_days or not a.verified:
+            continue
+        if a.verified_on is None:
+            reasons.append(f"{a.name} ({a.code}) is verified but with no date, so the {rule.min_gap_days}-day wait for "
+                           f"{rule.gap_reason} can't be checked.")
+        elif a.verified_on + timedelta(days=rule.min_gap_days) > site.as_of:
+            waits.append((a.verified_on + timedelta(days=rule.min_gap_days), a, rule))
     started = k.progress > 0
     days = (k.start - site.as_of).days
     when = ("already started" if started else f"planned {k.start.isoformat()}" + (f", in {days} day{'s' * (days != 1)}"
@@ -72,6 +90,13 @@ def gate_task(graph: Graph, code: str, coverage: dict[str, Any] | None = None) -
                     f"{'is' if len(unverified) == 1 else 'are'} verified done.")
         if started:
             headline += " Covering work has already started: stop and inspect before more goes on."
+        elif days > LOOKAHEAD_DAYS:
+            headline += f" (Normal sequence: it is {days} days away; this only needs action if the forecast shows a risk.)"
+    elif waits:
+        status = "HOLD"
+        ready, a, rule = max(waits, key=lambda w: w[0])
+        headline = (f"HOLD — not yet. {k.name} ({k.code}, {when}) must wait for {rule.gap_reason} of {a.name} ({a.code}): "
+                    f"verified {a.verified_on.isoformat()}, ready from {ready.isoformat()}.")
     elif reasons:
         status = "UNVERIFIED"
         headline = f"UNVERIFIED — scan before covering. {k.name} ({k.code}, {when}): we can't show nothing unfinished is under it."

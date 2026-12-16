@@ -27,6 +27,8 @@ class TradeRule:
     after: str
     relation: str  # "covers" or "depends_on"
     why: str
+    min_gap_days: int = 0  # covers only: days between verifying the work under and starting the cover (cure, test)
+    gap_reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -53,8 +55,14 @@ def trade_rules(folder: Path | None = None) -> dict[str, Any]:
         unknown = [t for t in [*r["before"], r["after"]] if t not in data["trades"]]
         if unknown:
             raise ValueError(f"trade rule {r['id']} names unknown trades: {unknown}")
-        rules.append(TradeRule(r["id"], tuple(r["before"]), r["after"], r["relation"], r.get("why", "")))
-    return {"trades": data["trades"], "rules": rules, "requires_any": data.get("requires_any") or {}}
+        rules.append(TradeRule(r["id"], tuple(r["before"]), r["after"], r["relation"], r.get("why", ""),
+                               int(r.get("min_gap_days") or 0), r.get("gap_reason", "")))
+    return {"trades": data["trades"], "rules": rules, "requires_any": data.get("requires_any") or {},
+            "inspectors": {str(x).upper() for x in data.get("inspectors") or []}}
+
+
+def rule(rule_id: str) -> TradeRule | None:
+    return next((r for r in trade_rules()["rules"] if r.id == rule_id), None)
 
 
 @lru_cache(maxsize=4)
@@ -102,13 +110,19 @@ def _matchers() -> list[tuple[str, re.Pattern[str]]]:
     return [(trade, _phrase_re(p)) for trade, spec in trade_rules()["trades"].items() for p in spec.get("match") or []]
 
 
+@lru_cache(maxsize=1)
+def _excluders() -> dict[str, list[re.Pattern[str]]]:
+    return {trade: [_phrase_re(p) for p in spec.get("exclude") or []] for trade, spec in trade_rules()["trades"].items()}
+
+
 def classify(name: str, explicit: str | None = None) -> tuple[str | None, str]:
     """(trade, how) for a schedule task. `how` is "schedule" (a trade column), "name" (one trade matched), "ambiguous"
     (two or more trades matched: refused, never guessed) or "unknown" (none matched)."""
     if explicit:
         t = explicit.strip().lower()
         return (t, "schedule") if t in trade_rules()["trades"] else (None, "unknown")
-    hits = sorted({trade for trade, rx in _matchers() if rx.search(name or "")})
+    hits = sorted({trade for trade, rx in _matchers() if rx.search(name or "")
+                   and not any(x.search(name or "") for x in _excluders()[trade])})
     if len(hits) == 1:
         return hits[0], "name"
     return None, "ambiguous" if hits else "unknown"

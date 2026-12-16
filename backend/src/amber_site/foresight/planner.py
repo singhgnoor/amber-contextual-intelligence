@@ -4,8 +4,8 @@ every option on every day it could be taken, roll each one forward many times (r
 The answer is never just "act now". It is:
 - a table of options with their expected cost (10th–90th percentile range), chance of a cover conflict and schedule
   impact, where `do_nothing` is ALWAYS a row;
-- a decide-by date: the last day the best option can still be taken at close to its best cost. Deciding earlier gains
-  nothing; waiting past it costs more. "Close" = within DECIDE_TOLERANCE of the best expected cost, and never less than
+- a decide-by date: the last day the best option can still be taken at close to its best cost; waiting past it costs
+  more. "Close" = within DECIDE_TOLERANCE of the best expected cost, and never less than
   DECIDE_FLOOR in money (a 10% band of a small number is noise);
 - what doing nothing most likely leads to (the consequence chain), built from rollout statistics with templates.
 
@@ -187,8 +187,9 @@ def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: 
             last = max(0, unit.cover_in - 1)
         decide_by = _day(site, last)
         rec = {"option": "do_nothing", "decide_by": decide_by.isoformat(),
-               "text": (f"Doing nothing is the cheapest option today (expected {money(nothing['expected_cost'])}). You can wait "
-                        f"until {fmt_day(decide_by)}; deciding earlier gains you nothing. Re-run the forecast as progress comes in.")}
+               "text": (f"The forecast says no action is needed now (expected {money(nothing['expected_cost'])} if the "
+                        f"covering crew starts as programmed). Re-check by {fmt_day(decide_by)}: after that, acting costs "
+                        "more. Re-run the forecast as progress comes in.")}
     else:
         last = decide_day(main, best, threshold)
         decide_by = _day(site, last)
@@ -196,7 +197,10 @@ def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: 
         rec = {"option": best["option"], "decide_by": decide_by.isoformat(),
                "text": (f"Decide by {fmt_day(decide_by)}: {top['label'].lower()} (expected {money(top['expected_cost'])}) vs do "
                         f"nothing (expected {money(nothing['expected_cost'])} and {nothing['schedule_impact_days']:g} days)."
-                        + (" Deciding earlier gains you nothing." if last > 0 else " Today is the last day it is near its best cost."))}
+                        + (" After that it costs more." if last > 0 else " Today is the last day it is near its best cost."))}
+    sens = rate_sensitivity(main, best["option"])
+    if sens["changes"]:
+        rec["text"] += " " + sens["text"]
     spread = (max(pinned) - min(pinned)) if pinned else 0.0
     conf = "high" if spread <= 0.10 else "medium" if spread <= 0.25 else "low"
     if issues:
@@ -211,8 +215,28 @@ def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: 
             "confidence": {"label": conf, "p_conflict_by_member": [round(p, 3) for p in pinned], "spread": round(spread, 3),
                            "why": "agreement of the 5 ensemble members on the chance of a conflict if nothing is done"
                                   + ("; lowered because some state is missing" if issues else "")},
-            "consequence_chain": chain, "rollouts": n, "seed": seed,
-            "assumptions": _assumptions(unit)}
+            "consequence_chain": chain, "rollouts": n, "seed": seed, "rate_sensitivity": sens,
+            "assumptions": _assumptions(unit) + ([] if sens["changes"] else [sens["text"]])}
+
+
+def rate_sensitivity(main: list[dict[str, Any]], chosen: str) -> dict[str, Any]:
+    """Does the choice survive the placeholder rates being wrong? Re-rank with the costs of acting (action, standby,
+    delay) 50% higher and reversal 50% lower, and the other way round. Same rollouts; only the prices change."""
+    out = {}
+    for name, act, rev in (("acting_dearer", 1.5, 0.5), ("reversal_dearer", 0.5, 1.5)):
+        def cost(r):
+            return (r["expected_cost"] - r["reversal_cost"]) * act + r["reversal_cost"] * rev
+        best, threshold = choose([dict(r, expected_cost=cost(r)) for r in main])
+        out[name] = best["option"]
+    changes = any(o != chosen for o in out.values())
+    label = lambda o: R.action_costs()[o]["label"].split(" (")[0].lower()
+    if changes:
+        text = ("This choice depends on the placeholder rates: " + "; ".join(
+            f"with {'acting 50% dearer and reversal 50% cheaper' if k == 'acting_dearer' else 'acting 50% cheaper and reversal 50% dearer'}"
+            f", {label(o)} would be best" for k, o in out.items() if o != chosen) + ".")
+    else:
+        text = "The best option stays the same with the costs of acting or of reversal 50% higher or lower."
+    return {"changes": changes, "best_if": out, "text": text}
 
 
 def _assumptions(unit: Unit) -> list[str]:

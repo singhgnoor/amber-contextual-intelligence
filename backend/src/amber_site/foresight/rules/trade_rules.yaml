@@ -25,7 +25,8 @@ trades:
     match: [screed, screeding]
   tiling:
     label: floor tiling
-    match: [tiling, tile, tiles]
+    match: [floor tiling, floor tiles, tiling, tile, tiles]
+    exclude: [ceiling, wall]   # "Ceiling tiles" and "Wall tiling" are not floor tiling: left unknown, never guessed
   plaster:
     label: plaster
     match: [plaster, plastering, render]
@@ -53,11 +54,15 @@ rules:
     before: [screed]
     after: tiling
     relation: covers
+    min_gap_days: 7     # PLACEHOLDER cure time; a sand-cement screed needs roughly a day per mm, or a moisture test
+    gap_reason: screed curing (or a moisture test)
     why: Tiles are laid on finished, cured screed.
   - id: R-WP-TILE
     before: [waterproofing]
     after: tiling
     relation: covers
+    min_gap_days: 1     # the 24 h flood test (method statement MS-07)
+    gap_reason: the 24 h flood test
     why: The waterproof membrane must be complete and tested before tiles go over it.
   - id: R-PLUMB-WP
     before: [plumbing_roughin]
@@ -84,6 +89,14 @@ rules:
     after: second_fix_electrical
     relation: depends_on
     why: Second fix (devices, terminations) needs the first-fix conduit and boxes.
+
+# A `min_gap_days` on a covers rule: the covering work may not start until that many days after the work under it was
+# verified (cure time, or a test). The gate holds the covering work until then.
+#
+# inspectors: the roles whose sign-off counts as verification. A trade can't sign off its own work (an electrician's
+# "finished" is self-reported progress, not a check). Add your project's inspecting roles here.
+inspectors: [SITE_ENGINEER, CLERK_OF_WORKS, MEP_ENGINEER, QA_QC_ENGINEER, PROJECT_ENGINEER, SITE_MANAGER, ARCHITECT,
+             STRUCTURAL_ENGINEER, CONSULTANT]
 
 # requires_any: a task of this type normally sits on one of these types in the same room. If none is scheduled there,
 # something is missing from the data, so the task can't be CLEAR (it is UNVERIFIED until a person checks).

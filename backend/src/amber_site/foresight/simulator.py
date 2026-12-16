@@ -44,6 +44,7 @@ TEMPLATES = [
     ["conduit", "plumbing_roughin", "screed", "tiling"],
 ]
 CREW_FACTOR = {-1: 0.6, 0: 1.0}
+MAX_DAYS = 400  # pre-drawn noise per (day, task): enough for any synthetic site
 
 
 def crew_factor(level: int) -> float:
@@ -68,6 +69,7 @@ class SimTask:
     done_day: int | None = None
     crew: int = 0
     crew_spell: int = 0              # days left of a reduced-crew spell
+    crew_call: int | None = None     # day an extra crew was called (add_crew); it works from call + mobilise_days
     history: list[float] = field(default_factory=list)  # daily progress increments since it started
 
     @property
@@ -89,6 +91,12 @@ class SimSite:
     disruption: float = 0.0                # hidden AR(1) state (log factor)
     day: int = 0
     rng: Any = None
+    # random draws fixed in advance per (day, task, purpose): an action changes what happens to the tasks it touches,
+    # never the luck of every other task on the site (common random numbers for the ground truth too)
+    noise_u: Any = None    # (MAX_DAYS, tasks, 3) uniforms: delivery, crew drop, crew-spell length
+    noise_n: Any = None    # (MAX_DAYS, tasks) standard normals: daily progress noise
+    day_n: Any = None      # (MAX_DAYS,) standard normals: disruption
+    day_u: Any = None      # (MAX_DAYS,) uniforms: bad day
     start_shift: dict[str, int] = field(default_factory=dict)   # covering task -> days moved by resequence
     holds: set[str] = field(default_factory=set)                # covering tasks on hold until the work under them is done
     log: list[dict[str, Any]] = field(default_factory=list)     # observable daily rows (what a site log would hold)
@@ -103,10 +111,11 @@ class SimSite:
         return [b for a, b in self.covers if a == code]
 
     def fork(self, seed: int) -> SimSite:
-        """An identical copy of the site (hidden state included) that continues with its own random stream."""
+        """An identical copy of the site (hidden state included) whose future, from today on, has fresh random draws."""
         other = copy.deepcopy(self)
         other.rng = np.random.default_rng(seed)
         other.log = []
+        _draw_noise(other, other.rng, from_day=other.day)
         return other
 
 
@@ -144,7 +153,20 @@ def generate_site(seed: int, n_rooms: tuple[int, int] = (6, 14)) -> SimSite:
             for a in (c for c in codes if tasks[c].trade in rule.before):
                 for b in (c for c in codes if tasks[c].trade == rule.after):
                     (covers if rule.relation == "covers" else depends).append((a, b))
-    return SimSite(seed, tasks, covers, depends, productivity=float(rng.lognormal(0, 0.12)), rng=rng)
+    site = SimSite(seed, tasks, covers, depends, productivity=float(rng.lognormal(0, 0.12)), rng=rng)
+    _draw_noise(site, rng)
+    return site
+
+
+def _draw_noise(site: SimSite, rng: Any, from_day: int = 0) -> None:
+    n = len(site.tasks)
+    u, z = rng.random((MAX_DAYS, n, 3)), rng.standard_normal((MAX_DAYS, n))
+    dn, du = rng.standard_normal(MAX_DAYS), rng.random(MAX_DAYS)
+    if from_day == 0 or site.noise_u is None:
+        site.noise_u, site.noise_n, site.day_n, site.day_u = u, z, dn, du
+        return
+    site.noise_u[from_day:], site.noise_n[from_day:] = u[from_day:], z[from_day:]
+    site.day_n[from_day:], site.day_u[from_day:] = dn[from_day:], du[from_day:]
 
 
 # ------------------------------------------------------------------ actions (shared effects, action_costs.yaml)
@@ -165,8 +187,13 @@ def add_crew(site: SimSite, code: str) -> bool:
     t = site.tasks[code]
     if t.done:
         return False
-    t.crew, t.crew_spell = 1, 0
+    if t.crew_call is None:
+        t.crew_call = site.day
     return True
+
+
+def _mobilise_days() -> int:
+    return int(R.action_costs()["add_crew"].get("mobilise_days", 0))
 
 
 def hold(site: SimSite, covering: str) -> bool:
@@ -209,7 +236,16 @@ def _can_start(site: SimSite, t: SimTask) -> bool:
                                     for a in site.covered_under(t.code)):
         site.hold_days[t.code] = site.hold_days.get(t.code, 0) + 1
         return False
+    if _over_held_work(site, t.code):
+        return False  # the layer above held work waits with it (the hold is on the room's floor, not one crew)
     return True  # covering crews follow the programme: they don't wait for the work they bury
+
+
+def _over_held_work(site: SimSite, code: str) -> bool:
+    for m in site.covered_under(code):
+        if not site.tasks[m].done and (m in site.holds or _over_held_work(site, m)):
+            return True
+    return False
 
 
 def _verify_lag() -> int:
@@ -218,9 +254,9 @@ def _verify_lag() -> int:
 
 def step(site: SimSite, record: bool = False) -> None:
     """Advance the site by one day. With record=True each task's observable state and its outcome are logged."""
-    rng = site.rng
-    site.disruption = 0.6 * site.disruption + float(rng.normal(0, 0.15))
-    bad_day = rng.random() < 0.05
+    d = site.day
+    site.disruption = 0.6 * site.disruption + 0.15 * float(site.day_n[d])
+    bad_day = site.day_u[d] < 0.05
     day_factor = 0.3 if bad_day else float(np.exp(site.disruption))
     for t in site.tasks.values():  # who starts today (covering conflicts are recorded at the start)
         if _can_start(site, t):
@@ -231,23 +267,26 @@ def step(site: SimSite, record: bool = False) -> None:
             for a in _buried_through(site, t.code):  # a layer going on over a layer that already buried unfinished work
                 if not site.tasks[a].done and t.code not in site.conflicts.get(a, []):
                     site.conflicts.setdefault(a, []).append(t.code)
-    for t in site.tasks.values():
+    for i, t in enumerate(site.tasks.values()):
         if t.done:
             continue
+        u = site.noise_u[d, i]
+        if t.crew_call is not None and t.crew != 1 and site.day >= t.crew_call + _mobilise_days():
+            t.crew, t.crew_spell = 1, 0  # the extra crew has arrived
         row = observe(site, t) if record else None
         arrived = None
         if not t.material_on_site:
             d = t.eta - site.day if t.eta is not None else 99
             p = 0.9 if (t.expedited and d <= 0) else (t.supplier_hazard if d <= 0 else (0.04 if d <= 3 else 0.0))
-            arrived = bool(rng.random() < p)
+            arrived = bool(u[0] < p)
             if arrived:
                 t.material_on_site = True
         inc = 0.0
         if t.started_day is not None and t.material_on_site and arrived is None:
-            if t.crew == 0 and rng.random() < 0.03:
-                t.crew, t.crew_spell = -1, int(rng.geometric(1 / 3))
+            if t.crew == 0 and u[1] < 0.03:
+                t.crew, t.crew_spell = -1, int(np.ceil(np.log(1 - u[2]) / np.log(2 / 3)))  # geometric, mean 3 days
             inc = (t.planned_rate * TRADE_BIAS[t.trade] * site.productivity * t.factor * crew_factor(t.crew) * day_factor
-                   * float(rng.lognormal(0, 0.2)))
+                   * float(np.exp(0.2 * site.noise_n[d, i])))
             t.history.append(inc)
             t.progress = min(1.0, t.progress + inc)
             if t.crew == -1:
@@ -333,9 +372,10 @@ def unit_cost(site: SimSite, covering: str, action_start: int | None = None) -> 
     if action_start is not None:
         for a in under:
             t = site.tasks[a]
-            if t.crew == 1:
+            if t.crew_call is not None:  # paid from the day the extra crew arrives (or the task starts, if later)
                 end = t.done_day + 1 if t.done_day is not None else site.day
-                crew_days += max(0, end - max(action_start, t.started_day or action_start))
+                arrives = t.crew_call + _mobilise_days()
+                crew_days += max(0, end - max(arrives, t.started_day if t.started_day is not None else arrives))
     held = site.hold_days.get(covering, 0)
     money = (site.action_money + crew_days * costs["add_crew"]["money_per_day"] + held * costs["hold_cover"]["standby_per_day"]
              + reversal_money + (held + reversal_days) * costs["delay"]["per_day"])

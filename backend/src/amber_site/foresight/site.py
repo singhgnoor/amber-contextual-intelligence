@@ -182,6 +182,9 @@ def load_site(root: str | Path, as_of: date | None = None) -> Site:
             if role and (not ROLE_RE.match(role) or role in NOT_A_ROLE):
                 raise ValueError(f"{where}: verified_by_role must be the role that verified it, like SITE_ENGINEER, or "
                                  f"empty; not {row.get('verified_by_role')!r}")
+            if role and role not in R.trade_rules()["inspectors"]:
+                raise ValueError(f"{where}: {role} is not an inspecting role (trade_rules.yaml `inspectors`); a trade "
+                                 "can't sign off its own work")
             if role and (pct is None or pct < 100):
                 raise ValueError(f"{where}: {t.code} is marked verified by {role} but progress_pct is "
                                  f"{'empty' if pct is None else format(pct, 'g')}; verified work is 100% done. Fix one of them.")
@@ -233,7 +236,11 @@ def record_verification(site: Site, task_code: str, by_role: str, method: str = 
     role and time, never a name. Verified work counts as done."""
     if task_code not in site.tasks:
         raise ValueError(f"no task {task_code!r} in {site.name}")
-    entry = {"task": task_code, "by_role": _check_role(by_role), "at": _now(), "method": method}
+    role = _check_role(by_role)
+    if role not in R.trade_rules()["inspectors"]:
+        raise ValueError(f"{role} is not an inspecting role ({', '.join(sorted(R.trade_rules()['inspectors']))}); "
+                         "a trade can't sign off its own work. Add the role to trade_rules.yaml `inspectors` if it inspects.")
+    entry = {"task": task_code, "by_role": role, "at": _now(), "method": method}
     site.human["verifications"] = [v for v in site.human["verifications"] if v["task"] != task_code] + [entry]
     _save_human(site)
     return entry

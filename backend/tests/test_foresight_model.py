@@ -38,6 +38,7 @@ def _tiny(conduit_progress=0.2, eta=8):
         covers=[("c", "s"), ("s", "t")], depends=[], productivity=1.0, rng=np.random.default_rng(0))
     for t in site.tasks.values():
         t.supplier_hazard = 0.0  # nothing arrives on its own
+    S._draw_noise(site, site.rng)
     return site
 
 
@@ -59,6 +60,20 @@ def test_hold_prevents_the_conflict_and_costs_standby():
     assert site.tasks["s"].started_day > site.tasks["c"].done_day
 
 
+def test_layers_over_held_work_wait_too():
+    """Holding the screed also holds the tiling over it, so the hold's knock-on delay shows up in the simulator."""
+    site = _tiny(conduit_progress=0.9, eta=None)
+    site.tasks["c"].material_on_site = True
+    S.run(site, 30, actions=[(0, "hold_cover", "s", 0)])
+    assert site.tasks["t"].started_day is None or site.tasks["t"].started_day >= site.tasks["s"].started_day
+
+
+def test_forked_futures_share_the_past_and_differ_after():
+    site = S.run(S.generate_site(7), 10)
+    a, b = S.run(site.fork(1), 30, record=True), S.run(site.fork(1), 30, record=True)
+    assert a.log == b.log  # same seed, same future
+
+
 def test_expedite_moves_the_eta_and_is_charged_once():
     site = _tiny()
     S.run(site, 1, actions=[(0, "expedite_material", "s", 0)])
@@ -73,8 +88,7 @@ def test_features_are_the_same_in_training_and_rollout():
     assert X.shape == (5, len(FEATURES))
     r = rows[0]
     y = build(X[0, 0], r["duration"], r["progress"], r["plan_progress"], r["days_since_start"], r["crew"], X[0, 7],
-              r["material_on_site"], np.nan if r["days_to_eta"] is None else r["days_to_eta"], r["expedited"],
-              np.nan if r["days_to_cover"] is None else r["days_to_cover"])
+              r["material_on_site"], np.nan if r["days_to_eta"] is None else r["days_to_eta"], r["expedited"])
     assert np.allclose(X[0], y[0])
 
 

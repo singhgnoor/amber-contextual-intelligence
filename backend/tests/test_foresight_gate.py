@@ -271,3 +271,53 @@ def test_malformed_fixture_is_rejected_not_a_crash(tmp_path, content):
     site = load_site(root)
     res = extract_links(site, FixtureProvider(root / "llm_fixtures"), build_graph(site).edges)
     assert any(r["source_doc"] == "site_note_2026-12-15.txt" for r in res.rejected)
+
+
+# ------------------------------------------------------------------ construction review (docs/site-foresight/REVIEW.md)
+
+STATE_HEAD = "code,progress_pct,material,material_eta,crew,verified_by_role,verified_on,recent_progress_pct\n"
+
+
+def test_a_trade_cannot_sign_off_its_own_work(tmp_path):
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n"
+                           "S,Floor screed 1,1,,2026-12-22,2026-12-23\n",
+                 STATE_HEAD + "C,100,on_site,,normal,ELECTRICIAN,2026-12-06,\n")
+    with pytest.raises(ValueError, match="not an inspecting role"):
+        load_site(root)
+    with pytest.raises(ValueError, match="not an inspecting role"):
+        record_verification(load_site(DEMO), "T-204-CON", "ELECTRICIAN")
+
+
+def test_tiling_waits_for_the_screed_to_cure(tmp_path):
+    """Screed verified two days ago: tiling is HOLD until the cure time has passed, never CLEAR."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nS,Floor screed 1,1,,2026-12-10,2026-12-12\n"
+                           "T,Floor tiling 1,1,,2026-12-17,2026-12-20\n",
+                 STATE_HEAD + "S,100,on_site,,normal,SITE_ENGINEER,2026-12-14,\n")
+    _, _, g = _gates(root)
+    t = next(x for x in g["1"]["gates"] if x["task"] == "T")
+    assert t["status"] == "HOLD" and "ready from 2026-12-21" in t["headline"]
+
+
+def test_ceiling_and_wall_tiles_are_not_floor_tiling():
+    from amber_site.foresight.rules import classify
+    assert classify("Ceiling tiles Room 501") == (None, "unknown")
+    assert classify("Wall tiling Room 501") == (None, "unknown")
+    assert classify("Floor tiling Room 501") == ("tiling", "name")
+
+
+def test_verified_unlinked_work_does_not_block_clear(tmp_path):
+    """Plaster verified finished is not linked to the screed, but finished work can't be unfinished work under it."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n"
+                           "P,Wall plaster 1,1,,2026-12-06,2026-12-08\nS,Floor screed 1,1,,2026-12-22,2026-12-23\n",
+                 STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\nP,100,on_site,,normal,SITE_ENGINEER,2026-12-09,\n")
+    _, _, g = _gates(root)
+    s = next(x for x in g["1"]["gates"] if x["task"] == "S")
+    assert s["status"] == "CLEAR", s
+
+
+def test_a_far_off_hold_says_it_is_normal_sequence():
+    _, _, g = _gates(DEMO)
+    scr = next(x for x in g["202"]["gates"] if x["task"] == "T-202-SCR")
+    assert scr["status"] == "HOLD" and "Normal sequence" in scr["headline"]
+    con = next(x for x in g["204"]["gates"] if x["task"] == "T-204-SCR")
+    assert "Normal sequence" not in con["headline"]
