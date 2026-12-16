@@ -153,7 +153,7 @@ def test_planner_is_deterministic(model):
     assert plan(model, graph, "T-204-SCR", n=80) == plan(model, graph, "T-204-SCR", n=80)
 
 
-def test_resequence_only_to_a_clear_room(model, tmp_path, monkeypatch):
+def test_resequence_only_to_a_clear_room(model):
     """Once Room 202's conduit is verified, the screed crew can do 202 first: resequence becomes an option for 204."""
     from amber_site.foresight.site import record_verification
     record_verification(load_site(DEMO), "T-202-CON", "SITE_ENGINEER")

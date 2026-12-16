@@ -83,15 +83,22 @@ Inputs (`backend/demo/site_foresight/`): `T-204-CON` conduit, planned 10–17 De
 5. **Options** (`rollout.combos_for`): do nothing; expedite on day 0…7; add crew on day 0…7; hold; resequence is not
    available (no other room's screed is CLEAR: Room 202's conduit is reported 100% but not verified).
 6. **Rollouts** (`rollout.simulate`, 300 futures each): doing nothing, the material arrives about 21 Dec, the conduit
-   finishes about 26 Dec, the screed starts 24 Dec → covered unfinished in ~96% of futures → ₹85,000 + 4 days × ₹15,000
-   ≈ ₹1,45,000 each time it happens → expected ≈ ₹1,41,500. Expedite today: arrives 18 Dec, conflict drops to ~26–30%
-   → ₹45,000 + 0.3 × ₹1,45,000 ≈ ₹82,000–88,000. Expedite tomorrow: arrives 19 Dec, conflict ~58% → ≈ ₹1,29,000. Hold:
-   no conflict but ~3 days of standby and delay → ≈ ₹1,24,000.
-7. **Decision** (`planner.choose`, `decide_day`): best = expedite on day 0; tomorrow is already more than 10% dearer, so
-   **decide by today**. The key line: *"HOLD — do not screed Room 204 until electrical conduit rough-in is verified.
-   Decide by Wed 16 Dec 2026: expedite the late material (expected ₹82,200) vs do nothing (expected ₹1,41,500 and 3.9
+   finishes about 27 Dec (10–90%: 25 Dec–2 Jan), the screed starts 24 Dec → covered unfinished in ~95% of futures →
+   ₹85,000 + 4 days × ₹15,000 ≈ ₹1,45,000 each time, more when the tiling also goes on before it's put right (17% of
+   futures, ₹1,60,000 + 6 days) → expected ₹1,55,700. Expedite today: arrives by 18 Dec, conflict drops to 32% →
+   expected ₹90,900. Add a crew: no help (the conduit waits for material, not people), ₹1,98,000. Hold: no conflict,
+   but about 5 days of standby and delay → ₹1,86,100.
+7. **Decision** (`planner.choose`, `decide_day`): best = expedite on day 0; expediting on any later day falls outside
+   the 10% band, so **decide by today**. `rate_sensitivity()` re-ranks with the costs of acting ±50% and of reversal ∓50%:
+   expedite stays best. The key line: *"HOLD — do not screed Room 204 until electrical conduit rough-in is verified.
+   Decide by Wed 16 Dec 2026: expedite the late material (expected ₹90,900) vs do nothing (expected ₹1,55,700 and 4.1
    days)."*
-8. **Confidence**: the 5 members, each run alone, give 94–97% for doing nothing → spread ≈ 0.02 → high.
+8. **Confidence**: the 5 members, each run alone, give 94–99% for doing nothing → spread ≈ 0.05 → "high", which means
+   the members agree, not that the number is right.
+
+A judge may say "the plan already shows this": yes, for Room 204 plain arithmetic (material 21 Dec, 40% of an 8-day
+task left, screed 24 Dec) gives the same warning. Room 204 is the easy case that shows the output. Where the model adds
+over plan arithmetic, and where it doesn't, is measured in EVALUATION.md.
 
 ## The five questions a judge is most likely to ask
 

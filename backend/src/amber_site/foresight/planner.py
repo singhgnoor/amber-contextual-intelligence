@@ -250,6 +250,11 @@ def _assumptions(unit: Unit) -> list[str]:
            "The covering crew starts on its programmed day unless held (what usually happens on site).",
            "Resequencing charges no delay: the other room moves earlier by as much as this one moves later."]
     for c in unit.under:
+        gap = next((r for r in R.trade_rules()["rules"] if r.after == unit.covering_trade and c.trade in r.before
+                    and r.min_gap_days), None)
+        if gap:
+            out.append(f"Not in this forecast: the gate also waits {gap.min_gap_days} days for {gap.gap_reason} after "
+                       f"{R.trade_label(c.trade)} is verified (rule {gap.id}); a conflict here means covering unfinished work.")
         for tr in [unit.covering_trade]:
             rv = R.reversal(c.trade, tr)
             out.append(f"Reversal if {R.trade_label(tr)} goes over unfinished {R.trade_label(c.trade)}: {rv.method}, "

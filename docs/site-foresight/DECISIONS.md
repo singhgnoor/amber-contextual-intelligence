@@ -20,7 +20,7 @@ per imagined future (our persistent residual, like the latent *z*), planning by 
   abstract embedding and needs a decoder bolted on to say "step 4: delivery late".
 - JEPA's main gain (not wasting capacity on unpredictable pixel detail) doesn't apply to a few structured fields.
 - We borrow one JEPA / TD-MPC2 lesson: model only what the decision needs, not every column of the site log.
-- In the terms of *Agentic World Modeling* (Chu et al., 2026), the model is an **L1 predictor** (one-step transitions)
+- In the terms of *Agentic World Modeling* (one of the papers in the brief), the model is an **L1 predictor** (one-step transitions)
   composed into an **L2 simulator** (multi-step, action-conditioned rollouts that respect domain laws: the trade
   rules and the covers graph are code). **L3** (the model revising itself from new evidence) is roadmap.
 **Rejected.** A full neural RSSM: no real logs to train it on, and it would not train reliably overnight. JEPA: see

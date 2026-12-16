@@ -57,15 +57,6 @@ class WorldModel:
     def arrival_mean(self, X: np.ndarray) -> np.ndarray:
         return self.arrival_members(X).mean(axis=0)
 
-    def predict_next(self, x: np.ndarray, waiting_for_material: bool) -> dict[str, float]:
-        """One task, one day: the readable single-step view (the rollouts use the batched members directly)."""
-        X = np.atleast_2d(x)
-        if waiting_for_material:
-            p = self.arrival_members(X)[:, 0]
-            return {"p_arrive_tomorrow": float(p.mean()), "spread": float(p.std())}
-        r = self.progress_members(X)[:, 0]
-        return {"rate_vs_plan": float(r.mean()), "spread": float(r.std()), "progress_tomorrow": float(r.mean() * X[0, 1])}
-
     # ------------------------------------------------------------------ persistence
 
     def save(self, folder: Path = MODEL_DIR) -> None:

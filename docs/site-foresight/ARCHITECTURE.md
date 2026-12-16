@@ -11,12 +11,12 @@
 Around them, all plain code: `site.py` (load a site), `graph.py` (dependency links, coverage), `gate.py`
 (HOLD / UNVERIFIED / CLEAR), `extraction.py` (the one LLM call, and its validators), `report.py`, `engine.py`, `cli.py`.
 
-**What kind of world model this is.** A simplified, **RSSM-inspired** transition model over decision-relevant variables
-only (the JEPA / TD-MPC2 lesson: don't reconstruct everything). Like an RSSM (DreamerV3, World Models), it is
-action-conditioned, steps forward one day at a time, has a stochastic part sampled once per imagined future (a
+**What kind of world model this is.** A learned one-step transition model (a gradient-boosted ensemble), rolled out
+Monte Carlo for planning, over decision-relevant variables only (the JEPA / TD-MPC2 lesson: don't reconstruct everything). Like an RSSM (DreamerV3, World Models), it is
+action-conditioned (actions enter through hand-coded changes to its inputs, shared with the simulator), steps forward one day at a time, has a stochastic part sampled once per imagined future (a
 persistent per-task residual, playing the role of the latent *z*: "this one is a slow job") plus day-to-day noise, and
 an ensemble whose disagreement measures what the model doesn't know. Unlike an RSSM, it has no learned latent state and
-no decoder: its state is the site log's own fields. In the taxonomy of *Agentic World Modeling* (Chu et al., 2026) it is
+no decoder: its state is the site log's own fields. In the taxonomy of *Agentic World Modeling* (one of the papers in the brief) it is
 an **L1 predictor** composed into an **L2 simulator**: multi-step, action-conditioned rollouts that respect domain laws
 (trade sequences and the covers graph, enforced by code).
 

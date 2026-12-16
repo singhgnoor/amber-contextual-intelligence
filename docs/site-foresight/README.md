@@ -40,22 +40,22 @@ links, gates every room, forecasts every covering task on HOLD and writes a repo
 `backend/var/foresight/foresight-demo-block/`. It prints one line per room:
 
 ```
-204   HOLD       4/4 known  HOLD — do not screed Room 204 until electrical conduit rough-in is verified. Decide by Wed 16 Dec 2026: expedite the late material (expected ₹82,200) vs do nothing (expected ₹1,41,500 and 3.9 days). Today is the last day it is near its best cost.
+204   HOLD       4/4 known  HOLD — do not screed Room 204 until electrical conduit rough-in is verified. Decide by Wed 16 Dec 2026: expedite the late material (expected ₹90,900) vs do nothing (expected ₹1,55,700 and 4.1 days). Today is the last day it is near its best cost.
 ```
 
 With the committed model and fixed seeds the figures are the same on every run.
 
 To see it on the door brief, start Amber as usual (`AGENTS.md`, "Run it") and open
 `http://127.0.0.1:8000/room/204`. The trained model is committed (`backend/src/amber_site/foresight/models/`); to train it
-again from scratch (about 15 seconds, fixed seed): `uv run site-foresight train`.
+again from scratch (about 15 minutes on a laptop, fixed seed): `uv run site-foresight train`.
 
 ### The four demo rooms
 
 | Room | Status | What it shows |
 |---|---|---|
-| **204** | HOLD | Conduit 60% done, the rest of its material promised for 21 Dec, screed booked for 24 Dec. Doing nothing: the screed covers unfinished conduit in ~96% of imagined futures (≈ ₹85,000 and 4 days to put right). Expediting today is cheapest; each day's wait makes it dearer. |
-| **203** | HOLD, but **wait** | Conduit a little behind, screed not until 6 Jan. Doing nothing is cheapest: "You can wait until Tue 05 Jan 2027; deciding earlier gains you nothing." |
-| **302** | UNVERIFIED | Two tasks the rule library doesn't recognise (data cabling, raised floor): "Dependencies known for 1 of 3 tasks". A site note says the floor must wait for the cabling; the model's suggestion is shown but not used until a person confirms it. |
+| **204** | HOLD | Conduit 60% done, the rest of its material promised for 21 Dec, screed booked for 24 Dec. Doing nothing: the screed covers unfinished conduit in ~95% of imagined futures (≈ ₹85,000 and 4 days to put right). Expediting today is cheapest, and stays cheapest with the placeholder rates 50% higher or lower. |
+| **203** | HOLD, but **wait** | Conduit a little behind, screed not until 6 Jan. "The forecast says no action is needed now … Re-check by Sun 03 Jan 2027", early enough for the slowest action (a 2-day expedite lead or crew mobilisation) to still help. |
+| **302** | UNVERIFIED | Two tasks the rule library doesn't recognise (data cabling, raised floor): "Dependencies known for 1 of 3 tasks". A site note says the floor must wait for the cabling; the suggested link (from a hand-authored fixture in the shape a model returns) is shown but not used until a person confirms it. |
 | **101** | CLEAR | Everything under the tiling (conduit, plumbing, screed, waterproofing) verified by the site engineer; every dependency known. |
 
 Close the loop on Room 302 (UNVERIFIED → HOLD → CLEAR):
@@ -70,7 +70,8 @@ uv run site-foresight reset
 ## How to read the output
 
 - **Gate status** (per covering task, and the worst one for the room):
-  - **HOLD — do not cover**: something under it, directly or through other layers, isn't verified done.
+  - **HOLD — do not cover**: something under it, directly or through other layers, isn't verified done, or its cure
+    or test time hasn't passed. More than 14 days ahead the headline says it's normal sequence.
   - **UNVERIFIED — scan before covering**: nothing known is unfinished, but we can't show nothing else is under it
     (an unrecognised task in the room, an expected layer missing, nothing recorded under it, or an unconfirmed link).
   - **CLEAR**: everything under it verified **and** every dependency in the room known. Nothing less.
@@ -80,6 +81,8 @@ uv run site-foresight reset
 - **Decide-by date**: the last day the best option is still within 10% (or ₹5,000) of its best expected cost.
 - **Consequence chain**: what most likely happens if nothing is done, from the imagined futures.
 - **Confidence**: high / medium / low, from how much the 5 ensemble members disagree; lowered when state is missing.
+  "High" means the members agree, not that the forecast is right.
+- **Verification**: only an inspecting role (`trade_rules.yaml` `inspectors`) counts; a trade can't sign off its own work.
 - **Assumptions**: every cost is a **placeholder rate** (`rules/*.yaml`) until replaced by the client's own.
 
 ## Commands
@@ -95,7 +98,9 @@ uv run site-foresight reset
 | `site-foresight reset` | Forget confirmations, verifications and saved runs for the site |
 
 API (while `amber-site serve` runs): `GET /api/foresight/rooms/{room}` (JSON: live gate + last forecast),
-`GET /foresight/room/{room}` (the door brief), and `/room/{room}` shows the Site Foresight card on Amber's own brief.
+`GET /foresight/room/{room}` (the door brief). `/room/{room}` serves the Foresight door brief for a room Amber's project
+doesn't have, and adds the Site Foresight card to Amber's own brief only when the Foresight site's `site.yaml` names
+that project (`project: alpha-l3`); the stand-alone demo site names none, so Amber's own rooms 301 and 302 are untouched.
 
 Environment: `AMBER_FORESIGHT_SITE` (another site folder), `AMBER_FORESIGHT_PROVIDER=fixture|openai` (default
 `fixture`: live calls only when asked), `OPENAI_API_KEY` (only for `openai`).
@@ -104,4 +109,4 @@ Environment: `AMBER_FORESIGHT_SITE` (another site folder), `AMBER_FORESIGHT_PROV
 
 `schedule.csv` in Amber's format (`code,name,zone,tags,start,finish`; optional `predecessors` and `trade` columns),
 optional `site_state.csv` (`code,progress_pct,material,material_eta,crew,verified_by_role,verified_on,recent_progress_pct`),
-optional `site.yaml` (`name`, `as_of`), optional `docs/*.txt|md`, and `llm_fixtures/` for the offline provider.
+optional `site.yaml` (`name`, `as_of`, `project`), optional `docs/*.txt|md`, and `llm_fixtures/` for the offline provider.

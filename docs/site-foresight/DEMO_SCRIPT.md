@@ -15,7 +15,7 @@ Check the output has these four lines (the start of each):
 
 ```
 101   CLEAR      5/5 known  CLEAR: everything under Floor tiling Room 101 ...
-203   HOLD       3/3 known  HOLD — do not screed Room 203 ... You can wait until Tue 05 Jan 2027 ...
+203   HOLD       3/3 known  HOLD — do not screed Room 203 ... no action is needed now ... Re-check by Sun 03 Jan 2027 ...
 204   HOLD       4/4 known  HOLD — do not screed Room 204 ... Decide by Wed 16 Dec 2026: expedite the late material ...
 302   UNVERIFIED 1/3 known  UNVERIFIED — scan before covering. Dependencies known for 1 of 3 tasks in this room.
 ```
@@ -39,26 +39,32 @@ doing nothing costs.*"
 and tiled. Screed over half-finished conduit isn't impossible to fix, it's expensive: cut chases, re-screed, about
 ₹85,000 and four days, more if tiles go on top. And the screed gang follows the programme, not the state of the room."
 
-**0:45 — Room 204 on the door** (`/room/204`, or show the terminal line). "Room 204: conduit 60% done, the rest of the
-material promised for the 21st, screed booked for the 24th. The door says **HOLD — do not screed Room 204 until the
-conduit is verified.** And the decision: *decide by today: expedite the material, about ₹82,000 expected, versus doing
-nothing, about ₹1.4 lakh and four days.*" Open "Options": "Doing nothing is always on the table. Holding the screed
-avoids the conflict but pays standby. Expediting tomorrow is already ₹1.29 lakh: every day of waiting costs about
-₹40,000."
+**0:45 — Room 204 on the door** (`/room/204`, or show the terminal line). "In this scenario today is 16 December.
+Room 204: conduit 60% done, the rest of the material promised for the 21st, screed booked for the 24th. The door says
+**HOLD — do not screed Room 204 until the conduit is verified.** And the decision: *decide by today: expedite the
+material, about ₹91,000 expected, versus doing nothing, about ₹1.56 lakh and four days.*" Open "Options": "Doing
+nothing, meaning the screed gang turns up as programmed, is always on the table. Obeying the door with no other action
+means the screed waits about five days: ₹1.86 lakh of standby and delay at these rates. An extra crew doesn't help:
+the conduit is waiting for material, not people. And the choice stays the same if our placeholder rates are 50% off
+either way."
 
 **1:20 — How it knows.** `uv run site-foresight explain --room 204` (or scroll the report). "This is a trained world
 model: given today's state of a task and an action, what happens tomorrow. We roll it forward 300 times per option and
-per day: in 96% of the futures where nothing is done, the screed covers unfinished conduit. Five models in the ensemble
-agree, so confidence is high." Point at the consequence chain.
+per day: in 95% of the futures where nothing is done, the screed covers unfinished conduit. The five models in the
+ensemble agree (94 to 99%)." Point at the consequence chain. If asked "doesn't the plan already show that?": "Yes, here
+it does, and that's fine: this room is the easy case. The model earns its keep on rooms where plan arithmetic and reality
+disagree; EVALUATION.md has where it helps and where it doesn't."
 
 **1:50 — Waiting is sometimes right** (Room 203 line). "It doesn't always shout 'act now'. Room 203 is also behind,
-but the screed is three weeks out: doing nothing is cheapest, and it tells you the slack: *you can wait until 5 January;
-deciding earlier gains you nothing.*"
+but the screed is three weeks out: the forecast says no action is needed now, and tells you when to look again: *re-check
+by 3 January*, early enough that a two-day expedite could still land before the screed."
 
 **2:10 — It never says clear when it doesn't know** (Room 302). "Room 302 has a raised floor and data cabling: our
 rule library doesn't know those trades. So it says **UNVERIFIED — scan before covering**: dependencies known for 1 of
-3 tasks. A site note says the floor waits for the cabling: the language model found that link and quoted it, but it's
-only a suggestion until a person confirms it. The model's only job is to extract; code decides."
+3 tasks. A site note says the floor waits for the cabling. A recorded extraction (hand-written for this demo, in exactly
+the shape a model returns) proposes that link with a verbatim quote, but it's only a suggestion until a person confirms
+it. The language model's only job is to extract; code decides." (Optional: the RFI fixture plants five bad proposals,
+an invented quote, an unknown task, a made-up relation, a self-link and a loop, and the validators reject all five.)
 
 ```bash
 uv run site-foresight confirm-link "covers(T-302-RAF,T-302-DAT)" --role SITE_ENGINEER
@@ -82,7 +88,7 @@ real RSSM on real site logs."
 | `run` is slow | `uv run site-foresight run --rollouts 100` (same story, a little noisier) |
 | Numbers differ from this script | Re-run `site-foresight reset` then `run` (a verification or confirmation from a rehearsal is still recorded) |
 | The live OpenAI call fails | Say: "live extraction is optional; the demo runs on recorded fixtures by design, so it can't spend money or change its answer". Everything above uses fixtures anyway |
-| The model file is refused (another scikit-learn version) | It retrains itself automatically (about 15 seconds, same seed) |
+| The model file is refused (another scikit-learn version) | It retrains itself into `backend/var/` automatically (about 15 minutes, same seed). Do it before going on stage |
 
 ## Optional: the live OpenAI call (before the demo, not on stage)
 
