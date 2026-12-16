@@ -6,7 +6,8 @@ All evaluation is on HELD-OUT synthetic sites (the test seeds in train.py), whic
 3. calibration: predicted chance of a cover conflict if nothing is done vs how often it really happened;
 4. lead time: on futures that end in a conflict, how many days before it Site Foresight first flagged the risk;
 5. counterfactual value: the simulator is ground truth, so we can apply the planner's recommendation in it and compare
-   the realised cost with doing nothing, holding every cover, and always acting immediately, on the same futures.
+   the realised cost with doing nothing, holding every cover, always acting immediately, and the plan rule (act only
+   when the programme shows a conflict), on the same futures.
 
 The truth always comes from the simulator with its hidden state (site productivity, supplier reliability, disruption)
 and fresh random draws; the forecast only sees the observable state. Fixed seeds: same code, same numbers.

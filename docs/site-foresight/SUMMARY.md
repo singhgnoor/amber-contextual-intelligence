@@ -1,0 +1,126 @@
+# Site Foresight: summary for Gurnoor
+
+Branch `site-foresight`, from `main` at 1bb9e32. `main` was never touched. No secrets are committed: the only key
+read is `OPENAI_API_KEY` from the environment, and it is never printed.
+
+## What was built
+
+A new package, `backend/src/amber_site/foresight/`, with three layers and a gate:
+
+1. **A site simulator** (`simulator.py`): synthetic sites with hidden causes. It is the training data and the ground
+   truth for evaluation.
+2. **A world model** (`model.py`, `train.py`): an ensemble of 5 gradient-boosted models. Given a task's observable
+   state and an action, it predicts the next day's progress and delivery. It is trained on 360 sites and committed, so
+   nothing trains at demo time.
+3. **A planner** (`rollout.py`, `planner.py`): 300 Monte Carlo futures per option per day. Options are do nothing,
+   expedite, add crew, hold the cover, and resequence. It gives a **decide-by date** and each option's expected cost
+   and 10–90% range, and checks whether ±50% on the rates would change the choice.
+4. **A gate in plain code** (`gate.py`, `graph.py`, `rules/`): HOLD, UNVERIFIED ("scan before covering") or CLEAR, per
+   room. CLEAR needs every task under the cover verified by an inspecting role and every dependency known. No forecast
+   and no LLM output can produce CLEAR.
+
+The LLM only proposes dependency links from documents (`extraction.py`), each with a verbatim quote. Code checks each
+proposal, and it stays "suggested" until a rule or a person confirms it. There are two providers, the offline Fixture
+(the default) and OpenAI.
+
+Outputs are a CLI (`site-foresight run|explain|confirm-link|verify-task|evaluate|reset|train`), a report per room, and
+a door brief. Changes to Amber's existing code are small: the `/room/{room}` card in `api.py` and `pages.py`, and a
+Foresight page and JSON route. Each is explained in DECISIONS.md (D15).
+
+## Key numbers
+
+All are on 80 held-out synthetic sites, from [results/evaluation.json](results/evaluation.json), as written up in
+[EVALUATION.md](EVALUATION.md).
+
+| | World model | Best baseline |
+|---|---|---|
+| Next-day progress error | **0.0528** | 0.0587 (trade average), 0.0638 (plan) |
+| Conflict-probability Brier | **0.0953** | 0.0995 (trade-average rollout), 0.2051 (plan's yes/no) |
+| Finish-day error (days) | 0.988 | 0.981 (trade average): **a tie** |
+
+- **Lead time:** 274 of 277 conflicts were flagged before they happened, with an 11-day median steady warning. 82 of
+  416 covers without a conflict were flagged anyway, so about one flag in four is a false alarm.
+- **Decisions** (577 held-out episodes, the same 5 true futures per policy), mean realised cost:
+
+  | Policy | Mean realised cost |
+  |---|---|
+  | Planner | **₹51,097** |
+  | Always hold | ₹64,368 |
+  | Do nothing | ₹72,773 |
+  | Plan rule | ₹74,566 |
+  | Act now | ₹82,343 |
+
+  Every difference has a 95% CI that excludes zero.
+- **What to say carefully:**
+  - The planner **never chose to expedite** in the evaluation. It chose do nothing 331 times, hold 243 and add crew 3.
+  - Where it acts, always-hold does as well.
+  - Probabilities between 10% and 70% are 7–11 points too low.
+
+The demo site, in about 8 s:
+
+| Room | Result |
+|---|---|
+| 204 | **HOLD**, decide by Wed 16 Dec 2026: expedite (₹90,900) vs do nothing (₹1,55,700 and 4.1 days). P(conflict) 95%. |
+| 203 | HOLD, but waiting is right: re-check by 3 Jan 2027 |
+| 302 | **UNVERIFIED**: dependencies known for 1 of 3 tasks |
+| 101 | **CLEAR** |
+
+A bad fixture with an invented quote (plus four other bad proposals) is rejected line by line.
+
+## How to run (offline, no key)
+
+```bash
+cd backend
+```
+
+```bash
+uv run site-foresight run
+```
+
+```bash
+uv run site-foresight explain --room 204
+```
+
+The door brief: start `uv run amber-site serve` and open http://127.0.0.1:8000/room/204. The 3-minute script is in
+[DEMO_SCRIPT.md](DEMO_SCRIPT.md). The tests: `uv run pytest -q tests/test_foresight_gate.py
+tests/test_foresight_extraction.py tests/test_foresight_model.py tests/test_foresight_e2e.py` (76 pass). The whole
+suite with `AMBER_LLM_MODE=replay`: 523 passed, 2 skipped.
+
+## Live smoke test (needs your key, a few cents)
+
+```bash
+cd backend && OPENAI_API_KEY=sk-... uv run python tools/site_foresight_live_smoke.py
+```
+
+On Windows PowerShell: `$env:OPENAI_API_KEY='sk-...'; uv run python tools/site_foresight_live_smoke.py`. Exit 0
+means pass. In this session it **failed with HTTP 401 `invalid_api_key`**: the key in the cloud environment is not
+valid. So no live extraction has been run yet.
+
+## Limitations
+
+These are in full in EVALUATION.md §8:
+- The data is synthetic, so the sim-to-real gap is unmeasured.
+- The cost rates are placeholders.
+- Expedite is unexercised in the evaluation.
+- Mid-range probabilities are low.
+- Finish dates are no better than the plan.
+- About a quarter of flags are false alarms.
+- Cure waits are gated but not forecast.
+- The trade library is small, so the raised floor and data cabling are unknown trades.
+- An open RFI does not suspend a verification.
+- Days are calendar days.
+
+## What you must check before presenting
+
+1. **Run the live smoke test** above with a working key. If it fails, say live extraction is optional: the demo runs
+   on recorded fixtures by design.
+2. **Look at the placeholder rates** in `backend/src/amber_site/foresight/rules/action_costs.yaml` and
+   `reversal_costs.yaml`. If you change them, re-run `site-foresight run`, and know that EVALUATION.md was measured
+   with the current ones.
+3. **Run `uv run site-foresight reset` then `run` once before the talk**, so the output matches the demo script and no
+   rehearsal confirmation or verification is left recorded. The first run on a new machine builds the environment.
+4. **Be ready for "Room 204 doesn't need a model"** (the panel's judge said it). The answer is in DEMO_SCRIPT (1:20) and
+   LEARN: on held-out rooms where the plan already shows the conflict, the planner cost ₹1.32 lakh against ₹1.71 lakh
+   for acting every time. Don't claim the model predicts finish dates better: it doesn't.
+5. Skim [REVIEW.md](REVIEW.md) (the panel's findings and fixes) and [DECISIONS.md](DECISIONS.md) D18–D23, so nothing
+   in them surprises you in Q&A.

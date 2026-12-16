@@ -52,8 +52,9 @@ either way."
 model: given today's state of a task and an action, what happens tomorrow. We roll it forward 300 times per option and
 per day: in 95% of the futures where nothing is done, the screed covers unfinished conduit. The five models in the
 ensemble agree (94 to 99%)." Point at the consequence chain. If asked "doesn't the plan already show that?": "Yes, here
-it does, and that's fine: this room is the easy case. The model earns its keep on rooms where plan arithmetic and reality
-disagree; EVALUATION.md has where it helps and where it doesn't."
+it does: this room is the easy case. On held-out rooms where the programme already shows the conflict, acting on it
+every time cost ₹1.71 lakh on average; following the planner cost ₹1.32 lakh. Knowing there's a problem isn't the same
+as knowing what to do about it, and when."
 
 **1:50 — Waiting is sometimes right** (Room 203 line). "It doesn't always shout 'act now'. Room 203 is also behind,
 but the screed is three weeks out: the forecast says no action is needed now, and tells you when to look again: *re-check
@@ -74,11 +75,12 @@ uv run site-foresight run
 "Now we know what's under the floor: HOLD until the cabling is verified. When the engineer verifies it, the gate
 lifts. Predict, gate, detect, stop."
 
-**2:40 — Proof.** "We test on synthetic sites the model never saw. It beats the plan and the trade average; its
-conflict probabilities are calibrated; and when we apply its recommendations in the simulator, they cost less than
-doing nothing, holding every cover, or always acting immediately." (Read the three numbers from
-[EVALUATION.md](EVALUATION.md) §5 and §3.) "All costs are placeholder rates and all data is synthetic; the roadmap is a
-real RSSM on real site logs."
+**2:40 — Proof.** "We test on 80 synthetic sites the model never saw. It flagged 274 of 277 conflicts before they
+happened, with a steady warning of 11 days, at the price of about one false alarm in four. When we apply its
+recommendations in the simulator, they cost on average ₹51,000 per decision, against ₹73,000 for doing nothing and
+₹75,000 for acting whenever the programme shows a conflict. It does not predict finish dates better than the plan: its
+value is in the probability and the decision." ([EVALUATION.md](EVALUATION.md) §4, §5, §2.) "All costs are placeholder
+rates and all data is synthetic; the roadmap is a real RSSM on real site logs."
 
 ## If something fails
 

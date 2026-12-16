@@ -21,24 +21,21 @@ Branch: `site-foresight`, created from `main` at 1bb9e32. `main` is never touche
 7. docs
 8. panel review → fixes → re-test → clean-environment check
 
-## Status (updated during session 1)
-Done and committed on `site-foresight` (pushed to origin):
-- Engine: rules, graph + coverage, gate, extraction (fixture + OpenAI providers, validators, key scrubbing), simulator,
-  features, model (trained, committed under `backend/src/amber_site/foresight/models/`), rollouts, planner, report,
-  engine, CLI (`site-foresight train|run|explain|confirm-link|verify-task|evaluate|reset`).
-- Demo site `backend/demo/site_foresight/` with hand-authored fixtures (one deliberately bad).
-- Door brief + API: `/room/{room}` card, `/foresight/room/{room}`, `GET /api/foresight/rooms/{room}`.
-- Tests: `backend/tests/test_foresight_*.py` (offline). Existing suite: 500 passed, 2 skipped (expected skips) with the
-  Foresight tests included, after one fix (no TestClient lifespan in the Foresight API test).
-- Docs: README, ARCHITECTURE, DECISIONS, LEARN, DEMO_SCRIPT.
-- Live smoke script `backend/tools/site_foresight_live_smoke.py`: run here, FAIL with HTTP 401 (`Incorrect API key
-  provided`, key hidden by the scrubber). Recorded in EVALUATION.md.
-
-In progress: the full evaluation (`site-foresight evaluate`, ~40 min) → `docs/site-foresight/results/evaluation.json`;
-the 5-reviewer panel review → REVIEW.md.
-
-Next: EVALUATION.md from the results; panel fixes; full re-test; clean-environment check; SUMMARY.md.
+## Status: done (2026-12-16)
+All eight steps are done and pushed on `site-foresight`:
+- Engine, demo site, CLI, door brief and API (see README.md).
+- The 5-reviewer panel review and its fixes (REVIEW.md, DECISIONS D18–D23). The model was retrained after the
+  simulator changes (1,012 s, `results/train_metrics.json`).
+- The full evaluation (4,294 s, `results/evaluation.json`) → EVALUATION.md. The demo script, LEARN and REVIEW quote it.
+- Tests: 76 Foresight tests pass offline. The whole backend suite (`AMBER_LLM_MODE=replay uv run pytest -q`): 523
+  passed, 2 skipped (the expected skips).
+- Clean-environment check: a fresh clone of the branch, `uv sync`, `site-foresight run` (identical output from the
+  committed model) and the Foresight tests all passed, and the git tree stayed clean.
+- Screenshot check of `/room/204` (HOLD card), `/room/QR-L3-304` (Amber's brief unchanged) and `QR-L3-301` (no
+  Foresight card).
+- Live smoke script `backend/tools/site_foresight_live_smoke.py`: FAIL here with HTTP 401 `invalid_api_key` (key hidden
+  by the scrubber). Gurnoor runs it with a working key (SUMMARY.md).
 
 ## How to resume
-`git checkout site-foresight && git pull`. Run `cd backend && uv run pytest -q tests/test_foresight_*.py`. If
-`docs/site-foresight/results/evaluation.json` is missing, run `uv run site-foresight evaluate` (about 40 minutes).
+`git checkout site-foresight && git pull`. Run `cd backend && uv run pytest -q tests/test_foresight_*.py`. To
+reproduce the evaluation, `uv run site-foresight evaluate` (about 72 minutes; `--quick` takes about 5).

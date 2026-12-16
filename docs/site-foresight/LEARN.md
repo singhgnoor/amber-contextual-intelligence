@@ -98,7 +98,11 @@ Inputs (`backend/demo/site_foresight/`): `T-204-CON` conduit, planned 10–17 De
 
 A judge may say "the plan already shows this": yes, for Room 204 plain arithmetic (material 21 Dec, 40% of an 8-day
 task left, screed 24 Dec) gives the same warning. Room 204 is the easy case that shows the output. Where the model adds
-over plan arithmetic, and where it doesn't, is measured in EVALUATION.md.
+over plan arithmetic is measured in EVALUATION.md: not on finish dates (a tie, §2), but on the probability (Brier
+0.095 vs 0.205 for the plan's yes/no, §3) and on the decision. On held-out rooms where the plan already shows the
+conflict, acting on it every time cost ₹1,71,362 on average, and the planner ₹1,31,994 (§5). Be honest that, in the
+evaluation, the planner never chose to expedite: Room 204's expedite rests on the same code, not on a held-out
+result.
 
 ## The five questions a judge is most likely to ask
 
@@ -111,7 +115,8 @@ taxonomy it is an L1 predictor composed into an L2 simulator. A full RSSM needs 
 **2. "You trained it on your own simulator. Isn't that circular?"** The simulator is the stand-in for real logs, and
 it has hidden causes the model never sees (site productivity, supplier reliability, autocorrelated disruption). The
 model only gets the observable log and must learn the dynamics; we test on sites it never saw (split by site). What it
-proves: the pipeline learns, plans and is calibrated *when the data has this structure*. What it doesn't prove:
+proves: the pipeline learns, plans and is calibrated *when the data has this structure* (calibrated at the ends; in
+the 10–70% range it under-predicts by 7–11 points, EVALUATION.md §3). What it doesn't prove:
 performance on a real site. That's the sim-to-real gap, stated first in our limitations. With real logs, the same code
 trains on them instead.
 
@@ -130,5 +135,6 @@ loop; all five are rejected and logged.
 labelled in every report, in YAML files meant to be replaced by the client's own. What they can trust is the
 structure: every option is compared with doing nothing, the cost of undoing work is a cost (never "impossible"), the
 range is shown (10th–90th percentile), and the decide-by date tells them when waiting stops being free. In the
-counterfactual evaluation, the planner's choices cost less on held-out sites than doing nothing, holding every cover,
-or always acting immediately (EVALUATION.md, §5).
+counterfactual evaluation on held-out sites, the planner's choices cost ₹51,097 per decision on average, against
+₹64,368 for holding every cover, ₹72,773 for doing nothing and ₹74,566 for acting whenever the programme shows a
+conflict (EVALUATION.md, §5). Those savings are at the placeholder rates; they would move with real ones.
