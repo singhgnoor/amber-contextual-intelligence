@@ -84,8 +84,9 @@ def combos_for(unit: Unit, resequence_shift: int | None, max_days: int = 15) -> 
 
 
 def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, seed: int = 0,
-             horizon: int | None = None) -> dict[str, np.ndarray]:
-    """Run n futures for every combo. Returns arrays of shape (combos, n)."""
+             horizon: int | None = None, trace: bool = False) -> dict[str, np.ndarray]:
+    """Run n futures for every combo. Returns arrays of shape (combos, n); with trace=True also the progress of every
+    task at the end of each day ("trace", shape (days, combos, n, tasks)), for the drift evaluation."""
     costs = R.action_costs()
     C, U = len(combos), len(unit.under)
     H = horizon or int(min(120, max(unit.cover_in, max((l[2] for l in unit.layers), default=0)) + 45))
@@ -136,6 +137,7 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
     arrive_u = rng.random((H, n, U))
     eps = _from_quantiles(model.transient, rng.random((H, n, U)))
 
+    path = []
     for t in range(H):
         # 1. actions placed today (only if still useful, as a decide-by plan would be carried out)
         today = aday == t
@@ -200,7 +202,10 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
             hist[blocked] = np.concatenate([hist[blocked][:, 1:], np.zeros((int(blocked.sum()), 1))], axis=1)
             hcount[blocked] = np.minimum(3, hcount[blocked] + 1)
         dss = np.where(working, dss + 1, dss)
-        if (~np.isnan(k_start)).all() and (done_day != -999).all() and t >= max((l[2] for l in unit.layers), default=0):
+        if trace:
+            path.append(prog.copy())
+        if ((~np.isnan(k_start)).all() or unit.cover_in >= H) and (done_day != -999).all() \
+                and t >= max((l[2] for l in unit.layers), default=0) and not trace:
             break
 
     # unfinished at the horizon: counted as finishing then (a conflict already recorded stays a conflict)
@@ -224,7 +229,8 @@ def simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, s
     return {"conflict": conflict_u.any(axis=2), "total": total, "action_money": money + crew_days * costs["add_crew"]["money_per_day"]
             + hold_days * costs["hold_cover"]["standby_per_day"], "reversal_money": rev_money, "reversal_days": rev_days,
             "hold_days": hold_days, "delay_days": hold_days + rev_days, "k_start": k_final, "done_day": done_final,
-            "arrival_day": arrival_day, "outer": outer, "horizon": np.array(H)}
+            "arrival_day": arrival_day, "outer": outer, "progress": prog, "horizon": np.array(H),
+            **({"trace": np.stack(path)} if trace else {})}
 
 
 def _from_quantiles(quantiles: np.ndarray, u: np.ndarray) -> np.ndarray:

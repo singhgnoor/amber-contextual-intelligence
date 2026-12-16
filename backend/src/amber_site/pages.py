@@ -40,7 +40,7 @@ def _sources(sources: list[dict[str, Any]]) -> str:
     return f"<details><summary>Sources ({len(sources)})</summary><ul class=small>{items}</ul></details>"
 
 
-def room_page(env: dict[str, Any], project_id: str, map_url: str | None) -> str:
+def room_page(env: dict[str, Any], project_id: str, map_url: str | None, foresight_html: str = "") -> str:
     r = env["result"]
     z = r["zone"]
     v = r["verdict"]
@@ -79,7 +79,7 @@ def room_page(env: dict[str, Any], project_id: str, map_url: str | None) -> str:
 <h1>{_e(z['name'])}</h1><div class=sub>Amber room brief · <span class='verdict v-{v}'>{words}</span></div>
 <div class=card><ul>{''.join(f'<li>{_e(line)}</li>' for line in r['summary'])}</ul>
 <div class='muted small' style='margin-top:6px'>Written by code from the site records (no model) · confidence {env['confidence']:.2f}</div></div>
-<div class=btns>{btns}</div>
+{foresight_html}<div class=btns>{btns}</div>
 <h2>Open flags ({len(r['open_flags'])})</h2>{flags or '<p class=muted>None.</p>'}{f'<p class="muted small">…and {more} more.</p>' if more > 0 else ''}
 <h2>What's planned here</h2><p>{items}</p>
 {''.join(f"<p class=small>↪ {_e(m['tag'])} moved here from {_e(m['from'])}</p>" for m in r['moved_in'])}

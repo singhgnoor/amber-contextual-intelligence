@@ -461,10 +461,52 @@ async def room_page(room: str, request: Request, project: str | None = None):
     try:
         env = await _t(S.room_brief, pid, None, room)
     except S.ServiceError as exc:
+        foresight = await _t(_foresight_room, room)  # a room only the Site Foresight site has: its own door brief
+        if foresight:
+            from .foresight.report import door_page
+            return HTMLResponse(door_page(foresight, foresight.get("forecast_made_at")))
         return HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                             f"<body style='font:16px system-ui;padding:20px'><h1>Room not found</h1><p>{exc}</p>", status_code=exc.status)
     z = env["result"]["zone"]["code"]
-    return render(env, pid, f"/map/?project={pid}&zone={z}&view=3d")
+    foresight = await _t(_foresight_room, z)
+    card = ""
+    if foresight:
+        from .foresight.report import CSS, foresight_card
+        card = f"<style>{CSS}</style>" + foresight_card(foresight, foresight.get("forecast_made_at"))
+    return render(env, pid, f"/map/?project={pid}&zone={z}&view=3d", card)
+
+
+def _foresight_room(room: str) -> dict[str, Any] | None:
+    """Site Foresight's live view of a room (gate now, forecast from the last `site-foresight run`), or None when the
+    Foresight site has no such room. Never breaks the room brief: any failure is logged and the brief shows without it."""
+    from .foresight.engine import DEFAULT_SITE, live_room
+    try:
+        return live_room(DEFAULT_SITE, room)
+    except ValueError:
+        return None
+    except Exception:  # noqa: BLE001 - the door brief must render even if the forecast side is broken
+        log.exception("site foresight unavailable for room %s", room)
+        return None
+
+
+@app.get("/api/foresight/rooms/{room}")
+async def foresight_room(room: str):
+    """Site Foresight for one room: the gate (HOLD / UNVERIFIED / CLEAR) recomputed now, coverage, and the options and
+    decide-by date from the last `site-foresight run`."""
+    rep = await _t(_foresight_room, room)
+    if rep is None:
+        raise HTTPException(404, f"no room {room!r} in the Site Foresight site")
+    return rep
+
+
+@app.get("/foresight/room/{room}", response_class=HTMLResponse, include_in_schema=False)
+async def foresight_door(room: str):
+    """The Site Foresight door brief for a room, on its own."""
+    from .foresight.report import door_page
+    rep = await _t(_foresight_room, room)
+    if rep is None:
+        raise HTTPException(404, f"no room {room!r} in the Site Foresight site")
+    return HTMLResponse(door_page(rep, rep.get("forecast_made_at")))
 
 
 @app.get("/rooms/qr", response_class=HTMLResponse, include_in_schema=False)

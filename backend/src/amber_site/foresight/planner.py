@@ -107,6 +107,33 @@ def unit_for(graph: Graph, code: str) -> tuple[Unit | None, list[str]]:
     return unit, issues
 
 
+def choose(main: list[dict[str, Any]]) -> tuple[dict[str, Any], float]:
+    """The best row (option + day) and the near-best cost threshold. `main[0]` must be do_nothing. If doing nothing is
+    within the noise band of the best, waiting wins: acting early isn't free and locks a choice in."""
+    best = min(main, key=lambda r: (r["expected_cost"], r["option"] != "do_nothing", -(r["day"] or 0)))
+    threshold = best["expected_cost"] + max(DECIDE_TOLERANCE * best["expected_cost"], DECIDE_FLOOR)
+    if main[0]["expected_cost"] <= threshold:
+        best = main[0]
+    return best, threshold
+
+
+def decide_day(main: list[dict[str, Any]], best: dict[str, Any], threshold: float) -> int:
+    """The latest day the best option can still be taken at near-best cost (the decide-by day)."""
+    return max(r["day"] for r in main if r["option"] == best["option"] and r["expected_cost"] <= threshold)
+
+
+def rows_from(combos: list[Combo], res: dict[str, Any]) -> list[dict[str, Any]]:
+    """Per combo (option, day): chance of a conflict and the expected cost with its 10th–90th percentile range."""
+    rows = []
+    for i, c in enumerate(combos):
+        tot = res["total"][i]
+        rows.append({"option": c.option, "day": c.day, "member": c.member, "p_conflict": float(res["conflict"][i].mean()),
+                     "expected_cost": float(tot.mean()), "p10": float(np.percentile(tot, 10)), "p90": float(np.percentile(tot, 90)),
+                     "action_cost": float(res["action_money"][i].mean()), "reversal_cost": float(res["reversal_money"][i].mean()),
+                     "delay_days": float(res["delay_days"][i].mean())})
+    return rows
+
+
 def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: int | None = None) -> dict[str, Any]:
     """Forecast and compare options for one covering task. Deterministic for a given seed."""
     site = graph.site
@@ -128,20 +155,10 @@ def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: 
     combos = combos_for(unit, shift) + [Combo("do_nothing", None, member=m) for m in range(len(model.progress))]
     seed = zlib.crc32(f"{site.slug}:{code}".encode()) if seed is None else seed
     res = simulate(model, unit, combos, n=n, seed=seed)
-    rows = []
-    for i, c in enumerate(combos):
-        tot = res["total"][i]
-        rows.append({"option": c.option, "day": c.day, "member": c.member, "p_conflict": float(res["conflict"][i].mean()),
-                     "expected_cost": float(tot.mean()), "p10": float(np.percentile(tot, 10)), "p90": float(np.percentile(tot, 90)),
-                     "action_cost": float(res["action_money"][i].mean()), "reversal_cost": float(res["reversal_money"][i].mean()),
-                     "delay_days": float(res["delay_days"][i].mean())})
-    main = [r for r in rows if r["member"] < 0]
+    rows = rows_from(combos, res)
+    main =[r for r in rows if r["member"] < 0]
     pinned = [r["p_conflict"] for r in rows if r["member"] >= 0]
-    best = min(main, key=lambda r: (r["expected_cost"], r["option"] != "do_nothing", -(r["day"] or 0)))
-    threshold = best["expected_cost"] + max(DECIDE_TOLERANCE * best["expected_cost"], DECIDE_FLOOR)
-    if main[0]["expected_cost"] <= threshold:
-        # acting early isn't free and locks a choice in: if doing nothing is within the noise band of the best, wait
-        best = main[0]
+    best, threshold = choose(main)
     options = []
     for name in dict.fromkeys(r["option"] for r in main):
         opts = [r for r in main if r["option"] == name]
@@ -173,8 +190,7 @@ def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: 
                "text": (f"Doing nothing is the cheapest option today (expected {money(nothing['expected_cost'])}). You can wait "
                         f"until {fmt_day(decide_by)}; deciding earlier gains you nothing. Re-run the forecast as progress comes in.")}
     else:
-        same = [r for r in main if r["option"] == best["option"] and r["expected_cost"] <= threshold]
-        last = max(r["day"] for r in same)
+        last = decide_day(main, best, threshold)
         decide_by = _day(site, last)
         top = next(o for o in options if o["option"] == best["option"])
         rec = {"option": best["option"], "decide_by": decide_by.isoformat(),

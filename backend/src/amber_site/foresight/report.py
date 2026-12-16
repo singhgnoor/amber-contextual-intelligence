@@ -117,7 +117,7 @@ def foresight_card(rep: dict[str, Any], made_at: str | None = None) -> str:
     """The Site Foresight block for a room brief: the gate status and the single most important line."""
     st = rep["status"]
     cls = {"HOLD": "crit", "UNVERIFIED": "warn", "CLEAR": ""}[st]
-    rows = "".join(f"<li><b>{_e(g['status'])}</b> {_e(g['headline'])}</li>" for g in rep["gates"] if not g["done"])
+    rows = "".join(f"<li>{_e(g['headline'])}</li>" for g in rep["gates"] if not g["done"])
     fc = ""
     for f in rep["forecasts"]:
         if f.get("forecast") != "ok":
