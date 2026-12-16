@@ -90,8 +90,24 @@ def reversal(covered: str | None, covering: str | None) -> Reversal:
                     row.get("assumption", ""), priced)
 
 
+def gap_rule(covered: str | None, covering: str | None) -> TradeRule | None:
+    """The covers rule with the longest wait (`min_gap_days`: cure or test time) between these two trades, if any.
+    Looked up by the trades, never by how the edge was made, so the wait applies the same whether the link came from
+    a rule alone, a schedule predecessor the rule upgraded, or a person's confirmation."""
+    if not covered or not covering:
+        return None
+    hits = [r for r in trade_rules()["rules"] if r.relation == "covers" and r.after == covering and covered in r.before
+            and r.min_gap_days]
+    return max(hits, key=lambda r: r.min_gap_days, default=None)
+
+
 def covering_types() -> set[str]:
     return {r.after for r in trade_rules()["rules"] if r.relation == "covers"}
+
+
+def buried_types() -> set[str]:
+    """Trades some rule says can end up under other work (conduit, pipework, membrane, screed)."""
+    return {t for r in trade_rules()["rules"] if r.relation == "covers" for t in r.before}
 
 
 def trade_label(trade: str | None) -> str:

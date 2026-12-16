@@ -74,7 +74,10 @@ uv run site-foresight reset
     or test time hasn't passed. More than 14 days ahead the headline says it's normal sequence.
   - **UNVERIFIED — scan before covering**: nothing known is unfinished, but we can't show nothing else is under it
     (an unrecognised task in the room, an expected layer missing, nothing recorded under it, or an unconfirmed link).
-  - **CLEAR**: everything under it verified **and** every dependency in the room known. Nothing less.
+  - **CLEAR**: everything under it verified **and** every dependency in the room known. Nothing less. A room is
+    CLEAR only if, in addition, no unverified conduit, pipework, membrane or screed in it is left with nothing in the
+    room's own schedule over it (covering work booked under another zone, with no zone, or not scheduled yet could
+    still go over it: UNVERIFIED, with the work to scan named).
 - **Coverage**: "Dependencies known for 9 of 12 tasks in this room." The tasks we can't place are listed.
 - **Options table**: always includes *do nothing*. For each option: the best day to take it, the decide-by date, the
   chance of a cover conflict, the expected cost with a 10–90% range, and the schedule impact in days.

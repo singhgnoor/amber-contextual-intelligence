@@ -123,7 +123,10 @@ trains on them instead.
 **3. "What stops it from saying a room is clear when data is missing?"** The gate is code, not the model. CLEAR
 needs every task under the covering work verified by a person **and** every dependency in the room known. One
 unrecognised task, a missing expected layer, nothing recorded under it, or an unconfirmed model suggestion → UNVERIFIED
-("scan before covering"). Tests delete dependencies and scramble each task in turn; none produces CLEAR.
+("scan before covering"). So does unverified work that could be buried with nothing in the room's own schedule over
+it (a screed booked for the whole floor, or not scheduled yet). Tests delete dependencies, scramble each task in turn
+and delete each covering task in turn; none produces CLEAR. The cure wait holds whatever the schedule format (DECISIONS
+D25).
 
 **4. "Where does the LLM come in, and how do you stop it hallucinating?"** Only to propose links from documents.
 Code checks the quote is verbatim in the document, both tasks exist, the relation is allowed, the room is named, and

@@ -97,6 +97,24 @@ def test_verifying_lifts_only_what_it_should(ran, capsys):
     assert "204   HOLD" in out and "do not tile Room 204 until floor screed is verified" in out
 
 
+def test_verifying_the_screed_too_leaves_the_tiling_on_its_cure_wait(ran, capsys):
+    """The next step after the demo: verify the conduit, then the screed. The tiling waits for the cure, and run,
+    explain, the door brief and the API all say so (the key line used to crash here)."""
+    from amber_site.api import app as api
+    main(["verify-task", "T-204-CON", "--role", "SITE_ENGINEER"])
+    main(["verify-task", "T-204-SCR", "--role", "SITE_ENGINEER"])
+    main(["run", "--rollouts", "100"])
+    out = capsys.readouterr().out
+    assert "204   HOLD" in out and "HOLD — not yet. Floor tiling Room 204" in out and "screed curing" in out
+    main(["explain", "--room", "204"])
+    assert "ready from" in capsys.readouterr().out
+    c = TestClient(api)
+    page = c.get("/room/204").text
+    assert "HOLD — not yet" in page and "could not read" not in page
+    j = c.get("/api/foresight/rooms/204").json()
+    assert j["status"] == "HOLD" and j["key_line"].startswith("HOLD — not yet")
+
+
 def test_bad_site_folder_exits_cleanly(app, tmp_path):
     with pytest.raises(SystemExit) as e:
         main(["run", "--site", str(tmp_path)])

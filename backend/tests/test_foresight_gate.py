@@ -394,3 +394,130 @@ def test_stray_spaces_and_case_in_a_proposal_are_normalised_but_the_quote_is_sti
              doc, text, site, build_graph(site).edges, res)
     assert [a["id"] for a in res.accepted] == ["covers(T-302-RAF,T-302-DAT)"]
     assert len(res.rejected) == 1 and "quote does not appear" in res.rejected[0]["reason"]
+
+
+# ------------------------------------------------------------------ final review: cure waits, the report, room-level CLEAR
+
+CURE_STATE = STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\nS,100,on_site,,normal,SITE_ENGINEER,2026-12-15,\n"
+
+
+@pytest.mark.parametrize("with_predecessors", [False, True])
+def test_the_cure_wait_holds_whether_or_not_the_schedule_has_predecessors(tmp_path, with_predecessors):
+    """A P6 / MS Project export lists predecessors. The schedule edge and the rule edge then merge (provenance
+    "schedule+rule:R-SCREED-TILE"); the cure wait used to be looked up from the provenance and was skipped: CLEAR one
+    day after the screed was verified. It is looked up by the two trades now."""
+    head = "code,name,zone,tags,start,finish" + (",predecessors" if with_predecessors else "") + "\n"
+    rows = [("C", "Electrical conduit rough-in 1", "2026-12-01", "2026-12-05", ""),
+            ("S", "Floor screed 1", "2026-12-10", "2026-12-12", "C"),
+            ("T", "Floor tiling 1", "2026-12-17", "2026-12-20", "S")]
+    sched = head + "".join(f"{c},{n},1,,{a},{b}" + (f",{p}" if with_predecessors else "") + "\n" for c, n, a, b, p in rows)
+    root = _mini(tmp_path, sched, CURE_STATE)
+    site, graph, g = _gates(root)
+    if with_predecessors:
+        assert graph.find("covers(T,S)").provenance == "schedule+rule:R-SCREED-TILE"
+    t = next(x for x in g["1"]["gates"] if x["task"] == "T")
+    assert t["status"] == "HOLD" and "ready from 2026-12-22" in t["headline"], t
+    assert g["1"]["status"] == "HOLD"
+
+
+def test_the_flood_test_wait_holds_with_predecessors_too(tmp_path):
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish,predecessors\nP,Plumbing rough-in 1,1,,2026-12-01,2026-12-05,\n"
+                           "W,Waterproofing 1,1,,2026-12-10,2026-12-12,P\nS,Floor screed 1,1,,2026-12-06,2026-12-08,P\n"
+                           "T,Floor tiling 1,1,,2026-12-16,2026-12-20,W;S\n",
+                 STATE_HEAD + "P,100,on_site,,normal,SITE_ENGINEER,2026-12-05,\nS,100,on_site,,normal,SITE_ENGINEER,2026-12-08,\n"
+                 "W,100,on_site,,normal,SITE_ENGINEER,2026-12-16,\n")
+    _, _, g = _gates(root)
+    t = next(x for x in g["1"]["gates"] if x["task"] == "T")
+    assert t["status"] == "HOLD" and "flood test" in t["headline"] and "ready from 2026-12-17" in t["headline"]
+
+
+def test_a_hold_that_is_only_a_cure_wait_renders_the_report_and_the_door(tmp_path):
+    """Everything under the tiling is verified, only the cure time is left: the door's key line used to crash
+    (IndexError) because it named the unverified work under the cover, and there is none."""
+    from amber_site.foresight.engine import analyse
+    from amber_site.foresight.report import door_page, foresight_card, room_markdown
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n"
+                           "S,Floor screed 1,1,,2026-12-10,2026-12-12\nT,Floor tiling 1,1,,2026-12-17,2026-12-20\n", CURE_STATE)
+    rep = analyse(root, n=20)["rooms"]["1"]
+    assert rep["status"] == "HOLD"
+    assert rep["key_line"].startswith("HOLD — not yet. Floor tiling 1 (T") and "ready from 2026-12-22" in rep["key_line"]
+    assert rep["forecasts"] == []  # nothing unfinished under it: nothing to forecast
+    md, card, page = room_markdown(rep), foresight_card(rep), door_page(rep)
+    assert "ready from 2026-12-22" in md and "ready from 2026-12-22" in card and "ready from 2026-12-22" in page
+
+
+_FLOOR_SCREED = ("code,name,zone,tags,start,finish\nC1,Electrical conduit rough-in Room 1,R1,,2026-12-10,2026-12-18\n"
+                 "C2,Electrical conduit rough-in Room 2,R2,,2026-12-10,2026-12-18\nS,Floor screed Level 2,L2,,2026-12-17,2026-12-19\n")
+
+
+@pytest.mark.parametrize("schedule,state,room", [
+    # the screed is booked for the whole floor, the conduit per room
+    (_FLOOR_SCREED, STATE_HEAD + "C1,40,on_site,,normal,,,\nC2,40,on_site,,normal,,,\n", "R1"),
+    # the covering work isn't in the schedule yet
+    ("code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,R1,,2026-12-10,2026-12-18\n"
+     "P,Painting 1,R1,,2027-01-10,2027-01-12\n", STATE_HEAD + "C,10,on_site,,normal,,,\n", "R1"),
+    # the screed has no zone
+    ("code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,R1,,2026-12-10,2026-12-18\n"
+     "S,Floor screed 1,,,2026-12-17,2026-12-19\n", STATE_HEAD + "C,10,on_site,,normal,,,\n", "R1"),
+    # one room written two ways
+    ("code,name,zone,tags,start,finish\nC,Electrical conduit rough-in,204,,2026-12-10,2026-12-18\n"
+     "S,Floor screed,Room 204,,2026-12-17,2026-12-19\n", STATE_HEAD + "C,10,on_site,,normal,,,\n", "204"),
+    # reported finished but not verified is no different
+    ("code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,R1,,2026-12-10,2026-12-18\n",
+     STATE_HEAD + "C,100,on_site,,normal,,,\n", "R1"),
+])
+def test_unverified_work_with_nothing_over_it_in_its_room_is_never_clear(tmp_path, schedule, state, room):
+    """A room with no covering work in its own zone used to come out CLEAR ("no covering work is waiting") with its
+    conduit 10-40% done, although a floor-wide screed, an unzoned one, or one not scheduled yet could still go over it."""
+    _, _, g = _gates(_mini(tmp_path, schedule, state))
+    assert g[room]["status"] == "UNVERIFIED", g[room]
+    assert "nothing scheduled in this room goes over it" in g[room]["headline"] and g[room]["reasons"]
+
+
+def test_zone_problems_are_reported(tmp_path):
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in,204,,2026-12-10,2026-12-18\n"
+                           "S,Floor screed,Room 204,,2026-12-17,2026-12-19\nX,Floor screed 2,,,2026-12-17,2026-12-19\n")
+    _, graph, _ = _gates(root)
+    assert any("No zone (room) for X" in p for p in graph.problems)
+    assert any("'204' / 'Room 204'" in p for p in graph.problems)
+
+
+def test_room_clear_cases_that_must_stay_clear(tmp_path):
+    """The room-level check doesn't turn correct CLEARs into noise: a screed still to come over verified conduit (with
+    no tiling scheduled) is CLEAR for the screed gang, and so is a room whose rough-in is all verified."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n"
+                           "S,Floor screed 1,1,,2026-12-20,2026-12-22\nD,Electrical conduit rough-in 2,2,,2026-12-01,2026-12-05\n"
+                           "P,Painting 2,2,,2026-12-20,2026-12-22\n",
+                 STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\nD,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\n")
+    _, _, g = _gates(root)
+    assert g["1"]["status"] == "CLEAR" and g["2"]["status"] == "CLEAR"
+    # once the screed reports itself finished but nobody verified it, and nothing in the room goes over it: scan first
+    edit_csv(root / "site_state.csv", replace={"D,100": "S,100,on_site,,normal,,,\nD,100"})
+    _, _, g = _gates(root)
+    assert g["1"]["status"] == "UNVERIFIED" and "Floor screed 1 (S, 100% reported)" in g["1"]["headline"]
+
+
+def test_an_unconfirmed_suggestion_blocks_room_clear_even_with_a_clear_gate(tmp_path):
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n"
+                           "S,Floor screed 1,1,,2026-12-20,2026-12-22\nP,Painting 1,1,,2026-12-28,2026-12-30\n",
+                 STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\n",
+                 docs={"n.txt": "Room 1: paint only after the screed."},
+                 fixtures={"n.txt": {"links": [{"relation": "depends_on", "arg1": "S", "arg2": "P",
+                                                "quote": "Room 1: paint only after the screed."}]}})
+    _, graph, g = _gates(root)
+    assert graph.find("depends_on(S,P)").status == "suggested"
+    assert g["1"]["status"] == "UNVERIFIED" and "suggested link" in g["1"]["headline"]
+
+
+def test_dropping_any_covering_task_never_leaves_unverified_work_under_a_clear_room(tmp_path):
+    """Sweep over the demo: delete each covering task in turn (as if it were booked under another zone). No room that
+    still has unverified conduit, pipework, membrane or screed may come out CLEAR."""
+    covering = [t.code for t in load_site(DEMO).tasks.values() if t.trade in R.covering_types()]
+    for i, code in enumerate(covering):
+        root = demo_copy(tmp_path / str(i))
+        edit_csv(root / "schedule.csv", drop_codes=(code,))
+        edit_csv(root / "site_state.csv", drop_codes=(code,))
+        site, _, g = _gates(root)
+        for room, gr in g.items():
+            open_work = [t.code for t in site.room_tasks(room) if t.trade in R.buried_types() and not t.verified]
+            assert not (open_work and gr["status"] == "CLEAR"), (code, room, open_work)

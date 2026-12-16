@@ -11,6 +11,11 @@ verified. It uses no model and no forecast, so it is always current and can't be
   or a link a model suggested that nobody has confirmed).
 - CLEAR: every task under it is verified done AND the room's dependency coverage is complete.
 
+The room's status is its worst gate, and the room is CLEAR only if, in addition, no unverified work that can end up
+buried (conduit, pipework, membrane, screed) is left with nothing in this room's schedule covering it. Such work may be
+covered by something booked under another zone (a floor-wide screed), with no zone, or not scheduled yet: "no covering
+work here" is not proof that nothing will go over it, so the room is UNVERIFIED and says what to scan.
+
 "Unknown → scan it, never clear" is the same rule as check_drill's `unknown` (walls.py): no record is not a safe answer.
 Self-reported progress of 100% is not verification; only an inspecting role's check (trade_rules.yaml `inspectors`, so a
 trade can't sign off its own work) is.
@@ -80,8 +85,10 @@ def gate_task(graph: Graph, code: str, coverage: dict[str, Any] | None = None) -
     # cure or test time: verified work under it with a minimum gap (rules `min_gap_days`) must have had that long
     waits = []
     for e in graph.direct_covers(code):
-        rule = R.rule(e.provenance.split(":", 1)[1]) if e.provenance.startswith("rule:") else None
         a = site.tasks[e.first]
+        # by the two trades, not the edge's provenance: an edge a schedule predecessor and a rule both gave reads
+        # "schedule+rule:..." and must still wait for the cure (a P6 export always has predecessors)
+        rule = R.gap_rule(a.trade, k.trade)
         if rule is None or not rule.min_gap_days or not a.verified:
             continue
         if a.verified_on is None:
@@ -129,13 +136,35 @@ def gate_room(graph: Graph, room: str) -> dict[str, Any]:
     # the room is never better than its worst gate. Covering work a person has verified is history, unless something
     # under it is still unverified (contradictory data: keep the HOLD).
     active = [g for g in gates if not ((g["verified"] or (g["done"] and g["status"] == "CLEAR")) and g["status"] != "HOLD")]
+    # unverified work that can be buried, with nothing in this room's schedule over it (an active covering task's own
+    # gate already speaks for that task, so it isn't counted here while it is still to come)
+    active_codes = {g["task"] for g in active}
+    under_some = {u for g in gates for u in graph.covered_by(g["task"])}
+    exposed = [t for t in graph.site.room_tasks(room) if t.trade in R.buried_types() and not t.verified
+               and t.code not in under_some and t.code not in active_codes]
+    reasons = []
+    if exposed:
+        reasons.append("Not verified, and nothing scheduled in this room goes over it: "
+                       + ", ".join(f"{t.name} ({t.code}, {t.progress:.0%} reported)" for t in exposed)
+                       + ". Work booked under another zone (a whole floor, say), with no zone, or not scheduled yet "
+                         "could still be laid over it: scan it first.")
+    open_links = [e for e in graph.suggested() if graph.site.tasks[e.then].zone == room]
     if active:
         worst = min(active, key=lambda g: (ORDER[g["status"]], g["starts"]))
         status, headline = worst["status"], worst["headline"]
+        if status == "CLEAR" and open_links:
+            status, headline = "UNVERIFIED", "UNVERIFIED — a suggested link here is not confirmed yet."
+        elif status == "CLEAR" and reasons:
+            status, headline = "UNVERIFIED", "UNVERIFIED — scan before covering. " + reasons[0]
     else:
-        open_links = [e for e in graph.suggested() if graph.site.tasks[e.then].zone == room]
-        status = "CLEAR" if cov["complete"] and not open_links else "UNVERIFIED"
-        headline = ("No covering work is waiting in this room." if status == "CLEAR" else
-                    "UNVERIFIED — " + (cov["text"] if not cov["complete"] else "a suggested link here is not confirmed yet."))
+        if not cov["complete"]:
+            status, headline = "UNVERIFIED", "UNVERIFIED — " + cov["text"]
+        elif open_links:
+            status, headline = "UNVERIFIED", "UNVERIFIED — a suggested link here is not confirmed yet."
+        elif reasons:
+            status, headline = "UNVERIFIED", "UNVERIFIED — scan before covering. " + reasons[0]
+        else:
+            status, headline = "CLEAR", ("No covering work is waiting in this room, and nothing that could be buried "
+                                         "here is unverified.")
     return {"room": room, "status": status, "headline": headline, "coverage": cov, "gates": gates,
-            "problems": list(graph.problems)}
+            "reasons": reasons, "problems": list(graph.problems)}

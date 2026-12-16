@@ -274,3 +274,40 @@ know whether the ranking depends on them.
 A schedule predecessor between two unrecognised tasks did the same. "After" never means "not over". Evaluation figures
 are unaffected: the evaluation does not use the gate, and resequencing (the planner's one use of it) only becomes more
 careful.
+
+## D25. Three gate fixes from the final review (2026-12-16)
+
+**Decision.**
+- **Cure and test waits are looked up by the two trades** (`rules.gap_rule`), not from the edge's provenance. Before,
+  a schedule with a `predecessors` column (every P6 / MS Project export) merged the schedule edge and the rule edge
+  into `schedule+rule:R-SCREED-TILE`; the gate only recognised `rule:...`, skipped the 7-day wait, and showed tiling
+  **CLEAR** the day after the screed was verified (panel finding P2, back through another door).
+- **A HOLD that is only a cure or test wait renders.** The door's key line named the unverified work under the cover;
+  with everything under it verified there is none, and `run`, `explain`, the door brief and the API crashed
+  (`IndexError`) one step after the demo (verify the conduit, then the screed, in Room 204). The key line now gives
+  the gate's own headline ("HOLD — not yet … ready from …"), and no forecast is made for such a HOLD (nothing is
+  unfinished).
+- **A room is CLEAR only if no unverified work that can be buried is left with nothing in that room over it.** Before,
+  a room with no covering task in its own zone was CLEAR ("no covering work is waiting") with its conduit 10–40%
+  done: when the screed was booked for the whole floor, had no zone, was spelled "Room 204" against "204", or was not
+  scheduled yet. Such a room is now UNVERIFIED and names the work to scan. Tasks with no zone, and zone names that
+  differ only in spelling, are reported as data problems. An unconfirmed suggested link in the room also blocks a room
+  CLEAR when the room has covering work (it already did when it had none).
+
+**Why.** Each one is a CLEAR (or a crash on the door) that a site would hit with ordinary data. CLEAR on a door must
+mean what it says.
+
+**What stays CLEAR.** A screed still to come over verified conduit, with no tiling scheduled, is CLEAR for the screed
+gang (its own gate speaks for it); once the screed reports itself finished and nobody has verified it, the room asks
+for a scan. A room whose buried work is all verified is CLEAR. The demo's statuses and forecasts are unchanged.
+
+**Tests.** `test_the_cure_wait_holds_whether_or_not_the_schedule_has_predecessors`,
+`test_the_flood_test_wait_holds_with_predecessors_too`, `test_a_hold_that_is_only_a_cure_wait_renders_the_report_and_the_door`,
+`test_unverified_work_with_nothing_over_it_in_its_room_is_never_clear` (5 cases), `test_zone_problems_are_reported`,
+`test_room_clear_cases_that_must_stay_clear`, `test_an_unconfirmed_suggestion_blocks_room_clear_even_with_a_clear_gate`,
+`test_dropping_any_covering_task_never_leaves_unverified_work_under_a_clear_room` (a sweep over the demo) and
+`test_verifying_the_screed_too_leaves_the_tiling_on_its_cure_wait` (end to end: CLI, door brief, API). 13 of the 14
+fail on the code before the fix; the 14th (no predecessors column) is the control case.
+
+**Not changed.** A floor-level screed now makes its rooms UNVERIFIED rather than HOLD: a zone hierarchy (room → floor)
+would let a floor-wide covering task gate the rooms under it. That is the next step, not this fix.

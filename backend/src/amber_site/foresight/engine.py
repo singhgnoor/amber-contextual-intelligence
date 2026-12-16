@@ -84,7 +84,8 @@ def analyse(site_root: str | Path = DEFAULT_SITE, provider: LinkProvider | None 
         forecasts = []
         if model is not None:
             for g in gate["gates"]:
-                if g["status"] == "HOLD" and not g["done"]:
+                # a HOLD that is only a cure or test wait has nothing unfinished under it: nothing to forecast
+                if g["status"] == "HOLD" and not g["done"] and g["unverified_under"]:
                     forecasts.append(plan(model, graph, g["task"], n=n or N_ROLLOUTS))
         reports[room] = room_report(site, graph, gate, forecasts)
     meta = None

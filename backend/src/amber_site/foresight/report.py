@@ -20,7 +20,10 @@ SCHEMA_VERSION = 1
 
 
 def _short(site: Site, codes: list[str]) -> str:
-    names = [R.trade_label(site.tasks[c].trade) if site.tasks[c].trade else site.tasks[c].name for c in codes]
+    names = list(dict.fromkeys(R.trade_label(site.tasks[c].trade) if site.tasks[c].trade else site.tasks[c].name
+                               for c in codes))  # two conduit tasks read "electrical conduit rough-in", once
+    if not names:
+        return "the work under it"
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
@@ -29,7 +32,9 @@ def key_line(site: Site, room: str, gate: dict[str, Any], forecasts: list[dict[s
     holds = [g for g in gate["gates"] if g["status"] == "HOLD"]
     if gate["status"] == "HOLD" and holds:
         g = min(holds, key=lambda g: (not g["started"], g["starts"]))  # work already going on over it comes first
-        if g["started"]:
+        if g["started"] or not g["unverified_under"]:
+            # already started, or a HOLD for a cure or test wait (everything under it is verified): the gate's own
+            # headline says what to wait for and until when
             return g["headline"]
         k = site.tasks[g["task"]]
         what = f"{VERB[k.trade]} Room {room}" if k.trade in VERB else f"start {k.name} ({k.code})"
@@ -47,6 +52,7 @@ def key_line(site: Site, room: str, gate: dict[str, Any], forecasts: list[dict[s
             g = next((g for g in gate["gates"] if g["status"] == "UNVERIFIED" and g["reasons"]), None)
             if g:
                 return f"UNVERIFIED — scan before covering. {g['reasons'][-1]}"
+            return gate["headline"]  # a reason about the room, not one covering task (gate_room)
         return f"UNVERIFIED — scan before covering. {gate['coverage']['text']}"
     return gate["headline"]
 
@@ -63,7 +69,7 @@ def room_report(site: Site, graph: Graph, gate: dict[str, Any], forecasts: list[
                        "finish": t.finish.isoformat(), "progress": round(t.progress, 3), "verified_by_role": t.verified_by_role,
                        "material": t.material, "material_eta": t.material_eta.isoformat() if t.material_eta else None}
                       for t in site.room_tasks(room)],
-            "problems": gate["problems"], "currency": R.currency()}
+            "room_reasons": gate.get("reasons", []), "problems": gate["problems"], "currency": R.currency()}
 
 
 # ------------------------------------------------------------------ Markdown (site-foresight explain)
@@ -74,6 +80,8 @@ def room_markdown(rep: dict[str, Any]) -> str:
     for u in rep["coverage"]["unknown"]:
         out.append(f"- unknown: {u['name']} ({u['code']}): {u['why']}")
     out += ["", "## Gate (no model: the dependency graph and what people verified)", ""]
+    for r in rep.get("room_reasons") or []:
+        out.append(f"- **Room:** {r}")
     for g in rep["gates"]:
         out.append(f"- **{g['status']}** {g['headline']}")
         for r in g["reasons"]:

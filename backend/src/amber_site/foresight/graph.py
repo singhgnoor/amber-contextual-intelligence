@@ -16,6 +16,7 @@ Coverage is the guard against silent failure: a task whose dependencies we don't
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -175,6 +176,11 @@ def would_cycle(edges: list[Edge], first: str, then: str) -> bool:
     return first == then or _reaches(then, first, edges)
 
 
+def _zone_key(zone: str) -> str:
+    """'Room 204', 'room-204', 'RM 204' and '204' all give '204' (for spotting one room written two ways)."""
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"\b(room|rm)\b", "", zone.lower()))
+
+
 def build_graph(site: Site, suggestions: list[dict[str, Any]] | None = None) -> Graph:
     """Schedule edges, then rule edges, then validated model suggestions (see extraction.py), then people's confirmations."""
     g = Graph(site)
@@ -204,6 +210,20 @@ def build_graph(site: Site, suggestions: list[dict[str, Any]] | None = None) -> 
             for a in (t for t in tasks if t.trade in rule.before):
                 for b in (t for t in tasks if t.trade == rule.after):
                     add(rule.relation, a.code, b.code, f"rule:{rule.id}", "confirmed", why=rule.why)
+
+    # rules only link tasks in the same zone, so zone data problems hide links: say them (gate_room keeps the room
+    # UNVERIFIED while work that could be buried has nothing in its own zone over it)
+    no_zone = sorted(t.code for t in site.tasks.values() if not t.zone)
+    if no_zone:
+        g.problems.append(f"No zone (room) for {', '.join(no_zone)}: these tasks are not gated in any room and no rule "
+                          "links them to other work. Give each a zone.")
+    spelled: dict[str, set[str]] = {}
+    for z in site.rooms():
+        spelled.setdefault(_zone_key(z), set()).add(z)
+    for names in (sorted(v) for v in spelled.values() if len(v) > 1):
+        g.problems.append(f"Zones {' / '.join(repr(n) for n in names)} look like the same room written differently. "
+                          "Rules only link tasks with exactly the same zone, so links between them are missing. "
+                          "Use one spelling.")
 
     cyc = _cycle_nodes(g.confirmed())
     if cyc:
