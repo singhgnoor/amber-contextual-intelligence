@@ -86,7 +86,7 @@ Brief: what would a sharp judge attack first?
 | C3 (medium) | HistGradientBoosting's OpenMP threads on tiny daily batches made rollouts tens of times slower on a busy machine. | Confirmed (26 CPU-minutes vs 7 s). | `simulate()` runs under `threadpool_limits(1)`. |
 | C4 (medium) | Broken Foresight data silently hid the card; the in-progress fix showed an error card on every Amber room. | Confirmed. | Error card only on Foresight rooms of the matching project; the foresight-only door page shows the error. |
 | C5 (medium) | Any `ServiceError` (e.g. an unknown project) fell through to the Foresight page. | Confirmed. | Only a 404 for the room, without an explicit project. Tested. |
-| C6 (medium) | A model that can't load retrained over the committed files in `src/`; timings in docs disagreed. | Confirmed. | Retrains into `backend/var/foresight/models`; docs say about 15 minutes. |
+| C6 (medium) | A model that can't load retrained over the committed files in `src/`; timings in docs disagreed. | Confirmed. | Retrains into `backend/var/foresight/models`; docs say up to about 17 minutes (measured). |
 | C7 (medium) | Tests that didn't test their name (`hold_days >= 0`; "beats baselines" only reads stored metrics). | Confirmed. | `hold_days > 0` with the standby charged (the test case now needs a hold); the metrics test is renamed to say what it checks. |
 | C8 (medium) | DEMO_SCRIPT quoted a per-day cost nothing displays. | As J6. | |
 | C9 (low) | Garbled key line for unknown trades, "1 days", mean outside the 10–90% range unexplained, unused code, CLI tracebacks on YAML/KeyError/OSError. | Confirmed. | Fixed; the table explains the mean; the CLI exits 2 with the error. |

@@ -51,7 +51,7 @@ its reason in `extraction.json` after a run.
   programmed day **regardless** (that's the failure we stop). `unit_cost()` is the ground-truth bill.
 - `features.py`: one `build()` for training and inference (no train/serve skew).
 - `model.py`: two heads × 5 members. Residual noise split into persistent (per future) and daily.
-- `train.py`: 360 train / 80 validation / 80 test **sites** (split by site, not row), 15 s on a laptop CPU.
+- `train.py`: 360 train / 80 validation / 80 test **sites** (split by site, not row); about 17 minutes measured on a busy 4-core machine.
 
 ## 5. Imagination and decisions (10 min): `rollout.py` → `planner.py`
 

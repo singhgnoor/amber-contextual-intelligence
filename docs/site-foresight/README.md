@@ -47,7 +47,7 @@ With the committed model and fixed seeds the figures are the same on every run.
 
 To see it on the door brief, start Amber as usual (`AGENTS.md`, "Run it") and open
 `http://127.0.0.1:8000/room/204`. The trained model is committed (`backend/src/amber_site/foresight/models/`); to train it
-again from scratch (about 15 minutes on a laptop, fixed seed): `uv run site-foresight train`.
+again from scratch (up to about 17 minutes, fixed seed): `uv run site-foresight train`.
 
 ### The four demo rooms
 

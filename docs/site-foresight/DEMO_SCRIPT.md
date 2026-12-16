@@ -88,7 +88,7 @@ real RSSM on real site logs."
 | `run` is slow | `uv run site-foresight run --rollouts 100` (same story, a little noisier) |
 | Numbers differ from this script | Re-run `site-foresight reset` then `run` (a verification or confirmation from a rehearsal is still recorded) |
 | The live OpenAI call fails | Say: "live extraction is optional; the demo runs on recorded fixtures by design, so it can't spend money or change its answer". Everything above uses fixtures anyway |
-| The model file is refused (another scikit-learn version) | It retrains itself into `backend/var/` automatically (about 15 minutes, same seed). Do it before going on stage |
+| The model file is refused (another scikit-learn version) | It retrains itself into `backend/var/` automatically (up to about 17 minutes, same seed). Do it before going on stage |
 
 ## Optional: the live OpenAI call (before the demo, not on stage)
 

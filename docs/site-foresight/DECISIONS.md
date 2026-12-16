@@ -6,7 +6,7 @@ quoted here come from [EVALUATION.md](EVALUATION.md).
 
 ---
 
-## D1. A small, RSSM-inspired transition model, not JEPA and not a neural RSSM (for this build)
+## D1. A small learned transition model with RSSM-style ideas, not JEPA and not a neural RSSM (for this build)
 
 **Context.** Site Foresight has to imagine a site's next weeks under each option, step by step, and explain each step
 in site terms ("the conduit material arrives about 21 Dec, the conduit finishes about 26 Dec, the screed starts 24 Dec").
@@ -33,8 +33,9 @@ repo's rule that the LLM never decides (D9).
 **Decision.** scikit-learn `HistGradientBoostingRegressor` / `Classifier`, 5 members each.
 **Why.** scikit-learn was already in `uv.lock` (pulled in by an existing dependency), so the only change is declaring
 it directly: no new wheel to download, nothing to compile. LightGBM on macOS needs `libomp` from Homebrew, a real
-failure mode on a judge's laptop. The two algorithms are the same idea (histogram gradient boosting); on a few
-hundred thousand rows there is no accuracy reason to prefer either. Training takes about 15 s.
+failure mode on a judge's laptop. The two algorithms are the same idea (histogram gradient boosting); on about
+70,000 progress rows and 36,000 delivery rows there is no accuracy reason to prefer either. Training takes about
+17 minutes on this build's 4-core machine while it was busy with other jobs (1,012 s measured); expect less on an idle laptop.
 **Rejected.** LightGBM (install risk), a small GRU (slower to train, harder to explain, no gain on these features).
 
 ## D3. Irreversibility is a cost, not yes/no
@@ -180,7 +181,7 @@ notion of a second room being ready), so no number in EVALUATION.md depends on i
 |---|---|---|
 | `backend/pyproject.toml`, `uv.lock` | `scikit-learn>=1.5` declared (already locked at 1.9.1); `site-foresight` script | the model; the CLI the brief asked for |
 | `backend/src/amber_site/pages.py` | `room_page()` takes an optional `foresight_html` and prints it under the summary | the gate on the existing QR door brief |
-| `backend/src/amber_site/api.py` | `/room/{room}` adds the Foresight card when the Foresight site has that room, and serves the Foresight door brief for a room only the Foresight site has; new `GET /api/foresight/rooms/{room}` and `GET /foresight/room/{room}` | the door brief and an API for Amber |
+| `backend/src/amber_site/api.py` | `/room/{room}` adds the Foresight card when the Foresight site belongs to that Amber project (`site.yaml` `project`) and has that room, and serves the Foresight door brief for a room the project doesn't have; new `GET /api/foresight/rooms/{room}` and `GET /foresight/room/{room}` | the door brief and an API for Amber |
 
 Everything else is new code under `backend/src/amber_site/foresight/`, new data under `backend/demo/site_foresight/`,
 new tests `backend/tests/test_foresight_*.py`, and these docs. Any failure on the Foresight side is logged and the
@@ -207,3 +208,50 @@ CLI at any other site folder.
 - Verification records a **role** (`SITE_ENGINEER`), never a name: the repo's rule for approvals applies here too.
 - Dates are calendar days; working calendars (Sundays, holidays) are not modelled.
 - `site-foresight reset` was added so a demo can be run twice from clean.
+
+## D18. Only inspecting roles verify (panel review P1)
+
+**Decision.** `trade_rules.yaml` lists `inspectors` (SITE_ENGINEER, CLERK_OF_WORKS, MEP_ENGINEER, …). A verification by
+any other role is refused, in the state file and in `verify-task`.
+**Why.** D5 exists so that "the electrician says it's finished" isn't enough; letting `ELECTRICIAN` verify reopened
+exactly that hole (the reviewer produced a CLEAR that way). A list is explicit and a project can extend it.
+**Rejected.** Refusing only the trade's own role: role names are free text, so mapping trade → role would be a guess.
+
+## D19. Cure and test waits are gate rules, not forecasts (panel review P2)
+
+**Decision.** A covers rule may carry `min_gap_days` (screed → tiling 7, a placeholder for "a day per mm or a moisture
+test"; membrane → tiling 1, the 24 h flood test). The gate holds the covering task until the work under it has been
+verified for that long and says the ready date. The forecast does not model the wait; its assumptions say so.
+**Why.** Tiling two days after the screed was verified came out CLEAR: a false CLEAR. The gate is where safety lives
+(plain code, no model). Adding the wait to the simulator would change the ground truth and need a retrain and a new
+evaluation for a demo-day change; it is the next step.
+
+## D20. A far-off HOLD says "normal sequence" (panel review P5)
+
+**Decision.** HOLD stays HOLD (the door must never say CLEAR early), but more than 14 days ahead the headline adds
+"Normal sequence: N days away; only needs action if the forecast shows a risk".
+**Why.** A room full of red that only means "work in progress" teaches people to ignore red. A separate status would
+have been cleaner but changes the three-status contract the brief set.
+
+## D21. The demo site never decorates Amber's own rooms (panel review C1)
+
+**Decision.** `site.yaml` may name the Amber project the Foresight site belongs to (`project:`). The card is added to
+Amber's room brief only for that project. The stand-alone demo names none.
+**Why.** The demo's rooms 301 and 302 have the same numbers as alpha-l3's data halls, and the card appeared on Amber's
+real door briefs. Matching by room number alone mixes two sites.
+
+## D22. Rollouts run single-threaded
+
+**Decision.** `simulate()` runs under `threadpool_limits(1)`.
+**Why.** Each simulated day predicts on small batches; OpenMP spreading those across every core made `run` take more
+than 26 CPU-minutes on a busy 4-core machine instead of about 8 seconds.
+
+## D23. Re-check date, crew mobilisation and rate sensitivity (panel review P7, P8)
+
+**Decision.** An added crew arrives `mobilise_days` (2) after it is called, in both the simulator and the rollouts.
+When doing nothing is best, the advice is "re-check by" the last day on which the slowest action (expedite lead, crew
+mobilisation) could still help, not "you can wait until the day before the cover". Every forecast re-ranks the options
+with the costs of acting 50% higher and reversal 50% lower, and the reverse, and says if the choice changes.
+**Why.** In the rollouts an action that turns out unneeded costs nothing, so the near-best band runs right up to the
+cover day; a date with no time left to act is not useful advice. The rates are placeholders, so the reader needs to
+know whether the ranking depends on them.

@@ -112,7 +112,7 @@ def get_model(folder: Path = MODEL_DIR, train_if_missing: bool = True) -> WorldM
             try:
                 _CACHE[key] = load(target)
             except (FileNotFoundError, ValueError):
-                log.warning("world model not usable (%s); training it into %s now (about 15 minutes on a laptop, "
+                log.warning("world model not usable (%s); training it into %s now (up to about 17 minutes, "
                             "fixed seed)", exc, target)
                 from .train import train
                 train(folder=target)
