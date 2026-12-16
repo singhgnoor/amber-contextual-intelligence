@@ -881,18 +881,125 @@ A `license_plate` class in a custom model is ignored. Track 02: no identifying r
 - `DELIVER_TO` reads "Deliver to:", "Delivered to:" and "Ship to" lines. A note that writes the room another way falls
   back to the receiving point, and is labelled as such.
 
+### Known limit of the two-reading agreement check (found Dec 13, open)
+- A number inside a longer one counts as agreement: a first reading of `35 kA` and a second of `135 kA` pass as agreed.
+  This is in the current code, not only a Round 2 matter. The fix is step 3 of R1 below and needs no model or key.
+
 ### G4–G8 and N4. What is left from the brief, and why
 From the same panel review. G1–G3 are built (Part 3). None of these needs a code change to be honest about.
 - **G4, "right thing in the right place":** covered by the install check (S03: a chiller photographed in the wrong
   room → `wrong_room`). Only the deck needs the brief's own sentence. No code.
 - **G5, real photos:** every nameplate and delivery note is a clean render. It needs a person to photograph 10–15
   real nameplates (equipment only, no people) and a key to read them. The honest expected result is
-  `unknown_unit` or `wrong_item`, never an invented match. Waiting on the team.
+  `unknown_unit` or `wrong_item`, never an invented match. Deferred; the plan is R3 below.
 - **G6 (with N4), voice: measured Dec 8.** Ten memos recorded on a real phone, each in a fresh database: 10/10 live
   after the fixes in "Voice memos" below (NUMBERS.md). The spoken DB-3C move (V01) raised no `VAGUE_DECISION` on a fresh
   database. The full walk-01 audio behind N4 was not re-run, so N4 stays unconfirmed either way.
 - **G7, generalisation beyond one site, and G8, forecast ranges:** Round 2. Both go on the roadmap slide in the
   brief's words.
+
+### Round 2 plan (Dec 13): four decisions, none built yet
+Written after comparing our entry with another public Track 02 entry ([Bankai](https://github.com/Itz-Agasta/bankai)),
+which has a hosted demo and scores real nameplate photos on their own row. We have neither. **Nothing below is
+implemented, so don't quote it as a feature.** Suggested order: R2 and R4 before a live demo, then R1, then R3.
+
+#### R1. Second photo reading by a different model family · Accuracy, Trust · planned
+**Gap.** F3 treats agreement between two readings as evidence, but both readings come from `gpt-6.1-terra` with
+different prompts. A model that misreads a plate can misread it the same way twice, and we would call that agreement.
+**Decision.** Keep the pipeline as it is and change only who does the second reading. It is already one separate call
+(`read_photo` in `pipeline.py`) that returns plain text, and code already compares the two. So:
+1. Add `AMBER_MODEL_VISION_SECOND`, with its own key and base URL. Unset means today's behaviour, so the offline demo
+   keeps working: replay recordings are keyed by model name. First candidate: a Gemini Flash model, to be measured.
+2. The second model never extracts, decides or breaks a tie. If the two disagree on a critical value, the answer stays
+   *illegible, retake the photo*.
+3. **Tighten the agreement check first.** Probed Dec 13: `appears_in_reading` accepts a number found inside a longer
+   one, so a second reading of `135 kA` "agrees" with `35 kA`, `180 kW` with `80 kW`, and `BL-CR160` with `BL-CR16`. It
+   also accepts look-alike characters (`SB-B` for `SB-8`). Ratings must match as whole numbers with their unit, and
+   model numbers as whole codes. A look-alike may count only for a tag that matches exactly one record, never for a
+   rating. Without this, a second family's disagreement can be hidden. This step needs no new model or key.
+4. If the second provider is down, say *"second reading unavailable"* and send it to a person. Today that case tells
+   the worker to retake a photo that may be fine.
+5. Store and log the real second model and provider. Today the second reading is saved under the first model's name,
+   and every call is logged as `openai`.
+
+**Chosen against.** A third model as a tie-breaker (it turns a disagreement into a guess), averaging the two, and a
+second family for voice or CCTV now (CCTV reads each keyframe once, and its second keyframe is the check).
+**Cost of being wrong.** A weaker second reader disagrees more and sends more to a person. In Bankai's own benchmark,
+swapping in a weaker checker cut the share of cases answered from 76.5% to 64.7%.
+**Done when.** Tests cover the cases in step 3; every suite with photos is re-run live and recorded; 0 confidently wrong
+and 0 invented values still hold; and hand-offs, cost and latency are reported next to the same-model setup. Our
+current photos are clean renders, so expect little change on them. The gain should show on hard photos (R3).
+
+#### R2. Lead with one story: DB-3C · Customer value · planned
+**Gap.** We show 23 tools, two maps, cameras, RFIs and stock. The story that only we tell comes fourth in the README's
+table and second in `amber_story.py`, after a list of six problems about other units.
+**Decision.** The video, the deck, the README opening and the live demo all start with DB-3C, in this order:
+1. On the 07:30 walk someone says *"move DB-3C to the corridor"*. Drawing E-301 still shows Electrical Room 304.
+2. Site Memory pins the decision with its recording timestamp and drafts the drawing revision.
+3. A person approves, and the panel moves on the 3D map.
+4. An installer still working from the old drawing fits it in 304 and sends a photo. Amber raises a **critical**
+   flag: installed against an approved decision.
+5. *"Why?"* returns the role, the moment in the recording, the drawing row and the order line.
+
+Everything else follows as *"the same memory also answers…"*: the drill check, the 35 kA nameplate, deliveries, cameras.
+**Why this one.** A check against orders and drawings alone would pass this panel, because it is the right unit in the
+place the drawing shows. Only the spoken decision makes it wrong.
+**Chosen against.** Opening with the SB-2 nameplate (clear, but other entries check nameplates too), and cutting
+features. Only the order changes.
+**Done when.** `amber_story.py --with-person` runs these five steps offline, and someone new to it can retell the story
+after the first minute. Every step already exists: site case S07 covers step 4 and replays with no key.
+
+#### R3. Real nameplates with glare, angles and dirt, reported separately · Accuracy, Trust · deferred
+**Gap.** This is G5 above. Every nameplate we score is a clean render, so we can't say how we do on a real one.
+**Why not now.** The team can't get to suitable equipment before the finale. Until this is done we say so plainly and
+claim nothing about real photos.
+**Decision, for when we can.** 10–15 real plates (equipment only: no people, metadata stripped), each shot straight on, at
+an angle, and with glare or dirt. A person writes the expected fields from the plate before any run. Score them in
+their own row, never pooled with renders: correct, handed to a person, confidently wrong. Keep some plates aside that we
+never tune on.
+**Possible without a site visit.** Openly licensed nameplate photos (Wikimedia Commons, with credits) test reading and
+*unknown unit*. Our own renders with blur, glare and tilt added test retake behaviour, but are labelled *synthetic,
+degraded*, never *real*.
+**Done when.** The real row is in NUMBERS.md with its count, whatever the result. The target is 0 confidently wrong; many
+hand-offs are acceptable.
+
+#### R4. A hosted live demo · Customer value, Build quality · planned
+**Gap.** Trying our product means cloning the repo and installing it. We chose that because `/mcp` and the API have no
+login and new media costs money (README, "Why there is no hosted demo"). Both reasons go away if the public copy can't
+spend money and resets itself.
+**Decision.** Two setups, for two needs:
+
+| | Public link (judges, any time) | On stage (finale) |
+|---|---|---|
+| Runs on | One container on a cloud host | Our laptop, with a `cloudflared` tunnel for phones |
+| Mode | `replay`, **no API key on the server** | `openai`, so a new photo or memo can be read live |
+| If it fails | Restart: it comes back clean | Same laptop in `replay`, no internet needed, plus a recorded video |
+
+**How to host the public link:**
+1. Write one Dockerfile holding both uv projects (dashboard, API and MCP on 8000; the 3D map on 8001, reached through
+   `/map/`). Install both environments in the image, so the map doesn't set itself up on every cold start. Only port
+   8000 is public.
+2. Run `seed --reset --captures --scenes` while building the image, so it starts with the full story.
+3. Set `AMBER_LLM_MODE=replay`, `AMBER_HOST=0.0.0.0`, `AMBER_PUBLIC_URL=https://<host>`,
+   `AMBER_MCP_ALLOWED_HOSTS=<host>` (without it `/mcp` refuses the public address) and `AMBER_GROUNDING=off` (skips the
+   600 MB model; answers are then never marked *verified*).
+4. Run **exactly one instance**, because the data is one SQLite file. First choice: Google Cloud Run with the maximum set
+   to 1, where a fresh start restores the seeded data. Keep one instance warm while judges are looking. Alternative: a
+   small VM running the same container.
+5. Add a public-demo switch before sharing the link. It must turn off what strangers could abuse: photo, audio and
+   camera uploads, `media_url` fetching over MCP, wall records (they change what the drill check answers), unit moves,
+   and every write through `/map/` (setup, file uploads, photo pins, amendments). The same limits must apply to the MCP
+   tools. Approvals, RFIs and the drill check stay on, because they are the demo.
+6. Visitors share one site, so restart it on a schedule (hourly to begin with), and show a banner: *"Sample site,
+   synthetic data, resets every hour."* Once one visitor approves the DB-3C move, the next one finds the panel already
+   moved, so the banner also needs a *Reset demo* button. A reset must clear the map's version log (`runtime/`) as well as the database.
+
+**Chosen against.** A public server with our key (an open, paid endpoint), a login for judges (one more reason not to
+try it), and only a tunnel to a laptop (the link dies when the laptop sleeps).
+**Not checked yet.** We have not built the container, or measured its memory, cold start or hosting cost.
+**Done when.** From a phone on mobile data, with nothing installed: the dashboard and 3D map open, the DB-3C story (R2)
+runs end to end, an outside MCP client lists 23 tools, uploads are refused with a clear message, and a restart restores
+the clean site. Then update "Why there is no hosted demo" in the README and the matching line in AGENTS.md.
 
 ### C17: remaining variance
 In two of three live runs on Dec 5, the model read "add 15 m of tray" in the C17 meeting as an install, so the expected

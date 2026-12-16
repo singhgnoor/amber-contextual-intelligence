@@ -1,0 +1,2 @@
+World models - How they could improve the working of Amber!
+Site Memory already knows what is true on site. A world model would let it work out what will happen, and what happens under each thing Amber could do and also anticipate if nothing [doing nothing also has consequences] [for example - a delayed order, if nothing is done, there is going to be a domino effect that follows]
