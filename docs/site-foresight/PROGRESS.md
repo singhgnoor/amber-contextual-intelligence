@@ -20,3 +20,25 @@ Branch: `site-foresight`, created from `main` at 1bb9e32. `main` is never touche
 6. evaluation + EVALUATION.md
 7. docs
 8. panel review → fixes → re-test → clean-environment check
+
+## Status (updated during session 1)
+Done and committed on `site-foresight` (pushed to origin):
+- Engine: rules, graph + coverage, gate, extraction (fixture + OpenAI providers, validators, key scrubbing), simulator,
+  features, model (trained, committed under `backend/src/amber_site/foresight/models/`), rollouts, planner, report,
+  engine, CLI (`site-foresight train|run|explain|confirm-link|verify-task|evaluate|reset`).
+- Demo site `backend/demo/site_foresight/` with hand-authored fixtures (one deliberately bad).
+- Door brief + API: `/room/{room}` card, `/foresight/room/{room}`, `GET /api/foresight/rooms/{room}`.
+- Tests: `backend/tests/test_foresight_*.py` (offline). Existing suite: 500 passed, 2 skipped (expected skips) with the
+  Foresight tests included, after one fix (no TestClient lifespan in the Foresight API test).
+- Docs: README, ARCHITECTURE, DECISIONS, LEARN, DEMO_SCRIPT.
+- Live smoke script `backend/tools/site_foresight_live_smoke.py`: run here, FAIL with HTTP 401 (`Incorrect API key
+  provided`, key hidden by the scrubber). Recorded in EVALUATION.md.
+
+In progress: the full evaluation (`site-foresight evaluate`, ~40 min) → `docs/site-foresight/results/evaluation.json`;
+the 5-reviewer panel review → REVIEW.md.
+
+Next: EVALUATION.md from the results; panel fixes; full re-test; clean-environment check; SUMMARY.md.
+
+## How to resume
+`git checkout site-foresight && git pull`. Run `cd backend && uv run pytest -q tests/test_foresight_*.py`. If
+`docs/site-foresight/results/evaluation.json` is missing, run `uv run site-foresight evaluate` (about 40 minutes).
