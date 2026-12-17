@@ -852,14 +852,19 @@ keyframe ([site-watch.md](site-watch.md)).
 ### S1. A photo nobody could read is refused on the phone · done (branch `subtle-additions`)
 **Gap.** A blurred nameplate or a delivery note lost under glare was accepted, stored, paid for (two vision reads) and
 only then flagged `ILLEGIBLE`, as a draft action in the dashboard. Nobody told the worker, who had long left the
-equipment. **Change.** A photo quality gate, code only: blur (90th percentile of the Laplacian variance over 8x8
-tiles, so a sharp label on a plain wall passes), glare (a connected clipped-white patch over 4% of the frame reaching
+equipment. **Change.** A photo quality gate, code only: blur (90th percentile over 8x8 tiles of the second
+derivative's variance in the tile's weaker direction, so a sharp label on a plain wall passes and hand shake, which
+smears one way only, is caught), glare (a connected clipped-white patch over 4% of the frame reaching
 its middle third; box-averaged so printed text breaks it up), too dark, washed out, too small. It runs on the phone
 the moment the camera returns (`PhotoGate.kt`) and again on the upload route (`photo_quality.py`, 422 `retake: true`,
-nothing stored), with the same thresholds. **Calibration.** We blurred a sample nameplate at a phone's 4032 px and
-looked: sigma 10 (sharpness 11.9) is still readable, sigma 12 (6.3) is marginal, the seed's blurred photo is 1.7.
-The threshold is 10, not higher, on purpose: a wrong refusal strands a worker on site, while a borderline photo
-still gets the model's reading. A white delivery note full of print, a lamp at the edge of the frame and a dim but
+nothing stored), with the same thresholds. **Calibration, and the miss a real phone found.** The first version
+measured the plain Laplacian and was calibrated on synthetic round blur. On a real phone (Samsung, 50 MP) a shaken
+photo whose label couldn't be read scored 32.7 and passed: shake smears one way, so edges along it stay crisp. An
+80 px synthetic smear scored 199. Measuring the weaker direction instead gives the shaken photo **5.0** and a steady
+photo of the same bottle **128.6**; the sample nameplates are 352–1,037 and the seed's blurred photo 0.4. The line is
+**12**: it refuses a 40 px smear and a sigma-8 blur and passes a 20 px smear and sigma 4. Not higher, on purpose: a
+wrong refusal strands a worker on site, while a borderline photo still gets the model's reading. Re-tested on the
+phone: shaken refused, covered lens refused, steady accepted. A white delivery note full of print, a lamp at the edge of the frame and a dim but
 readable photo all pass (tests). **Escape hatch.** After two refusals in a row the app offers *Send anyway*, stored as
 `photo_quality.override`. **Not gated:** seed walks and eval cases (scripted inputs; `np-crah-blurred.jpg` exists to
 test the `ILLEGIBLE` path behind the gate), so every suite is unchanged (30/30 · 22/22 · 8/8 · 17/17 offline).

@@ -13,11 +13,15 @@ What is measured, on a grayscale copy scaled so its long side is ANALYSIS_SIZE (
   * too_dark    mean brightness under DARK_MEAN and even the brightest tenth under DARK_P90
   * washed_out  mean brightness over BRIGHT_MEAN and sharpness under WASHED_SHARP: blown out, with almost no edge
                 left. A white delivery note with black print is bright but full of edges, so it passes.
-  * blurry      sharpness, the 90th percentile of the Laplacian variance over an 8x8 grid of tiles, is under
-                BLUR_MIN. A percentile, not the mean, so a sharp nameplate on a plain wall passes. BLUR_MIN is set
-                where a nameplate's ratings stop being readable by eye (tests/test_photo_quality.py), not higher:
-                a wrong refusal is a dead end on site, while a borderline photo still goes to the model's reading,
-                which asks the phone for a retake when it can't read the text (ILLEGIBLE / retake_photo).
+  * blurry      sharpness under BLUR_MIN. Sharpness is measured per tile of an 8x8 grid as the variance of the
+                second derivative in the weaker of the two directions (across and down), and the 90th percentile
+                over tiles is kept. The weaker direction because hand shake smears one way only: edges along the
+                shake stay crisp, and a plain Laplacian scored a real shaken phone photo 32.7, as "sharp" as a
+                light blur. The percentile, not the mean, so a sharp nameplate on a plain wall passes.
+                Calibrated on a real 50 MP phone photo pair (Dec 17): shaken, label unreadable, 5.0; steady,
+                128.6. The line is 12, not higher: a wrong refusal is a dead end on site, while a borderline photo
+                still goes to the model's reading, which asks the phone for a retake when it can't read the text
+                (ILLEGIBLE / retake_photo).
   * glare       one connected patch of clipped white (>= GLARE_LEVEL) covers GLARE_AREA of the frame and touches
                 the middle of it, where the subject is. Measured on a coarse grid of box averages, so printed text
                 pulls a white label's cells under the level while a specular blob stays clipped. Lamps at the edge
@@ -40,8 +44,8 @@ MIN_SIDE = 480
 DARK_MEAN = 45.0
 DARK_P90 = 90.0
 BRIGHT_MEAN = 235.0
-WASHED_SHARP = 40.0
-BLUR_MIN = 10.0
+WASHED_SHARP = 15.0
+BLUR_MIN = 12.0
 GLARE_LEVEL = 252
 GLARE_AREA = 0.04
 TILES = 8
@@ -72,11 +76,12 @@ def _gray(data: bytes) -> tuple[np.ndarray, tuple[int, int]]:
 def _sharpness(g: np.ndarray) -> float:
     if g.shape[0] < 3 or g.shape[1] < 3:
         return 0.0
-    lap = (g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:] - 4 * g[1:-1, 1:-1])
-    h, w = lap.shape
+    dxx = g[1:-1, :-2] - 2 * g[1:-1, 1:-1] + g[1:-1, 2:]  # across
+    dyy = g[:-2, 1:-1] - 2 * g[1:-1, 1:-1] + g[2:, 1:-1]  # down
+    h, w = dxx.shape
     th, tw = max(1, h // TILES), max(1, w // TILES)
-    v = [float(lap[r:r + th, c:c + tw].var()) for r in range(0, th * TILES, th) for c in range(0, tw * TILES, tw)
-         if lap[r:r + th, c:c + tw].size]
+    v = [min(float(dxx[r:r + th, c:c + tw].var()), float(dyy[r:r + th, c:c + tw].var()))
+         for r in range(0, th * TILES, th) for c in range(0, tw * TILES, tw) if dxx[r:r + th, c:c + tw].size]
     return float(np.percentile(v, 90)) if v else 0.0
 
 

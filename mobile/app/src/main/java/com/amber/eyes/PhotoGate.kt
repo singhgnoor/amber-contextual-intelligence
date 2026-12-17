@@ -21,8 +21,8 @@ object PhotoGate {
     private const val DARK_MEAN = 45.0
     private const val DARK_P90 = 90.0
     private const val BRIGHT_MEAN = 235.0
-    private const val WASHED_SHARP = 40.0
-    private const val BLUR_MIN = 10.0
+    private const val WASHED_SHARP = 15.0
+    private const val BLUR_MIN = 12.0
     private const val GLARE_LEVEL = 252.0
     private const val GLARE_AREA = 0.04
     private const val TILES = 8
@@ -121,7 +121,10 @@ object PhotoGate {
         return a + (b - a) * frac
     }
 
-    /** 90th percentile of the Laplacian's variance over an 8x8 grid of tiles. */
+    /**
+     * 90th percentile over an 8x8 grid of tiles of the second derivative's variance in the tile's weaker direction
+     * (across or down). Hand shake smears one way only, so the weaker direction is what shows it.
+     */
     private fun sharpness(g: FloatArray, w: Int, h: Int): Double {
         if (w < 3 || h < 3) return 0.0
         val lw = w - 2
@@ -133,23 +136,27 @@ object PhotoGate {
         while (r < th * TILES && r < lh) {
             var c = 0
             while (c < tw * TILES && c < lw) {
-                var s = 0.0
-                var s2 = 0.0
+                var sx = 0.0
+                var sx2 = 0.0
+                var sy = 0.0
+                var sy2 = 0.0
                 var n = 0
                 for (y in r until min(r + th, lh)) {
                     val yy = y + 1
                     for (x in c until min(c + tw, lw)) {
                         val xx = x + 1
                         val i = yy * w + xx
-                        val v = (g[i - w] + g[i + w] + g[i - 1] + g[i + 1] - 4 * g[i]).toDouble()
-                        s += v
-                        s2 += v * v
+                        val dxx = (g[i - 1] - 2 * g[i] + g[i + 1]).toDouble()
+                        val dyy = (g[i - w] - 2 * g[i] + g[i + w]).toDouble()
+                        sx += dxx; sx2 += dxx * dxx
+                        sy += dyy; sy2 += dyy * dyy
                         n++
                     }
                 }
                 if (n > 0) {
-                    val m = s / n
-                    vars += s2 / n - m * m
+                    val mx = sx / n
+                    val my = sy / n
+                    vars += min(sx2 / n - mx * mx, sy2 / n - my * my)
                 }
                 c += tw
             }

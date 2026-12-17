@@ -70,6 +70,30 @@ class PhotoGateTest {
     }
 
     @Test
+    fun handShakeIsRefused() {
+        // shake smears one way only; edges along it stay crisp (a real shaken phone photo scored 5.0, steady 128.6)
+        val src = resize(read("np-db3c-correct.jpg"), 4032, 2566)
+        fun shake(px: Int): BufferedImage {
+            val out = BufferedImage(src.width, src.height, BufferedImage.TYPE_INT_RGB)
+            val row = IntArray(src.width)
+            for (y in 0 until src.height) {
+                src.getRGB(0, y, src.width, 1, row, 0, src.width)
+                for (x in 0 until src.width) {
+                    var r = 0; var g = 0; var b = 0
+                    for (k in 0 until px) {
+                        val c = row[(x + k - px / 2).mod(src.width)]
+                        r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF
+                    }
+                    out.setRGB(x, y, ((r / px) shl 16) or ((g / px) shl 8) or (b / px))
+                }
+            }
+            return out
+        }
+        assertTrue(verdict(shake(10)).ok)
+        assertEquals(listOf("blurry"), verdict(shake(80)).problems)
+    }
+
+    @Test
     fun darkTinyAndBlankPhotosAreRefused() {
         val src = read("np-db3c-correct.jpg")
         val dark = BufferedImage(src.width, src.height, BufferedImage.TYPE_INT_RGB)

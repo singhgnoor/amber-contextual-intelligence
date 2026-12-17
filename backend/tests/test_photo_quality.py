@@ -1,7 +1,8 @@
 """Photo quality gate: a photo nobody could read is refused at the door with how to retake it.
 
-The thresholds are set where a nameplate stops being readable by eye, not tighter: a wrong refusal leaves a worker
-stuck on site, while a borderline photo still goes to the model's reading, which asks the phone for a retake."""
+The blur line comes from a real phone (Dec 17, 50 MP): a shaken photo whose label couldn't be read scored 5.0, a
+steady one 128.6; the line is 12. Not tighter: a wrong refusal leaves a worker stuck on site, while a borderline
+photo still goes to the model's reading, which asks the phone for a retake."""
 
 from __future__ import annotations
 
@@ -44,11 +45,24 @@ def test_every_sample_photo_passes_except_the_blurred_one():
     assert len(verdicts) == 9 and all(v == [] for v in verdicts.values()), verdicts
 
 
-@pytest.mark.parametrize("sigma,ok", [(0, True), (4, True), (8, True), (10, True), (16, False), (24, False)])
-def test_blur_is_refused_only_once_the_ratings_are_unreadable(sigma, ok):
-    # sigma 10 at 4032 px: the model number and ratings are still readable by eye; at 16 they are not
+@pytest.mark.parametrize("sigma,ok", [(0, True), (2, True), (4, True), (8, False), (16, False), (24, False)])
+def test_blur_is_refused_once_it_is_heavy(sigma, ok):
     im = phone_size()
     assert (codes(jpg(im.filter(ImageFilter.GaussianBlur(sigma)) if sigma else im)) == []) is ok
+
+
+def _shake(im: Image.Image, px: int, across: bool) -> Image.Image:
+    a = np.asarray(im, dtype=np.float32)
+    out = sum(np.roll(a, k - px // 2, axis=1 if across else 0) for k in range(px)) / px
+    return Image.fromarray(out.astype(np.uint8))
+
+
+@pytest.mark.parametrize("px,ok", [(10, True), (20, True), (40, False), (80, False)])
+@pytest.mark.parametrize("across", [True, False])
+def test_hand_shake_is_refused(px, across, ok):
+    # Shake smears one way: edges along it stay crisp. Before Dec 17 a plain Laplacian passed an 80 px smear (199)
+    # and a real shaken phone photo (32.7); the weaker-direction measure gives that photo 5.0.
+    assert (codes(jpg(_shake(phone_size(), px, across))) == []) is ok
 
 
 def _blob(im: Image.Image, share: float, centre: bool) -> Image.Image:
@@ -93,7 +107,7 @@ def test_dark_washed_out_small_and_not_a_photo():
 def test_every_problem_says_what_to_do():
     r = assess(BLURRED.read_bytes())
     assert not r["ok"] and "Hold the phone still" in r["problems"][0]["message"]
-    assert r["metrics"]["sharpness"] < 10 < assess(SHARP.read_bytes())["metrics"]["sharpness"]
+    assert r["metrics"]["sharpness"] < 12 < assess(SHARP.read_bytes())["metrics"]["sharpness"]
 
 
 # ---- the upload route ---------------------------------------------------------------------------------------------
@@ -118,7 +132,7 @@ def test_upload_refuses_an_unreadable_photo_and_stores_nothing(app):
     ok = _post(c, SHARP.read_bytes(), "eoa-sharp")
     assert ok.status_code == 200
     meta = ok.json()["result"]["capture"]["meta"]["photo_quality"]
-    assert meta["ok"] is True and meta["override"] is False and meta["metrics"]["sharpness"] > 10
+    assert meta["ok"] is True and meta["override"] is False and meta["metrics"]["sharpness"] > 12
 
 
 def test_send_anyway_is_stored_and_marked(app):
