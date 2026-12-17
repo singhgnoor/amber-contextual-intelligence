@@ -158,7 +158,7 @@ behaviour, not a failure. Details: [docs/site-watch.md](docs/site-watch.md).
 | Symptom | Cause | Fix |
 |---|---|---|
 | Seed prints `"failed"` for captures, and stderr shows `AuthenticationError`, `401` or `model_not_found` | A key is in the environment, so the mode is `openai` | Set `AMBER_LLM_MODE=replay` and run the seed again with `--reset` |
-| Dashboard looks empty or still shows failed captures | `serve` was started before `seed --captures`, or the old database came from a failed seed | Stop the server, run `uv run amber-site seed --reset --captures`, start `serve` again. `--reset` deletes `backend/var/` (database, media, checkpoints) |
+| Dashboard looks empty or still shows failed captures | `serve` was started before `seed --captures`, or the old database came from a failed seed | Stop the server, run `uv run amber-site seed --reset --captures`, start `serve` again. `--reset` deletes `backend/var/` (database, media, checkpoints), except Site Foresight's `var/foresight/` |
 | `Port 8000 is already in use: another server answers there (often an earlier amber-site serve still running)` | Another server answers on 8000, often an earlier `serve` | Stop it, or use `amber-site serve --port 8010` (or `AMBER_PORT`) |
 | `3D map: something already runs on port 8001; /map/ will use it.` and `/map/` shows the wrong thing | Another process holds 8001, often a map left over from an earlier run | Stop it, or set `SITEMAP_PORT=8011` |
 | `/map/` says "Ideal map is not running" | The map process is still installing, failed, or `--no-map` was used | Wait a minute, or run it on its own with `uv run sitemap` from the repo root |

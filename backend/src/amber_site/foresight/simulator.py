@@ -276,8 +276,10 @@ def step(site: SimSite, record: bool = False) -> None:
         row = observe(site, t) if record else None
         arrived = None
         if not t.material_on_site:
-            d = t.eta - site.day if t.eta is not None else 99
-            p = 0.9 if (t.expedited and d <= 0) else (t.supplier_hazard if d <= 0 else (0.04 if d <= 3 else 0.0))
+            # (named `to_eta`, not `d`: reusing `d` changed the day index of every later task's random draws, so an
+            # action on one task changed the luck of tasks in other rooms)
+            to_eta = t.eta - site.day if t.eta is not None else 99
+            p = 0.9 if (t.expedited and to_eta <= 0) else (t.supplier_hazard if to_eta <= 0 else (0.04 if to_eta <= 3 else 0.0))
             arrived = bool(u[0] < p)
             if arrived:
                 t.material_on_site = True

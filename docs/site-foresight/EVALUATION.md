@@ -6,6 +6,12 @@ one-step figures come from training, in [results/train_metrics.json](results/tra
 the same code gives the same numbers. `uv run site-foresight evaluate --quick` runs the same checks on 8 sites in about
 5 minutes, for a smoke check only. Its numbers are noisier and are not quoted here.
 
+**Measured before one simulator fix (D27).** This run, and the training of the committed model, used a simulator in
+which a shadowed variable picked the wrong day's random draws for some tasks, so an action on one task could change
+the luck of tasks in other rooms (the policies in §5 did not face exactly the same futures). It is fixed. The demo is
+unaffected (the planner rolls out the trained model, not the simulator), but re-running `evaluate` or `train` on the
+current code gives slightly different numbers from the ones below. They have not been re-measured yet.
+
 **Read this first.**
 - **Everything here is synthetic.** The simulator is the ground truth, the sites are generated, and the costs are
   placeholder rates (`backend/src/amber_site/foresight/rules/*.yaml`). These results show that the pipeline learns,

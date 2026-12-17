@@ -22,6 +22,7 @@ from typing import Any
 import numpy as np
 
 from . import rules as R
+from .features import TRADES
 from .gate import gate_task
 from .graph import Graph
 from .model import WorldModel
@@ -31,6 +32,7 @@ from .site import CREW, Site, Task
 DECIDE_TOLERANCE = 0.10
 DECIDE_FLOOR = 5000.0
 N_ROLLOUTS = 300
+LIKELY_CONFLICT = 0.5  # do nothing is cheapest, but a conflict this likely is never "no action needed"
 
 
 def money(v: float) -> str:
@@ -96,9 +98,11 @@ def unit_for(graph: Graph, code: str) -> tuple[Unit | None, list[str]]:
     under = [site.tasks[e.first] for e in graph.direct_covers(code)]
     unfinished = [t for t in under if t.progress < 1.0 and not t.verified]
     issues = [f"{t.label()}: unrecognised work, the model can't forecast it" for t in unfinished if not t.trade]
+    issues += [f"{t.label()}: the world model was not trained on {R.trade_label(t.trade)}, so it can't forecast it"
+               for t in unfinished if t.trade and t.trade not in TRADES]
     issues += [f"{t.label()}: no state reported (progress, material) in site_state.csv, although it was due to start"
                for t in unfinished if not t.state_known and t.start <= site.as_of]
-    if not unfinished or any(not t.trade for t in unfinished):
+    if not unfinished or any(not t.trade or t.trade not in TRADES for t in unfinished):
         return None, issues
     unit = Unit(covering=code, covering_trade=k.trade or "", cover_in=(k.start - site.as_of).days,
                 covering_started=k.progress > 0,
@@ -191,10 +195,19 @@ def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: 
         slowest = max(int(costs["expedite_material"]["lead_days"]), int(costs["add_crew"].get("mobilise_days", 0)))
         last = max(0, min(last, unit.cover_in - slowest - 1))
         decide_by = _day(site, last)
-        rec = {"option": "do_nothing", "decide_by": decide_by.isoformat(),
-               "text": (f"The forecast says no action is needed now (expected {money(nothing['expected_cost'])} if the "
-                        f"covering crew starts as programmed). Re-check by {fmt_day(decide_by)}: after that, acting costs "
-                        "more. Re-run the forecast as progress comes in.")}
+        if nothing["p_conflict"] >= LIKELY_CONFLICT:
+            # cheapest is not the same as fine: the cover is likely to go on over unfinished work, so say that, and
+            # that no single option priced here beats putting it right afterwards (expedite and hold together, for
+            # example, is not one of the options)
+            text = (f"Likely to be covered unfinished: in {nothing['p_conflict']:.0%} of futures {k.name} goes on over "
+                    f"unfinished work (expected {money(nothing['expected_cost'])} to put right). None of the single "
+                    f"options priced here costs less at these rates. That is a money comparison only: the HOLD stays "
+                    f"until the work is verified. Re-check by {fmt_day(decide_by)} as progress comes in.")
+        else:
+            text = (f"The forecast says no action is needed now (expected {money(nothing['expected_cost'])} if the "
+                    f"covering crew starts as programmed). Re-check by {fmt_day(decide_by)}: after that, acting costs "
+                    "more. Re-run the forecast as progress comes in.")
+        rec = {"option": "do_nothing", "decide_by": decide_by.isoformat(), "text": text}
     else:
         last = decide_day(main, best, threshold)
         decide_by = _day(site, last)

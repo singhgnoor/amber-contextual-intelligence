@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 
 def _print(obj) -> None:
@@ -56,6 +57,29 @@ def _stop(proc) -> None:
         proc.kill()
 
 
+KEEP_ON_RESET = {"foresight"}  # Site Foresight's own state; `site-foresight reset` clears it
+
+
+def reset_var(var_dir: Path) -> None:
+    """`seed --reset`: delete the demo database, media and checkpoints, but keep Site Foresight's folder (its saved
+    forecast, people's confirmations and verifications, a retrained model). Deleting it too meant that following the
+    demo script (`site-foresight run`, then `seed --reset`) left the Room 204 door with no options and no decide-by date.
+    Anything that can't be deleted (a file a running server holds open) is left, as before."""
+    import shutil
+    if not var_dir.is_dir():
+        return
+    for p in var_dir.iterdir():
+        if p.name in KEEP_ON_RESET:
+            continue
+        try:
+            if p.is_dir() and not p.is_symlink():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink()
+        except OSError:
+            pass
+
+
 def main(argv: list[str] | None = None) -> None:
     for stream in (sys.stdout, sys.stderr):  # Windows consoles default to cp1252, which can't print → or ≥
         if hasattr(stream, "reconfigure"):
@@ -75,7 +99,7 @@ def main(argv: list[str] | None = None) -> None:
     sd.add_argument("--captures", action="store_true")
     sd.add_argument("--scenes", action="store_true", help="Also run the scripted CCTV keyframes (scenes.yaml) through site watch")
     sd.add_argument("--project")
-    sd.add_argument("--reset", action="store_true", help="Delete var/ (database, media, checkpoints) first")
+    sd.add_argument("--reset", action="store_true", help="Delete var/ (database, media, checkpoints) first; Site Foresight's var/foresight/ is kept")
     r = sub.add_parser("report", help="Cost and latency per run (from model_calls)")
     r.add_argument("--project")
     a = sub.add_parser("ask", help="Why is this element here?")
@@ -145,9 +169,8 @@ def main(argv: list[str] | None = None) -> None:
     from . import services as S
     if args.cmd == "seed":
         if args.reset:
-            import shutil
             from .config import get_settings
-            shutil.rmtree(get_settings().var_dir, ignore_errors=True)
+            reset_var(get_settings().var_dir)
         app = S.get_app()
         print(f"LLM mode: {app.settings.llm_mode} (available: {app.llm.available})", file=sys.stderr)
         if args.captures or args.scenes:

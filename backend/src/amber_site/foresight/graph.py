@@ -257,9 +257,13 @@ def build_graph(site: Site, suggestions: list[dict[str, Any]] | None = None) -> 
                 g.problems.append(f"{eid} was confirmed by a person but now closes a dependency loop; ignored.")
                 continue
             why = f"confirmed by {confirmed_ids[eid]['by_role']}"
-            if old is not None:  # the schedule had only the order; a person says it is also buried: upgrade the edge
-                old.kind, old.provenance, old.quote, old.source_doc, old.why = (
-                    s["kind"], f"{old.provenance}+human_confirmed", s["quote"], s["source_doc"], why)
+            if old is not None:
+                # the schedule had only the order, or the model also suggested the other kind for this pair: a person
+                # says which it is, so the edge takes that kind and is confirmed (it was left `suggested` before, so the
+                # confirmation never counted and the room stayed UNVERIFIED for good)
+                prov = "human_confirmed" if old.status == "suggested" else f"{old.provenance}+human_confirmed"
+                old.kind, old.provenance, old.status, old.quote, old.source_doc, old.why = (
+                    s["kind"], prov, "confirmed", s["quote"], s["source_doc"], why)
                 continue
             add(s["kind"], s["first"], s["then"], "human_confirmed", "confirmed", quote=s["quote"],
                 source_doc=s["source_doc"], why=why)

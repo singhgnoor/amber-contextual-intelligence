@@ -83,9 +83,10 @@ uv run site-foresight explain --room 204
 
 The door brief: start `uv run amber-site serve` and open http://127.0.0.1:8000/room/204. The 3-minute script is in
 [DEMO_SCRIPT.md](DEMO_SCRIPT.md). The tests: `uv run pytest -q tests/test_foresight_gate.py
-tests/test_foresight_extraction.py tests/test_foresight_model.py tests/test_foresight_e2e.py` (108 pass). The whole
-suite with `AMBER_LLM_MODE=replay`: 555 passed, 2 skipped (2026-12-16, after the final-review fixes, DECISIONS D25
-and D26).
+tests/test_foresight_extraction.py tests/test_foresight_model.py tests/test_foresight_e2e.py
+tests/test_foresight_final_fixes.py` (114 pass). The whole suite with `AMBER_LLM_MODE=replay`: 561 passed, 2 skipped
+(2026-12-17, after the final-review fixes, DECISIONS D25, D26 and D27). D27 fixed a simulator bug after the evaluation
+ran: the demo is unchanged, but `results/evaluation.json` predates it (EVALUATION.md, top).
 
 ## Live smoke test (needs your key, a few cents)
 

@@ -26,6 +26,10 @@ Then start Amber for the door brief (`AGENTS.md`, "Run it"; macOS / Linux / Git 
 export AMBER_LLM_MODE=replay && uv run amber-site seed --reset --captures && uv run amber-site serve
 ```
 
+`seed --reset` keeps Site Foresight's saved forecast (`var/foresight/`), so the order of these two steps doesn't
+matter. If the door on Room 204 has no Options table, it says "No forecast saved yet": run `uv run site-foresight run`
+again and reload.
+
 Open `http://127.0.0.1:8000/room/204` on the laptop (or on a phone through the tunnel). Optional: check the live
 OpenAI path works with your key (one call, a few cents; see the end).
 

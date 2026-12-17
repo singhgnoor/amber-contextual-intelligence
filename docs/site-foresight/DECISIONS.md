@@ -335,3 +335,18 @@ so is the evaluation: its covers are always in the future, where N1 changes noth
 the cover's room from showing CLEAR (`test_a_verified_order_only_predecessor_and_other_rooms_do_not_block`): the door
 is about what gets buried in this room. A cover held for a long time can still cost more than reworking at the
 placeholder standby rate, so "do nothing" can be the cheapest option while the gate says HOLD (the final review, §1 and §6).
+
+## D27. Five fixes from the final review (2026-12-17)
+
+| | What was wrong | Fix | Test (`tests/test_foresight_final_fixes.py`) |
+|---|---|---|---|
+| F1 | `amber-site seed --reset` deleted all of `backend/var/`, Site Foresight's saved forecast included. Following the demo script (`site-foresight run`, then `seed --reset`) left the Room 204 door with no options table and no decide-by date, and said nothing about it | `seed --reset` keeps `var/foresight/` (`site-foresight reset` clears it). A door on HOLD with no saved forecast says "No forecast saved yet … run `site-foresight run`" | `test_seed_reset_keeps_site_foresight_state`, `test_door_says_when_no_forecast_is_saved` |
+| F2 | When the model suggested both `depends_on(A,B)` and `covers(B,A)` and a person confirmed one, the edge took the confirmed kind but stayed `suggested`, so the confirmation never counted and the room stayed UNVERIFIED for good | The edge becomes `confirmed`, provenance `human_confirmed` | `test_confirming_one_of_two_suggestions_for_the_same_pair_counts` |
+| F3 | In `simulator.step()` the delivery check reused the name `d`, overwriting the day index of every later task's random draws. An action on one task changed the futures of tasks in other rooms, against the common-random-numbers fix (panel review M3) | Renamed. The committed model and `results/evaluation.json` were made before this fix: the demo is unchanged, the evaluation needs a re-run to match the code (EVALUATION.md, top) | `test_an_action_on_one_task_never_changes_another_rooms_luck` |
+| F4 | When doing nothing was the cheapest single option but the cover was likely to go on over unfinished work (material not ordered, a cover already due), the door said "The forecast says no action is needed now" next to an expected cost of ₹1,45,000 | With P(conflict) ≥ 50%, the line says "Likely to be covered unfinished … None of the single options priced here costs less at these rates. That is a money comparison only: the HOLD stays until the work is verified." | `test_likely_conflict_is_never_called_no_action_needed` |
+| F5 | Work under a cover with a trade the world model was not trained on (electrical second fix, or a trade a site adds to `trade_rules.yaml`) crashed the forecast and `run` (`ValueError` in `trade_index`) | "No forecast: … the world model was not trained on …", as for unrecognised work | `test_a_trade_the_model_was_not_trained_on_gives_no_forecast_not_a_crash` |
+
+All six tests fail on the code before the fix. The demo's `run` output is identical before and after.
+
+**Not changed.** The planner prices single options only. "Expedite and hold" together, which is what a site would do
+in Room 204, is not an option yet; adding it changes the demo's recommendation and needs the evaluation re-run.

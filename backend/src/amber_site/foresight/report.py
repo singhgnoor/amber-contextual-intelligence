@@ -151,6 +151,11 @@ def foresight_card(rep: dict[str, Any], made_at: str | None = None) -> str:
                f"<th>Delay</th></tr>{opts}</table><p class=small>If nothing is done: {_e(f['consequence_chain']['text'])}</p>"
                f"<p class='muted small'>Costs are placeholder rates. Confidence {_e(f['confidence']['label'])}.</p></details>")
     age = f" · forecast made {_e((made_at or '')[:16].replace('T', ' '))} UTC" if made_at else ""
+    if not made_at and not rep["forecasts"] and any(g["status"] == "HOLD" and g["unverified_under"] for g in rep["gates"]):
+        # the gate is live, but no forecast was saved (no `site-foresight run` yet, or its folder was deleted): say so,
+        # so a door with no options and no decide-by date is never mistaken for "nothing to decide"
+        fc += ("<p class='muted small'>No forecast saved yet, so no options or decide-by date: run "
+               "<code>site-foresight run</code>.</p>")
     return (f"<div class='card {cls}'><div class=code>SITE FORESIGHT · <span class='verdict v-{st.lower()}'>{_e(st)}</span></div>"
             f"<p><b>{_e(rep['key_line'])}</b></p><div class='muted small'>{_e(rep['coverage']['text'])}</div>"
             f"{f'<ul class=small>{rows}</ul>' if rows else ''}{fc}"
