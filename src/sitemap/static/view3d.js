@@ -173,11 +173,26 @@ export class SiteView3D {
     this.pinning = null;
     this.photoBuild = 0;
     this.bindPicking(canvas);
-    new ResizeObserver(() => { if (this.active && this.map) this.resize(); }).observe(container);
+    this.resizeObserver = new ResizeObserver(() => { if (this.active && this.map) this.resize(); });
+    this.resizeObserver.observe(container);
     // Rebuild in the new palette when the OS (or a data-theme attribute) switches light/dark.
-    const retheme = () => this.applyTheme();
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
-    new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    this.retheme = () => this.applyTheme();
+    this.scheme = matchMedia("(prefers-color-scheme: dark)");
+    this.scheme.addEventListener("change", this.retheme);
+    this.themeObserver = new MutationObserver(this.retheme);
+    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+
+  dispose() {
+    this.setActive(false);
+    this.photoBuild++;
+    this.resizeObserver.disconnect();
+    this.themeObserver.disconnect();
+    this.scheme.removeEventListener("change", this.retheme);
+    this.controls.dispose();
+    disposeGroup(this.content);
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 
   applyTheme() {

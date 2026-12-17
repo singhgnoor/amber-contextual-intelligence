@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, idealMapUrl } from "./api.js";
-import PlanMap from "./components/PlanMap.jsx";
+import PlanMap from "./components/SiteMap3D.jsx";
+import { CaptureFeed } from "./components/Bits.jsx";
 import WhyPanel from "./components/WhyPanel.jsx";
 import FlagsPanel from "./components/FlagsPanel.jsx";
 import ApprovalsPanel from "./components/ApprovalsPanel.jsx";
@@ -134,7 +135,7 @@ function Dashboard() {
         <button className={`stat ${stopItems ? "crit" : ""}`} onClick={() => setTab("today")}><b>{stopItems}</b> stop-work</button>
         <button className="stat warn hide-sm" onClick={() => setTab("flags")}><b>{map.counts.open_flags}</b> problems</button>
         <button className="stat" onClick={() => setTab("approvals")}><b>{map.counts.pending_actions}</b> need your OK</button>
-        <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="The planned site in 2D and 3D. Approvals here update it.">3D site</a>
+        <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="The planned site in 2D and 3D. Approvals here update it.">Ideal map</a>
         <OpenInBlender />
         <a className="btn hide-sm" href={`/rooms/qr?project=${encodeURIComponent(map.project.id)}`} target="door-qr" rel="noopener" title="Printable QR sign for each room's door: scanning it shows what's in the room, open problems and what's behind the walls.">Door QR signs</a>
         <button className="btn" onClick={() => setConnectOpen(true)}>Connect phones</button>
@@ -183,6 +184,7 @@ function Dashboard() {
             </button>
           </nav>
           <div className="panel-body" ref={panel}>
+            <CaptureFeed.Provider value={feed?.captures}>
             {tab === "today" && <TodayPanel project={PROJECT} version={version} flags={flags} actions={actions} onGo={setTab} onFlag={onFlag} />}
             {tab === "why" && <WhyPanel project={PROJECT} target={target} version={version} />}
             {tab === "feed" && <FeedPanel project={PROJECT} captures={feed?.captures} total={feed?.total} onConnect={() => setConnectOpen(true)} />}
@@ -199,6 +201,7 @@ function Dashboard() {
                                                 setPickMode={setPickMode} onDone={refresh} />}
             {tab === "chat" && <ChatPanel project={PROJECT} onReview={() => setTab("approvals")} />}
             {tab === "cost" && <CostPanel project={PROJECT} version={version} health={health} />}
+            </CaptureFeed.Provider>
           </div>
         </aside>
       </div>

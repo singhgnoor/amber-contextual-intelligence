@@ -45,6 +45,7 @@ export const api = {
   siteActivity: (p, params = {}) => call(`/api/projects/${p}/site-activity?${q(params)}`),
   run: (id) => call(`/api/runs/${id}`),
   mediaUrl: (captureId) => `/api/captures/${captureId}/media`,
+  captureDetails: (id) => call(`/api/captures/${encodeURIComponent(id)}`),
   raises: (p, params = {}) => call(`/api/projects/${p}/raises?${q(params)}`),
   notices: (p) => call(`/api/projects/${p}/notices`),
   messagePhones: (p, body) => call(`/api/projects/${p}/notices`, {

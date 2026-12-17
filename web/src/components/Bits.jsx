@@ -49,27 +49,25 @@ export function Confidence({ value, breakdown, needsHuman }) {
 
 const fmt = (ms) => { const s = Math.floor((ms || 0) / 1000); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
 
-// capture id -> Promise<boolean>: does it have a recording to play? Asked once per capture (a typed transcript has none).
-const hasAudio = new Map();
-function audioFor(captureId) {
-  if (!hasAudio.has(captureId)) {
-    hasAudio.set(captureId, fetch(api.mediaUrl(captureId), { method: "HEAD" })
-      .then((r) => r.ok && /^(audio|video)\//.test(r.headers.get("content-type") || ""))
-      .catch(() => false));
-  }
-  return hasAudio.get(captureId);
-}
+// The feed already describes recent captures. Older citations can be outside its page.
+export const CaptureFeed = React.createContext(null);
 
 export function Sources({ sources }) {
   const audio = useRef(null);
-  const [playable, setPlayable] = useState(() => new Set());
+  const feed = React.useContext(CaptureFeed);
+  const [older, setOlder] = useState({});
   const spanIds = [...new Set((sources || []).filter((s) => s.source_type === "span" && s.capture_id).map((s) => s.capture_id))];
+  const recent = new Map(feed?.map(c => [c.id, c]));
+  const missing = spanIds.filter(id => !recent.has(id) && !older[id]);
   useEffect(() => {
+    if (!missing.length) return;
     let live = true;
-    Promise.all(spanIds.map(async (id) => [id, await audioFor(id)]))
-      .then((res) => { if (live) setPlayable(new Set(res.filter(([, ok]) => ok).map(([id]) => id))); });
+    Promise.all(missing.map(id => api.captureDetails(id).then(r => r.result.capture).catch(() => null)))
+      .then(rows => {
+        if (live) setOlder(prev => ({...prev, ...Object.fromEntries(rows.filter(Boolean).map(c => [c.id,c]))}));
+      });
     return () => { live = false; };
-  }, [spanIds.join("|")]);
+  }, [missing.join("|")]);
   if (!sources?.length) return <p className="sub">No sources.</p>;
   const play = async (s) => {
     try {
@@ -81,7 +79,7 @@ export function Sources({ sources }) {
       setTimeout(() => audio.current && audio.current.pause(), Math.max(2000, (s.t_end_ms || 0) - (s.t_start_ms || 0) + 500));
     } catch { alert("Couldn't play this recording."); }
   };
-  const label = { span: "Site recording", element: "Drawing", spec: "Spec", order_line: "Purchase order", schedule_task: "Programme",
+  const label = { span: "Site evidence", element: "Drawing", spec: "Spec", order_line: "Purchase order", schedule_task: "Programme",
                   zone: "Site plan", delivery_line: "Delivery note", capture: "Site photo/note", wall_service: "Wall record",
                   inventory: "Site store", rfi: "Question" };
   const file = (s) => (s.doc ? `${s.doc}${s.lines ? `:${s.lines}` : s.row ? ` row ${s.row}` : ""}` : undefined);
@@ -90,21 +88,31 @@ export function Sources({ sources }) {
   const readable = (s) => s.quote && !(CSV.has(s.source_type) && s.quote.split(",").length > 3);
   return (
     <ol className="sources">
-      {sources.map((s, i) => (
-        <li key={i} className="source">
-          <span className="n">[{i + 1}]</span>
-          <span>
-            <span className="loc">
-              <b title={file(s)}>{label[s.source_type] || s.source_type}</b> {s.locator}
-              {s.speaker_role && <span>· {s.speaker_role.replaceAll("_", " ").toLowerCase()}</span>}
-              {s.source_type === "span" && s.t_start_ms != null && playable.has(s.capture_id) && (
-                <button className="play" onClick={() => play(s)} title="Play this moment">▶ {fmt(s.t_start_ms)}</button>
-              )}
-            </span>
-            {readable(s) ? <q>{s.quote}</q> : <span className="sub" title={s.quote}>Record row (hover to see it)</span>}
-          </span>
-        </li>
-      ))}
+      {sources.map((s, i) => {
+        const cap = s.source_type === "span" && (recent.get(s.capture_id) || older[s.capture_id]);
+        const playable = cap && cap.has_media !== false && (/^(audio|video)\//.test(cap.mime) || cap.kind === "audio");
+        const photo = cap && cap.has_media !== false && /^image\//.test(cap.mime);
+        const text = cap?.kind === "text" && cap.text;
+        const first = cap && sources.findIndex(row => row.source_type === "span" && row.capture_id === cap.id) === i;
+        const title = text ? (cap.is_note ? "Site note" : "Site transcript") : playable ? "Site recording" : photo ? "Site photo" : label[s.source_type];
+        return (
+          <li key={i} className="source">
+            <span className="n">[{i + 1}]</span>
+            <div>
+              <span className="loc">
+                <b title={file(s)}>{title || s.source_type}</b> {s.locator}
+                {s.speaker_role && <span>· {s.speaker_role.replaceAll("_", " ").toLowerCase()}</span>}
+                {playable && s.t_start_ms != null && (
+                  <button className="play" onClick={() => play(s)} title="Play this moment">▶ {fmt(s.t_start_ms)}</button>
+                )}
+              </span>
+              {readable(s) ? <q>{s.quote}</q> : <span className="sub" title={s.quote}>Record row (hover to see it)</span>}
+              {first && text && <details><summary>{cap.is_note ? "Read full note" : "Read full transcript"}</summary><p style={{whiteSpace:"pre-wrap"}}>{text}</p></details>}
+              {first && photo && <a href={api.mediaUrl(cap.id)} target="_blank" rel="noopener">Open photo</a>}
+            </div>
+          </li>
+        );
+      })}
     </ol>
   );
 }
