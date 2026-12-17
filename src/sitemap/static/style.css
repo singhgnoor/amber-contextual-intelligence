@@ -109,6 +109,7 @@ select { background: var(--surface); color: var(--ink); border: 1px solid var(--
 .actions button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .hdr-link { align-self: center; font-size: 13px; color: var(--accent); text-decoration: none; padding: 5px 2px; }
 .hdr-link:hover { text-decoration: underline; }
+button.hdr-link { background: none; border: 0; cursor: pointer; font-family: inherit; }
 .underlay { opacity: .35; pointer-events: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .underlay { opacity: .45; filter: invert(1) hue-rotate(180deg); } }
 :root[data-theme="dark"] .underlay { opacity: .45; filter: invert(1) hue-rotate(180deg); }

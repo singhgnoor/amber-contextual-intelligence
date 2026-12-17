@@ -958,9 +958,25 @@ function enableViewSwitcher() {
   $("top3d").onclick = () => view3d.topDown();
   $("present3d").onclick = () => setPresentation($("present3d").getAttribute("aria-pressed") !== "true");
   $("png3d").onclick = () => view3d.download();
+  $("blender3d").onclick = openInBlender;
   $("explode3d").oninput = (e) => view3d.setExplode(Number(e.target.value));
   $("drill3d").onclick = startDrill;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { cancelPin(); cancelDrill(); } });
+}
+
+// Blender is started by the Site Memory server (this map is served through it at /map/), with the map shown here.
+async function openInBlender() {
+  const theme = getComputedStyle(document.documentElement).colorScheme.includes("dark") ? "dark" : "light";
+  try {
+    const r = await fetch("/api/centre/blender/open", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project: state.projectId, theme, map: state.map }) });
+    const body = await r.json().catch(() => ({}));
+    if (r.status === 404 && body.detail === "Not Found") throw new Error("Open the map through the dashboard (http://127.0.0.1:8000/map/) to use Blender.");
+    if (!r.ok) throw new Error(body.detail || body.error || r.statusText);
+    if (body.already_open) alert("Blender is already open for this project.");
+  } catch (e) {
+    alert(e instanceof TypeError ? "Can't reach the Site Memory server. Start it (Start-Amber.cmd) and reload." : e.message);
+  }
 }
 
 (async function init() {

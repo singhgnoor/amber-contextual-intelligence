@@ -190,13 +190,13 @@ export default function App() {
   );
 }
 
-// Opens the Test Data Centre and this site map in Blender on this computer. Click an object there to see its flags.
+// Opens this project's site map in Blender on this computer (a copy of the 3D view). Click an object there to see its flags.
 function OpenInBlender() {
   const [state, setState] = useState(null);
   const open = async () => {
     setState("Opening Blender…");
     try {
-      const r = await api.blenderOpen();
+      const r = await api.blenderOpen(PROJECT);
       setState(r.already_open ? "Blender is already open." : "Blender is opening (first build takes a few seconds).");
     } catch (e) {
       // fetch() only says "Failed to fetch" when nothing answers: the server isn't running
@@ -209,6 +209,6 @@ function OpenInBlender() {
     setTimeout(() => setState(null), 8000);
   };
   return <button className="btn" onClick={open} disabled={state === "Opening Blender…"}
-                 title={state || "Open the Test Data Centre and the site map in Blender. Click an object to see its flags."}>
+                 title={state || "Open this project's site map in Blender. Click an object there to see its flags."}>
     {state === "Opening Blender…" ? "Opening…" : "Open in Blender"}</button>;
 }

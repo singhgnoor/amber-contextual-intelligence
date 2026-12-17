@@ -10,13 +10,25 @@ const REFUSED = { prompt_manipulation: "Refused: tries to change the rules", off
 
 // Ask Amber. Answers come only from this project's records; anything that needs approving goes to a person.
 const PROJECTS = [["alpha-l3", "Project Alpha"], ["test-dc", "Test Data Centre"]];
+const MODES = [["auto", "Auto (OpenAI if a key is set, else local)"], ["openai", "OpenAI API"], ["ollama", "Local model (Ollama)"],
+  ["records", "Records only (no AI)"]];
+// The engineer's choices stay in this browser. The OpenAI key is kept for this browser tab only and sent to this
+// server with each question; the server uses it for that call and never stores it.
+const saved = (k, d) => localStorage.getItem(`amber-chat-${k}`) ?? d;
 
 export default function ChatPanel({ project: initial, onReview }) {
   const [project, setProject] = useState(initial);
   const [log, setLog] = useState([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [opts, setOpts] = useState(null);
+  const [mode, setMode] = useState(saved("mode", "auto"));
+  const [model, setModel] = useState(saved("model", ""));
+  const [key, setKey] = useState(sessionStorage.getItem("amber-chat-key") || "");
   const end = useRef(null);
+  useEffect(() => { api.chatOptions().then(setOpts).catch(() => setOpts(null)); }, []);
+  useEffect(() => { localStorage.setItem("amber-chat-mode", mode); localStorage.setItem("amber-chat-model", model); }, [mode, model]);
+  useEffect(() => { key ? sessionStorage.setItem("amber-chat-key", key) : sessionStorage.removeItem("amber-chat-key"); }, [key]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [log, busy]);
 
   const send = async (msg) => {
@@ -27,7 +39,7 @@ export default function ChatPanel({ project: initial, onReview }) {
     setText("");
     setBusy(true);
     try {
-      const reply = await api.chat(project, msg, history);
+      const reply = await api.chat(project, msg, history, { mode, model: model || undefined, api_key: mode !== "ollama" && key ? key : undefined });
       setLog((l) => [...l, { role: "assistant", reply }]);
     } catch (e) {
       setLog((l) => [...l, { role: "assistant", reply: { answer: `Couldn't reach Amber: ${e.message}`, facts: [], proposals: [], notes: [] } }]);
@@ -41,6 +53,33 @@ export default function ChatPanel({ project: initial, onReview }) {
           {PROJECTS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
+      <details className="chat-settings" open={!opts || (mode === "ollama" && !opts.ollama.running)}>
+        <summary>AI: {MODES.find(([m]) => m === mode)?.[1]}{model ? ` · ${model}` : ""} · check: {opts?.grounding || "…"}</summary>
+        <label className="field">Mode
+          <select value={mode} onChange={(e) => { setMode(e.target.value); setModel(""); }}>
+            {MODES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+          </select>
+        </label>
+        {mode === "ollama" && (
+          <label className="field">Local model {opts && !opts.ollama.running && <span className="err">Ollama isn't running at {opts.url}: start the Ollama app.</span>}
+            <select value={model} onChange={(e) => setModel(e.target.value)}>
+              <option value="">{opts?.ollama_default || "llama3.2:3b"} (default)</option>
+              {(opts?.ollama.models || []).map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+        )}
+        {(mode === "openai" || mode === "auto") && (
+          <>
+            <label className="field">OpenAI API key {opts?.openai.key_on_server && <span className="sub-n">(the server has one; leave empty to use it)</span>}
+              <input type="password" autoComplete="off" value={key} placeholder="sk-…" onChange={(e) => setKey(e.target.value.trim())} />
+            </label>
+            {mode === "openai" && <label className="field">OpenAI model
+              <input value={model} placeholder={opts?.openai.default_model || "gpt-6.1-terra"} onChange={(e) => setModel(e.target.value.trim())} />
+            </label>}
+          </>
+        )}
+        <p className="sub-n">Every model answer is checked against the records (LettuceDetect plus number and tag checks). Unsupported sentences are removed; if none survive, the records are shown instead.</p>
+      </details>
       <p className="sub">Answers come only from this project's records, with the facts they used. Amber can't approve anything: a person does that.</p>
       {!log.length && (
         <div className="row">{(SUGGESTIONS[project] || SUGGESTIONS.default).map((s) => (
@@ -64,11 +103,14 @@ export default function ChatPanel({ project: initial, onReview }) {
 }
 
 function Reply({ r, onReview }) {
-  const badge = r.refused ? <span className="chip warn">{REFUSED[r.refused] || r.refused}</span>
-    : r.verified ? <span className="chip ok">From the records</span> : <span className="chip warn">Model answer not shown</span>;
+  const STATUS = { verified: ["ok", "Checked: supported by the records"], flagged: ["warn", "Checked: partly supported"],
+    records: ["info", "The records themselves"] };
+  const [cls, text] = STATUS[r.status] || (r.verified ? STATUS.verified : ["warn", "Model answer not shown"]);
+  const badge = r.refused ? <span className="chip warn">{REFUSED[r.refused] || r.refused}</span> : <span className={`chip ${cls}`}>{text}</span>;
   return (
     <div className="msg bot">
       <div className="row">{badge}{r.provider && <span className="sub-n">{r.provider} · {r.model}</span>}
+        {r.grounding && <span className="sub-n">{r.grounding.detector.startsWith("lettucedetect") ? "LettuceDetect" : "literal checks"} · risk {r.grounding.risk}</span>}
         {!r.provider && !r.refused && <span className="sub-n">no model: records shown directly</span>}</div>
       <div className="answer">{r.answer}</div>
       {r.proposals?.length > 0 && (

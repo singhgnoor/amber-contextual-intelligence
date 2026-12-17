@@ -14,9 +14,6 @@ All data is synthetic.
 from __future__ import annotations
 
 import math
-import os
-import shutil
-import subprocess
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -383,150 +380,46 @@ def decide_revision(conn, lock, revision_id: str, decision: str, role: str, note
     return next(r for r in revisions(conn) if r["id"] == revision_id)
 
 
-# ------------------------------------------------------------------ Blender
+# ------------------------------------------------------------------ the Test Data Centre as a site-map project
 
-BLENDER_SCRIPT = Path(__file__).resolve().parents[2] / "blender" / "build_centre.py"
-
-
-def find_blender() -> str | None:
-    """AMBER_BLENDER, then blender on PATH, then the usual Windows install folders (newest first)."""
-    if os.environ.get("AMBER_BLENDER"):
-        p = Path(os.environ["AMBER_BLENDER"])
-        return str(p) if p.is_file() else None
-    if shutil.which("blender"):
-        return shutil.which("blender")
-    roots = [Path(os.environ.get("LOCALAPPDATA", "")) / "Programs", Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Blender Foundation"]
-    hits = [p for root in roots if root.is_dir() for p in root.glob("[Bb]lender*/blender.exe")]
-    return str(sorted(hits)[-1]) if hits else None
+MAP_GAP = 6.0  # metres between the floors laid out on one plan (two by two)
 
 
-DIFF_WORDS = {"matches": "Matches the plan", "moved": "Differs from the plan", "issue": "Installed with an open issue",
-              "not_installed": "Not installed yet", "unchecked": "Unchecked: no evidence yet (not missing)"}
-
-
-def _equipment_flags(e: dict[str, Any], issue: dict[str, Any] | None) -> list[str]:
-    cur = f"last recorded at ({e['current'][0]}, {e['current'][1]})" if e["current"] else "no position recorded"
-    out = [f"{e['description']} in {e['room']} ({e['level']})", f"State: {DIFF_WORDS[e['diff']]}",
-           f"Ideal ({e['ideal'][0]}, {e['ideal'][1]}); Current {cur}"]
-    if issue:
-        out.append(f"Issue ({issue['severity']}): {issue['message']}")
-    out += [f"{ev['date']} {ev['source'].replace('_', ' ')}: {ev['status'].replace('_', ' ')}"
-            + (f". {ev['note']}" if ev["note"] else "") for ev in e["history"][-3:]]
-    return out
-
-
-def scene_spec(conn, mode: str, levels: list[str], layers: list[str]) -> dict[str, Any]:
-    """What Blender should build: one state (ideal or current), some floors and service layers, each object's flags."""
-    if mode not in ("ideal", "current"):
-        raise ValueError("mode must be ideal or current")
-    bad = [lv for lv in levels if lv not in FLOORS] + [k for k in layers if k not in SERVICE_KINDS]
-    if bad or not levels:
-        raise ValueError(f"Unknown floors or layers: {', '.join(bad) or 'no floors chosen'}")
-    ov = overview(conn)
-    issue_by_tag = {i["tag"]: i for i in ov["issues"]}
-    for i in ov["issues"]:
-        for t in i.get("tags", []):
-            issue_by_tag[t] = i
-    revs = {r["tag"]: r for r in ov["revisions"]}
-    equip = []
-    for e in ov["equipment"]:
-        if e["level"] not in levels:
-            continue
-        flags = _equipment_flags(e, issue_by_tag.get(e["tag"]))
-        if e["tag"] in revs:
-            r = revs[e["tag"]]
-            flags.insert(2, f"Revision {r['id']} ({r['status']}): {r['summary']}")
-        equip.append({"tag": e["tag"], "category": e["category"], "level": e["level"], "ideal": e["ideal"],
-                      "current": e["current"], "size": e["size"], "diff": e["diff"], "flags": flags})
-    rooms = []
-    for r in ov["rooms"]:
-        if r["level"] not in levels:
-            continue
-        items = [e for e in ov["equipment"] if e["room"] == r["id"]]
-        states: dict[str, int] = {}
-        for e in items:
-            states[e["diff"]] = states.get(e["diff"], 0) + 1
-        svc = sorted({x["kind"] for x in ov["services"] if x["room"] == r["id"]})
-        flags = [f"{r['kind'].replace('_', ' ')} on {r['level']}, {len(items)} items: "
-                 + (", ".join(f"{n} {DIFF_WORDS[k].split(':')[0].lower()}" for k, n in states.items()) or "no equipment"),
-                 f"Hidden services: {', '.join(svc) or 'none recorded'}"]
-        flags += [f"Issue ({i['severity']}) {i['tag']}: {i['message']}" for i in ov["issues"] if i["room"] == r["id"]]
-        rooms.append({**r, "flags": flags})
-    services = [{**x, "flags": [f"Concealed {x['kind']} on {x['level']}, {x['points'][0][2]} m above the floor",
-                                "Recorded before the walls and ceiling were closed: check before drilling."]}
-                for x in ov["services"] if x["level"] in levels and x["kind"] in layers]
-    return {"name": NAME, "mode": mode, "wall_height": WALL_HEIGHT, "width": WIDTH, "depth": DEPTH,
-            "floors": [f for f in ov["floors"] if f["id"] in levels], "rooms": rooms,
-            "walls": {lv: ov["walls"][lv] for lv in levels}, "equipment": equip, "services": services}
-
-
-def site_map_spec(map_result: dict[str, Any], flags: list[dict[str, Any]]) -> dict[str, Any]:
-    """Project Alpha's site map for Blender: zones, equipment and the open flags on each (from services.map_state)."""
-    plan = map_result.get("plan") or {}
-    by_el, by_zone = {}, {}
-    for f in flags:
-        line = f"Open {f['severity']} {f['code']}: {f['message']}"
-        if f.get("element_id"):
-            by_el.setdefault(f["element_id"], []).append(line)
-        elif f.get("subject_zone_id"):
-            by_zone.setdefault(f["subject_zone_id"], []).append(line)
-    elements = []
-    for e in map_result["elements"]:
-        fl = [f"{e['type']} {e.get('model_no') or ''}".strip(), f"Status: {e['status'].replace('_', ' ')}"]
-        if e.get("install"):
-            fl.append(f"Install check: {e['install']['label']}")
-        fl += by_el.get(e["id"], []) or ["No open flags."]
-        if e.get("moved_by"):
-            fl.insert(2, f"Moved by decision {e['moved_by']}; wireframe shows where it was first drawn")
-        elements.append({"tag": e["tag"], "x": e["x"], "y": e["y"], "status": e["status"], "flags": fl,
-                         "drawn": [e["drawn"]["x"], e["drawn"]["y"]] if e.get("moved_by") and e.get("drawn") else None})
-    seen = [{"name": f"Seen: {', '.join(g.get('tags') or []) or g['id']}", "x": g["x"], "y": g["y"],
-             "flags": [f"Install check {g.get('check_id')}: {g.get('label')}", g.get("message") or "",
-                       f"Planned in: {g.get('planned_in') or 'not planned here'}"]}
-            for g in map_result.get("ghosts", []) if g.get("x") is not None]
-    zones = [{"code": z["code"], "name": z["name"], "polygon": z["polygon"],
-              "flags": by_zone.get(z["id"], []) or ["No open flags on this room."]} for z in map_result["zones"] if z["polygon"]]
-    return {"name": map_result["project"]["name"], "width": plan.get("width_m") or 40, "zones": zones, "elements": elements,
-            "seen": seen}
-
-
-_GUI: subprocess.Popen | None = None  # the Blender window this server opened
-
-
-def blender_running() -> bool:
-    return _GUI is not None and _GUI.poll() is None
-
-
-def blender_dir(var_dir: Path) -> Path:
-    d = Path(var_dir) / "blender"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
-
-
-def blender_build(conn, var_dir: Path, mode: str, levels: list[str], layers: list[str], timeout: int = 300,
-                  site_map: dict[str, Any] | None = None, gui: bool = False, server: str | None = None,
-                  focus_seq: int = 0) -> dict[str, Any]:
-    """Headless: build centre.blend and a preview. gui=True: open Blender itself with the model and the flags panel."""
-    exe = find_blender()
-    if not exe:
-        return {"ok": False, "error": "Blender not found. Install Blender 4.5 LTS or set AMBER_BLENDER to blender.exe."}
-    out = blender_dir(var_dir)
-    spec = scene_spec(conn, mode, levels, layers)
-    if site_map:
-        spec["site_map"] = site_map
-    spec["server"], spec["focus_seq"] = server, focus_seq  # Blender polls the server for what the dashboard opens next
-    (out / "scene.json").write_text(json.dumps(spec), encoding="utf-8")
-    args = [exe, "--factory-startup", "--python", str(BLENDER_SCRIPT), "--", str(out / "scene.json"), str(out)]
-    if gui:
-        global _GUI
-        _GUI = subprocess.Popen(args + ["--gui"])
-        return {"ok": True, "blender": exe, "opened": True}
-    for f in ("centre.blend", "preview.png"):
-        (out / f).unlink(missing_ok=True)
-    proc = subprocess.run([args[0], "--background", *args[1:]], capture_output=True, text=True, timeout=timeout,
-                          encoding="utf-8", errors="replace")
-    ok = proc.returncode == 0 and (out / "centre.blend").is_file()
-    tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-6:])
-    return {"ok": ok, "blender": exe, "mode": mode, "levels": levels, "layers": layers,
-            "objects": len(spec["equipment"]) + len(spec["services"]), "preview": (out / "preview.png").is_file(),
-            "error": None if ok else (tail or f"Blender exited with code {proc.returncode}")}
+def export_map_project(dest: Path) -> None:
+    """Write projects/test-dc (the Ideal site map's input files) from the same building, so the map's Project
+    dropdown, its 2D/3D view and Blender all show it. Floors are laid two by two on one plan; positions are the
+    drawings (revisions already on them applied)."""
+    import csv
+    b = building()
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    offset = {f["id"]: ((i % 2) * (WIDTH + MAP_GAP), (i // 2) * (DEPTH + MAP_GAP)) for i, f in enumerate(b["floors"])}
+    drawing = {f["id"]: f"A-{i + 1}01 rev A" for i, f in enumerate(b["floors"])}
+    (dest / "project.json").write_text(json.dumps({
+        "id": PROJECT_ID, "name": NAME, "synthetic": True,
+        "note": "Generated by amber_site.centre.export_map_project. Four floors on one plan: L1 L2 on top, L3 L4 below.",
+        "plan": {"level": "L1-L4", "width_m": 2 * WIDTH + MAP_GAP, "height_m": 2 * DEPTH + MAP_GAP, "drawing_ref": "A-000 rev A (all floors)", "floor_height_m": WALL_HEIGHT, "elevation_m": 0},
+        "geometry_note": "Synthetic sizes, the same as the Blender model.",
+        "files": {"zones": "zones.json", "equipment_schedule": "equipment_schedule.csv", "po": "po_lines.csv"},
+    }, indent=2) + "\n", encoding="utf-8")
+    zones = [{"id": r["id"], "name": f"{r['level']} {r['name']}", "kind": "corridor" if r["kind"] == "corridor" else "room",
+              "drawing_ref": drawing[r["level"]],
+              "polygon": [[round(x + offset[r["level"]][0], 2), round(y + offset[r["level"]][1], 2)] for x, y in r["polygon"]]}
+             for r in b["rooms"]]
+    (dest / "zones.json").write_text(json.dumps(zones, indent=1) + "\n", encoding="utf-8")
+    approved = {r["tag"]: r for r in REVISIONS if r["approved"]}
+    with (dest / "equipment_schedule.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["tag", "description", "category", "zone_id", "x_m", "y_m", "width_m", "depth_m", "height_m", "drawing_ref"])
+        for e in b["equipment"]:
+            x, y = e["drawn"]
+            if e["tag"] in approved:
+                x, y = x + approved[e["tag"]]["dx"], y + approved[e["tag"]]["dy"]
+            w.writerow([e["tag"], e["description"], e["category"], e["room"], round(x + offset[e["level"]][0], 2), round(y + offset[e["level"]][1], 2),
+                        *e["size"], drawing[e["level"]]])
+    with (dest / "po_lines.csv").open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["po_id", "line", "tag", "vendor", "manufacturer", "model", "qty", "unit", "promised_date", "attributes"])
+        for n, e in enumerate(b["equipment"], start=1):
+            w.writerow([f"PO-TDC-{e['level']}", n, e["tag"], "Synthetic Supplies (synthetic)", "Synthetic (synthetic)",
+                        f"{e['category'].upper()}-STD", 1, "ea", "2026-11-30", ""])

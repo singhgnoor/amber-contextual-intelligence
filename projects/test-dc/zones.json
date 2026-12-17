@@ -1,0 +1,1058 @@
+[
+ {
+  "id": "L1-N1",
+  "name": "L1 Loading Bay",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    14.0,
+    0.0
+   ],
+   [
+    14.0,
+    13.0
+   ],
+   [
+    0.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-N2",
+  "name": "L1 Generator Hall",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    14.0,
+    0.0
+   ],
+   [
+    28.0,
+    0.0
+   ],
+   [
+    28.0,
+    13.0
+   ],
+   [
+    14.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-N3",
+  "name": "L1 Main Switchgear",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    28.0,
+    0.0
+   ],
+   [
+    36.0,
+    0.0
+   ],
+   [
+    36.0,
+    13.0
+   ],
+   [
+    28.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-N4",
+  "name": "L1 Fuel & Pump Room",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    36.0,
+    0.0
+   ],
+   [
+    42.0,
+    0.0
+   ],
+   [
+    42.0,
+    13.0
+   ],
+   [
+    36.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-N5",
+  "name": "L1 Stair & Lift Core",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    42.0,
+    0.0
+   ],
+   [
+    48.0,
+    0.0
+   ],
+   [
+    48.0,
+    13.0
+   ],
+   [
+    42.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-S1",
+  "name": "L1 Security & Entry",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    0.0,
+    17.0
+   ],
+   [
+    10.0,
+    17.0
+   ],
+   [
+    10.0,
+    30.0
+   ],
+   [
+    0.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-S2",
+  "name": "L1 Fire Control Room",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    10.0,
+    17.0
+   ],
+   [
+    20.0,
+    17.0
+   ],
+   [
+    20.0,
+    30.0
+   ],
+   [
+    10.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-S3",
+  "name": "L1 Staging Store",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    20.0,
+    17.0
+   ],
+   [
+    30.0,
+    17.0
+   ],
+   [
+    30.0,
+    30.0
+   ],
+   [
+    20.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-S4",
+  "name": "L1 Water Treatment",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    30.0,
+    17.0
+   ],
+   [
+    40.0,
+    17.0
+   ],
+   [
+    40.0,
+    30.0
+   ],
+   [
+    30.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-S5",
+  "name": "L1 MV Intake",
+  "kind": "room",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    40.0,
+    17.0
+   ],
+   [
+    48.0,
+    17.0
+   ],
+   [
+    48.0,
+    30.0
+   ],
+   [
+    40.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L1-C",
+  "name": "L1 Corridor L1",
+  "kind": "corridor",
+  "drawing_ref": "A-101 rev A",
+  "polygon": [
+   [
+    0.0,
+    13.0
+   ],
+   [
+    48.0,
+    13.0
+   ],
+   [
+    48.0,
+    17.0
+   ],
+   [
+    0.0,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-N1",
+  "name": "L2 Data Hall 2A",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    54.0,
+    0.0
+   ],
+   [
+    68.0,
+    0.0
+   ],
+   [
+    68.0,
+    13.0
+   ],
+   [
+    54.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-N2",
+  "name": "L2 Data Hall 2B",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    68.0,
+    0.0
+   ],
+   [
+    82.0,
+    0.0
+   ],
+   [
+    82.0,
+    13.0
+   ],
+   [
+    68.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-N3",
+  "name": "L2 Meet-Me Room 2",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    82.0,
+    0.0
+   ],
+   [
+    90.0,
+    0.0
+   ],
+   [
+    90.0,
+    13.0
+   ],
+   [
+    82.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-N4",
+  "name": "L2 Network Room 2",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    90.0,
+    0.0
+   ],
+   [
+    96.0,
+    0.0
+   ],
+   [
+    96.0,
+    13.0
+   ],
+   [
+    90.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-N5",
+  "name": "L2 Stair & Lift Core",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    96.0,
+    0.0
+   ],
+   [
+    102.0,
+    0.0
+   ],
+   [
+    102.0,
+    13.0
+   ],
+   [
+    96.0,
+    13.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-S1",
+  "name": "L2 Electrical Room 2",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    54.0,
+    17.0
+   ],
+   [
+    64.0,
+    17.0
+   ],
+   [
+    64.0,
+    30.0
+   ],
+   [
+    54.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-S2",
+  "name": "L2 UPS Room 2",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    64.0,
+    17.0
+   ],
+   [
+    74.0,
+    17.0
+   ],
+   [
+    74.0,
+    30.0
+   ],
+   [
+    64.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-S3",
+  "name": "L2 Battery Room 2",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    74.0,
+    17.0
+   ],
+   [
+    84.0,
+    17.0
+   ],
+   [
+    84.0,
+    30.0
+   ],
+   [
+    74.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-S4",
+  "name": "L2 CRAH Gallery 2",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    84.0,
+    17.0
+   ],
+   [
+    94.0,
+    17.0
+   ],
+   [
+    94.0,
+    30.0
+   ],
+   [
+    84.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-S5",
+  "name": "L2 Site Office 2",
+  "kind": "room",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    94.0,
+    17.0
+   ],
+   [
+    102.0,
+    17.0
+   ],
+   [
+    102.0,
+    30.0
+   ],
+   [
+    94.0,
+    30.0
+   ]
+  ]
+ },
+ {
+  "id": "L2-C",
+  "name": "L2 Corridor L2",
+  "kind": "corridor",
+  "drawing_ref": "A-201 rev A",
+  "polygon": [
+   [
+    54.0,
+    13.0
+   ],
+   [
+    102.0,
+    13.0
+   ],
+   [
+    102.0,
+    17.0
+   ],
+   [
+    54.0,
+    17.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-N1",
+  "name": "L3 Data Hall 3A",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    0.0,
+    36.0
+   ],
+   [
+    14.0,
+    36.0
+   ],
+   [
+    14.0,
+    49.0
+   ],
+   [
+    0.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-N2",
+  "name": "L3 Data Hall 3B",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    14.0,
+    36.0
+   ],
+   [
+    28.0,
+    36.0
+   ],
+   [
+    28.0,
+    49.0
+   ],
+   [
+    14.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-N3",
+  "name": "L3 Meet-Me Room 3",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    28.0,
+    36.0
+   ],
+   [
+    36.0,
+    36.0
+   ],
+   [
+    36.0,
+    49.0
+   ],
+   [
+    28.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-N4",
+  "name": "L3 Network Room 3",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    36.0,
+    36.0
+   ],
+   [
+    42.0,
+    36.0
+   ],
+   [
+    42.0,
+    49.0
+   ],
+   [
+    36.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-N5",
+  "name": "L3 Stair & Lift Core",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    42.0,
+    36.0
+   ],
+   [
+    48.0,
+    36.0
+   ],
+   [
+    48.0,
+    49.0
+   ],
+   [
+    42.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-S1",
+  "name": "L3 Electrical Room 3",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    0.0,
+    53.0
+   ],
+   [
+    10.0,
+    53.0
+   ],
+   [
+    10.0,
+    66.0
+   ],
+   [
+    0.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-S2",
+  "name": "L3 UPS Room 3",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    10.0,
+    53.0
+   ],
+   [
+    20.0,
+    53.0
+   ],
+   [
+    20.0,
+    66.0
+   ],
+   [
+    10.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-S3",
+  "name": "L3 Battery Room 3",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    20.0,
+    53.0
+   ],
+   [
+    30.0,
+    53.0
+   ],
+   [
+    30.0,
+    66.0
+   ],
+   [
+    20.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-S4",
+  "name": "L3 CRAH Gallery 3",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    30.0,
+    53.0
+   ],
+   [
+    40.0,
+    53.0
+   ],
+   [
+    40.0,
+    66.0
+   ],
+   [
+    30.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-S5",
+  "name": "L3 Site Office 3",
+  "kind": "room",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    40.0,
+    53.0
+   ],
+   [
+    48.0,
+    53.0
+   ],
+   [
+    48.0,
+    66.0
+   ],
+   [
+    40.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L3-C",
+  "name": "L3 Corridor L3",
+  "kind": "corridor",
+  "drawing_ref": "A-301 rev A",
+  "polygon": [
+   [
+    0.0,
+    49.0
+   ],
+   [
+    48.0,
+    49.0
+   ],
+   [
+    48.0,
+    53.0
+   ],
+   [
+    0.0,
+    53.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-N1",
+  "name": "L4 Chiller Plant",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    54.0,
+    36.0
+   ],
+   [
+    68.0,
+    36.0
+   ],
+   [
+    68.0,
+    49.0
+   ],
+   [
+    54.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-N2",
+  "name": "L4 Pump Room",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    68.0,
+    36.0
+   ],
+   [
+    82.0,
+    36.0
+   ],
+   [
+    82.0,
+    49.0
+   ],
+   [
+    68.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-N3",
+  "name": "L4 Cooling Water Tanks",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    82.0,
+    36.0
+   ],
+   [
+    90.0,
+    36.0
+   ],
+   [
+    90.0,
+    49.0
+   ],
+   [
+    82.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-N4",
+  "name": "L4 BMS Control",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    90.0,
+    36.0
+   ],
+   [
+    96.0,
+    36.0
+   ],
+   [
+    96.0,
+    49.0
+   ],
+   [
+    90.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-N5",
+  "name": "L4 Stair & Lift Core",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    96.0,
+    36.0
+   ],
+   [
+    102.0,
+    36.0
+   ],
+   [
+    102.0,
+    49.0
+   ],
+   [
+    96.0,
+    49.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-S1",
+  "name": "L4 Electrical Room 4",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    54.0,
+    53.0
+   ],
+   [
+    64.0,
+    53.0
+   ],
+   [
+    64.0,
+    66.0
+   ],
+   [
+    54.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-S2",
+  "name": "L4 Sprinkler Valve Room",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    64.0,
+    53.0
+   ],
+   [
+    74.0,
+    53.0
+   ],
+   [
+    74.0,
+    66.0
+   ],
+   [
+    64.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-S3",
+  "name": "L4 Roof Store",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    74.0,
+    53.0
+   ],
+   [
+    84.0,
+    53.0
+   ],
+   [
+    84.0,
+    66.0
+   ],
+   [
+    74.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-S4",
+  "name": "L4 Workshop",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    84.0,
+    53.0
+   ],
+   [
+    94.0,
+    53.0
+   ],
+   [
+    94.0,
+    66.0
+   ],
+   [
+    84.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-S5",
+  "name": "L4 Mechanical Plant 4",
+  "kind": "room",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    94.0,
+    53.0
+   ],
+   [
+    102.0,
+    53.0
+   ],
+   [
+    102.0,
+    66.0
+   ],
+   [
+    94.0,
+    66.0
+   ]
+  ]
+ },
+ {
+  "id": "L4-C",
+  "name": "L4 Corridor L4",
+  "kind": "corridor",
+  "drawing_ref": "A-401 rev A",
+  "polygon": [
+   [
+    54.0,
+    49.0
+   ],
+   [
+    102.0,
+    49.0
+   ],
+   [
+    102.0,
+    53.0
+   ],
+   [
+    54.0,
+    53.0
+   ]
+  ]
+ }
+]
