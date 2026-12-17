@@ -130,6 +130,20 @@ CREATE TABLE IF NOT EXISTS raise_events (id INTEGER PRIMARY KEY AUTOINCREMENT, r
     event TEXT NOT NULL, actor TEXT NOT NULL, note TEXT);
 CREATE INDEX IF NOT EXISTS raise_events_raise ON raise_events(raise_id, id);
 
+-- notices: what the site tells the workers' phones (Eyes of Amber): a decision made, a stop in a room, a retake, a
+-- message from the dashboard. Addressed to a random device ID, to rooms (notice_zones) or to every phone; never to a
+-- name. The room a phone is in comes with each poll and is not stored. notice_reads: a phone tapped "Got it".
+-- kind: decision | stop | retake | message    urgency: critical | normal
+CREATE TABLE IF NOT EXISTS notices (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
+    project_id TEXT NOT NULL, kind TEXT NOT NULL, urgency TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+    source_type TEXT, source_id TEXT, device_id TEXT, all_phones INTEGER NOT NULL DEFAULT 0,
+    sent_by TEXT NOT NULL DEFAULT 'SYSTEM', created_at TEXT NOT NULL, dedupe_key TEXT NOT NULL UNIQUE);
+CREATE INDEX IF NOT EXISTS notices_device ON notices(project_id, device_id, seq);
+CREATE TABLE IF NOT EXISTS notice_zones (notice_id TEXT NOT NULL, zone_id TEXT NOT NULL, PRIMARY KEY (notice_id, zone_id));
+CREATE INDEX IF NOT EXISTS notice_zones_zone ON notice_zones(zone_id, notice_id);
+CREATE TABLE IF NOT EXISTS notice_reads (notice_id TEXT NOT NULL, device_id TEXT NOT NULL, read_at TEXT NOT NULL,
+    PRIMARY KEY (notice_id, device_id));
+
 -- what is behind the walls: a close-up record of a room's walls before boarding, and each service it found.
 -- origin: reference (wall_records.csv / hidden_services.csv, replaced on re-seed) | site (recorded over MCP/REST, kept)
 -- hidden_services.path: [[x, y, z], ...] in plan metres; z is height above the finished floor

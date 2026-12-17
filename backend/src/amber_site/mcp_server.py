@@ -436,7 +436,8 @@ def build_mcp() -> MCPServer:
         """Record a site observation: typed text, a voice recording or a photo (nameplate, delivery note).
         Give where it was captured (marker_id from the room QR, a room code, or x/y). Media: media_url
         (preferred), file_path (local stdio server only) or media_base64. Safe to retry with the same
-        client_capture_id. Returns the decisions/observations, flags and drafted actions."""
+        client_capture_id. Returns the decisions/observations, flags and drafted actions. A photo too blurred,
+        dark or glared to read is refused with the reason and how to retake it; nothing is stored."""
         def run():
             data, name = _load_media(file_path, media_url, media_base64)
             k = kind or ("text" if data is None else
@@ -444,7 +445,8 @@ def build_mcp() -> MCPServer:
                          or (name or "").lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")) else "audio")
             return S.ingest_capture(project_id=project_id, kind=k, client_capture_id=client_capture_id, text=text, media=data,
                                     filename=name, device_id="MCP-CLIENT", captured_at=S.parse_time(captured_at),
-                                    marker_id=marker_id, zone_code=zone, x=x, y=y, title=title, uploaded_via="mcp")
+                                    marker_id=marker_id, zone_code=zone, x=x, y=y, title=title, uploaded_via="mcp",
+                                    check_quality=True)
         return await _in_thread(run)
 
     return mcp

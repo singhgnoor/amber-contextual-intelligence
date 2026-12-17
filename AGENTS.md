@@ -85,7 +85,7 @@ With `serve` running, this order shows the whole product. Every step works offli
    It is read-only.
 2. **The dashboard** (`/`). It opens on **Today**: what to stop work on, what waits for your OK, late deliveries and
    open questions. The tabs are **Today · Equipment · Problems · Needs your OK · Questions · Stock · Installs ·
-   Cameras · Site log**, and **More…** opens **Sent to people · Add a note · Usage & cost**. Click DB-3C on the plan to
+   Cameras · Site log**, and **More…** opens **Sent to people · Sent to phones · Add a note · Usage & cost**. Click DB-3C on the plan to
    see its whole decision trail. The badge on each answer (Sure, Likely, Check this, Needs a person) comes from
    evidence, not from the model.
 3. **A person approves, the map moves.** Open `/map/` in a second tab. In **Needs your OK**, approve the DB-3C drawing
@@ -243,6 +243,11 @@ These are large, generated or not the current product, so reading them as produc
 - **No tracking of people:** roles and random device IDs, never names. GPS and device metadata is stripped from every
   upload. Site watch counts heads only, and reads no faces and no number plates.
 - **Unit locations are "last recorded", never "is at".**
+- **An unreadable photo is refused with 422** (`retake: true`) on the upload route and over MCP, and nothing is
+  stored. Seed and eval inputs call the service directly and are not gated: `np-crah-blurred.jpg` is blurred on
+  purpose. See [docs/DECISIONS.md](docs/DECISIONS.md#s1-a-photo-nobody-could-read-is-refused-on-the-phone--done-branch-subtle-additions).
+- **Notices to phones are a pull** (`GET /api/projects/{id}/notices?device_id=…&zone=…`). Polling it creates notices
+  from the records, so the first poll after a seed shows the holds. The room in the query is never stored.
 - The older YOLO camera pilot (`amber-site camera`, [docs/camera-pilot.md](docs/camera-pilot.md)) is an experiment,
   outside MCP and outside the demo.
 

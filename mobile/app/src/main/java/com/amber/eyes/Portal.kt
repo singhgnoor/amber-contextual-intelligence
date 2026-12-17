@@ -22,7 +22,47 @@ data class PortalAddress(val base: String, val project: String?)
 data class Zone(val code: String, val name: String)
 
 /** A message a worker can act on. */
-class PortalError(message: String) : Exception(message)
+open class PortalError(message: String) : Exception(message)
+
+/** The portal refused a photo it can't read (photo quality gate). Sending it again won't help: retake it. */
+class RetakeRequired(message: String) : PortalError(message)
+
+/** Something the site told this phone: a decision made, a hold in a room, a retake, a message (server notices.py). */
+data class Notice(
+    val seq: Long,
+    val id: String,
+    val kind: String,       // decision | stop | retake | message
+    val urgency: String,    // critical | normal
+    val title: String,
+    val body: String,
+    val rooms: List<String>,
+    val stillOpen: Boolean,
+    val seen: Boolean,
+    val createdAt: String,
+) {
+    val critical get() = urgency == "critical"
+
+    fun toJson(): JSONObject = JSONObject().put("seq", seq).put("id", id).put("kind", kind).put("urgency", urgency)
+        .put("title", title).put("body", body).put("rooms", org.json.JSONArray(rooms)).put("still_open", stillOpen)
+        .put("seen", seen).put("created_at", createdAt)
+
+    companion object {
+        fun fromJson(o: JSONObject): Notice {
+            val rooms = o.optJSONArray("rooms")
+            return Notice(
+                seq = o.optLong("seq"), id = o.getString("id"), kind = o.optString("kind"), urgency = o.optString("urgency"),
+                title = o.optString("title"), body = o.optString("body"),
+                rooms = (0 until (rooms?.length() ?: 0)).map { i ->
+                    rooms!!.opt(i).let { r -> if (r is JSONObject) r.optString("code") else r.toString() }
+                },
+                stillOpen = o.optBoolean("still_open", true), seen = o.optBoolean("seen", false),
+                createdAt = o.optString("created_at"),
+            )
+        }
+    }
+}
+
+data class NoticePage(val notices: List<Notice>, val cursor: Long)
 
 object PortalLink {
     private val ipv4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
@@ -78,7 +118,7 @@ class PortalClient(private val base: String) {
      * is long. [clientId] stays the same on a retry, so the server never stores the same item twice.
      */
     fun upload(project: String, kind: String, clientId: String, deviceId: String, capturedAt: String,
-               zoneCode: String?, text: String?, file: File?, mime: String?): String {
+               zoneCode: String?, text: String?, file: File?, mime: String?, qualityOverride: Boolean = false): String {
         val boundary = "EyesOfAmber" + UUID.randomUUID().toString().replace("-", "")
         val head = StringBuilder()
         fun field(name: String, value: String) {
@@ -93,6 +133,7 @@ class PortalClient(private val base: String) {
         field("captured_at", capturedAt)
         if (!zoneCode.isNullOrBlank()) field("zone_code", zoneCode)
         if (!text.isNullOrBlank()) field("text", text)
+        if (qualityOverride) field("quality_override", "1")  // the worker chose "Send anyway" after two refusals
         if (file != null) {
             head.append("--").append(boundary).append("\r\n")
                 .append("Content-Disposition: form-data; name=\"file\"; filename=\"").append(file.name).append("\"\r\n")
@@ -116,9 +157,33 @@ class PortalClient(private val base: String) {
         return summarize(json)
     }
 
+    /** What this phone should be told, after the cursor [after]. The room is sent for this answer only. */
+    fun notices(project: String, deviceId: String, zoneCode: String?, after: Long): NoticePage {
+        val q = StringBuilder("/api/projects/${enc(project)}/notices?device_id=${enc(deviceId)}&after=$after&limit=50")
+        if (!zoneCode.isNullOrBlank()) q.append("&zone=").append(enc(zoneCode))
+        val result = get(q.toString(), 30_000).getJSONObject("result")
+        val arr = result.getJSONArray("notices")
+        return NoticePage((0 until arr.length()).map { Notice.fromJson(arr.getJSONObject(it)) }, result.optLong("cursor", after))
+    }
+
+    /** The worker tapped "Got it": the dashboard shows which phones have seen a hold. */
+    fun seen(noticeId: String, deviceId: String) {
+        val body = JSONObject().put("device_id", deviceId).toString().toByteArray(Charsets.UTF_8)
+        call("/api/notices/${enc(noticeId)}/seen", 20_000, "Try again.") { c ->
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setFixedLengthStreamingMode(body.size)
+            c.outputStream.use { it.write(body) }
+        }
+    }
+
     /** One line for the worker: what the server made of it. */
     private fun summarize(json: JSONObject): String {
         val result = json.optJSONObject("result") ?: return "Sent to the site manager."
+        val flags = result.optJSONArray("flags")
+        val illegible = (0 until (flags?.length() ?: 0)).any { flags!!.getJSONObject(it).optString("code") == "ILLEGIBLE" }
+        if (illegible) return "Received, but the text on it couldn't be read. Retake it closer, holding still, with less glare."
         val first = listOf("decisions", "observations")
             .mapNotNull { result.optJSONArray(it) }
             .flatMap { arr -> (0 until arr.length()).map { arr.getJSONObject(it) } }
@@ -148,6 +213,7 @@ class PortalClient(private val base: String) {
             }
             val serverMsg = json?.optString("error")?.takeIf { it.isNotBlank() }
                 ?: json?.opt("detail")?.toString()?.takeIf { it.isNotBlank() }
+            if (code == 422 && json?.optBoolean("retake") == true && serverMsg != null) throw RetakeRequired(serverMsg)
             throw PortalError(
                 when {
                     serverMsg != null -> serverMsg

@@ -1,11 +1,13 @@
 package com.amber.eyes
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -38,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -92,6 +95,26 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+
+    companion object {
+        /** Set on the intent a notification opens, so the app checks for notices at once. */
+        const val EXTRA_NOTICE = "com.amber.eyes.NOTICE"
+    }
+
+    override fun onStart() {
+        super.onStart()
+        vm.setForeground(true)  // asks the portal for notices every 15 s while on screen
+    }
+
+    override fun onStop() {
+        vm.setForeground(false)  // the background job takes over (about every 15 min)
+        super.onStop()
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasExtra(EXTRA_NOTICE)) vm.pollNow()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -242,6 +265,52 @@ private fun CaptureScreen(vm: MainViewModel) {
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.startRecording() else vm.notice = "Voice memos need the microphone. Allow it in the phone's settings."
     }
+    // Android 13+: notifications need the worker's OK. Asked once, on the first visit to this screen.
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("eyes_of_amber", Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked_notify", false) &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            prefs.edit().putBoolean("asked_notify", true).apply()
+            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    val takePhoto: () -> Unit = {
+        val file = vm.newPhotoFile()
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        pendingPhoto = file.absolutePath
+        try { takePicture.launch(uri) } catch (e: Exception) {
+            pendingPhoto = null
+            vm.notice = "No camera app found on this phone."
+        }
+    }
+
+    vm.refusal?.let { r ->
+        AlertDialog(
+            onDismissRequest = { },  // a choice is needed: the photo is held until then
+            title = { Text("Photo not accepted") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(r.message, fontSize = 16.sp)
+                    Muted(
+                        if (r.canSendAnyway) "Still can't get a clear shot? Send anyway, and the site manager sees it was marked unclear."
+                        else "Nobody could read it, so it isn't sent.",
+                        size = 13,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = { vm.dropRefused(retaking = true); takePhoto() }) { Text("Retake") }
+            },
+            dismissButton = {
+                Row {
+                    if (r.canSendAnyway) TextButton(onClick = { vm.sendRefusedAnyway() }) { Text("Send anyway") }
+                    TextButton(onClick = { vm.dropRefused(retaking = false) }) { Text("Cancel") }
+                }
+            },
+        )
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -270,20 +339,20 @@ private fun CaptureScreen(vm: MainViewModel) {
             }
         }
 
+        if (vm.notices.isNotEmpty()) {
+            SectionTitle(if (vm.unseen > 0) "From the site (${vm.unseen} new)" else "From the site")
+            NoticeList(vm, onRetake = takePhoto)
+        }
+
         SectionTitle("Where are you?")
         RoomPicker(vm)
 
         SectionTitle("Capture")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigButton("Take photo", Modifier.weight(1f), enabled = vm.recordingSince == null && !vm.sending) {
-                val file = vm.newPhotoFile()
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-                pendingPhoto = file.absolutePath
-                try { takePicture.launch(uri) } catch (e: Exception) {
-                    pendingPhoto = null
-                    vm.notice = "No camera app found on this phone."
-                }
-            }
+            BigButton(
+                if (vm.checkingPhoto) "Checking photo…" else "Take photo", Modifier.weight(1f),
+                enabled = vm.recordingSince == null && !vm.sending && !vm.checkingPhoto && vm.refusal == null,
+            ) { takePhoto() }
             val since = vm.recordingSince
             if (since == null) {
                 BigButton("Record voice", Modifier.weight(1f), enabled = !vm.sending) {
@@ -339,6 +408,54 @@ private fun CaptureScreen(vm: MainViewModel) {
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun NoticeList(vm: MainViewModel, onRetake: () -> Unit) {
+    var all by remember { mutableStateOf(false) }
+    val shown = if (all) vm.notices else vm.notices.take(4)
+    shown.forEach { n -> NoticeCard(n, onGotIt = { vm.gotIt(n) }, onRetake = onRetake) }
+    if (vm.notices.size > 4) {
+        TextButton(onClick = { all = !all }) { Text(if (all) "Show fewer" else "Show all ${vm.notices.size}") }
+    }
+}
+
+@Composable
+private fun NoticeCard(n: Notice, onGotIt: () -> Unit, onRetake: () -> Unit) {
+    val cleared = (n.kind == "stop" || n.kind == "retake") && !n.stillOpen
+    val accent = when {
+        cleared -> MaterialTheme.colorScheme.tertiary
+        n.critical -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val label = when (n.kind) {
+        "stop" -> if (cleared) "CLEARED" else "HOLD WORK"
+        "decision" -> "DECISION"
+        "retake" -> if (cleared) "DONE" else "RETAKE"
+        else -> if (n.critical) "URGENT" else "MESSAGE"
+    }
+    Card(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        border = BorderStroke(if (!n.seen && !cleared) 2.dp else 1.dp, if (!n.seen && !cleared) accent else MaterialTheme.colorScheme.outline),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                if (n.rooms.isNotEmpty()) Muted("  ·  Room ${n.rooms.joinToString(", ")}", size = 12)
+            }
+            Text(n.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp),
+                color = if (cleared) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+            Text(n.body, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp),
+                color = if (cleared) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+            if (!n.seen || (n.kind == "retake" && !cleared)) {
+                Row(Modifier.padding(top = 6.dp)) {
+                    if (n.kind == "retake" && !cleared) TextButton(onClick = onRetake) { Text("Retake photo") }
+                    if (!n.seen) TextButton(onClick = onGotIt) { Text("Got it") }
+                }
+            }
+        }
     }
 }
 
