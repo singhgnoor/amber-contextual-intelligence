@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import secrets
+from html import escape as html_escape
 from pathlib import Path
 from typing import Any
 
@@ -494,10 +495,73 @@ async def room_page(room: str, request: Request, project: str | None = None):
     try:
         env = await _t(S.room_brief, pid, None, room)
     except S.ServiceError as exc:
+        # a room this project doesn't have may be a Site Foresight room: its own door brief (not for other errors,
+        # such as an unknown project)
+        foresight = await _t(_foresight_room, room) if exc.status == 404 and project is None else None
+        if foresight and "error" in foresight:
+            from .foresight.report import error_page
+            return HTMLResponse(error_page(room, foresight["error"]))
+        if foresight:
+            from .foresight.report import door_page
+            return HTMLResponse(door_page(foresight, foresight.get("forecast_made_at")))
         return HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
-                            f"<body style='font:16px system-ui;padding:20px'><h1>Room not found</h1><p>{exc}</p>", status_code=exc.status)
+                            f"<body style='font:16px system-ui;padding:20px'><h1>Room not found</h1><p>{html_escape(str(exc))}</p>", status_code=exc.status)
     z = env["result"]["zone"]["code"]
-    return render(env, pid, f"/map/?project={pid}&zone={z}&view=3d")
+    foresight = await _t(_foresight_room, z, pid)
+    card = ""
+    if foresight:
+        from .foresight.report import CSS, error_card, foresight_card
+        card = f"<style>{CSS}</style>" + (error_card(foresight["error"]) if "error" in foresight else
+                                          foresight_card(foresight, foresight.get("forecast_made_at")))
+    return render(env, pid, f"/map/?project={pid}&zone={z}&view=3d", card)
+
+
+def _foresight_room(room: str, project: str | None = None) -> dict[str, Any] | None:
+    """Site Foresight's live view of a room (gate now, forecast from the last `site-foresight run`), or None when the
+    Foresight site has no such room. With `project`, only if the Foresight site belongs to that Amber project (site.yaml
+    `project`): the stand-alone demo site never adds its card to Amber's rooms, even where room numbers coincide.
+    Never breaks the room brief: any failure is logged and the brief shows without it."""
+    from .foresight.engine import DEFAULT_SITE, NoSuchRoom, live_room, site_project
+    from .foresight.site import load_site
+    if project is not None and site_project(DEFAULT_SITE) != project:
+        return None
+    try:
+        return live_room(DEFAULT_SITE, room)
+    except NoSuchRoom:
+        return None
+    except Exception as exc:  # noqa: BLE001 - the door brief must render even if the Foresight side is broken
+        log.exception("site foresight unavailable for room %s", room)
+        try:  # only say so on rooms the Foresight site has (or when its data can't be read at all)
+            if room not in load_site(DEFAULT_SITE).rooms():
+                return None
+        except Exception:  # noqa: BLE001
+            pass
+        return {"error": f"{type(exc).__name__}: {exc}"[:300]}
+
+
+@app.get("/api/foresight/rooms/{room}")
+async def foresight_room(room: str):
+    """Site Foresight for one room: the gate (HOLD / UNVERIFIED / CLEAR) recomputed now, coverage, and the options and
+    decide-by date from the last `site-foresight run`."""
+    rep = await _t(_foresight_room, room)
+    if rep is None:
+        raise HTTPException(404, f"no room {room!r} in the Site Foresight site")
+    if "error" in rep:
+        raise HTTPException(500, f"Site Foresight could not read its site data: {rep['error']}. Treat the room as "
+                                 "UNVERIFIED — scan before covering.")
+    return rep
+
+
+@app.get("/foresight/room/{room}", response_class=HTMLResponse, include_in_schema=False)
+async def foresight_door(room: str):
+    """The Site Foresight door brief for a room, on its own."""
+    from .foresight.report import door_page, error_page
+    rep = await _t(_foresight_room, room)
+    if rep is None:
+        raise HTTPException(404, f"no room {room!r} in the Site Foresight site")
+    if "error" in rep:
+        return HTMLResponse(error_page(room, rep["error"]))
+    return HTMLResponse(door_page(rep, rep.get("forecast_made_at")))
 
 
 @app.get("/rooms/qr", response_class=HTMLResponse, include_in_schema=False)

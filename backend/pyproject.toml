@@ -24,10 +24,12 @@ dependencies = [
     "torch>=2.6",
     "segno>=1.6.6",
     "pillow>=10",  # photo quality gate (photo_quality.py)
+    "scikit-learn>=1.5",
 ]
 
 [project.scripts]
 amber-site = "amber_site.cli:main"
+site-foresight = "amber_site.foresight.cli:main"
 
 [project.optional-dependencies]
 camera = ["opencv-python-headless>=4.12,<5"]

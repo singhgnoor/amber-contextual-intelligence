@@ -1,0 +1,22 @@
+{
+ "_comment": "HAND-AUTHORED FIXTURE (written for the offline demo and tests, not recorded from a model). It stands in for what a model might return for this document.",
+ "provenance": "hand-authored",
+ "source_doc": "method_statement_floor_finishes.txt",
+ "doc_sha256": "95da9818adac2cf1d591bcdda6a0e83bcf76876afff81eba517da9a484ba8d57",
+ "response": {
+  "links": [
+   {
+    "relation": "covers",
+    "arg1": "T-101-TIL",
+    "arg2": "T-101-WPF",
+    "quote": "In Room 101 the tiling follows the waterproofing; the flood test was passed on 11 Dec."
+   },
+   {
+    "relation": "covers",
+    "arg1": "T-203-SCR",
+    "arg2": "T-203-CON",
+    "quote": "Before any screed is laid, all conduit and pipework in the floor zone shall be complete, tested and signed off by the site engineer."
+   }
+  ]
+ }
+}

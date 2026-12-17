@@ -1,0 +1,12 @@
+code,progress_pct,material,material_eta,crew,verified_by_role,verified_on,recent_progress_pct
+T-101-CON,100,on_site,,normal,SITE_ENGINEER,2026-11-30,
+T-101-PLB,100,on_site,,normal,SITE_ENGINEER,2026-11-30,
+T-101-SCR,100,on_site,,normal,SITE_ENGINEER,2026-12-07,
+T-101-WPF,100,on_site,,normal,SITE_ENGINEER,2026-12-11,
+T-102-CON,85,on_site,,normal,,,30
+T-201-HVC,70,on_site,,normal,,,36
+T-202-CON,100,on_site,,normal,,,
+T-203-CON,55,on_site,,normal,,,15
+T-204-CON,60,ordered,2026-12-21,normal,,,0
+T-301-PLB,25,on_site,,normal,,,30
+T-302-DAT,60,on_site,,normal,,,25
