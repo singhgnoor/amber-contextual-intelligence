@@ -42,12 +42,12 @@ function ActionCard({ a, role, onChanged, raises }) {
   const tag = tagOf(a.element_id);
   const isQuestion = a.type === "clarify";
   return (
-    <div className="card">
-      <div className="card-head">
+    <details className="card decision">
+      <summary><span className="card-head">
         <span className="chip info">{TYPE[a.type] || a.type}</span>
         {tag && <b>{tag}</b>}
-      </div>
-      <p className="card-title">{plainRule(a.title)}</p>
+      </span>
+      <span className="card-title">{plainRule(a.title)}</span></summary>
       {p.body && <p>{plainRule(p.body)}</p>}
       {p.approve_means && <p className="sub">If you approve: {p.approve_means}. If you reject: {p.reject_means}.</p>}
       {p.question && <p>{p.question}</p>}
@@ -96,6 +96,6 @@ function ActionCard({ a, role, onChanged, raises }) {
           </div>
         </>
       )}
-    </div>
+    </details>
   );
 }

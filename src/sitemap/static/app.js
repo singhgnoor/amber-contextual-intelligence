@@ -221,11 +221,23 @@ function enablePanZoom() {
 
 // ------------------------------------------------------------------ panel
 function flagItem(f) {
-  return h("li", { class: f.severity, onclick: () => {
+  return h("li", { class: f.severity, role: "button", tabindex: "0",
+    onkeydown(e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.click(); } },
+    onclick: () => {
     const item = state.map.items.find((i) => i.tag === f.subject);
     const zone = state.map.zones.find((z) => z.id === f.subject);
-    if (item) select({ tag: item.tag }); else if (zone) select({ zone: zone.id }); else select({ flag: f });
-  } }, h("div", { class: "code" }, `${f.severity.toUpperCase()} · ${f.code} · ${f.subject}`), h("div", {}, f.message));
+    if (item) select({ tag: item.tag, focusFlag: f });
+    else if (zone) select({ zone: zone.id });
+    else select({ flag: f });
+  } }, h("div", { class: "code" }, `${f.subject} · ${f.severity}`), h("div", {}, f.message), h("small", {class:"muted"}, f.code.replaceAll("_", " ").toLowerCase()));
+}
+
+function selectedFlag(f) {
+  const title = f.code.replaceAll("_", " ").toLowerCase();
+  return h("li", { class: f.severity }, h("details", f.severity === "critical" || f === state.sel?.focusFlag ? {open:""} : {},
+    h("summary", {}, f.severity + " · " + title),
+    h("div", { title: f.code }, f.message),
+    f.citations?.length ? citeChips(f.citations) : null));
 }
 
 function itemDetail(it) {
@@ -251,7 +263,7 @@ function itemDetail(it) {
       : "Incomplete dimensions · location marker shown"),
     citeChips(it.citations),
     installSection(it),
-    fl.length ? [h("h4", {}, "Flags"), h("ul", { class: "flaglist" }, fl.map(flagItem))] : null,
+    fl.length ? [h("h4", {}, "Flags (" + fl.length + ")"), h("ul", { class: "flaglist" }, fl.map(selectedFlag))] : null,
     h("h4", {}, "Requirements"), reqs.length ? reqs : h("p", { class: "muted small" }, "No spec clause applies."),
     h("h4", {}, "Purchase order"),
     po ? [h("dl", { class: "kv" },
@@ -766,12 +778,80 @@ function noteDetail(p, place, pin) {
   ];
 }
 
+function openPane(id, reset = false) {
+  for (const button of $("record-nav").children) {
+    const active = button.dataset.pane === id;
+    button.setAttribute("aria-pressed", String(active));
+    const pane = $(button.dataset.pane);
+    pane.hidden = !active;
+    if (active && reset) pane.scrollTop = 0;
+  }
+}
+$("record-nav").onclick = (event) => {
+  const button = event.target.closest("button");
+  if (button) openPane(button.dataset.pane);
+};
+function filterFlags() {
+  const severity = $("severity").value;
+  const rows = [...$("flags").children];
+  for (const row of rows) row.hidden = !!severity && !row.classList.contains(severity);
+  $("no-flags").hidden = rows.some(row => !row.hidden);
+}
+$("severity").onchange = filterFlags;
+
+function overviewNodes() {
+  const { items, zones, flags } = state.map;
+  const urgent = flags.filter(f => f.severity === "critical");
+  const groups = new Map();
+  for (const f of urgent.length ? urgent : flags) {
+    if (!groups.has(f.subject)) groups.set(f.subject, []);
+    groups.get(f.subject).push(f);
+  }
+  const picker = h("select", { "aria-label": "Find equipment or room", onchange() {
+    const i = this.selectedIndex - 1;
+    if (i >= 0) select(i < items.length ? { tag: items[i].tag } : { zone: zones[i-items.length].id });
+  } }, h("option", {}, "Find equipment or room…"),
+    h("optgroup", { label: "Equipment" }, items.map(it => h("option", {}, it.tag + " · " + it.description))),
+    h("optgroup", { label: "Rooms and zones" }, zones.map(z => h("option", {}, z.id + " · " + z.name))));
+  return [h("h2", {}, "Plan overview"),
+    h("p", { class: "muted" }, items.length + " items · " + zones.length + " zones"),
+    picker, h("p", { class: "muted small" }, "Or select a pin or zone on the plan. Open a citation to see the source row or clause."),
+    h("h3", {}, urgent.length ? "Critical flags" : "Flags"),
+    h("ul", { class: "flaglist" }, [...groups.values()].slice(0, 4).map(group => {
+      const row = flagItem(group[0]);
+      row.firstChild.textContent = group[0].subject + " · " + group.length + (group.length === 1 ? " flag" : " flags");
+      row.children[1].textContent = [...new Set(group.map(f => f.code.toLowerCase().replaceAll("_", " ")))].join(" · ");
+      row.lastChild.remove();
+      return row;
+    })),
+    flags.length ? h("button", { class: "all-flags", onclick: () => {
+      $("severity").value = ""; filterFlags(); openPane("flag-pane", true);
+    } }, "View all flags (" + flags.length + ") →") : h("p", {class:"muted"}, "No flags recorded.")];
+}
+
+// Keep the original nodes and event handlers, including asynchronous room briefs.
+function foldSections(detail, opened) {
+  let group;
+  for (const node of [...detail.children]) {
+    if (node.tagName === "H4") {
+      const title = node.textContent;
+      group = h("details", { class: "record-section" }, h("summary", {}, title));
+      group.open = opened ? opened.has(title) : /^(Flags|Open flags|Room brief)/.test(title) || (title === "Install check" && !!detail.querySelector(".verdict"));
+      node.replaceWith(group);
+    } else if (group) group.append(node);
+  }
+}
+
 function select(sel, { fly = true } = {}) {
   if (state.cropDraft && sel?.photo !== state.cropDraft.key) state.cropDraft = null;
   if (state.pinning && sel?.photo !== state.pinning) cancelPin(false);
   if (!sel?.drill) view3d?.showDrill(null);
-  state.sel = sel;
   const d = $("detail");
+  const refresh = !fly && state.sel === sel;
+  const scroll = d.scrollTop;
+  const opened = refresh ? new Set([...d.querySelectorAll(".record-section[open] summary")].map(el => el.textContent)) : null;
+  if (!refresh) openPane("detail", true);
+  state.sel = sel;
   const nodes = (parts) => parts.flat().filter((n) => n != null && n !== false); // skip empty optional sections
   if (sel?.photo) {
     const p = photoByKey(sel.photo);
@@ -786,14 +866,25 @@ function select(sel, { fly = true } = {}) {
     d.replaceChildren(...nodes(g ? ghostDetail(g) : [h("h2", {}, "Not found"), h("p", { class: "muted" }, "It may not have synced from Site Memory yet.")]));
   } else if (sel?.drill && state.drill) d.replaceChildren(...nodes(drillDetail()));
   else if (sel?.flag) d.replaceChildren(h("h2", {}, sel.flag.subject), h("p", {}, sel.flag.message), citeChips(sel.flag.citations));
-  else d.replaceChildren(h("h2", {}, "Select a pin or zone"), h("p", { class: "muted" }, "Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from."));
+  else d.replaceChildren(...overviewNodes());
+  if (sel) {
+    if (sel.tag || sel.zone) foldSections(d, opened);
+    d.prepend(h("button", { class: "back-plan", onclick: () => select(null) }, "← Plan overview"));
+  }
+  if (refresh) d.scrollTop = scroll;
+  else if (sel?.focusFlag) {
+    const match = [...d.querySelectorAll(".flaglist [title]")].find(el => el.title === sel.focusFlag.code);
+    if (match && match.offsetTop > d.clientHeight) match.scrollIntoView({block:"nearest"});
+  }
   if (view3d?.active) view3d.select(sel, fly);
   else drawMap();
 }
 
 function drawLists() {
   const m = state.map;
-  $("flags").replaceChildren(...m.flags.map(flagItem));
+  $("flags").replaceChildren(...[...m.flags].sort((a,b) => RANK[a.severity] - RANK[b.severity]).map(flagItem));
+  $("flag-total").textContent = m.flags.length;
+  filterFlags();
   $("flagcount").textContent = `(${m.flags.filter((f) => f.severity === "critical").length} critical, ${m.flags.length} total)`;
   $("unplaced").replaceChildren(...m.unplaced.map((u) => h("li", { class: "warning", onclick: () => select({ flag: { subject: u.ref, message: u.reason, citations: u.citations } }) },
     h("div", { class: "code" }, u.ref), h("div", {}, u.reason))));
@@ -867,6 +958,8 @@ async function poll() {
 async function loadProject(id) {
   const request = ++mapRequest;
   cancelPin(false);
+  openPane("detail", true);
+  $("severity").value = "";
   state.projectId = id; state.view = null; state.sel = null; state.cropDraft = null;
   restoreLayers();
   state.photos = { photos: [], pins: {} }; photoSig = "";

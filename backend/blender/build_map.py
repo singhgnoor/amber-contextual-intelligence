@@ -19,6 +19,18 @@ import urllib.request
 from pathlib import Path
 
 import bpy
+from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import amber_review as review
+sys.path.pop(0)
+
+FIELD = {}
+ANSWERS = {}
+QUESTIONS = {}
+SERVER = None
+POOL = ThreadPoolExecutor(max_workers=1)
+
 from mathutils import Vector
 
 # style.css, :root (light) and the dark theme
@@ -184,8 +196,12 @@ def build(job):
     width, depth, wall_h = plan["width_m"], plan["height_m"], plan.get("floor_height_m")
     u = max(width, depth) / 60
     by_subject = {}
+    for key, record in FIELD.items():
+        by_subject[key] = list(record["flags"])
     for f in m["flags"]:
         by_subject.setdefault(f["subject"], []).append(f)
+        if f["subject"] in FIELD:
+            FIELD[f["subject"]].setdefault("plan", []).append(f)
     top = bpy.data.collections.new(f"{m['project_name']} v{m['version']}")
     root.children.link(top)
     cols = {k: bpy.data.collections.new(k) for k in ("Grid", "Zones", "Walls", "Equipment", "Hidden services", "Labels")}
@@ -211,6 +227,7 @@ def build(job):
         faces = [tuple(reversed(range(n))), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
         slab = mesh_object(f"{z['id']} {z['name']}", cols["Zones"], verts, faces, material("basic", colour))
         tag(slab, f"{z['name']} ({z['id']}, {z['kind']})", flag_lines(by_subject.get(z["id"], [])) or ["No flags on this zone."])
+        slab["amber_key"] = z["id"]
         edges = [((x, y, 0), (*poly[(i + 1) % n], 0)) for i, (x, y) in enumerate(poly)]
         strips(f"{z['id']} outline", cols["Zones"], edges, u * 0.03, material("basic", c["edge"], 0.9), u * 0.02)
         if wall_h is not None:
@@ -264,15 +281,24 @@ def build(job):
             info.append(f"Ordered: {po['po_id']} line {po['line']}, {po['manufacturer']} {po['model']}")
         if it.get("need_by"):
             info.append(f"Needed by {it['need_by']}")
+        if it["tag"] in FIELD:
+            info[1] = "Field status: " + FIELD[it["tag"]]["state"].replace("_", " ")
         tag(box, it["tag"], info + flag_lines(flags))
+        box["amber_key"] = it["tag"]
         if sev == "crit":  # the red halo the 3D view draws under critical items
             ring, segs = [], 48
             for k in range(segs):
                 a1, a2 = 2 * math.pi * k / segs, 2 * math.pi * (k + 1) / segs
                 ring.append(((x + radius * math.cos(a1), y + radius * math.sin(a1), 0), (x + radius * math.cos(a2), y + radius * math.sin(a2), 0)))
             strips(f"{it['tag']} halo", cols["Equipment"], ring, u * 0.13, material("basic", colour, 0.62), u * 0.055)
-        label(f"{it['tag']} label", cols["Labels"], it["tag"] + (" *" if it.get("geometry_assumed") else ""),
-              p(x, y, top_z + u * 0.23 + u * 0.16), u * 0.32, c["ink"], upright=True, plate=c["label_bg"])
+        badge = f"  ! {len(flags)}" if flags and FIELD else ""
+        marker = label(f"{it['tag']} label", cols["Labels"], it["tag"] + badge + (" *" if it.get("geometry_assumed") else ""),
+              p(x, y, top_z + u * 0.23 + u * 0.16), u * 0.32, "#ffffff" if badge else c["ink"], upright=True, plate=colour if badge else c["label_bg"])
+        if FIELD:
+            for obj in [marker, *marker.children]:
+                obj.hide_select = False
+                obj["amber_key"] = it["tag"]
+                tag(obj, it["tag"], box["amber_flags"].splitlines())
 
     # recorded hidden services (pipes and conduits in the walls), as tubes of their diameter
     for svc in job.get("services", []):
@@ -332,28 +358,182 @@ def build(job):
 
 # ------------------------------------------------------------------ click an object, see its flags
 
+class AMBER_OT_ask(bpy.types.Operator):
+    bl_idname = "amber.ask"
+    bl_label = "Ask Amber to resolve"
+    bl_description = "Review this item against the site records. No automatic approvals or repairs"
+
+    def execute(self, context):
+        if not context.active_object:
+            return {"CANCELLED"}
+        key = context.active_object.get("amber_key")
+        if key not in FIELD or ANSWERS.get(key) == []:
+            return {"CANCELLED"}
+        question = context.window_manager.amber_question.strip()
+        QUESTIONS[key] = question
+        context.window_manager.amber_section = "ASK"
+        context.window_manager.amber_question = ""
+        ANSWERS[key] = []
+        targets = FIELD[key].get("tags", [key])
+        if not targets:
+            ANSWERS[key] = ["No scheduled equipment in this room."]
+            return {"FINISHED"}
+        future = POOL.submit(review.ask, SERVER, " ".join(targets), question)
+
+        def finish():
+            if not future.done():
+                return 0.25
+            try:
+                ANSWERS[key] = future.result()
+            except Exception:
+                ANSWERS[key] = ["Amber unavailable. Check the local dashboard and retry."]
+            for window in bpy.context.window_manager.windows:
+                for area in window.screen.areas:
+                    if area.type == "VIEW_3D":
+                        area.tag_redraw()
+            return None
+
+        bpy.app.timers.register(finish)
+        return {"FINISHED"}
+
+
+def wrapped(layout, text, width, muted=False):
+    lines = layout.column(align=True)
+    lines.scale_y = 0.86
+    lines.active = not muted
+    for line in text.splitlines():
+        for part in textwrap.wrap(line, width, break_on_hyphens=False):
+            lines.label(text=part)
+
+
+def draw_flags(layout, record, width):
+    if not record["flags"] and not record.get("plan"):
+        wrapped(layout, "No flags recorded for this selection.", width)
+        if record.get("state") == "unchecked":
+            wrapped(layout, "Installation has not been checked.", width)
+    for flag in record["flags"]:
+        box = layout.box()
+        heading = box.row()
+        heading.alert = flag["severity"] == "critical"
+        heading.label(text=flag["severity"].capitalize() + " · " + flag["subject"], icon="ERROR")
+        wrapped(box, flag["message"], width)
+        box.separator(factor=0.5)
+        wrapped(box, flag["source"], width, muted=True)
+    for flag in record.get("plan", []):
+        box = layout.box()
+        wrapped(box, flag["severity"].upper() + " · " + flag["code"], width)
+        wrapped(box, flag["message"], width)
+
+
+def draw_evidence(layout, record, width):
+    wrapped(layout, "Positions in metres on this floor", width, muted=True)
+    for text in record["evidence"]:
+        box = layout.box()
+        ref, _, body = text.partition(" · ")
+        wrapped(box, ref, width)
+        if body:
+            wrapped(box, body, width)
+    for flag in record.get("plan", []):
+        for citation in flag.get("citations", []):
+            wrapped(layout.box(), " · ".join(str(citation[k]) for k in ("doc", "locator", "excerpt")
+                                             if citation.get(k)), width)
+    if not record["evidence"] and not record.get("plan"):
+        wrapped(layout, "No evidence attached to a flag here.", width)
+
+
+def draw_ask(layout, wm, key, record, width):
+    busy = ANSWERS.get(key) == []
+    form = layout.column()
+    form.enabled = not busy
+    form.label(text="Optional question")
+    form.prop(wm, "amber_question", text="")
+    action = form.row()
+    action.scale_y = 1.35
+    action.operator("amber.ask", text="Checking records…" if busy else
+                    "Ask Amber to resolve" if record["flags"] else "Ask Amber", icon="QUESTION")
+    if key not in ANSWERS:
+        wrapped(layout, "Leave blank for a review of the selected records. Decisions need your confirmation.",
+                width, muted=True)
+        return
+    if QUESTIONS.get(key):
+        wrapped(layout, QUESTIONS[key], width, muted=True)
+    if busy:
+        return
+    answer = ANSWERS[key]
+    if len(answer) < 2:
+        wrapped(layout.box(), answer[0], width)
+        return
+    guidance = {
+        "issue": "Ask the site engineer to review the exception and document a new inspection.",
+        "moved": "Compare the last sighting with the drawing and pending revisions. Request a position check.",
+        "not_installed": "Confirm delivery with procurement and request an installation check.",
+        "unchecked": "Request an installation check before drawing conclusions.",
+    }.get(record.get("state"))
+    if guidance:
+        box = layout.box()
+        box.label(text="Suggested next step", icon="INFO")
+        wrapped(box, guidance, width)
+    box = layout.box()
+    box.label(text="Amber · " + answer[0])
+    wrapped(box, answer[1], width)
+    if answer[2:]:
+        layout.label(text="Sources")
+        for source in answer[2:]:
+            wrapped(layout, source, width)
+
+
 class AmberFlags:
-    """Draws the clicked object's flags. On both the Tool and Item tabs of the sidebar (N)."""
+    """The same inspector is available on the Amber and Item tabs."""
     bl_label = "Amber flags"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_order = 0
+    bl_order = -100
 
     def draw(self, context):
         obj, layout = context.active_object, self.layout
+        width = max(14, int(context.region.width / context.preferences.system.ui_scale / 7.6) - 6)
         if obj is None or "amber_title" not in obj:
-            layout.label(text="Click an equipment item or a room.")
+            wrapped(layout, "Select equipment or a room on the plan.", width)
             return
-        layout.label(text=obj["amber_title"], icon="INFO")
-        chars = max(24, int(context.region.width / 9.5))  # the sidebar doesn't wrap text
-        for line in (obj["amber_flags"] or "No flags.").splitlines():
-            icon = "ERROR" if line.startswith(("Critical", "Warning")) else "DOT"
-            for k, part in enumerate(textwrap.wrap(line, chars) or [""]):
-                layout.label(text=part, icon=icon if k == 0 else "BLANK1")
+        key = obj.get("amber_key")
+        if key not in FIELD:
+            wrapped(layout, obj["amber_title"], width)
+            for line in (obj["amber_flags"] or "No flags.").splitlines():
+                box = layout.box()
+                box.alert = line.startswith("Critical")
+                wrapped(box, line, width)
+            return
+
+        wm = context.window_manager
+        record = FIELD[key]
+        count = len(record["flags"]) + len(record.get("plan", []))
+        title = layout.row()
+        title.scale_y = 1.15
+        title.label(text=key, icon="CUBE" if "state" in record else "HOME")
+        status = title.row()
+        status.alignment = "RIGHT"
+        status.alert = any(f["severity"] == "critical" for f in record["flags"])
+        status.label(text=f"{count} flag" if count == 1 else f"{count} flags")
+        description = obj["amber_flags"].splitlines()[0] if "state" in record else obj["amber_title"]
+        wrapped(layout, description, width)
+        layout.separator(factor=0.5)
+        tabs = layout.row(align=True)
+        tabs.scale_y = 1.3
+        tabs.prop(wm, "amber_section", expand=True)
+        if "state" in record:
+            layout.operator("wm.url_open", text="Review in dashboard", icon="URL").url = SERVER + "/?review=" + key
+        if wm.amber_section == "ASK":
+            draw_ask(layout, wm, key, record, width)
+        else:
+            wrapped(layout, "Snapshot at opening", width, muted=True)
+            if wm.amber_section == "FLAGS":
+                draw_flags(layout, record, width)
+            else:
+                draw_evidence(layout, record, width)
 
 
 class AMBER_PT_flags(AmberFlags, bpy.types.Panel):
-    bl_category = "Tool"
+    bl_category = "Amber"
 
 
 class AMBER_PT_flags_item(AmberFlags, bpy.types.Panel):
@@ -380,6 +560,13 @@ def show(frame):
                     continue
                 space = area.spaces.active
                 space.show_region_ui = True
+                if FIELD:
+                    ui = next((r for r in area.regions if r.type == "UI"), None)
+                    if ui and hasattr(ui, "active_panel_category"):
+                        try:
+                            ui.active_panel_category = "Amber"
+                        except (RuntimeError, TypeError):
+                            pass
                 space.shading.type = "RENDERED"
                 space.overlay.show_floor = space.overlay.show_axis_x = space.overlay.show_axis_y = False
                 space.clip_end = 10000
@@ -431,11 +618,29 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     job = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
     out, gui = Path(argv[1]), "--gui" in argv
+    global FIELD, SERVER
+    if job["project"] == "test-dc" and job.get("server"):
+        SERVER = job["server"]
+        FIELD = review.records(review.request(SERVER, "/api/centre"))
     frame = build(job)
     bpy.ops.wm.save_as_mainfile(filepath=str(out))
     if gui:
+        bpy.types.WindowManager.amber_section = bpy.props.EnumProperty(
+            items=[("FLAGS", "Flags", "Findings for the current selection"),
+                   ("EVIDENCE", "Evidence", "Inspections, sightings and drawing revisions"),
+                   ("ASK", "Ask Amber", "Ask about this selection or review next steps")],
+            default="FLAGS", options={"SKIP_SAVE"})
+        bpy.types.WindowManager.amber_question = bpy.props.StringProperty(
+            name="Optional question", maxlen=480, options={"SKIP_SAVE"})
+        bpy.utils.register_class(AMBER_OT_ask)
         bpy.utils.register_class(AMBER_PT_flags)
         bpy.utils.register_class(AMBER_PT_flags_item)
+        if FIELD:
+            first = next((k for k, r in FIELD.items() if "state" in r and r["flags"]
+                          and r["flags"][0]["severity"] == "critical"), None)
+            if first and bpy.data.objects.get(first):
+                bpy.context.view_layer.objects.active = bpy.data.objects[first]
+                bpy.data.objects[first].select_set(True)
         show(frame)
         if job.get("server"):
             follow_dashboard(job["server"], job["project"], job.get("focus_seq", 0))

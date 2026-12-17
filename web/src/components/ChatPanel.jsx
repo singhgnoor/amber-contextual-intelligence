@@ -16,7 +16,7 @@ const MODES = [["auto", "Auto (OpenAI if a key is set, else local)"], ["openai",
 // server with each question; the server uses it for that call and never stores it.
 const saved = (k, d) => localStorage.getItem(`amber-chat-${k}`) ?? d;
 
-export default function ChatPanel({ project: initial, onReview }) {
+export default function ChatPanel({ project: initial, onReview, subject }) {
   const [project, setProject] = useState(initial);
   const [log, setLog] = useState([]);
   const [text, setText] = useState("");
@@ -39,7 +39,7 @@ export default function ChatPanel({ project: initial, onReview }) {
     setText("");
     setBusy(true);
     try {
-      const reply = await api.chat(project, msg, history, { mode, model: model || undefined, api_key: mode !== "ollama" && key ? key : undefined });
+      const reply = await api.chat(project, subject ? subject + " · " + msg : msg, history, { mode, model: model || undefined, api_key: mode !== "ollama" && key ? key : undefined });
       setLog((l) => [...l, { role: "assistant", reply }]);
     } catch (e) {
       setLog((l) => [...l, { role: "assistant", reply: { answer: `Couldn't reach Amber: ${e.message}`, facts: [], proposals: [], notes: [] } }]);
@@ -49,7 +49,7 @@ export default function ChatPanel({ project: initial, onReview }) {
   return (
     <div className="chat">
       <label className="field">About
-        <select value={project} onChange={(e) => { setProject(e.target.value); setLog([]); }}>
+        <select disabled={!!subject} value={project} onChange={(e) => { setProject(e.target.value); setLog([]); }}>
           {PROJECTS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </label>
@@ -82,7 +82,7 @@ export default function ChatPanel({ project: initial, onReview }) {
       </details>
       <p className="sub">Answers come only from this project's records, with the facts they used. Amber can't approve anything: a person does that.</p>
       {!log.length && (
-        <div className="row">{(SUGGESTIONS[project] || SUGGESTIONS.default).map((s) => (
+        <div className="row">{(subject ? ["Which issues need resolution?", "Show the equipment history"] : SUGGESTIONS[project] || SUGGESTIONS.default).map((s) => (
           <button key={s} className="btn small" onClick={() => send(s)}>{s}</button>))}</div>
       )}
       <div className="chat-log">

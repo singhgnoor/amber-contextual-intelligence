@@ -25,8 +25,8 @@ export default function FlagsPanel({ flags, onFocus, raisesBySource = {}, onChan
     <div>
       <p className="sub">{flags.length} open problems across {groups.length} items, worst first. Tap an item for every problem,
         its evidence and who to tell.</p>
-      <p className="sub">Sure / Likely / Check this: how strong Amber's evidence is for each problem (85% or more, 60 to 85%,
-        under 60%). Hover it for the number.</p>
+      <details className="breakdown" style={{marginBottom: 16}}><summary>How confidence is calculated</summary><p>Sure / Likely / Check this: how strong Amber's evidence is for each problem (85% or more, 60 to 85%,
+        under 60%). Hover it for the number.</p></details>
       {groups.map((g) => {
         const top = g.items[0];
         return (
@@ -37,10 +37,9 @@ export default function FlagsPanel({ flags, onFocus, raisesBySource = {}, onChan
             </div>
             {/* One line per item: the worst problem and what to do. The rest opens on tap. */}
             <p className="one-line" title={plainRule(top.message)}><b>{flagLabel(top.code)}:</b> {plainRule(top.message)}</p>
-            {top.suggested_action && <p className="next">Next step: {top.suggested_action}</p>}
             <details className="breakdown">
-              <summary>{g.items.length > 2 ? `All ${g.items.length} problems, evidence, tell someone`
-                : g.items.length === 2 ? "Both problems, evidence, tell someone" : "Evidence, tell someone"}</summary>
+              <summary>{g.items.length} {g.items.length === 1 ? "problem" : "problems"} · Evidence &amp; actions</summary>
+              {top.suggested_action && <p className="next">Next step: {top.suggested_action}</p>}
               {g.items.map((f) => <FlagRow key={f.id} f={f} onFocus={onFocus} raises={raisesBySource[f.id] || []} onChanged={onChanged} />)}
             </details>
           </div>

@@ -68,7 +68,7 @@ function ElementWhy({ res, project }) {
       {r.answer && <details className="breakdown"><summary>Facts from the records</summary><p>{r.explanation}</p></details>}
 
       {r.timeline.length > 0 && (<>
-        <h3>Decisions</h3>
+        <details className="queue"><summary>Decisions <b>{r.timeline.length}</b></summary>
         <ul className="timeline">
           {r.timeline.map((d) => (
             <li key={d.id}>
@@ -77,7 +77,7 @@ function ElementWhy({ res, project }) {
               <div>{d.summary}</div>
             </li>
           ))}
-        </ul>
+        </ul></details>
       </>)}
 
       {r.open_flags.length > 0 && (<>
@@ -88,12 +88,12 @@ function ElementWhy({ res, project }) {
         ))}
       </>)}
 
-      <h3>What the records say</h3>
+      <details className="queue"><summary>What the records say</summary>
       <dl className="kv">
         {r.requirements.map((q) => <React.Fragment key={q.clause + q.rule}><dt>Spec {q.clause}</dt><dd>{plainRule(q.rule)}</dd></React.Fragment>)}
         {r.orders.map((o) => <React.Fragment key={o.po + o.line}><dt>Order</dt><dd>{o.po} line {o.line} · arrives {o.promised || "date not given"}</dd></React.Fragment>)}
         {r.schedule.map((t) => <React.Fragment key={t.task}><dt>Programme</dt><dd>{t.name} · starts {t.start}</dd></React.Fragment>)}
-      </dl>
+      </dl></details>
 
       <details className="breakdown sources-box"><summary>Sources ({res.sources.length})</summary><Sources sources={res.sources} /></details>
     </div>

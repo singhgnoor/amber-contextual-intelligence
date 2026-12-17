@@ -263,3 +263,50 @@ ul.tight { margin: 4px 0 0; padding-left: 16px; font-size: .88rem; }
 .chat-settings { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: .88rem; }
 .chat-settings summary { cursor: pointer; color: var(--muted); }
 .chat-settings input, .chat-settings select { width: 100%; }
+
+/* One navigation row stays available as the records scroll. */
+.workspace-nav { display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:9px;padding:14px 18px;border-bottom:1px solid var(--line) }
+.workspace-nav :is(button,select) { display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;height:40px;font:inherit;font-weight:600;cursor:pointer;padding:0 10px;min-width:0;width:100%;margin:0 }
+.workspace-nav select { background:var(--soft);border-color:transparent }
+.workspace-nav .amber-shortcut { color:var(--ink);background:color-mix(in srgb,var(--accent) 14%,var(--panel));border-color:color-mix(in srgb,var(--accent) 42%,var(--line));font-size:14px }
+.workspace-nav :is(button,select):hover { border-color:var(--accent);filter:brightness(.96) }
+.panel-body { padding:20px;line-height:1.55;overflow-wrap:anywhere }
+.panel-body h2 { font-size:1.3rem;letter-spacing:-.03em }
+.panel-body h3 { margin:22px 0 10px;font-size:12px;letter-spacing:.09em }
+.panel-body .card { padding:15px;margin-bottom:12px }
+.panel-body .card-head { flex-wrap:wrap }
+.panel-body .sub,.panel-body details.breakdown { font-size:14px;line-height:1.55 }
+.panel-body summary { cursor:pointer;font-weight:600 }
+.panel-body .one-line { display:block;overflow:visible }
+.totals { display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 24px;border:1px solid var(--line);border-radius:12px;overflow:hidden }
+.totals button { border:0;background:none;padding:13px 4px;color:var(--muted);font-size:13px;line-height:1.35 }
+.totals button+button { border-left:1px solid var(--line) }
+.totals b { display:block;color:var(--ink);font-size:25px;font-weight:650;margin-bottom:2px }
+.totals .urgent b { color:var(--crit) }
+.stop-card { padding:13px 16px;margin:0 0 11px;border:1px solid var(--line);border-radius:12px }
+.item-link { display:flex;align-items:center;gap:10px;background:none;color:var(--ink);border:0;text-align:left;width:100%;padding:0;font-weight:600;font-size:14px }
+.item-link strong { white-space:nowrap;padding:3px 8px;border-radius:6px;color:var(--ink);background:color-mix(in srgb,var(--crit) 13%,var(--panel));border-left:3px solid var(--crit) }
+.item-link span:last-child { margin-left:auto;color:var(--muted);font-size:20px }
+.stop-card p { margin:8px 0;font-size:14px }
+.stop-card summary,.item-link:hover,.panel-body details.breakdown summary { color:var(--accent);font-size:14px }
+.queue { border-top:1px solid var(--line) }
+.queue > summary,.decision > summary { display:flex;align-items:center;gap:12px;list-style:none }
+.queue > summary { padding:12px 4px }
+.queue > summary > b { margin-left:auto }
+.queue > summary b { min-width:26px;text-align:center;background:var(--soft);border-radius:7px;font-size:13px }
+.queue > summary::after,.decision > summary::after { content:"";width:7px;height:7px;transform:rotate(45deg);border:solid var(--muted);border-width:0 1.5px 1.5px 0;margin:0 4px 4px 0 }
+.queue[open] > summary::after,.decision[open] > summary::after { transform:rotate(225deg);margin-top:7px }
+.decision > summary { display:grid;grid-template-columns:1fr auto;gap:7px 12px }
+.decision > summary::after { grid-area:1/2 }
+.decision .card-title { grid-column:1/-1 }
+.decision[open] > summary { border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px }
+.totals button:hover,.queue > summary:hover { background:var(--soft) }
+@media(max-width:480px) { .workspace-nav { padding:10px;gap:6px } .panel-body {padding:14px} .workspace-nav :is(button,select){font-size:13px;padding:0 6px} }
+
+.workspace-nav .amber-shortcut span { color:var(--accent);font-size:18px }
+.workspace-nav .amber-shortcut[aria-pressed=true] { background:var(--accent);color:var(--accent-ink) }
+.workspace-nav .amber-shortcut[aria-pressed=true] span { color:inherit }
+@media (max-width:900px) {
+  .main .panel { grid-template-rows:auto auto;align-content:start }
+  .workspace-nav { position:sticky;top:0;background:var(--panel);z-index:2 }
+}

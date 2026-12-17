@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ideal Site Map</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c2571a'/><path d='M7 8h18v16H7zM16 8v9M7 17h12' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/></svg>">
-  <link rel="stylesheet" href="static/style.css?v=3">
+  <link rel="stylesheet" href="static/style.css?v=4">
   <script type="importmap">
     {"imports":{"three":"./static/vendor/three.module.min.js"}}
   </script>
@@ -61,27 +61,38 @@
       </div>
     </section>
 
-    <aside class="panel">
+    <aside class="panel" aria-label="Map records">
+      <nav id="record-nav" aria-label="Map sections">
+        <button data-pane="detail" aria-pressed="true">Details</button>
+        <button data-pane="photo-pane" aria-pressed="false">Photos</button>
+        <button data-pane="flag-pane" aria-pressed="false">Flags <span id="flag-total"></span></button>
+        <button data-pane="loose-pane" aria-pressed="false">Unplaced</button>
+      </nav>
       <div id="detail" class="card">
         <h2>Select a pin or zone</h2>
         <p class="muted">Every fact on this map is compiled from a source record. Click a citation to see the exact row or clause it came from.</p>
       </div>
-      <div class="card">
+      <div class="card" id="photo-pane" hidden>
         <h3>Photos &amp; notes <span class="count" id="photocount"></span></h3>
         <p class="muted small" id="photo-note"></p>
         <ul id="photos" class="flaglist"></ul>
       </div>
-      <div class="card">
+      <div class="card" id="flag-pane" hidden>
         <h3>Flags <span class="count" id="flagcount"></span></h3>
+        <select id="severity" aria-label="Filter flags by severity">
+          <option value="">All severities</option><option value="critical">Critical</option>
+          <option value="warning">Warning</option><option value="info">Information</option>
+        </select>
+        <p class="muted" hidden id="no-flags">No matching flags.</p>
         <ul id="flags" class="flaglist"></ul>
       </div>
-      <div class="card">
+      <div class="card" id="loose-pane" hidden>
         <h3>Unplaced <span class="count" id="unplacedcount"></span></h3>
         <p class="muted small">Records we could not put on the plan. Flagged, not guessed.</p>
         <ul id="unplaced" class="flaglist"></ul>
       </div>
     </aside>
   </main>
-  <script src="static/app.js?v=3"></script>
+  <script src="static/app.js?v=4"></script>
 </body>
 </html>

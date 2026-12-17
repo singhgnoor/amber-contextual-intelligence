@@ -30,7 +30,14 @@ function inside([x, y], poly) {
 
 const PROJECT = new URLSearchParams(location.search).get("project") || "alpha-l3";
 
+import CentreReview from "./components/CentreReview.jsx";
+
 export default function App() {
+  const tag = new URLSearchParams(location.search).get("review");
+  return tag ? <CentreReview tag={tag} /> : <Dashboard />;
+}
+
+function Dashboard() {
   const [health, setHealth] = useState(null);
   const [map, setMap] = useState(null);
   const [flags, setFlags] = useState([]);
@@ -38,8 +45,9 @@ export default function App() {
   const [raises, setRaises] = useState([]);
   const [openRfis, setOpenRfis] = useState(0);
   const [tab, setTab] = useState("today");
-  const [more, setMore] = useState(false);
   const [target, setTarget] = useState(null);
+  const panel = useRef(null);
+  useEffect(() => { if (panel.current) panel.current.scrollTop = 0; }, [tab, target]);
   const [pickMode, setPickMode] = useState(false);
   const [picked, setPicked] = useState(null);
   const [version, setVersion] = useState(0);
@@ -154,18 +162,27 @@ export default function App() {
           )}
         </div>
         <aside className="panel">
-          <nav className="tabs" role="tablist">
-            {[["today", "Today"], ["why", "Equipment"], ["flags", "Problems", flags.length], ["approvals", "Needs your OK", actions.length],
-              ["rfis", "Questions", openRfis], ["inventory", "Stock"], ["installs", "Installs"], ["cameras", "Cameras"], ["feed", "Site log"], ["chat", "Ask Amber"],
-              ...(more || ["raised", "phones", "capture", "cost"].includes(tab)
-                ? [["raised", "Sent to people", openRaises], ["phones", "Sent to phones"], ["capture", "Add a note"], ["cost", "Usage & cost"]] : [])].map(([id, label, n]) => (
-              <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-                {label}{n ? <span className="count">{n}</span> : null}
-              </button>
-            ))}
-            {!(more || ["raised", "phones", "capture", "cost"].includes(tab)) && <button className="tab more" onClick={() => setMore(true)}>More…</button>}
+          <nav className="workspace-nav" aria-label="Dashboard sections">
+            <button title="Today" aria-label="Today" aria-pressed={tab === "today"} onClick={() => setTab("today")}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M3 10L12 3L21 10V21H15V14H9V21H3Z" strokeLinejoin="round"/>
+              </svg>
+            </button>
+            <select aria-label="Dashboard section" value={tab} onChange={e => setTab(e.target.value)}>
+              {[
+                ["Overview", [["today", "Today"], ["why", "Equipment"], ["chat", "Ask Amber"]]],
+                ["Review", [["flags", "Problems", flags.length], ["approvals", "Needs your OK", actions.length], ["rfis", "Questions", openRfis]]],
+                ["Site records", [["inventory", "Stock"], ["installs", "Installs"], ["cameras", "Cameras"], ["feed", "Site log"], ["capture", "Add a note"]]],
+                ["Communication & usage", [["raised", "Sent to people", openRaises], ["phones", "Sent to phones"], ["cost", "Usage & cost"]]],
+              ].map(([group, items]) => <optgroup key={group} label={group}>
+                {items.map(([id, label, n]) => <option key={id} value={id}>{label}{n ? ' (' + n + ')' : ''}</option>)}
+              </optgroup>)}
+            </select>
+            <button className="amber-shortcut" aria-pressed={tab === "chat"} onClick={() => setTab("chat")}>
+              <span aria-hidden="true">✦</span> Ask Amber
+            </button>
           </nav>
-          <div className="panel-body">
+          <div className="panel-body" ref={panel}>
             {tab === "today" && <TodayPanel project={PROJECT} version={version} flags={flags} actions={actions} onGo={setTab} onFlag={onFlag} />}
             {tab === "why" && <WhyPanel project={PROJECT} target={target} version={version} />}
             {tab === "feed" && <FeedPanel project={PROJECT} captures={feed?.captures} total={feed?.total} onConnect={() => setConnectOpen(true)} />}

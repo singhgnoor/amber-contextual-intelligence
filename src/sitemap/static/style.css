@@ -192,3 +192,48 @@ blockquote.note { margin: 8px 0; padding: 10px 12px; background: #fff4c2; color:
 .layers .sw2 { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .layers .all { display: flex; gap: 10px; margin: 6px 0 2px; }
 .layers .all button { font: inherit; font-size: 11px; background: none; border: 0; color: var(--accent); padding: 0; cursor: pointer; }
+
+/* Keep the records navigation separate from the scrolling selection. */
+.layout:not(.presenting) .panel { gap:0;min-width:0;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden }
+#record-nav { display:flex;padding:9px;gap:2px;border-bottom:1px solid var(--line) }
+#record-nav button { flex:1 1 auto;padding:10px 5px;border:none;color:var(--muted);font:600 13px system-ui;background:none;border-radius:8px;white-space:nowrap }
+#record-nav button:hover,#record-nav button[aria-pressed="true"] { color:var(--ink);background:var(--soft) }
+#record-nav button[aria-pressed="true"] { box-shadow:inset 0 -2px var(--accent) }
+#flag-total { color:var(--accent);font-size:12px }
+.panel > .card { overflow-y:auto;padding:20px;border:none;border-radius:0;font-size:15px;line-height:1.55;overflow-wrap:anywhere;overscroll-behavior:contain }
+.panel .card :is(h2,h3) { font-size:20px;letter-spacing:-.025em;line-height:1.3;margin-bottom:10px }
+.panel .card h3 .count { display:block;font-size:14px;letter-spacing:0;margin-top:4px }
+.panel .card .small,.panel .card .kv,.panel .req { font-size:14px }
+.panel .card select { width:100%;max-width:100%;padding:10px;margin:2px 0 14px;border-radius:8px;font-size:14px }
+.panel .kv { grid-template-columns:minmax(74px,30%) 1fr;gap:7px 12px;margin:14px 0 }
+.panel .flaglist { gap:10px }
+.panel .flaglist li { font-size:14px;line-height:1.55;padding:12px 14px;border:1px solid var(--line);border-radius:10px }
+.panel .flaglist li:is(.warning,.critical,.info) { border-left-width:4px }
+.panel .flaglist li.critical { border-left-color:var(--crit) }
+.panel .flaglist li.warning { border-left-color:var(--warn) }
+.panel .flaglist li.info { border-left-color:var(--info) }
+.panel .code { font:650 14px/1.5 system-ui;color:var(--ink);margin-bottom:4px }
+.panel .flaglist small { font-size:12px;display:block;margin-top:4px }
+.panel .record-section { border-top:1px solid var(--line) }
+.panel .record-section[open] { padding-bottom:14px }
+.panel .record-section summary { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 2px;font-weight:600;cursor:pointer }
+.panel .record-section summary::after { content:"+";font-size:18px;font-weight:500;color:var(--accent) }
+.panel .record-section[open] summary::after { content:"−" }
+.panel .record-section summary:hover { color:var(--accent) }
+.panel .cite { font-size:12px;padding:4px 7px;white-space:normal;overflow-wrap:anywhere;text-align:left }
+.panel .cites { margin:8px 0 14px }
+.panel .source { font-size:13px;line-height:1.55 }
+.panel button:is(.back-plan,.all-flags) { padding:6px 0;border:none;background:none;color:var(--accent);font-size:14px;font-weight:600 }
+.panel .back-plan { margin-bottom:12px }
+.panel .all-flags { margin-top:10px }
+#detail > h3 { font-size:16px;margin:24px 0 12px }
+#detail > h2 + p { margin-top:0 }
+@media(max-width:900px) {
+  .panel > .card { overflow:visible;padding:15px }
+  #record-nav { flex-wrap:wrap }
+}
+.panel .record-section > summary { font-size:15px }
+.panel .flaglist details > summary { font-size:14px;padding:0;line-height:1.5;text-transform:capitalize }
+.panel .flaglist details[open] > summary { margin-bottom:7px }
+.panel .flaglist details > code { display:inline-block;font-size:11px;margin-top:6px }
+.panel .record-section:has(.verdict.v-stop) > summary { color:var(--crit) }

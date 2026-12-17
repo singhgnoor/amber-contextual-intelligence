@@ -248,3 +248,26 @@ def test_chat_options_list_modes(client, monkeypatch):
     monkeypatch.setattr(chat.httpx, "get", lambda *a, **k: (_ for _ in ()).throw(chat.httpx.ConnectError("down")))
     o = client.get("/api/chat/options").json()
     assert o["modes"] == ["auto", "openai", "ollama", "records"] and o["ollama"] == {"running": False, "models": []}
+
+
+def test_blender_review_per_equipment_and_room(conn, monkeypatch):
+    monkeypatch.syspath_prepend(str(blender.SCRIPT.parent))
+    import amber_review
+
+    overview = centre.overview(conn)
+    records = amber_review.records(overview)
+    for e in overview["equipment"]:
+        tag = e["tag"]
+        record = records[tag]
+        assert bool(record["flags"]) == (e["diff"] in {"issue", "moved", "not_installed"})
+        for flag in record["flags"]:
+            assert flag in records[e["room"]]["flags"]
+            assert e["last_evidence"]["id"] in flag["source"]
+        for event in e["history"]:
+            assert any(event["id"] in line for line in record["evidence"])
+        if e["diff"] == "unchecked":
+            assert "Unchecked" in record["evidence"][-1]
+    assert any("REV-101" in s for s in records["L2-UPS-2"]["evidence"])
+    assert records["L3-SB-2"]["flags"][0]["severity"] == "critical"
+    with pytest.raises(ValueError):
+        amber_review.request("https://example.org", "/api/centre")

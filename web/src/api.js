@@ -23,6 +23,10 @@ export function idealMapUrl(project, tag, photo) {
 }
 
 export const api = {
+  centre: () => call("/api/centre"),
+  centreDecision: (id, decision, role) => call(`/api/centre/revisions/${encodeURIComponent(id)}/${decision}`, {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({role})
+  }),
   health: () => call("/api/health"),
   map: (p) => call(`/api/projects/${p}/map`),
   why: (p, params) => call(`/api/projects/${p}/why?${q(params)}`),
