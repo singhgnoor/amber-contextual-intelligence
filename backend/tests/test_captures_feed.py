@@ -1,6 +1,11 @@
 """The capture feed the dashboard polls, and the upload path the Eyes of Amber phone app uses."""
 
+from pathlib import Path
+
 from fastapi.testclient import TestClient
+
+# a real photo: the upload route refuses a file that isn't one (photo quality gate, test_photo_quality.py)
+PHOTO = (Path(__file__).resolve().parents[1] / "projects" / "alpha-l3" / "photos" / "np-db3c-correct.jpg").read_bytes()
 
 
 def _client():
@@ -22,7 +27,7 @@ def test_phone_upload_shows_in_feed(app):
 
     photo = c.post("/api/projects/alpha-l3/captures",
                    data={"kind": "photo", "client_capture_id": "eoa-test-2", "device_id": "Eyes of Amber · Ravi"},
-                   files={"file": ("photo.jpg", b"\xff\xd8\xff\xe0not-a-real-jpeg", "image/jpeg")})
+                   files={"file": ("photo.jpg", PHOTO, "image/jpeg")})
     assert photo.status_code == 200
 
     feed = c.get("/api/projects/alpha-l3/captures", params={"limit": 10}).json()

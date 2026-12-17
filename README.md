@@ -66,7 +66,7 @@ person, or for Amber over MCP.**
 </tr>
 <tr>
 <td><img src="docs/img/phone-upload.jpg" alt="Eyes of Amber web capture form on a phone" width="170"></td>
-<td><b>Eyes of Amber (Android + web form).</b> Workers scan the dashboard's QR code once, then send a photo, a voice memo or a note with the room they are in. A failed send stays on the phone and can be retried without creating a duplicate. The app sends a random device ID and never a name. <a href="mobile/README.md">App</a> · <a href="https://github.com/singhgnoor/amber-contextual-intelligence/releases/latest">APK</a></td>
+<td><b>Eyes of Amber (Android + web form).</b> Workers scan the dashboard's QR code once, then send a photo, a voice memo or a note with the room they are in. A failed send stays on the phone and can be retried without creating a duplicate. The app sends a random device ID and never a name. <b>A photo nobody could read is refused on the spot</b>: blur, glare over the label, too dark, washed out or too small is caught on the phone the moment the camera returns, with one instruction ("Tilt the phone so the light doesn't reflect, then retake"), and the portal checks again on upload. <b>The site talks back</b>: a decision made about your report, work to hold in the room you're in, a photo to retake or a message from the site manager arrives as a phone notification, and the dashboard (<b>Sent to phones</b>) shows which phones tapped "Got it". <a href="mobile/README.md">App</a> · <a href="https://github.com/singhgnoor/amber-contextual-intelligence/releases/latest">APK</a></td>
 </tr>
 <tr>
 <td><img src="docs/img/flags-approvals-raised.jpg" alt="Problems, Needs your OK and Sent to people panels side by side"></td>

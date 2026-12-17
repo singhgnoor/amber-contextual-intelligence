@@ -12,6 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -33,7 +36,12 @@ data class Draft(
     val capturedAt: String,
     val sending: Boolean = false,
     val error: String? = null,
+    /** Sent with "Send anyway" after the phone refused it twice; the portal stores it marked as unclear. */
+    val qualityOverride: Boolean = false,
 )
+
+/** A photo the gate refused, waiting for the worker: retake it, drop it, or (after two refusals) send it anyway. */
+data class PhotoRefusal(val file: File, val message: String, val canSendAnyway: Boolean)
 
 data class Sent(val kind: Kind, val time: String, val message: String)
 
@@ -70,6 +78,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var notice by mutableStateOf<String?>(null)
 
+    // photo quality gate (PhotoGate.kt): a photo too blurred, dark or glared to read is refused right away
+    var checkingPhoto by mutableStateOf(false)
+        private set
+    var refusal by mutableStateOf<PhotoRefusal?>(null)
+        private set
+    private var refusalsInARow = 0
+
+    // notices from the site (Notices.kt)
+    private val noticeStore = NoticeStore(app)
+    val notices = mutableStateListOf<Notice>().apply { addAll(noticeStore.list()) }
+    var noticesError by mutableStateOf<String?>(null)
+        private set
+    private var polling: Job? = null
+    val unseen: Int get() = notices.count { !it.seen }
+
     // recording
     var recordingSince by mutableStateOf<Long?>(null)
         private set
@@ -78,7 +101,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         restoreDrafts()
-        if (base != null) loadZones()
+        NoticeCenter.channels(app)
+        if (base != null) {
+            loadZones()
+            NoticeJob.schedule(app)
+        }
     }
 
     val hostLabel: String get() = base?.substringAfter("://") ?: ""
@@ -101,12 +128,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val p = addr.project ?: serverProject ?: "alpha-l3"
                     p to client.zones(p)
                 }
-                prefs.edit().putString("base", addr.base).putString("project", proj).apply()
+                if (prefs.getString("notices_for", null) != "${addr.base}|$proj") {
+                    noticeStore.clear()  // another portal or project: its notices start fresh
+                    notices.clear()
+                }
+                prefs.edit().putString("base", addr.base).putString("project", proj)
+                    .putString("notices_for", "${addr.base}|$proj").apply()
                 if (proj != project || zs.none { it.code == zoneCode }) setZone("")
                 project = proj
                 base = addr.base
                 zones.clear(); zones.addAll(zs)
                 zonesError = null
+                NoticeJob.schedule(getApplication())
+                if (polling != null) pollNow()
             } catch (e: PortalError) {
                 connectError = e.message
             } catch (e: Exception) {
@@ -122,6 +156,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         base = null
         prefs.edit().remove("base").apply()
         connectError = null
+        NoticeJob.cancel(getApplication())
     }
 
     fun loadZones() {
@@ -138,8 +173,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setZone(code: String) {
+        val changed = code != zoneCode
         zoneCode = code
         prefs.edit().putString("zone", code).apply()
+        if (changed && base != null) pollNow()  // the new room's holds, straight away
+    }
+
+    // ---- notices -----------------------------------------------------------------------------------------------
+
+    /** Asks every 15 s while the app is on screen (MainActivity onStart/onStop); the background job covers the rest. */
+    fun setForeground(on: Boolean) {
+        polling?.cancel()
+        polling = null
+        if (!on) return
+        polling = viewModelScope.launch {
+            while (isActive) {
+                syncNotices()
+                delay(15_000)
+            }
+        }
+    }
+
+    fun pollNow() {
+        viewModelScope.launch { syncNotices() }
+    }
+
+    private suspend fun syncNotices() {
+        if (base == null) return
+        try {
+            val list = withContext(Dispatchers.IO) { NoticeSync.run(getApplication()) }
+            notices.clear(); notices.addAll(list)
+            noticesError = null
+        } catch (e: Exception) {
+            noticesError = (e as? PortalError)?.message ?: "Couldn't check for notices."
+        }
+    }
+
+    fun gotIt(n: Notice) {
+        val list = noticeStore.markSeen(n.id)
+        notices.clear(); notices.addAll(list)
+        val b = base ?: return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { PortalClient(b).seen(n.id, deviceId) }
+            } catch (e: Exception) {
+                // seen on this phone; the dashboard's count catches up the next time it is tapped
+            }
+        }
     }
 
     // ---- photo -------------------------------------------------------------------------------------------------
@@ -147,12 +227,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** A new empty file for the camera app to write into. */
     fun newPhotoFile(): File = File(dir, "photo-${stamp()}.jpg")
 
+    /** The camera app is done. The photo is checked here, on the phone, before it can be sent. */
     fun photoTaken(file: File, ok: Boolean) {
-        if (ok && file.length() > 0) {
-            drafts.add(Draft(id = idFor(file), kind = Kind.PHOTO, file = file, capturedAt = isoNow()))
-        } else {
+        if (!ok || file.length() == 0L) {
             file.delete()
+            return
         }
+        checkingPhoto = true
+        viewModelScope.launch {
+            val verdict = withContext(Dispatchers.IO) { PhotoGate.assess(file) }
+            checkingPhoto = false
+            if (verdict.ok) {
+                refusalsInARow = 0
+                drafts.add(Draft(id = idFor(file), kind = Kind.PHOTO, file = file, capturedAt = isoNow()))
+            } else {
+                refusalsInARow++
+                // renamed so it isn't restored as a draft if the app is closed now
+                val held = File(dir, "refused-${file.name}").takeIf { file.renameTo(it) } ?: file
+                refusal = PhotoRefusal(held, verdict.message, canSendAnyway = refusalsInARow >= 2)
+            }
+        }
+    }
+
+    /** Retake or Cancel: the refused photo is deleted. Cancel also starts the count of refusals again. */
+    fun dropRefused(retaking: Boolean) {
+        refusal?.file?.delete()
+        refusal = null
+        if (!retaking) refusalsInARow = 0
+    }
+
+    /** After two refusals in a row the worker may send it anyway; the portal stores it marked as unclear. */
+    fun sendRefusedAnyway() {
+        val r = refusal ?: return
+        refusal = null
+        refusalsInARow = 0
+        val file = File(dir, r.file.name.removePrefix("refused-").removeSuffix(".jpg") + "-anyway.jpg")
+        val kept = if (r.file.renameTo(file)) file else r.file
+        drafts.add(Draft(id = idFor(kept), kind = Kind.PHOTO, file = kept, capturedAt = isoNow(), qualityOverride = true))
     }
 
     // ---- voice -------------------------------------------------------------------------------------------------
@@ -231,12 +342,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             project = project, kind = d.kind.api, clientId = d.id, deviceId = deviceId,
                             capturedAt = d.capturedAt, zoneCode = zoneCode.ifBlank { null }, text = d.text,
                             file = d.file, mime = when (d.kind) { Kind.PHOTO -> "image/jpeg"; Kind.AUDIO -> "audio/mp4"; else -> null },
+                            qualityOverride = d.qualityOverride,
                         )
                     }
                     drafts.removeAll { it.id == d.id }
                     d.file?.delete()
                     sent.add(0, Sent(d.kind, clock(), msg))
                     if (sent.size > 30) sent.removeAt(sent.lastIndex)
+                } catch (e: RetakeRequired) {
+                    // the portal can't read it either: sending it again won't help, so it isn't kept
+                    drafts.removeAll { it.id == d.id }
+                    d.file?.delete()
+                    notice = "${e.message} Take the photo again."
                 } catch (e: Exception) {
                     val msg = (e as? PortalError)?.message ?: "Couldn't send: ${e.message ?: e.javaClass.simpleName}"
                     update(d.id) { it.copy(sending = false, error = msg) }
@@ -244,6 +361,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             sending = false
             if (drafts.any { it.error != null }) notice = "Some items weren't sent. They're kept here; tap Send to try again."
+            syncNotices()  // what was just sent may already have an answer (a retake, a hold)
         }
     }
 
@@ -258,7 +376,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             when {
                 f.length() == 0L -> f.delete()
                 f.name.startsWith("photo-") && f.name.endsWith(".jpg") ->
-                    drafts.add(Draft(idFor(f), Kind.PHOTO, file = f, capturedAt = iso(Date(f.lastModified()))))
+                    drafts.add(Draft(idFor(f), Kind.PHOTO, file = f, capturedAt = iso(Date(f.lastModified())),
+                        qualityOverride = f.name.endsWith("-anyway.jpg")))
                 f.name.startsWith("voice-") && f.name.endsWith(".m4a") ->
                     drafts.add(Draft(idFor(f), Kind.AUDIO, file = f, capturedAt = iso(Date(f.lastModified()))))
                 else -> f.delete()
@@ -267,6 +386,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        polling?.cancel()
+        refusal?.file?.delete()
         if (recordingSince != null) stopRecording()
         super.onCleared()
     }

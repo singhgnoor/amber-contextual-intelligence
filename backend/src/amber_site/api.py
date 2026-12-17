@@ -56,7 +56,7 @@ for route in mcp_app.routes:  # serve MCP at /mcp from this same process
 
 @app.exception_handler(S.ServiceError)
 async def service_error(_: Request, exc: S.ServiceError):
-    return JSONResponse({"error": str(exc), "needs_human": True}, status_code=exc.status)
+    return JSONResponse({"error": str(exc), "needs_human": True, **exc.details}, status_code=exc.status)
 
 
 async def _t(fn, *args, **kwargs):
@@ -88,8 +88,9 @@ async def create_capture(project_id: str, kind: str = Form(...), client_capture_
                          text: str | None = Form(None), device_id: str | None = Form(None), captured_at: str | None = Form(None),
                          marker_id: str | None = Form(None), zone_code: str | None = Form(None), x: float | None = Form(None),
                          y: float | None = Form(None), title: str | None = Form(None), file: UploadFile | None = File(None),
-                         uploaded_via: str | None = Form(None)):
-    """uploaded_via=app marks the Eyes of Amber phone app; anything else is recorded as api."""
+                         uploaded_via: str | None = Form(None), quality_override: str | None = Form(None)):
+    """uploaded_via=app marks the Eyes of Amber phone app; anything else is recorded as api. A photo that fails the
+    quality gate is refused with 422 and {"retake": true, "problems": [...]}; quality_override=1 sends it anyway."""
     media = None
     if file is not None and file.filename:
         media = await file.read(MAX_UPLOAD + 1)
@@ -99,7 +100,39 @@ async def create_capture(project_id: str, kind: str = Form(...), client_capture_
                     text=text, media=media, filename=file.filename if file else None,
                     mime=file.content_type if file else None, device_id=device_id, captured_at=S.parse_time(captured_at),
                     marker_id=marker_id or None, zone_code=zone_code or None, x=x, y=y, title=title,
-                    uploaded_via="app" if uploaded_via == "app" else "api")
+                    uploaded_via="app" if uploaded_via == "app" else "api",
+                    check_quality=True, quality_override=(quality_override or "").strip().lower() in {"1", "true", "yes"})
+
+
+@app.get("/api/projects/{project_id}/notices")
+async def notices(project_id: str, device_id: str | None = None, zone: str | None = None, after: int = 0, limit: int = 50):
+    """With device_id: what that phone should be told (the Eyes of Amber app polls this). Without: every notice, for
+    the dashboard."""
+    if device_id:
+        return await _t(S.phone_notices, project_id, device_id, zone or None, after, limit)
+    return await _t(S.project_notices, project_id, limit)
+
+
+class PhoneMessage(BaseModel):
+    role: str
+    body: str
+    zone: str | None = None
+    title: str | None = None
+    urgent: bool = False
+
+
+@app.post("/api/projects/{project_id}/notices")
+async def message_phones(project_id: str, body: PhoneMessage):
+    return await _t(S.message_phones, project_id, body.role, body.body, body.zone or None, body.title, body.urgent)
+
+
+class Seen(BaseModel):
+    device_id: str
+
+
+@app.post("/api/notices/{notice_id}/seen")
+async def notice_seen(notice_id: str, body: Seen):
+    return await _t(S.notice_seen, notice_id, body.device_id)
 
 
 @app.post("/api/projects/{project_id}/camera-events")
@@ -596,7 +629,8 @@ fd.append('client_capture_id','web-'+crypto.randomUUID());fd.append('device_id',
 if(f.zone_code.value)fd.append('zone_code',f.zone_code.value);if(f.marker_id.value)fd.append('marker_id',f.marker_id.value);
 out.hidden=false;out.textContent='Processing…';
 const r=await fetch('/api/projects/'+P+'/captures',{method:'POST',body:fd});const j=await r.json();
-out.textContent=JSON.stringify(j.result?{decisions:j.result.decisions.map(d=>[d.id,d.summary,d.status,d.confidence]),
+if(r.status===422&&j.retake){f.photo.value='';out.style.color='#c0392b';out.textContent=j.error+' Choose or take the photo again.';return}
+out.style.color='';out.textContent=JSON.stringify(j.result?{decisions:j.result.decisions.map(d=>[d.id,d.summary,d.status,d.confidence]),
 observations:j.result.observations.map(o=>[o.id,o.summary,o.confidence]),flags:j.result.flags.map(x=>[x.code,x.message]),
 actions:j.result.actions.map(a=>a.title),needs_human:j.needs_human,cost_usd:j.cost_usd}:j,null,2)}</script></body></html>"""
 

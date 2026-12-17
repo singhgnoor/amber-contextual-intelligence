@@ -8,6 +8,7 @@ import CostPanel from "./components/CostPanel.jsx";
 import FeedPanel from "./components/FeedPanel.jsx";
 import ConnectPhones from "./components/ConnectPhones.jsx";
 import RaisedPanel from "./components/RaisedPanel.jsx";
+import PhonesPanel from "./components/PhonesPanel.jsx";
 import InventoryPanel from "./components/InventoryPanel.jsx";
 import CamerasPanel from "./components/CamerasPanel.jsx";
 import InstallPanel from "./components/InstallPanel.jsx";
@@ -114,13 +115,13 @@ export default function App() {
           <nav className="tabs" role="tablist">
             {[["today", "Today"], ["why", "Equipment"], ["flags", "Problems", flags.length], ["approvals", "Needs your OK", actions.length],
               ["rfis", "Questions", openRfis], ["inventory", "Stock"], ["installs", "Installs"], ["cameras", "Cameras"], ["feed", "Site log"], ["chat", "Ask Amber"],
-              ...(more || ["raised", "capture", "cost"].includes(tab)
-                ? [["raised", "Sent to people", openRaises], ["capture", "Add a note"], ["cost", "Usage & cost"]] : [])].map(([id, label, n]) => (
+              ...(more || ["raised", "phones", "capture", "cost"].includes(tab)
+                ? [["raised", "Sent to people", openRaises], ["phones", "Sent to phones"], ["capture", "Add a note"], ["cost", "Usage & cost"]] : [])].map(([id, label, n]) => (
               <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                 {label}{n ? <span className="count">{n}</span> : null}
               </button>
             ))}
-            {!(more || ["raised", "capture", "cost"].includes(tab)) && <button className="tab more" onClick={() => setMore(true)}>More…</button>}
+            {!(more || ["raised", "phones", "capture", "cost"].includes(tab)) && <button className="tab more" onClick={() => setMore(true)}>More…</button>}
           </nav>
           <div className="panel-body">
             {tab === "today" && <TodayPanel project={PROJECT} version={version} flags={flags} actions={actions} onGo={setTab} onFlag={onFlag} />}
@@ -129,6 +130,7 @@ export default function App() {
             {tab === "flags" && <FlagsPanel flags={flags} onFocus={onFlag} raisesBySource={raisesBySource} onChanged={refresh} />}
             {tab === "approvals" && <ApprovalsPanel actions={actions} onChanged={refresh} raisesBySource={raisesBySource} />}
             {tab === "raised" && <RaisedPanel raises={raises} onFocus={onRaise} />}
+            {tab === "phones" && <PhonesPanel project={PROJECT} zones={map.zones} version={version} />}
             {tab === "rfis" && <RfiPanel project={PROJECT} zones={map.zones} elements={map.elements} version={version} onChanged={refresh} />}
             {tab === "installs" && <InstallPanel project={PROJECT} zones={map.zones} elements={map.elements} picked={null}
                                                  pickMode={false} setPickMode={null} version={version} onDone={refresh} />}

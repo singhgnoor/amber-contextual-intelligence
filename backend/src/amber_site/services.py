@@ -26,6 +26,8 @@ from .llm import LLMUnavailable, build_llm, current_node, current_run
 from .media_meta import UnsupportedMedia, strip_metadata
 from .normalize import norm_code
 from .pipeline import CAPTURE_FLAGS, Ctx, Pipeline
+from . import notices as N
+from . import photo_quality as PQ
 from . import raises as R
 from .record_checks import PLAN_FLAGS, delivery_status, sync_record_flags
 from .resolve import (capture_location, element_position, get_element, nearest_elements, resolve_element, resolve_zone,
@@ -39,9 +41,10 @@ OP_SYMBOL = {"gte": "≥", "lte": "≤", "eq": "=", "in": "in"}
 
 
 class ServiceError(ValueError):
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, details: dict[str, Any] | None = None):
         super().__init__(message)
         self.status = status
+        self.details = details or {}
 
 
 class App:
@@ -182,8 +185,12 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
                    device_id: str | None = None, captured_at: str | None = None, marker_id: str | None = None,
                    zone_code: str | None = None, x: float | None = None, y: float | None = None,
                    title: str | None = None, meta: dict[str, Any] | None = None, uploaded_via: str = "api",
-                   process: bool = True) -> dict[str, Any]:
-    """Store a capture (idempotent on client_capture_id) and run the pipeline on it."""
+                   process: bool = True, check_quality: bool = False, quality_override: bool = False) -> dict[str, Any]:
+    """Store a capture (idempotent on client_capture_id) and run the pipeline on it. With `check_quality` (the upload
+    route people use: the app and the web form) a photo must pass the photo quality gate first, or it is refused
+    with a 422 that says how to retake it (photo_quality.py). `quality_override` sends it anyway, marked, after the
+    phone has refused it twice. Scripted inputs (seed walks, eval cases) aren't gated: one is blurred on purpose, to
+    test the ILLEGIBLE path behind the gate."""
     app, t0 = get_app(), time.perf_counter()
     pid = _project(app, project_id)
     if kind not in {"audio", "photo", "text"} and not (kind == "camera" and uploaded_via == "camera") \
@@ -193,6 +200,8 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
         raise ServiceError("text capture needs text")
     if kind in {"audio", "photo"} and not media:
         raise ServiceError(f"{kind} capture needs a media file")
+    if kind == "photo" and check_quality:
+        meta = {**(meta or {}), "photo_quality": _photo_gate(media, quality_override)}
     if media and kind in {"audio", "photo"}:
         # GPS, device serials and owner names never reach the disk or a model (media_meta.py)
         try:
@@ -229,6 +238,15 @@ def ingest_capture(*, project_id: str | None, kind: str, client_capture_id: str 
     if not process:
         return capture_result(cid, t0=t0)
     return _process(app, cid, uploaded_via, t0)
+
+
+def _photo_gate(media: bytes, override: bool) -> dict[str, Any]:
+    q = PQ.assess(media)
+    codes = [p["code"] for p in q["problems"]]
+    if not q["ok"] and not override:
+        raise ServiceError(PQ.retake_message(q["problems"]), 422,
+                           {"retake": True, "problems": q["problems"], "metrics": q["metrics"]})
+    return {"ok": q["ok"], "problems": codes, "override": bool(override and codes), "metrics": q["metrics"]}
 
 
 def _process(app: App, capture_id: str, trigger: str, t0: float, duplicate: bool = False) -> dict[str, Any]:
@@ -2360,3 +2378,69 @@ def deliver_webhooks(app: App | None = None) -> dict[str, int]:
 def kick_webhooks(app: App) -> None:
     if app.settings.raise_webhook_url:
         threading.Thread(target=deliver_webhooks, args=(app,), name="raise-webhooks", daemon=True).start()
+
+
+# ------------------------------------------------------------------ notices for workers' phones (notices.py)
+
+def _device(device_id: str | None) -> str:
+    if not device_id or not N.DEVICE_RE.fullmatch(device_id):
+        raise ServiceError("device_id must be the app's device ID, like EOA-1A2B3C4D (letters, digits, dashes).")
+    return device_id
+
+
+def phone_notices(project_id: str | None, device_id: str, zone: str | None = None, after: int = 0,
+                  limit: int = 50) -> dict[str, Any]:
+    """What one phone should be told: decisions made, stops in the room it is in, retakes of its photos, messages.
+    The room is used for this answer only and is not stored. Safe to poll."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    device_id = _device(device_id)
+    z = _zone_ref(app, pid, zone) if zone else None
+    with app.lock:
+        N.sync_notices(app.conn, pid)
+    items = N.for_phone(app.conn, pid, device_id, z["id"] if z else None, max(0, int(after)), max(1, min(int(limit), 100)))
+    cursor = max([after, *(n["seq"] for n in items)])
+    return envelope(app, {"notices": items, "cursor": cursor, "room": z["code"] if z else None}, confidence=1.0,
+                    needs_human=False, reason=None, sources=[], t0=t0)
+
+
+def project_notices(project_id: str | None = None, limit: int = 100) -> dict[str, Any]:
+    """Every notice sent to phones, newest first, with how many phones have tapped "Got it". For the dashboard."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    with app.lock:
+        N.sync_notices(app.conn, pid)
+    items = N.all_for_project(app.conn, pid, max(1, min(int(limit), 500)))
+    return envelope(app, {"notices": items}, confidence=1.0, needs_human=False, reason=None, sources=[], t0=t0)
+
+
+def message_phones(project_id: str | None, role: str, body: str, zone: str | None = None, title: str | None = None,
+                   urgent: bool = False) -> dict[str, Any]:
+    """A person on the dashboard writes to the phones in one room (or to all of them). Only a person: an agent's
+    role is refused, like approvals."""
+    app, t0 = get_app(), time.perf_counter()
+    pid = _project(app, project_id)
+    role = _person_role(role, "role")
+    body = (body or "").strip()
+    if not body:
+        raise ServiceError("Write the message for the phones.")
+    if len(body) > N.MAX_TEXT:
+        raise ServiceError(f"Keep it under {N.MAX_TEXT} characters; it has to fit on a phone's notification.")
+    z = _zone_ref(app, pid, zone) if zone else None
+    with app.lock:
+        nid = N.send_message(app.conn, pid, role, body, z["id"] if z else None, (title or "").strip() or None, urgent)
+    n = N.all_for_project(app.conn, pid, 500)
+    return envelope(app, {"notice": next(x for x in n if x["id"] == nid)}, confidence=1.0, needs_human=False,
+                    reason=None, sources=[], t0=t0)
+
+
+def notice_seen(notice_id: str, device_id: str) -> dict[str, Any]:
+    """A phone tapped "Got it". Safe to repeat."""
+    app, t0 = get_app(), time.perf_counter()
+    device_id = _device(device_id)
+    if not one(app.conn, "SELECT 1 AS x FROM notices WHERE id = ?", (notice_id,)):
+        raise ServiceError(f"Unknown notice {notice_id}", 404)
+    with app.lock:
+        first = N.mark_read(app.conn, notice_id, device_id)
+    return envelope(app, {"notice_id": notice_id, "device_id": device_id, "already_seen": not first}, confidence=1.0,
+                    needs_human=False, reason=None, sources=[], t0=t0)

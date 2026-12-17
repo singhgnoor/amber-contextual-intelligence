@@ -42,6 +42,9 @@ export const api = {
   run: (id) => call(`/api/runs/${id}`),
   mediaUrl: (captureId) => `/api/captures/${captureId}/media`,
   raises: (p, params = {}) => call(`/api/projects/${p}/raises?${q(params)}`),
+  notices: (p) => call(`/api/projects/${p}/notices`),
+  messagePhones: (p, body) => call(`/api/projects/${p}/notices`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   raiseFlag: (flagId, toRole, role, note) =>
     call(`/api/flags/${flagId}/raise`, {
       method: "POST",

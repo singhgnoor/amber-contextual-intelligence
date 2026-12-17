@@ -847,6 +847,44 @@ keyframe ([site-watch.md](site-watch.md)).
 
 ---
 
+## Part 3b: Subtle additions (Dec 17)
+
+### S1. A photo nobody could read is refused on the phone · done (branch `subtle-additions`)
+**Gap.** A blurred nameplate or a delivery note lost under glare was accepted, stored, paid for (two vision reads) and
+only then flagged `ILLEGIBLE`, as a draft action in the dashboard. Nobody told the worker, who had long left the
+equipment. **Change.** A photo quality gate, code only: blur (90th percentile over 8x8 tiles of the second
+derivative's variance in the tile's weaker direction, so a sharp label on a plain wall passes and hand shake, which
+smears one way only, is caught), glare (a connected clipped-white patch over 4% of the frame reaching
+its middle third; box-averaged so printed text breaks it up), too dark, washed out, too small. It runs on the phone
+the moment the camera returns (`PhotoGate.kt`) and again on the upload route (`photo_quality.py`, 422 `retake: true`,
+nothing stored), with the same thresholds. **Calibration, and the miss a real phone found.** The first version
+measured the plain Laplacian and was calibrated on synthetic round blur. On a real phone (Samsung, 50 MP) a shaken
+photo whose label couldn't be read scored 32.7 and passed: shake smears one way, so edges along it stay crisp. An
+80 px synthetic smear scored 199. Measuring the weaker direction instead gives the shaken photo **5.0** and a steady
+photo of the same bottle **128.6**; the sample nameplates are 352–1,037 and the seed's blurred photo 0.4. The line is
+**12**: it refuses a 40 px smear and a sigma-8 blur and passes a 20 px smear and sigma 4. Not higher, on purpose: a
+wrong refusal strands a worker on site, while a borderline photo still gets the model's reading. Re-tested on the
+phone: shaken refused, covered lens refused, steady accepted. A white delivery note full of print, a lamp at the edge of the frame and a dim but
+readable photo all pass (tests). **Escape hatch.** After two refusals in a row the app offers *Send anyway*, stored as
+`photo_quality.override`. **Not gated:** seed walks and eval cases (scripted inputs; `np-crah-blurred.jpg` exists to
+test the `ILLEGIBLE` path behind the gate), so every suite is unchanged (30/30 · 22/22 · 8/8 · 17/17 offline).
+
+### S2. The site talks back to the phones · done (branch `subtle-additions`)
+**Gap.** Decisions were made in the dashboard and raised to office roles, but the worker who reported the problem,
+or who stands in the room, never heard. **Change.** `notices.py` builds notices from the records, once each (dedupe
+key), whenever a phone or the dashboard asks: an approved or rejected action goes to the phone that sent its capture
+and to the phones in the room(s) it is about (both rooms for a move; only the sender for an order or vendor action);
+an open critical flag pinned to a room becomes *Hold work in <room>* for that room's phones, except office business
+(late or short deliveries, schedule, stock, RFIs), which reaches a role as a raise; a `retake_photo` action goes to
+the phone that sent the photo; and a person can write to one room or every phone (agents are refused, like
+approvals). Built at poll time, so it catches flags from every path that opens one. **Privacy.** Phones are a random
+device ID; the room comes with each poll and is not stored; the only thing kept is which device tapped *Got it*
+(dashboard **Sent to phones**). **Delivery is a pull**, every 15 s while the app is open and about every 15 minutes
+in the background, because the portal is a laptop behind a quick tunnel and has no push service. **Tested on a real
+phone** (Samsung, Android 16): the three holds in room 304 arrived as high-priority notifications within one poll.
+**Known limit:** with Battery Saver on, Android blocks the app's background network, so notices wait until the app
+is opened. A foreground service would fix that, at the cost of a permanent notification; not done.
+
 ## Part 4: Held, deferred and known limits
 
 Nothing here is forgotten; each is a choice with a reason.

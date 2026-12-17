@@ -77,8 +77,11 @@ contradictions between tools**. **All 9 are fixed**, each with a regression test
 | Figure | Value | Where it comes from |
 |---|---|---|
 | MCP tools | **23** | `@mcp.tool` count in `backend/src/amber_site/mcp_server.py` |
-| Backend tests | **474 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached; `tests/test_centre.py` adds 26 for the Test Data Centre, Blender and Ask Amber). 448 before the Dec 17 Blender and chat work; 443 before the Dec 8 voice fixes; 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
+| Backend tests | **510 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached). 484 before the Dec 17 Test Data Centre, Blender and Ask Amber work (`tests/test_centre.py`, 26 tests); 448 before the Dec 17 photo gate and phone notices (`tests/test_photo_quality.py`, `tests/test_notices.py`); 443 before the Dec 8 voice fixes; 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
 | Site map tests | **76 passed** | `uv run pytest -q tests` at the repo root |
+| Phone app unit tests | **4 passed** | `cd mobile && .\gradlew testDebugUnitTest` (`PhotoGateTest`) |
+| Photo quality gate on the sample photos | refuses **1 of 10**: `np-crah-blurred.jpg` (sharpness 0.4; the other nine 352–1,037, threshold 12) | `tests/test_photo_quality.py`; the phone's `PhotoGateTest` gives the same verdicts |
+| Photo quality gate on a real phone (Dec 17, 50 MP) | shaken photo, label unreadable: **5.0, refused** · steady photo: **128.6, accepted** · lens covered: refused | measured by hand on the phone's photos (not committed: personal photos); see DECISIONS S1 |
 | Demo seed | 9 / 9 captures processed · 18 open flags, 6 critical · 11 drafts waiting for a person | `amber-site seed --reset --captures` |
 | Demo seed with cameras | 16 / 16 items processed (+ 7 keyframes) · 21 open flags, 6 critical · 11 drafts | `amber-site seed --reset --captures --scenes` |
 | Drill check on the sample site | **stop**, DN25 water feed **37 mm** away (confidence 0.90) · unrecorded wall: **unknown** (0.30) | `check_drill(18, 33, 1.15)` · `check_drill(46, 30, 1.0)` |

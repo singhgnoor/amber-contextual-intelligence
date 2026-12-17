@@ -13,8 +13,8 @@ android {
         applicationId = "com.amber.eyes"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     compileOptions {
@@ -24,6 +24,8 @@ android {
     buildFeatures {
         compose = true
     }
+    // PhotoGateTest reads the sample photos from the backend's project folder
+    testOptions.unitTests.all { it.systemProperty("amber.photos", rootProject.file("../backend/projects/alpha-l3/photos").absolutePath) }
 }
 
 dependencies {
@@ -35,6 +37,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.gms.code.scanner)
+    testImplementation(libs.junit)
 }
 
 // `gradlew shareApk` builds the app and puts it where the portal hands it to workers: <portal>/app.apk
