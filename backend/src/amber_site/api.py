@@ -448,6 +448,97 @@ async def escalate_rfi(rfi_id: str, body: RfiEscalate):
     return await _t(S.escalate_rfi, rfi_id, body.role, body.note)
 
 
+# ---------------------------------------------------------------- Test Data Centre, Blender, Ask Amber
+
+
+class RevisionDecision(BaseModel):
+    role: str
+    note: str | None = None
+
+
+class BlenderBuild(BaseModel):
+    mode: str = "ideal"
+    levels: list[str] = ["L1", "L2", "L3", "L4"]
+    layers: list[str] = []
+
+
+class ChatMessage(BaseModel):
+    project: str = "alpha-l3"
+    message: str
+    history: list[dict[str, str]] = []
+
+
+@app.get("/api/centre")
+async def centre_overview():
+    from . import centre
+    a = await _t(S.get_app)
+    return await _t(centre.overview, a.conn)
+
+
+@app.post("/api/centre/revisions/{revision_id}/{decision}")
+async def centre_decide(revision_id: str, decision: str, body: RevisionDecision):
+    """A person approves or rejects a drawing revision (the chat cannot; there is no MCP tool for it either)."""
+    from . import centre
+    a = await _t(S.get_app)
+    try:
+        return await _t(centre.decide_revision, a.conn, a.lock, revision_id, {"approve": "approved", "reject": "rejected"}.get(decision, decision), body.role, body.note)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc).strip("'")) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/api/centre/blender")
+async def blender_status():
+    from . import centre
+    a = await _t(S.get_app)
+    out = centre.blender_dir(a.settings.var_dir)
+    return {"blender": centre.find_blender(), "model": (out / "centre.blend").is_file(), "preview": (out / "preview.png").is_file()}
+
+
+@app.post("/api/centre/blender")
+async def blender_build(body: BlenderBuild):
+    from . import centre
+    a = await _t(S.get_app)
+    try:
+        return await _t(centre.blender_build, a.conn, a.settings.var_dir, body.mode, body.levels, body.layers)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/centre/blender/{name}", include_in_schema=False)
+async def blender_file(name: str):
+    from . import centre
+    a = await _t(S.get_app)
+    path = centre.blender_dir(a.settings.var_dir) / name
+    if name not in ("centre.blend", "preview.png") or not path.is_file():
+        raise HTTPException(404, "Build the Blender model first.")
+    return FileResponse(path, headers={"cache-control": "no-store"},
+                        filename="test-data-centre.blend" if name.endswith(".blend") else None)
+
+
+@app.post("/api/centre/blender/open")
+async def blender_open(request: Request):
+    """Open the built model in Blender on this computer. Only from this computer: a phone can't start programs here."""
+    import subprocess
+    from . import centre
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
+        raise HTTPException(403, "Blender can only be opened from the computer running the server.")
+    a = await _t(S.get_app)
+    exe, blend = centre.find_blender(), centre.blender_dir(a.settings.var_dir) / "centre.blend"
+    if not exe or not blend.is_file():
+        raise HTTPException(409, "Build the model first (and install Blender 4.5 LTS).")
+    subprocess.Popen([exe, str(blend)])
+    return {"ok": True}
+
+
+@app.post("/api/chat")
+async def chat(body: ChatMessage):
+    from . import chat as C
+    a = await _t(S.get_app)
+    return await _t(C.ask, a, body.project, body.message, body.history)
+
+
 def _base_url(request: Request, a) -> str:
     return a.settings.public_url or str(request.base_url).rstrip("/")
 
