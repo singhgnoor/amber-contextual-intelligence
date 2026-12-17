@@ -46,18 +46,18 @@ and tiled. Screed over half-finished conduit isn't impossible to fix, it's expen
 **0:45 — Room 204 on the door** (`/room/204`, or show the terminal line). "In this scenario today is 16 December.
 Room 204: conduit 60% done, the rest of the material promised for the 21st, screed booked for the 24th. The door says
 **HOLD — do not screed Room 204 until the conduit is verified.** And the decision: *decide by today: expedite the
-material, about ₹91,000 expected, versus doing nothing, about ₹1.56 lakh and four days.*" Open "Options": "Doing
+material, about ₹82,000 expected, versus doing nothing, about ₹1.49 lakh and four days.*" Open "Options": "Doing
 nothing, meaning the screed gang turns up as programmed, is always on the table. Obeying the door with no other action
-means the screed waits about five days: ₹1.86 lakh of standby and delay at these rates. An extra crew doesn't help:
+means the screed waits about four days: ₹1.55 lakh of standby and delay at these rates. An extra crew doesn't help:
 the conduit is waiting for material, not people. And the choice stays the same if our placeholder rates are 50% off
 either way."
 
 **1:20 — How it knows.** `uv run site-foresight explain --room 204` (or scroll the report). "This is a trained world
 model: given today's state of a task and an action, what happens tomorrow. We roll it forward 300 times per option and
 per day: in 95% of the futures where nothing is done, the screed covers unfinished conduit. The five models in the
-ensemble agree (94 to 99%)." Point at the consequence chain. If asked "doesn't the plan already show that?": "Yes, here
+ensemble agree (90 to 98%)." Point at the consequence chain. If asked "doesn't the plan already show that?": "Yes, here
 it does: this room is the easy case. On held-out rooms where the programme already shows the conflict, acting on it
-every time cost ₹1.71 lakh on average; following the planner cost ₹1.32 lakh. Knowing there's a problem isn't the same
+every time cost ₹1.66 lakh on average; following the planner cost ₹1.29 lakh. Knowing there's a problem isn't the same
 as knowing what to do about it, and when."
 
 **1:50 — Waiting is sometimes right** (Room 203 line). "It doesn't always shout 'act now'. Room 203 is also behind,
@@ -79,11 +79,11 @@ uv run site-foresight run
 "Now we know what's under the floor: HOLD until the cabling is verified. When the engineer verifies it, the gate
 lifts. Predict, gate, detect, stop."
 
-**2:40 — Proof.** "We test on 80 synthetic sites the model never saw. It flagged 274 of 277 conflicts before they
-happened, with a steady warning of 11 days, at the price of about one false alarm in four. When we apply its
-recommendations in the simulator, they cost on average ₹51,000 per decision, against ₹73,000 for doing nothing and
-₹75,000 for acting whenever the programme shows a conflict. It does not predict finish dates better than the plan: its
-value is in the probability and the decision." ([EVALUATION.md](EVALUATION.md) §4, §5, §2.) "All costs are placeholder
+**2:40 — Proof.** "We test on synthetic sites the model never saw. On 40 of them it flagged 268 of 275 conflicts
+before they happened, with a steady warning of 11 days, at the price of about one false alarm in four. When we apply
+its recommendations in the simulator, they cost on average ₹50,000 per decision, against ₹71,000 for doing nothing and
+₹72,000 for acting whenever the programme shows a conflict. It predicts finish dates only a little better than the
+plan, about a tenth of a day: its value is in the probability and the decision." ([EVALUATION.md](EVALUATION.md) §4, §5, §2.) "All costs are placeholder
 rates and all data is synthetic; the roadmap is a real RSSM on real site logs."
 
 ## If something fails

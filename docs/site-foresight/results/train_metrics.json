@@ -22,40 +22,40 @@
  "metrics": {
   "test": {
    "progress_next_day_mae": {
-    "world_model": 0.05275401794281418,
-    "plan": 0.06381276272968349,
-    "trade_average": 0.05869565181936198
+    "world_model": 0.05275548811459991,
+    "plan": 0.06433535963319453,
+    "trade_average": 0.05907649495161057
    },
    "delivery_next_day_brier": {
-    "world_model": 0.03692634148933515,
-    "plan": 0.06861989205859677,
-    "trade_average": 0.03828017122369391
+    "world_model": 0.035218068698165746,
+    "plan": 0.0643583472776419,
+    "trade_average": 0.036899583522569016
    },
    "rows": {
-    "progress": 15517,
-    "delivery": 7782
+    "progress": 15522,
+    "delivery": 7769
    }
   },
   "validation": {
    "progress_next_day_mae": {
-    "world_model": 0.053714772325012546,
-    "plan": 0.06464352767576635,
-    "trade_average": 0.06018916669170443
+    "world_model": 0.053758149634420056,
+    "plan": 0.06415889257200347,
+    "trade_average": 0.0598622480914609
    },
    "delivery_next_day_brier": {
-    "world_model": 0.033047054398943565,
-    "plan": 0.059930403402500325,
-    "trade_average": 0.03527534362239771
+    "world_model": 0.03362362345749847,
+    "plan": 0.061111824367698034,
+    "trade_average": 0.03511229612045401
    },
    "rows": {
-    "progress": 15764,
-    "delivery": 7759
+    "progress": 15668,
+    "delivery": 7789
    }
   }
  },
  "train_rows": {
-  "progress": 70745,
-  "delivery": 35748
+  "progress": 70758,
+  "delivery": 35669
  },
- "train_seconds": 1012.4
+ "train_seconds": 9.2
 }

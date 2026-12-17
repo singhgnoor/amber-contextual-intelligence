@@ -29,38 +29,38 @@ Foresight page and JSON route. Each is explained in DECISIONS.md (D15).
 
 ## Key numbers
 
-All are on 80 held-out synthetic sites, from [results/evaluation.json](results/evaluation.json), as written up in
+All are on held-out synthetic sites (80 for accuracy and calibration, 40 of them for lead time and decisions), from [results/evaluation.json](results/evaluation.json), as written up in
 [EVALUATION.md](EVALUATION.md).
 
 | | World model | Best baseline |
 |---|---|---|
-| Next-day progress error | **0.0528** | 0.0587 (trade average), 0.0638 (plan) |
-| Conflict-probability Brier | **0.0953** | 0.0995 (trade-average rollout), 0.2051 (plan's yes/no) |
-| Finish-day error (days) | 0.988 | 0.981 (trade average): **a tie** |
+| Next-day progress error | **0.0528** | 0.0591 (trade average), 0.0643 (plan) |
+| Conflict-probability Brier | **0.0924** | 0.0957 (trade-average rollout), 0.1972 (plan's yes/no) |
+| Finish-day error (days) | **0.977** | 1.075 (trade average), 1.137 (plan): **slightly better, about a tenth of a day** |
 
-- **Lead time:** 274 of 277 conflicts were flagged before they happened, with an 11-day median steady warning. 82 of
+- **Lead time:** 268 of 275 conflicts were flagged before they happened, with an 11-day median steady warning. 82 of
   416 covers without a conflict were flagged anyway, so about one flag in four is a false alarm.
-- **Decisions** (577 held-out episodes, the same 5 true futures per policy), mean realised cost:
+- **Decisions** (573 held-out episodes, the same 5 true futures per policy), mean realised cost:
 
   | Policy | Mean realised cost |
   |---|---|
-  | Planner | **₹51,097** |
-  | Always hold | ₹64,368 |
-  | Do nothing | ₹72,773 |
-  | Plan rule | ₹74,566 |
-  | Act now | ₹82,343 |
+  | Planner | **₹49,900** |
+  | Always hold | ₹62,261 |
+  | Do nothing | ₹70,791 |
+  | Plan rule | ₹72,049 |
+  | Act now | ₹80,217 |
 
   Every difference has a 95% CI that excludes zero.
 - **What to say carefully:**
-  - The planner **never chose to expedite** in the evaluation. It chose do nothing 331 times, hold 243 and add crew 3.
+  - The planner **never chose to expedite** in the evaluation. It chose do nothing 322 times, hold 247 and add crew 4.
   - Where it acts, always-hold does as well.
-  - Probabilities between 10% and 70% are 7–11 points too low.
+  - Probabilities between 10% and 70% are 7–9 points too low.
 
 The demo site, in about 8 s:
 
 | Room | Result |
 |---|---|
-| 204 | **HOLD**, decide by Wed 16 Dec 2026: expedite (₹90,900) vs do nothing (₹1,55,700 and 4.1 days). P(conflict) 95%. |
+| 204 | **HOLD**, decide by Wed 16 Dec 2026: expedite (₹82,200) vs do nothing (₹1,49,200 and 4 days). P(conflict) 95%. |
 | 203 | HOLD, but waiting is right: re-check by 3 Jan 2027 |
 | 302 | **UNVERIFIED**: dependencies known for 1 of 3 tasks |
 | 101 | **CLEAR** |
@@ -85,8 +85,8 @@ The door brief: start `uv run amber-site serve` and open http://127.0.0.1:8000/r
 [DEMO_SCRIPT.md](DEMO_SCRIPT.md). The tests: `uv run pytest -q tests/test_foresight_gate.py
 tests/test_foresight_extraction.py tests/test_foresight_model.py tests/test_foresight_e2e.py
 tests/test_foresight_final_fixes.py` (114 pass). The whole suite with `AMBER_LLM_MODE=replay`: 561 passed, 2 skipped
-(2026-12-17, after the final-review fixes, DECISIONS D25, D26 and D27). D27 fixed a simulator bug after the evaluation
-ran: the demo is unchanged, but `results/evaluation.json` predates it (EVALUATION.md, top).
+(2026-12-17, after the final-review fixes, DECISIONS D25, D26 and D27). D27 fixed a simulator bug; the model was retrained
+and the evaluation re-run on the fixed code (2026-12-17), and every figure here is from that run.
 
 ## Live smoke test (needs your key, a few cents)
 
@@ -119,7 +119,7 @@ These are in full in EVALUATION.md §8:
 - The cost rates are placeholders.
 - Expedite is unexercised in the evaluation.
 - Mid-range probabilities are low.
-- Finish dates are no better than the plan.
+- Finish dates are only slightly better than the plan (about a sixth of a day).
 - About a quarter of flags are false alarms.
 - Cure waits are gated but not forecast.
 - The trade library is small, so the raised floor and data cabling are unknown trades.
@@ -136,7 +136,7 @@ These are in full in EVALUATION.md §8:
 3. **Run `uv run site-foresight reset` then `run` once before the talk**, so the output matches the demo script and no
    rehearsal confirmation or verification is left recorded. The first run on a new machine builds the environment.
 4. **Be ready for "Room 204 doesn't need a model"** (the panel's judge said it). The answer is in DEMO_SCRIPT (1:20) and
-   LEARN: on held-out rooms where the plan already shows the conflict, the planner cost ₹1.32 lakh against ₹1.71 lakh
+   LEARN: on held-out rooms where the plan already shows the conflict, the planner cost ₹1.29 lakh against ₹1.66 lakh
    for acting every time. Don't claim the model predicts finish dates better: it doesn't.
 5. Skim [REVIEW.md](REVIEW.md) (the panel's findings and fixes) and [DECISIONS.md](DECISIONS.md) D18–D23, so nothing
    in them surprises you in Q&A.

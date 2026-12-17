@@ -3,115 +3,115 @@
  "test_sites": 80,
  "one_step_accuracy": {
   "progress_next_day_mae": {
-   "world_model": 0.05275401794281418,
-   "plan": 0.06381276272968349,
-   "trade_average": 0.05869565181936198
+   "world_model": 0.05275548811459991,
+   "plan": 0.06433535963319453,
+   "trade_average": 0.05907649495161057
   },
   "delivery_next_day_brier": {
-   "world_model": 0.03692634148933515,
-   "plan": 0.06861989205859677,
-   "trade_average": 0.03828017122369391
+   "world_model": 0.035218068698165746,
+   "plan": 0.0643583472776419,
+   "trade_average": 0.036899583522569016
   },
   "rows": {
-   "progress": 15517,
-   "delivery": 7782
+   "progress": 15522,
+   "delivery": 7769
   }
  },
  "drift": {
   "progress_mae_by_horizon": {
    "1": {
-    "world_model": 0.0767,
-    "plan": 0.0832,
-    "trade_average": 0.0814
+    "world_model": 0.0677,
+    "plan": 0.0736,
+    "trade_average": 0.0713
    },
    "3": {
-    "world_model": 0.0892,
-    "plan": 0.0991,
-    "trade_average": 0.0919
+    "world_model": 0.0857,
+    "plan": 0.0985,
+    "trade_average": 0.089
    },
    "7": {
-    "world_model": 0.0263,
-    "plan": 0.0194,
-    "trade_average": 0.018
+    "world_model": 0.025,
+    "plan": 0.0239,
+    "trade_average": 0.0216
    },
    "14": {
-    "world_model": 0.0021,
-    "plan": 0.0001,
-    "trade_average": 0.0001
+    "world_model": 0.0023,
+    "plan": 0.0002,
+    "trade_average": 0.0002
    }
   },
   "progress_mae_by_horizon_unfinished_only": {
    "1": {
-    "world_model": 0.0728,
-    "plan": 0.0792,
-    "trade_average": 0.0772,
-    "tasks": 317
+    "world_model": 0.0664,
+    "plan": 0.0723,
+    "trade_average": 0.0698,
+    "tasks": 319
    },
    "3": {
-    "world_model": 0.0974,
-    "plan": 0.1312,
-    "trade_average": 0.1101,
+    "world_model": 0.0984,
+    "plan": 0.1334,
+    "trade_average": 0.1112,
     "tasks": 221
    },
    "7": {
-    "world_model": 0.098,
-    "plan": 0.1256,
-    "trade_average": 0.1029,
-    "tasks": 48
+    "world_model": 0.0785,
+    "plan": 0.1285,
+    "trade_average": 0.0943,
+    "tasks": 56
    },
    "14": {
-    "world_model": 0.0125,
-    "plan": 0.0211,
-    "trade_average": 0.0211,
-    "tasks": 2
+    "world_model": 0.0562,
+    "plan": 0.0162,
+    "trade_average": 0.0162,
+    "tasks": 3
    }
   },
   "snapshot": "a random day while the task is working with its material and under 40% done",
   "finish_day_mae": {
-   "world_model": 0.988,
-   "plan": 1.056,
-   "trade_average": 0.981
+   "world_model": 0.977,
+   "plan": 1.137,
+   "trade_average": 1.075
   },
   "finish_day_world_model_minus": {
    "plan": {
-    "mean_diff": -0.0688,
+    "mean_diff": -0.1609,
     "ci95": [
-     -0.1719,
-     0.0422
+     -0.2609,
+     -0.0625
     ]
    },
    "trade_average": {
-    "mean_diff": 0.0063,
+    "mean_diff": -0.0984,
     "ci95": [
-     -0.0797,
-     0.0969
+     -0.1797,
+     -0.0156
     ]
    }
   },
   "tasks": 320
  },
  "calibration": {
-  "episodes": 3223,
-  "observed_conflict_rate": 0.495,
+  "episodes": 3235,
+  "observed_conflict_rate": 0.492,
   "brier": {
-   "world_model": 0.0953,
-   "trade_average_rollout": 0.0995,
-   "plan_says": 0.2051,
-   "base_rate": 0.25
+   "world_model": 0.0924,
+   "trade_average_rollout": 0.0957,
+   "plan_says": 0.1972,
+   "base_rate": 0.2499
   },
   "brier_world_model_minus": {
    "trade_average_rollout": {
-    "mean_diff": -0.0042,
+    "mean_diff": -0.0033,
     "ci95": [
-     -0.0069,
-     -0.0013
+     -0.006,
+     -0.0007
     ]
    },
    "plan_says": {
-    "mean_diff": -0.1098,
+    "mean_diff": -0.1049,
     "ci95": [
-     -0.1204,
-     -0.099
+     -0.1165,
+     -0.0934
     ]
    }
   },
@@ -119,74 +119,74 @@
   "reliability": [
    {
     "bin": "0.0–0.1",
-    "episodes": 1001,
+    "episodes": 1027,
     "mean_predicted": 0.021,
-    "observed_rate": 0.024
+    "observed_rate": 0.02
    },
    {
     "bin": "0.1–0.3",
     "episodes": 417,
-    "mean_predicted": 0.173,
-    "observed_rate": 0.24
+    "mean_predicted": 0.175,
+    "observed_rate": 0.254
    },
    {
     "bin": "0.3–0.5",
-    "episodes": 335,
-    "mean_predicted": 0.429,
+    "episodes": 337,
+    "mean_predicted": 0.428,
     "observed_rate": 0.499
    },
    {
     "bin": "0.5–0.7",
-    "episodes": 343,
+    "episodes": 328,
     "mean_predicted": 0.585,
-    "observed_rate": 0.697
+    "observed_rate": 0.671
    },
    {
     "bin": "0.7–0.9",
-    "episodes": 227,
-    "mean_predicted": 0.8,
-    "observed_rate": 0.793
+    "episodes": 243,
+    "mean_predicted": 0.803,
+    "observed_rate": 0.852
    },
    {
     "bin": "0.9–1.0",
-    "episodes": 900,
-    "mean_predicted": 0.983,
-    "observed_rate": 0.982
+    "episodes": 883,
+    "mean_predicted": 0.984,
+    "observed_rate": 0.984
    }
   ]
  },
  "lead_time": {
-  "conflict_episodes": 277,
-  "flagged_before_conflict": 274,
-  "missed": 3,
-  "no_conflict_episodes": 416,
+  "conflict_episodes": 275,
+  "flagged_before_conflict": 268,
+  "missed": 7,
+  "no_conflict_episodes": 418,
   "flagged_but_no_conflict": 82,
-  "precision": 0.77,
-  "false_alarm_rate": 0.197,
+  "precision": 0.766,
+  "false_alarm_rate": 0.196,
   "median_lead_days": 18.0,
   "median_steady_lead_days": 11.0,
   "leads_at_window_cap": 106,
   "lead_days_distribution": {
    "1": 3,
-   "2": 7,
+   "2": 4,
    "3": 5,
-   "4": 8,
+   "4": 11,
    "5": 4,
-   "6": 8,
-   "7": 9,
-   "8": 8,
-   "9": 13,
-   "10": 9,
+   "6": 7,
+   "7": 7,
+   "8": 7,
+   "9": 11,
+   "10": 12,
    "11": 10,
-   "12": 13,
+   "12": 11,
    "13": 4,
-   "14": 5,
+   "14": 4,
    "15": 11,
-   "16": 8,
-   "17": 9,
-   "18": 9,
-   "19": 12,
-   "20": 13,
+   "16": 9,
+   "17": 8,
+   "18": 10,
+   "19": 14,
+   "20": 10,
    "21": 106
   },
   "threshold": 0.5,
@@ -194,93 +194,93 @@
   "note": "lead = days between the first flag and the cover; a lead equal to the window means the risk was flagged on the first day checked, so the median is capped by the window. 'steady' counts from the first day after which the flag never went off again. 'flagged' means flagged on any day."
  },
  "counterfactual": {
-  "episodes": 577,
+  "episodes": 573,
   "truth_futures_per_episode": 5,
   "mean_realised_cost": {
-   "do_nothing": 72773,
-   "always_hold": 64368,
-   "act_now": 82343,
-   "plan_rule": 74566,
-   "planner": 51097
+   "do_nothing": 70791,
+   "always_hold": 62261,
+   "act_now": 80217,
+   "plan_rule": 72049,
+   "planner": 49900
   },
   "planner_saving_vs": {
-   "do_nothing": 21676,
-   "always_hold": 13271,
-   "act_now": 31246,
-   "plan_rule": 23469
+   "do_nothing": 20891,
+   "always_hold": 12361,
+   "act_now": 30317,
+   "plan_rule": 22149
   },
   "planner_minus": {
    "do_nothing": {
-    "mean_diff": -21676.2565,
+    "mean_diff": -20890.4014,
     "ci95": [
-     -25070.8059,
-     -18332.539
+     -24159.2234,
+     -17734.7033
     ]
    },
    "always_hold": {
-    "mean_diff": -13271.7504,
+    "mean_diff": -12360.5585,
     "ci95": [
-     -17775.5113,
-     -9080.4159
+     -16766.5096,
+     -8384.5026
     ]
    },
    "act_now": {
-    "mean_diff": -31246.4471,
+    "mean_diff": -30316.9284,
     "ci95": [
-     -34325.5199,
-     -28170.5719
+     -33350.8202,
+     -27522.0768
     ]
    },
    "plan_rule": {
-    "mean_diff": -23468.9775,
+    "mean_diff": -22148.3421,
     "ci95": [
-     -27120.0173,
-     -20011.6118
+     -25630.0873,
+     -18755.1396
     ]
    }
   },
   "planner_no_worse_than": {
-   "do_nothing": 0.995,
-   "always_hold": 0.877,
-   "act_now": 0.938,
-   "plan_rule": 0.965
+   "do_nothing": 0.986,
+   "always_hold": 0.881,
+   "act_now": 0.955,
+   "plan_rule": 0.963
   },
   "where_planner_did_not_do_nothing": {
-   "episodes": 246,
+   "episodes": 251,
    "mean_realised_cost": {
-    "do_nothing": 102439,
-    "always_hold": 50928,
-    "act_now": 94583,
-    "plan_rule": 88752,
-    "planner": 51597
+    "do_nothing": 102944,
+    "always_hold": 54719,
+    "act_now": 97032,
+    "plan_rule": 89699,
+    "planner": 55254
    },
    "planner_minus": {
     "do_nothing": {
-     "mean_diff": -50842.2764,
+     "mean_diff": -47690.0398,
      "ci95": [
-      -57544.1463,
-      -44792.6423
+      -53480.5378,
+      -41806.2948
      ]
     },
     "always_hold": {
-     "mean_diff": 669.1057,
+     "mean_diff": 535.4582,
      "ci95": [
-      0.0,
-      1555.2846
+      35.8566,
+      1250.996
      ]
     },
     "act_now": {
-     "mean_diff": -42986.1789,
+     "mean_diff": -41777.6892,
      "ci95": [
-      -49058.8618,
-      -37404.3902
+      -46944.2231,
+      -36789.6414
      ]
     },
     "plan_rule": {
-     "mean_diff": -37155.2846,
+     "mean_diff": -34444.6215,
      "ci95": [
-      -43696.3415,
-      -31145.1016
+      -40224.8406,
+      -29092.3307
      ]
     }
    }
@@ -288,54 +288,54 @@
   "where_the_plan_already_shows_a_conflict": {
    "episodes": 167,
    "mean_realised_cost": {
-    "do_nothing": 165168,
-    "always_hold": 178752,
-    "act_now": 193768,
-    "plan_rule": 171362,
-    "planner": 131994
+    "do_nothing": 161928,
+    "always_hold": 173966,
+    "act_now": 186757,
+    "plan_rule": 166244,
+    "planner": 129350
    },
    "planner_minus": {
     "do_nothing": {
-     "mean_diff": -33173.6527,
+     "mean_diff": -32578.4431,
      "ci95": [
-      -41836.3174,
-      -25170.7186
+      -40740.3293,
+      -24637.5449
      ]
     },
     "always_hold": {
-     "mean_diff": -46758.0838,
+     "mean_diff": -44616.7665,
      "ci95": [
-      -61129.491,
-      -33619.7006
+      -58728.2635,
+      -32014.6108
      ]
     },
     "act_now": {
-     "mean_diff": -61773.6527,
+     "mean_diff": -57407.1856,
      "ci95": [
-      -69792.3653,
-      -54119.6707
+      -65077.4251,
+      -50050.2994
      ]
     },
     "plan_rule": {
-     "mean_diff": -39367.6647,
+     "mean_diff": -36894.6108,
      "ci95": [
-      -48790.8084,
-      -30372.3353
+      -45984.4611,
+      -27970.4192
      ]
     }
    }
   },
   "planner_choices": {
-   "do_nothing": 331,
-   "hold_cover": 243,
-   "add_crew": 3
+   "do_nothing": 322,
+   "hold_cover": 247,
+   "add_crew": 4
   },
-  "planner_waited": 574,
-  "waiting_was_no_worse_than_acting_now": 538,
-  "waiting_correct_rate": 0.937,
+  "planner_waited": 570,
+  "waiting_was_no_worse_than_acting_now": 544,
+  "waiting_correct_rate": 0.954,
   "planner_acted_today": 3
  },
- "seconds": 4294.0,
+ "seconds": 3661.4,
  "model": {
   "seed": 7,
   "versions": {
@@ -345,59 +345,59 @@
  },
  "headline": {
   "next_day_progress_mae": {
-   "world_model": 0.05275401794281418,
-   "plan": 0.06381276272968349,
-   "trade_average": 0.05869565181936198
+   "world_model": 0.05275548811459991,
+   "plan": 0.06433535963319453,
+   "trade_average": 0.05907649495161057
   },
   "finish_day_mae": {
-   "world_model": 0.988,
-   "plan": 1.056,
-   "trade_average": 0.981
+   "world_model": 0.977,
+   "plan": 1.137,
+   "trade_average": 1.075
   },
   "brier_conflict": {
-   "world_model": 0.0953,
-   "trade_average_rollout": 0.0995,
-   "plan_says": 0.2051,
-   "base_rate": 0.25
+   "world_model": 0.0924,
+   "trade_average_rollout": 0.0957,
+   "plan_says": 0.1972,
+   "base_rate": 0.2499
   },
-  "conflicts_flagged": "274/277",
-  "false_alarms": "82/416",
+  "conflicts_flagged": "268/275",
+  "false_alarms": "82/418",
   "median_lead_days": 18.0,
   "median_steady_lead_days": 11.0,
   "mean_realised_cost": {
-   "do_nothing": 72773,
-   "always_hold": 64368,
-   "act_now": 82343,
-   "plan_rule": 74566,
-   "planner": 51097
+   "do_nothing": 70791,
+   "always_hold": 62261,
+   "act_now": 80217,
+   "plan_rule": 72049,
+   "planner": 49900
   },
   "planner_minus": {
    "do_nothing": {
-    "mean_diff": -21676.2565,
+    "mean_diff": -20890.4014,
     "ci95": [
-     -25070.8059,
-     -18332.539
+     -24159.2234,
+     -17734.7033
     ]
    },
    "always_hold": {
-    "mean_diff": -13271.7504,
+    "mean_diff": -12360.5585,
     "ci95": [
-     -17775.5113,
-     -9080.4159
+     -16766.5096,
+     -8384.5026
     ]
    },
    "act_now": {
-    "mean_diff": -31246.4471,
+    "mean_diff": -30316.9284,
     "ci95": [
-     -34325.5199,
-     -28170.5719
+     -33350.8202,
+     -27522.0768
     ]
    },
    "plan_rule": {
-    "mean_diff": -23468.9775,
+    "mean_diff": -22148.3421,
     "ci95": [
-     -27120.0173,
-     -20011.6118
+     -25630.0873,
+     -18755.1396
     ]
    }
   }

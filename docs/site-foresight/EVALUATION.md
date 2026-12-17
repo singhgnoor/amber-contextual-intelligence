@@ -1,16 +1,16 @@
 # Site Foresight: evaluation
 
 Every number in this file comes from one run of `uv run site-foresight evaluate` (in `backend/`). That run wrote
-[results/evaluation.json](results/evaluation.json) on 2026-12-16 in 4,294 s (about 72 minutes, one CPU). The
+[results/evaluation.json](results/evaluation.json) on 2026-12-17 in 3,661 s (about 61 minutes, one CPU). The
 one-step figures come from training, in [results/train_metrics.json](results/train_metrics.json). Seeds are fixed, so
 the same code gives the same numbers. `uv run site-foresight evaluate --quick` runs the same checks on 8 sites in about
 5 minutes, for a smoke check only. Its numbers are noisier and are not quoted here.
 
-**Measured before one simulator fix (D27).** This run, and the training of the committed model, used a simulator in
-which a shadowed variable picked the wrong day's random draws for some tasks, so an action on one task could change
-the luck of tasks in other rooms (the policies in §5 did not face exactly the same futures). It is fixed. The demo is
-unaffected (the planner rolls out the trained model, not the simulator), but re-running `evaluate` or `train` on the
-current code gives slightly different numbers from the ones below. They have not been re-measured yet.
+**Re-measured after the simulator fix (D27).** The first run (2026-12-16) used a simulator in which a shadowed
+variable picked the wrong day's random draws for some tasks, so an action on one task could change the luck of tasks
+in other rooms. After the fix the model was retrained and everything here re-run on 2026-12-17. The conclusions are
+the same, with one change: on finish date the model is now slightly better than both baselines, where before it was a
+tie (§2).
 
 **Read this first.**
 - **Everything here is synthetic.** The simulator is the ground truth, the sites are generated, and the costs are
@@ -33,14 +33,14 @@ current code gives slightly different numbers from the ones below. They have not
 
 ## 1. One-step accuracy (next day)
 
-Training metrics on the held-out test sites: 15,517 progress rows and 7,782 delivery rows.
+Training metrics on the held-out test sites: 15,522 progress rows and 7,769 delivery rows.
 
 | | World model | Plan | Trade average |
 |---|---|---|---|
-| Next-day progress, mean absolute error (fraction of the task) | **0.0528** | 0.0638 | 0.0587 |
-| Next-day delivery, Brier score | **0.0369** | 0.0686 | 0.0383 |
+| Next-day progress, mean absolute error (fraction of the task) | **0.0528** | 0.0643 | 0.0591 |
+| Next-day delivery, Brier score | **0.0352** | 0.0644 | 0.0369 |
 
-The validation split gives the same ordering (0.0537 / 0.0646 / 0.0602 and 0.0330 / 0.0599 / 0.0353). The world model
+The validation split gives the same ordering (0.0538 / 0.0642 / 0.0599 and 0.0336 / 0.0611 / 0.0351). The world model
 is best on both. On delivery it is close to the trade average. `test_saved_model_metrics_beat_both_baselines_on_held_out_sites`
 fails if a retrained model stops beating both baselines.
 
@@ -54,66 +54,68 @@ Progress mean absolute error by horizon, **all tasks**:
 
 | Days ahead | World model | Plan | Trade average |
 |---|---|---|---|
-| 1 | **0.0767** | 0.0832 | 0.0814 |
-| 3 | **0.0892** | 0.0991 | 0.0919 |
-| 7 | 0.0263 | 0.0194 | **0.0180** |
-| 14 | 0.0021 | **0.0001** | **0.0001** |
+| 1 | **0.0677** | 0.0736 | 0.0713 |
+| 3 | **0.0857** | 0.0985 | 0.0890 |
+| 7 | 0.0250 | 0.0239 | **0.0216** |
+| 14 | 0.0023 | **0.0002** | **0.0002** |
 
 **Only tasks still unfinished** at that horizon (the cases where a forecast matters):
 
 | Days ahead | Tasks | World model | Plan | Trade average |
 |---|---|---|---|---|
-| 1 | 317 | **0.0728** | 0.0792 | 0.0772 |
-| 3 | 221 | **0.0974** | 0.1312 | 0.1101 |
-| 7 | 48 | **0.0980** | 0.1256 | 0.1029 |
-| 14 | 2 | 0.0125 | 0.0211 | 0.0211 |
+| 1 | 319 | **0.0664** | 0.0723 | 0.0698 |
+| 3 | 221 | **0.0984** | 0.1334 | 0.1112 |
+| 7 | 56 | **0.0785** | 0.1285 | 0.0943 |
+| 14 | 3 | 0.0562 | **0.0162** | **0.0162** |
 
-**Finish day**, mean absolute error in days: world model **0.988**, plan 1.056, trade average **0.981**.
-- World model minus plan: −0.069 days, CI −0.172 to +0.042.
-- World model minus trade average: +0.006 days, CI −0.080 to +0.097.
+**Finish day**, mean absolute error in days: world model **0.977**, plan 1.137, trade average 1.075.
+- World model minus plan: −0.161 days, CI −0.261 to −0.063.
+- World model minus trade average: −0.098 days, CI −0.180 to −0.016.
 
 What this shows:
 - Over 1–3 days the world model is the most accurate.
-- On tasks that are still running, it stays ahead at 7 days too.
+- On tasks that are still running, it stays ahead at 7 days too. (At 14 days only 3 tasks are still running: too few
+  to read anything into.)
 - Over all tasks at 7 and 14 days it is *worse*. By then most tasks have finished. The baselines then say exactly
   100%, while the model's mean over 100 futures still keeps a few futures short of finishing. The unfinished-only table
   shows this difference comes from the finished tasks.
-- **On finish date it is a tie.** Both intervals include zero. The model does not predict *when a task finishes* better
-  than the plan or the trade average does.
+- **On finish date it is slightly better**, by about a tenth of a day against the trade average and a sixth against
+  the plan. Both intervals exclude zero, but the trade-average one only just: treat that as weak. (In the run before
+  the D27 fix this was a tie.) A tenth of a day is not why anyone would use it.
 
 Its value is in the next two sections: the *probability* of a conflict, and the decision.
 
 ## 3. Calibration: "P(conflict if nothing is done)"
 
-There are 3,223 episodes: every covering task with unfinished work under it, 2, 5 and 9 days before the cover starts,
+There are 3,235 episodes: every covering task with unfinished work under it, 2, 5 and 9 days before the cover starts,
 on the 80 test sites. For each one we compare the forecast's probability with one true do-nothing future. The observed
-conflict rate is 49.5%.
+conflict rate is 49.2%.
 
 | Forecast | Brier score (lower is better) |
 |---|---|
-| **World model** (200 futures) | **0.0953** |
-| Trade-average rollout (same rollout, same noise, no learned model) | 0.0995 |
-| Plan says (yes/no, so this is its error rate) | 0.2051 |
-| Base rate (always say 49.5%) | 0.2500 |
+| **World model** (200 futures) | **0.0924** |
+| Trade-average rollout (same rollout, same noise, no learned model) | 0.0957 |
+| Plan says (yes/no, so this is its error rate) | 0.1972 |
+| Base rate (always say 49.2%) | 0.2499 |
 
-- World model minus trade-average rollout: −0.0042, CI −0.0069 to −0.0013. Small but consistent. The learned model
+- World model minus trade-average rollout: −0.0033, CI −0.0060 to −0.0007. Small but consistent. The learned model
   adds a little over a good simple simulator, and most of the gain over the plan comes from *rolling out with honest
   noise*.
-- World model minus plan says: −0.1098, CI −0.1204 to −0.0990. The plan's yes/no answer is wrong about 1 time in 5.
+- World model minus plan says: −0.1049, CI −0.1165 to −0.0934. The plan's yes/no answer is wrong about 1 time in 5.
 
 Reliability (are the probabilities honest?):
 
 | Predicted | Episodes | Mean predicted | Observed |
 |---|---|---|---|
-| 0.0–0.1 | 1,001 | 0.021 | 0.024 |
-| 0.1–0.3 | 417 | 0.173 | 0.240 |
-| 0.3–0.5 | 335 | 0.429 | 0.499 |
-| 0.5–0.7 | 343 | 0.585 | 0.697 |
-| 0.7–0.9 | 227 | 0.800 | 0.793 |
-| 0.9–1.0 | 900 | 0.983 | 0.982 |
+| 0.0–0.1 | 1,027 | 0.021 | 0.020 |
+| 0.1–0.3 | 417 | 0.175 | 0.254 |
+| 0.3–0.5 | 337 | 0.428 | 0.499 |
+| 0.5–0.7 | 328 | 0.585 | 0.671 |
+| 0.7–0.9 | 243 | 0.803 | 0.852 |
+| 0.9–1.0 | 883 | 0.984 | 0.984 |
 
 At the ends, where most decisions are made, it is well calibrated. **In the middle (0.1–0.7) it under-predicts by 7
-to 11 points.** A room shown at 58% really ended in a conflict about 70% of the time. That leans the wrong way for a
+to 9 points** (5 points at 0.7–0.9). A room shown at 58% really ended in a conflict about 67% of the time. That leans the wrong way for a
 safety tool, which is one reason the gate does not depend on the forecast (§6).
 
 ## 4. Lead time: how early is the risk flagged?
@@ -123,73 +125,73 @@ cover starts, as a daily run would be. A risk is "flagged" when P(conflict) ≥ 
 
 | | |
 |---|---|
-| Covers that ended in a conflict | 277 |
-| … flagged before the cover | **274** (3 missed) |
-| Covers with no conflict | 416 |
-| … flagged anyway (false alarms) | **82** (19.7%) |
+| Covers that ended in a conflict | 275 |
+| … flagged before the cover | **268** (7 missed) |
+| Covers with no conflict | 418 |
+| … flagged anyway (false alarms) | **82** (19.6%) |
 | Precision of a flag | 0.77 |
 | Median lead (first flag → cover) | 18 days |
 | Median steady lead (flag stayed on every day until the cover) | **11 days** |
 
-The 18-day median is capped by the window: 106 of the 274 leads equal 21, which means the risk was already flagged on
+The 18-day median is capped by the window: 106 of the 268 leads equal 21, which means the risk was already flagged on
 the first day checked. The steady lead, 11 days, is the number to quote. It is the warning a team actually gets from a
 flag that doesn't flicker. **About one flag in four turns out to be a false alarm** (precision 0.77). That is the price
-of 274 out of 277.
+of 268 out of 275.
 
 ## 5. Counterfactual value: is the recommendation worth following?
 
-The simulator is ground truth, so each policy can be applied in it. There are 577 episodes: every covering task with
+The simulator is ground truth, so each policy can be applied in it. There are 573 episodes: every covering task with
 unfinished work under it, 5 days before the cover, on 40 test sites. Each policy runs on the **same 5 true futures**
 per episode, and we compare the realised cost (action money, hold standby, the cost of undoing covered work, and delay, at the placeholder rates; `simulator.unit_cost`).
 
 | Policy | What it does | Mean realised cost |
 |---|---|---|
-| **Planner** (Site Foresight) | Its recommended option, on its recommended day | **₹51,097** |
-| Always hold | Hold every cover until the work under it is done | ₹64,368 |
-| Do nothing | The covering crew starts as programmed | ₹72,773 |
-| Plan rule | Act only if the programme shows a conflict (expedite missing material today, else hold) | ₹74,566 |
-| Act now | The cheapest action, taken today | ₹82,343 |
+| **Planner** (Site Foresight) | Its recommended option, on its recommended day | **₹49,900** |
+| Always hold | Hold every cover until the work under it is done | ₹62,261 |
+| Do nothing | The covering crew starts as programmed | ₹70,791 |
+| Plan rule | Act only if the programme shows a conflict (expedite missing material today, else hold) | ₹72,049 |
+| Act now | The cheapest action, taken today | ₹80,217 |
 
 Planner minus each policy, per episode:
 
 | vs | Mean difference | 95% CI | Planner no worse in |
 |---|---|---|---|
-| Do nothing | −₹21,676 | −₹25,071 to −₹18,333 | 99.5% of episodes |
-| Always hold | −₹13,272 | −₹17,776 to −₹9,080 | 87.7% |
-| Plan rule | −₹23,469 | −₹27,120 to −₹20,012 | 96.5% |
-| Act now | −₹31,246 | −₹34,326 to −₹28,171 | 93.8% |
+| Do nothing | −₹20,890 | −₹24,159 to −₹17,735 | 98.6% of episodes |
+| Always hold | −₹12,361 | −₹16,767 to −₹8,385 | 88.1% |
+| Plan rule | −₹22,148 | −₹25,630 to −₹18,755 | 96.3% |
+| Act now | −₹30,317 | −₹33,351 to −₹27,522 | 95.5% |
 
 **Where the programme already shows the conflict** (167 episodes, the "doesn't the plan already show this?" case):
 
 | | Planner | Do nothing | Plan rule | Always hold | Act now |
 |---|---|---|---|---|---|
-| Mean realised cost | **₹1,31,994** | ₹1,65,168 | ₹1,71,362 | ₹1,78,752 | ₹1,93,768 |
+| Mean realised cost | **₹1,29,350** | ₹1,61,928 | ₹1,66,244 | ₹1,73,966 | ₹1,86,757 |
 
-Planner minus plan rule: −₹39,368, CI −₹48,791 to −₹30,372. Knowing there is a conflict is not enough. The plan rule
+Planner minus plan rule: −₹36,895, CI −₹45,984 to −₹27,970. Knowing there is a conflict is not enough. The plan rule
 does worse than doing nothing here, because it acts on every flagged room. The saving comes from pricing each option
 against its probability and choosing *when* to act.
 
-**Where the planner did something other than "do nothing"** (246 episodes):
+**Where the planner did something other than "do nothing"** (251 episodes):
 
 | | Planner | Always hold | Plan rule | Act now | Do nothing |
 |---|---|---|---|---|---|
-| Mean realised cost | ₹51,597 | **₹50,928** | ₹88,752 | ₹94,583 | ₹1,02,439 |
+| Mean realised cost | ₹55,254 | **₹54,719** | ₹89,699 | ₹97,032 | ₹1,02,944 |
 
-Planner minus always hold: +₹669, CI ₹0 to +₹1,555. **On these episodes, holding the cover is as good as the planner's
-choice or slightly better.** Its advantage over always-hold overall comes from the other 331 episodes, where it rightly
-did *not* hold.
+Planner minus always hold: +₹535, CI +₹36 to +₹1,251. **On these episodes, holding the cover is slightly better than
+the planner's choice** (about ₹500 an episode). Its advantage over always-hold overall comes from the other 322
+episodes, where it rightly did *not* hold.
 
 **What the planner chose:**
 
 | Choice | Episodes |
 |---|---|
-| Do nothing | 331 |
-| Hold the cover | 243 |
-| Add a crew | 3 |
+| Do nothing | 322 |
+| Hold the cover | 247 |
+| Add a crew | 4 |
 | **Expedite material** | **0** |
 
-It waited (did nothing, or acted on a later day) in 574 episodes. Waiting was no worse than acting today in 538 of
-them (93.7%). **In this evaluation the planner never expedited**, and added a crew 3 times. At these placeholder rates
+It waited (did nothing, or acted on a later day) in 570 episodes. Waiting was no worse than acting today in 544 of
+them (95.4%). **In this evaluation the planner never expedited**, and added a crew 4 times. At these placeholder rates
 and lead times, holding the cover is usually cheaper. Room 204's expedite recommendation is therefore one the
 evaluation did not exercise. Its numbers come from the same rollout and cost code, but no held-out result backs that
 specific choice. The "act now" policy above is close to a strawman. The fair comparisons are plan rule and always
@@ -249,9 +251,9 @@ cloud build session could not run it (HTTP 401 `invalid_api_key`). **Run on Gurn
 - **Placeholder costs.** All rates are placeholders in YAML. The planner's choices and §5's savings move with them.
   `rate_sensitivity` reports when ±50% on the rates would change a recommendation, but the evaluation itself uses one
   set of rates.
-- **Expedite is unexercised** in the held-out counterfactual (§5). So is adding a crew, chosen 3 times in 577.
-- **Middle probabilities are too low** by 7–11 points (§3).
-- **Finish dates are no better than the plan** (§2).
+- **Expedite is unexercised** in the held-out counterfactual (§5). So is adding a crew, chosen 4 times in 573.
+- **Middle probabilities are too low** by 7–9 points (§3).
+- **Finish dates are only slightly better than the plan** (about a sixth of a day, §2).
 - **About one flag in four is a false alarm** (§4).
 - **Cure and test waits** (screed curing, a flood test) hold the room through the gate but are not in the forecast.
   The report says so in its assumptions (DECISIONS D19).

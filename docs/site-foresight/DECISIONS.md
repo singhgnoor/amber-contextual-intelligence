@@ -35,7 +35,7 @@ repo's rule that the LLM never decides (D9).
 it directly: no new wheel to download, nothing to compile. LightGBM on macOS needs `libomp` from Homebrew, a real
 failure mode on a judge's laptop. The two algorithms are the same idea (histogram gradient boosting); on about
 70,000 progress rows and 36,000 delivery rows there is no accuracy reason to prefer either. Training takes about
-17 minutes on this build's 4-core machine while it was busy with other jobs (1,012 s measured); expect less on an idle laptop.
+17 minutes on this build's 4-core machine while it was busy with other jobs (1,012 s measured); the retrain after D27 took 9 s on the same 4-core machine when idle (`results/train_metrics.json`).
 **Rejected.** LightGBM (install risk), a small GRU (slower to train, harder to explain, no gain on these features).
 
 ## D3. Irreversibility is a cost, not yes/no
@@ -342,11 +342,11 @@ placeholder standby rate, so "do nothing" can be the cheapest option while the g
 |---|---|---|---|
 | F1 | `amber-site seed --reset` deleted all of `backend/var/`, Site Foresight's saved forecast included. Following the demo script (`site-foresight run`, then `seed --reset`) left the Room 204 door with no options table and no decide-by date, and said nothing about it | `seed --reset` keeps `var/foresight/` (`site-foresight reset` clears it). A door on HOLD with no saved forecast says "No forecast saved yet … run `site-foresight run`" | `test_seed_reset_keeps_site_foresight_state`, `test_door_says_when_no_forecast_is_saved` |
 | F2 | When the model suggested both `depends_on(A,B)` and `covers(B,A)` and a person confirmed one, the edge took the confirmed kind but stayed `suggested`, so the confirmation never counted and the room stayed UNVERIFIED for good | The edge becomes `confirmed`, provenance `human_confirmed` | `test_confirming_one_of_two_suggestions_for_the_same_pair_counts` |
-| F3 | In `simulator.step()` the delivery check reused the name `d`, overwriting the day index of every later task's random draws. An action on one task changed the futures of tasks in other rooms, against the common-random-numbers fix (panel review M3) | Renamed. The committed model and `results/evaluation.json` were made before this fix: the demo is unchanged, the evaluation needs a re-run to match the code (EVALUATION.md, top) | `test_an_action_on_one_task_never_changes_another_rooms_luck` |
+| F3 | In `simulator.step()` the delivery check reused the name `d`, overwriting the day index of every later task's random draws. An action on one task changed the futures of tasks in other rooms, against the common-random-numbers fix (panel review M3) | Renamed, then the model retrained and the evaluation re-run on the fixed simulator (2026-12-17; EVALUATION.md, top). Same conclusions; finish-date error moved from a tie to slightly better than both baselines. Room 204's figures moved (expedite ₹82,200 vs do nothing ₹1,49,200), its recommendation and decide-by date did not | `test_an_action_on_one_task_never_changes_another_rooms_luck` |
 | F4 | When doing nothing was the cheapest single option but the cover was likely to go on over unfinished work (material not ordered, a cover already due), the door said "The forecast says no action is needed now" next to an expected cost of ₹1,45,000 | With P(conflict) ≥ 50%, the line says "Likely to be covered unfinished … None of the single options priced here costs less at these rates. That is a money comparison only: the HOLD stays until the work is verified." | `test_likely_conflict_is_never_called_no_action_needed` |
 | F5 | Work under a cover with a trade the world model was not trained on (electrical second fix, or a trade a site adds to `trade_rules.yaml`) crashed the forecast and `run` (`ValueError` in `trade_index`) | "No forecast: … the world model was not trained on …", as for unrecognised work | `test_a_trade_the_model_was_not_trained_on_gives_no_forecast_not_a_crash` |
 
-All six tests fail on the code before the fix. The demo's `run` output is identical before and after.
+All six tests fail on the code before the fix. The fixes themselves left the demo's `run` output identical; the retrain on the fixed simulator then moved Room 204's figures and Room 201's (₹1,600 → ₹2,600), with every status, recommendation and date unchanged.
 
 **Not changed.** The planner prices single options only. "Expedite and hold" together, which is what a site would do
 in Room 204, is not an option yet; adding it changes the demo's recommendation and needs the evaluation re-run.

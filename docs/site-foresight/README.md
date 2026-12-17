@@ -40,7 +40,7 @@ links, gates every room, forecasts every covering task on HOLD and writes a repo
 `backend/var/foresight/foresight-demo-block/`. It prints one line per room:
 
 ```
-204   HOLD       4/4 known  HOLD — do not screed Room 204 until electrical conduit rough-in is verified. Decide by Wed 16 Dec 2026: expedite the late material (expected ₹90,900) vs do nothing (expected ₹1,55,700 and 4.1 days). Today is the last day it is near its best cost.
+204   HOLD       4/4 known  HOLD — do not screed Room 204 until electrical conduit rough-in is verified. Decide by Wed 16 Dec 2026: expedite the late material (expected ₹82,200) vs do nothing (expected ₹1,49,200 and 4 days). Today is the last day it is near its best cost.
 ```
 
 With the committed model and fixed seeds the figures are the same on every run.

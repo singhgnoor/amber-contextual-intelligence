@@ -51,7 +51,7 @@ its reason in `extraction.json` after a run.
   programmed day **regardless** (that's the failure we stop). `unit_cost()` is the ground-truth bill.
 - `features.py`: one `build()` for training and inference (no train/serve skew).
 - `model.py`: two heads × 5 members. Residual noise split into persistent (per future) and daily.
-- `train.py`: 360 train / 80 validation / 80 test **sites** (split by site, not row); about 17 minutes measured on a busy 4-core machine.
+- `train.py`: 360 train / 80 validation / 80 test **sites** (split by site, not row); 9 s on an idle 4-core machine, up to about 17 minutes measured on a busy one.
 
 ## 5. Imagination and decisions (10 min): `rollout.py` → `planner.py`
 
@@ -83,24 +83,24 @@ Inputs (`backend/demo/site_foresight/`): `T-204-CON` conduit, planned 10–17 De
 5. **Options** (`rollout.combos_for`): do nothing; expedite on day 0…7; add crew on day 0…7; hold; resequence is not
    available (no other room's screed is CLEAR: Room 202's conduit is reported 100% but not verified).
 6. **Rollouts** (`rollout.simulate`, 300 futures each): doing nothing, the material arrives about 21 Dec, the conduit
-   finishes about 27 Dec (10–90%: 25 Dec–2 Jan), the screed starts 24 Dec → covered unfinished in ~95% of futures →
-   ₹85,000 + 4 days × ₹15,000 ≈ ₹1,45,000 each time, more when the tiling also goes on before it's put right (17% of
-   futures, ₹1,60,000 + 6 days) → expected ₹1,55,700. Expedite today: arrives by 18 Dec, conflict drops to 32% →
-   expected ₹90,900. Add a crew: no help (the conduit waits for material, not people), ₹1,98,000. Hold: no conflict,
-   but about 5 days of standby and delay → ₹1,86,100.
+   finishes about 27 Dec (10–90%: 24 Dec–31 Dec), the screed starts 24 Dec → covered unfinished in ~95% of futures →
+   ₹85,000 + 4 days × ₹15,000 ≈ ₹1,45,000 each time, more when the tiling also goes on before it's put right (11% of
+   futures, ₹1,60,000 + 6 days) → expected ₹1,49,200. Expedite today: arrives by 18 Dec, conflict drops to 26% →
+   expected ₹82,200. Add a crew: no help (the conduit waits for material, not people), ₹1,78,200. Hold: no conflict,
+   but about 4 days of standby and delay → ₹1,55,000.
 7. **Decision** (`planner.choose`, `decide_day`): best = expedite on day 0; expediting on any later day falls outside
    the 10% band, so **decide by today**. `rate_sensitivity()` re-ranks with the costs of acting ±50% and of reversal ∓50%:
    expedite stays best. The key line: *"HOLD — do not screed Room 204 until electrical conduit rough-in is verified.
-   Decide by Wed 16 Dec 2026: expedite the late material (expected ₹90,900) vs do nothing (expected ₹1,55,700 and 4.1
+   Decide by Wed 16 Dec 2026: expedite the late material (expected ₹82,200) vs do nothing (expected ₹1,49,200 and 4
    days)."*
-8. **Confidence**: the 5 members, each run alone, give 94–99% for doing nothing → spread ≈ 0.05 → "high", which means
+8. **Confidence**: the 5 members, each run alone, give 90–98% for doing nothing → spread ≈ 0.08 → "high", which means
    the members agree, not that the number is right.
 
 A judge may say "the plan already shows this": yes, for Room 204 plain arithmetic (material 21 Dec, 40% of an 8-day
 task left, screed 24 Dec) gives the same warning. Room 204 is the easy case that shows the output. Where the model adds
-over plan arithmetic is measured in EVALUATION.md: not on finish dates (a tie, §2), but on the probability (Brier
-0.095 vs 0.205 for the plan's yes/no, §3) and on the decision. On held-out rooms where the plan already shows the
-conflict, acting on it every time cost ₹1,71,362 on average, and the planner ₹1,31,994 (§5). Be honest that, in the
+over plan arithmetic is measured in EVALUATION.md: barely on finish dates (about a tenth of a day better, §2), but on the probability (Brier
+0.092 vs 0.197 for the plan's yes/no, §3) and on the decision. On held-out rooms where the plan already shows the
+conflict, acting on it every time cost ₹1,66,244 on average, and the planner ₹1,29,350 (§5). Be honest that, in the
 evaluation, the planner never chose to expedite: Room 204's expedite rests on the same code, not on a held-out
 result.
 
@@ -116,7 +116,7 @@ taxonomy it is an L1 predictor composed into an L2 simulator. A full RSSM needs 
 it has hidden causes the model never sees (site productivity, supplier reliability, autocorrelated disruption). The
 model only gets the observable log and must learn the dynamics; we test on sites it never saw (split by site). What it
 proves: the pipeline learns, plans and is calibrated *when the data has this structure* (calibrated at the ends; in
-the 10–70% range it under-predicts by 7–11 points, EVALUATION.md §3). What it doesn't prove:
+the 10–70% range it under-predicts by 7–9 points, EVALUATION.md §3). What it doesn't prove:
 performance on a real site. That's the sim-to-real gap, stated first in our limitations. With real logs, the same code
 trains on them instead.
 
@@ -138,6 +138,6 @@ loop; all five are rejected and logged.
 labelled in every report, in YAML files meant to be replaced by the client's own. What they can trust is the
 structure: every option is compared with doing nothing, the cost of undoing work is a cost (never "impossible"), the
 range is shown (10th–90th percentile), and the decide-by date tells them when waiting stops being free. In the
-counterfactual evaluation on held-out sites, the planner's choices cost ₹51,097 per decision on average, against
-₹64,368 for holding every cover, ₹72,773 for doing nothing and ₹74,566 for acting whenever the programme shows a
+counterfactual evaluation on held-out sites, the planner's choices cost ₹49,900 per decision on average, against
+₹62,261 for holding every cover, ₹70,791 for doing nothing and ₹72,049 for acting whenever the programme shows a
 conflict (EVALUATION.md, §5). Those savings are at the placeholder rates; they would move with real ones.
