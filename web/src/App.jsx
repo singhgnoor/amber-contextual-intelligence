@@ -195,8 +195,17 @@ function OpenInBlender() {
   const [state, setState] = useState(null);
   const open = async () => {
     setState("Opening Blender…");
-    try { await api.blenderOpen(); setState("Blender is opening (first build takes a few seconds)."); }
-    catch (e) { setState(e.message); }
+    try {
+      const r = await api.blenderOpen();
+      setState(r.already_open ? "Blender is already open." : "Blender is opening (first build takes a few seconds).");
+    } catch (e) {
+      // fetch() only says "Failed to fetch" when nothing answers: the server isn't running
+      const msg = e instanceof TypeError ? "Can't reach the Site Memory server. Start it (double-click Start-Amber.cmd) and reload this page."
+        : `Couldn't open Blender: ${e.message}`;
+      setState(null);
+      window.alert(msg);
+      return;
+    }
     setTimeout(() => setState(null), 8000);
   };
   return <button className="btn" onClick={open} disabled={state === "Opening Blender…"}
