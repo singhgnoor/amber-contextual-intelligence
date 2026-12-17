@@ -1,0 +1,46 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1171 >>
+stream
+0 G 0 g
+BT /F1 11.0 Tf 70.87 756.85 Td (SECTION 26 24 13) Tj ET
+BT /F1 10.0 Tf 70.87 739.25 Td (SWITCHBOARDS, UPS AND COOLING PLANT \(SYNTHETIC SAMPLE\)) Tj ET
+BT /F1 9.0 Tf 70.87 708.85 Td (PART 2 PRODUCTS) Tj ET
+BT /F1 9.0 Tf 70.87 694.45 Td (2.3.A Switchboards shall be rated for a short-circuit current of not less than) Tj ET
+BT /F1 9.0 Tf 70.87 680.05 Td (50 kA symmetrical at 480 V.) Tj ET
+BT /F1 9.0 Tf 70.87 665.65 Td (2.4.B UPS modules shall be rated not less than 750 kVA each.) Tj ET
+BT /F1 9.0 Tf 70.87 651.25 Td (2.5.C Chillers shall have a net cooling capacity of not less than 1500 kW at) Tj ET
+BT /F1 9.0 Tf 70.87 636.85 Td (design conditions.) Tj ET
+BT /F1 9.0 Tf 70.87 622.45 Td (2.6.A Panelboards shall be rated for not less than 22 kA.) Tj ET
+BT /F1 9.0 Tf 70.87 593.65 Td (PART 3 EXECUTION) Tj ET
+BT /F1 9.0 Tf 70.87 579.25 Td (3.1.A Cable trays shall be supported at intervals not exceeding 1.5 m.) Tj ET
+BT /F1 9.0 Tf 70.87 564.85 Td (3.4.D A clear working space of not less than 1.2 m shall be provided in front of) Tj ET
+BT /F1 9.0 Tf 70.87 550.45 Td (all switchboards and UPS modules.) Tj ET
+BT /F1 9.0 Tf 70.87 521.65 Td (END OF SECTION) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000247 00000 n 
+0000001470 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1567
+%%EOF

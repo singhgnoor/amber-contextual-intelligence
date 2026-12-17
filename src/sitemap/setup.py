@@ -57,6 +57,7 @@ ALIASES: dict[str, dict[str, tuple[str, ...]]] = {
         "tag": ("tag", "tagno", "tagnumber", "equipmenttag", "equipmentno", "itemtag", "assettag", "assetno", "equipmentid"),
         "description": ("description", "desc", "name", "equipmentname", "itemdescription"),
         "category": ("category", "type", "equipmenttype", "system", "class"),
+        "height_m": ("heightm", "height", "heightinm", "heightmetres", "heightmeters"),
     },
 }
 REQUIRED_COLUMNS = {"po": ("po_id", "line", "tag"), "schedule": ("activity_id", "name", "start", "finish"), "equipment": ("tag",)}
@@ -88,7 +89,8 @@ EXTENSIONS = {
 }
 TRACED_ZONES = "zones.json"
 TRACED_ITEMS = "equipment_schedule.csv"
-TRACED_FIELDS = ["tag", "description", "category", "zone_id", "x_m", "y_m", "drawing_ref"]
+TRACED_FIELDS = ["tag", "description", "category", "zone_id", "x_m", "y_m", "drawing_ref",
+                 "width_m", "depth_m", "height_m", "rotation_deg"]  # sizes are blank unless the drawing or a list gives them
 EMPTY_PO_HEADER = "po_id,line,tag,vendor,manufacturer,model,qty,unit,promised_date,attributes\n"
 
 
@@ -409,8 +411,12 @@ def save_trace(project_id: str, trace: dict[str, Any], projects_dir: Path | None
     `trace` (all lengths in metres, plan frame origin top-left, y down):
       width_m, height_m           the drawing page at the calibrated scale
       calibration                 {"points_px": [[x,y],[x,y]], "distance_m": d, "m_per_px": s, "image_px": [w,h], "page": n}
-      zones                       [{"id"?, "name", "kind", "polygon": [[x,y], ...]}]
-      items                       [{"tag", "description"?, "category"?, "x_m", "y_m"}]
+      zones                       [{"id"?, "name", "kind", "polygon": [[x,y], ...], "evidence"?}]
+      items                       [{"tag", "description"?, "category"?, "x_m", "y_m",
+                                    "width_m"?, "depth_m"?, "height_m"?, "rotation_deg"?}]
+      floor_height_m              optional wall height for the 3D view, only when a document states it
+      auto                        optional: written by the automatic build (autobuild.py), kept in project.json
+    `evidence` (automatic build only) says where on the drawing a room was read; it is kept in zones.json.
     Each pin gets the zone it falls inside. A pin outside every room keeps a blank zone, which the map
     reports as UNKNOWN_ZONE: flagged, never snapped to the nearest room.
     """
@@ -452,6 +458,7 @@ def save_trace(project_id: str, trace: dict[str, Any], projects_dir: Path | None
             "marker_id": f"QR-{project_id}-{zid}".upper(),
             "drawing_ref": meta["drawing_ref"],
             "polygon": poly,
+            **({"evidence": z["evidence"]} if z.get("evidence") else {}),
         })
 
     items_out: list[dict[str, Any]] = []
@@ -465,10 +472,20 @@ def save_trace(project_id: str, trace: dict[str, Any], projects_dir: Path | None
         seen_tags[normalise_tag(tag)] = tag
         x, y = round(float(it["x_m"]), 3), round(float(it["y_m"]), 3)
         zone = next((z["id"] for z in zones_out if point_in_polygon((x, y), [tuple(p) for p in z["polygon"]])), "")
+        sizes = {}
+        for field in ("width_m", "depth_m", "height_m", "rotation_deg"):
+            value = it.get(field)
+            if value in (None, ""):
+                sizes[field] = ""
+                continue
+            try:
+                sizes[field] = round(float(value), 3)
+            except (TypeError, ValueError):
+                raise SetupError(f"{tag}: {field} must be a number, got '{value}'.") from None
         items_out.append({
             "tag": tag, "description": str(it.get("description") or "").strip(),
             "category": str(it.get("category") or "").strip(),
-            "zone_id": zone, "x_m": x, "y_m": y, "drawing_ref": meta["drawing_ref"],
+            "zone_id": zone, "x_m": x, "y_m": y, "drawing_ref": meta["drawing_ref"], **sizes,
         })
 
     (root / TRACED_ZONES).write_text(json.dumps(zones_out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -480,8 +497,20 @@ def save_trace(project_id: str, trace: dict[str, Any], projects_dir: Path | None
 
     meta["plan"] = {"level": meta.get("level", "L1"), "width_m": round(width, 3), "height_m": round(height, 3),
                     "drawing_ref": meta["drawing_ref"]}
+    if trace.get("floor_height_m") not in (None, ""):
+        floor = float(trace["floor_height_m"])
+        if not 1.5 <= floor <= 30:
+            raise SetupError(f"A {floor} m floor height doesn't look right.")
+        meta["plan"]["floor_height_m"] = round(floor, 3)
+        meta["geometry_note"] = str(trace.get("floor_height_source") or "Floor height as stated on the drawing.")
+    else:
+        meta.pop("geometry_note", None)
     meta["setup"]["traced"] = True
     meta["setup"]["trace"] = {k: trace[k] for k in ("calibration",) if k in trace}
+    if trace.get("auto"):
+        meta["setup"]["auto"] = trace["auto"]
+    else:
+        meta["setup"].pop("auto", None)
     _write_meta(root, meta)
 
     # The traced files are the baseline. If the map was opened before (only a baseline recorded), record it

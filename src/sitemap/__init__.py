@@ -16,6 +16,10 @@ def main() -> None:
         from .cli_init import main as init_main
 
         raise SystemExit(init_main(sys.argv[2:]))
+    if sys.argv[1:2] == ["build"]:
+        from .cli_build import main as build_main
+
+        raise SystemExit(build_main(sys.argv[2:]))
 
     import uvicorn
 

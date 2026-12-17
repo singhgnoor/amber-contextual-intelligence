@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .models import Amendment, IdealMap, PhotoPin, VersionInfo
 from .sources import resolve_citation
 from .models import Citation
 from .store import AmendmentRejected, list_projects, open_project
-from . import photos, setup, site_memory, walls
+from . import autobuild, photos, setup, site_memory, walls
 
 STATIC = Path(__file__).parent / "static"
 
@@ -25,7 +26,7 @@ app = FastAPI(title="Site Maps for Amber", version="0.1.0")
 async def no_stale_viewer(request: Request, call_next):
     """The viewer is plain files with no build step; make browsers re-check them so an update shows on reload."""
     response = await call_next(request)
-    if request.url.path in ("/", "/setup") or request.url.path.startswith("/static/"):
+    if request.url.path in ("/", "/setup", "/build") or request.url.path.startswith("/static/"):
         response.headers["cache-control"] = "no-cache"
     return response
 
@@ -225,6 +226,55 @@ def setup_file(project_id: str, kind: str) -> FileResponse:
     if path is None:
         raise HTTPException(404, f"No {kind} for this project.")
     return FileResponse(path, headers={"cache-control": "no-cache"})
+
+
+# ---------------------------------------------------------------- automatic build (/build page)
+
+
+@app.post("/api/autobuild/projects", status_code=201)
+def autobuild_create(body: dict[str, Any] = Body(default={})) -> dict:
+    return _setup_call(autobuild.create, str(body.get("name") or ""))
+
+
+@app.put("/api/autobuild/projects/{project_id}/files")
+async def autobuild_add(project_id: str, filename: str, request: Request) -> dict:
+    """Raw file body. The build works out what the file is; a file it can't place is refused with the reason."""
+    return _setup_call(autobuild.add_file, project_id, filename, await request.body())
+
+
+@app.get("/api/autobuild/projects/{project_id}/files")
+def autobuild_files(project_id: str) -> list[dict]:
+    return _setup_call(autobuild.files, project_id)
+
+
+def _build_args(pace: float, date_format: str | None, scale: str | None) -> dict:
+    if date_format and date_format not in setup.DATE_FORMATS:
+        raise HTTPException(422, f"Unknown date format '{date_format}'.")
+    if scale and scale not in ("title", "dimension"):
+        raise HTTPException(422, "scale must be 'title' or 'dimension'.")
+    return {"pace": max(0.0, min(pace, 3.0)), "date_format": date_format or None, "scale": scale or None}
+
+
+@app.get("/api/autobuild/projects/{project_id}/build")
+def autobuild_stream(project_id: str, pace: float = 0.0, date_format: str | None = None, scale: str | None = None) -> StreamingResponse:
+    """Server-sent events, one per build step, paced so people can watch the map grow."""
+    args = _build_args(pace, date_format, scale)
+
+    def events():
+        for ev in autobuild.run(project_id, **args):
+            yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
+
+    return StreamingResponse(events(), media_type="text/event-stream", headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
+
+
+@app.post("/api/autobuild/projects/{project_id}/build")
+def autobuild_run(project_id: str, date_format: str | None = None, scale: str | None = None) -> list[dict]:
+    return autobuild.run_all(project_id, **_build_args(0.0, date_format, scale))
+
+
+@app.get("/build")
+def build_page() -> FileResponse:
+    return FileResponse(STATIC / "build.html")
 
 
 @app.get("/setup")

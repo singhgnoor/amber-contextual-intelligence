@@ -1,0 +1,19 @@
+Tag No,Description,Type,Height
+SB-1,Main switchboard 4000 A,switchboard,2.1
+SB-2,Distribution switchboard 3000 A,switchboard,2.1
+DB-3C,Panelboard 400 A,panelboard,1.2
+ATS-1,Automatic transfer switch,transfer_switch,2.0
+UPS-1,UPS module 750 kVA,ups,1.9
+UPS-2,UPS module 750 kVA,ups,1.9
+BAT-1,Battery string,battery,1.8
+CH-1,Air-cooled chiller 1500 kW,chiller,2.3
+CH-2,Air-cooled chiller 1500 kW,chiller,2.3
+CRAH-A1,CRAH unit,crah,2.0
+CRAH-A2,CRAH unit,crah,2.0
+CRAH-B1,CRAH unit,crah,2.0
+CRAH-B2,CRAH unit,crah,2.0
+PDU-A1,PDU 300 kVA,pdu,1.8
+PDU-A2,PDU 300 kVA,pdu,1.8
+PDU-B1,PDU 300 kVA,pdu,1.8
+GEN-1,Standby generator 2500 kVA,generator,2.6
+PDU-B2,PDU 300 kVA,pdu,1.8

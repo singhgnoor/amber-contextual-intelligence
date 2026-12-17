@@ -28,6 +28,7 @@ class Strict(BaseModel):
 
 SourceType = Literal[
     "zones",  # zone register traced from the architectural drawing
+    "drawing",  # the plan drawing itself, as read by the automatic build (autobuild.py)
     "equipment_schedule",  # equipment schedule on the drawings (what is drawn where)
     "geometry_defaults",  # disclosed display placeholders by category
     "spec",  # specification clause

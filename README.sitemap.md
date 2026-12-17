@@ -15,6 +15,7 @@ The product is the difference between them. Both maps share one data model ([src
 uv sync
 uv run sitemap            # http://127.0.0.1:8001  (new project: http://127.0.0.1:8001/setup)
 uv run sitemap init <id>  # start a new project from the terminal (see "Starting a new project")
+uv run sitemap build <files...>  # build the map automatically from the drawing and documents (see "Automatic build")
 uv run pytest -q tests
 ```
 
@@ -83,7 +84,72 @@ These rules hold everywhere:
 | `SPEC_NO_TARGET` / `PROMISE_DATE_MISSING` | A clause applies to nothing drawn / a PO line has no promised date |
 | `AMENDMENT_NOT_APPLICABLE` | An approved change no longer fits the current source files |
 
-## Starting a new project
+## Automatic build: drop in the documents, the map builds itself
+
+The site manager drops in the final plan drawing and whatever else they have. Nothing is labelled, traced or typed.
+Open `/build` (or **Build from documents** in the map header; `:8000/map/build` with `amber-site serve`), drop the
+files and press **Build the Ideal map**. The page streams each step as it happens: the drawing appears, the scale
+is found, rooms rise in 3D one by one, equipment drops onto its symbols, then the checks light up. The pace is
+adjustable (Presentation, Normal, Instant).
+
+```
+dropped files ─ docsort.classify ─┬─ drawing (CAD PDF) ── drawing.read_vector_pdf ──┐   words + line segments
+                                  ├─ drawing (scan)   ── vision.read_scan ─────────┘   (same "sheet" either way)
+                                  ├─ spec PDF ── docsort.read_spec_pdf (numbered clauses, fixed phrasing)
+                                  └─ PO / programme / equipment CSV, spec JSON (setup's header table)
+                                                   │
+          interpret.interpret: title block, scale, rooms, equipment symbols  (plain code)
+                                                   │
+          setup.save_trace + compiler: the same path as the manual tracer  →  Ideal map v1 + flags
+```
+
+**The model reads; code decides.** A CAD-exported PDF already holds every line and word with exact coordinates, so
+it is read with no model at all ([drawing.py](src/sitemap/drawing.py), pdfplumber). A scan is only pixels: a vision
+model transcribes the words and lines it sees ([vision.py](src/sitemap/vision.py)), and from there the same code
+decides everything ([interpret.py](src/sitemap/interpret.py)):
+
+| Step | Rule |
+|---|---|
+| File kind | PDF with drawn lines → drawing; mostly-text portrait PDF → spec; CSV by its headers (setup's fixed table); a file that fits nothing is refused with the reason |
+| Dates | Read off the files only when the dates prove the layout (`24/02/2027` can only be day-first). If every date fits two layouts, the build stops and asks |
+| Scale | Title block `1:N` (vector PDFs) checked against every dimension line (`10 000` over a line with end ticks). Must agree within 1%, or the build stops and asks which to trust. One source alone: used, flagged `AUTO_SCALE_UNCHECKED`. None: hand over to the tracer. On a scan, two dimension lines check each other |
+| Rooms | A room label (`304 ELECTRICAL ROOM`, or `303` with its name stacked below) becomes a room when exactly one smallest closed outline holds it. No outline: `AUTO_ROOM_NO_OUTLINE`. Two numbered labels in one outline: `AUTO_ROOM_AMBIGUOUS`. Neither is made a room |
+| Equipment | A tag is pinned to the centre of the small symbol it labels; the symbol gives the footprint. Height comes from the equipment list when it has one. No symbol near: `AUTO_TAG_NO_SYMBOL`. Two symbols equally near: `AUTO_TAG_AMBIGUOUS`. Neither is placed. On a list but not on the drawing: `AUTO_TAG_NOT_DRAWN` |
+| Wall height | Only when the drawing prints it (`CLEAR HEIGHT 4.5 M`); otherwise the 3D view shows no walls |
+| Spec PDF | Numbered clauses under `SECTION nn nn nn`; requirements only in fixed phrasing (`not less than 50 kA`, `at 480 V`). Any other clause is listed for a person (`AUTO_SPEC_UNREAD`) |
+| Scans | Everything read from a scan is placed and flagged `AUTO_READ_FROM_SCAN`, so a person checks each room and pin in the tracer |
+| Frame | The map is framed on the plan itself, so coordinates start at the plan's corner (the sample comes out at 0–72 × 0–40 m, the same as Amber's `alpha-l3`) |
+
+The build writes `autobuild.json` in the project folder: where each room and tag was read on the drawing, the scale
+evidence and every review note. Those notes appear on the map as flags that cite the drawing. A rebuild replaces the
+baseline until the first change is approved, then it is refused, like re-tracing.
+
+**Vision mode.** `AMBER_LLM_MODE=replay` (the default) serves recorded readings from `replay/sitemap/`; a scan
+with no recording stops with "trace it by hand" and is never guessed. `AMBER_LLM_MODE=openai` reads live (model: `gpt-6-luna`, or
+`SITEMAP_VISION_MODEL`; recordings are keyed on the model); a key in the environment alone never turns it on. With
+`AMBER_RECORD=1` the reading is saved so the demo runs offline afterwards. Calls are logged to
+`runtime/model_calls.jsonl` (tokens and latency).
+
+**Sample set:** [samples/auto-build](samples/auto-build), made by `make_samples.py`: the Level 3 plan as a CAD PDF and
+as a scan, a spec section PDF, and ERP/P6-style exports with day-first dates. Built, it gives 11 rooms and 17 items,
+with planted findings: UPS-2 ordered at 500 kVA against a 750 kVA spec clause, CH-2 promised 21 days after the
+chillers are set, PDU-B1 drawn but not ordered, PDU-B2 listed but not drawn.
+
+```powershell
+uv run sitemap build samples/auto-build/A-301_L3_plan.pdf samples/auto-build/26-24-13_spec.pdf samples/auto-build/po_register.csv samples/auto-build/programme.csv samples/auto-build/equipment_list.csv
+```
+
+**Limits.** Rooms must be closed outlines (or, on a scan, nearly closed). Equipment symbols are read as their outline,
+square to the sheet or rotated. Dimensions printed as a bare 4-digit number (`4500`) are read as room numbers, so
+they need a separator (`4 500`) or a unit. Vertical text is not read.
+
+**The sample scan, read by gpt-6-luna** (one live call on Dec 17, recorded in `replay/sitemap/`, so it replays
+offline): 87 of 87 words transcribed correctly; the code then built all 11 rooms (corners within 0.41 m) and placed 16
+of 17 items (median 0.28 m from the true position, worst 0.42 m). The model printed CRAH-B1's label about 15 m from
+its symbol, so CRAH-B1 was flagged `AUTO_TAG_NO_SYMBOL` and left for a person instead of being placed. One synthetic
+scan, one model, one run: a demonstration, not a measured accuracy.
+
+## Starting a new project (tracing by hand)
 
 A site manager sets up a new site map in about two minutes, using only what they already have. There is no new
 form to fill in, no CAD tool to learn and no spreadsheet to retype. **Contextual intelligence should work with the
@@ -106,7 +172,8 @@ names, with exact matches only (ignoring case and punctuation) and no fuzzy gues
 `columns` in `project.json`, where anyone can read them. If a required column can't be matched, setup says so, and
 the fix is renaming one header, not reworking a spreadsheet.
 
-**Dates are declared, never guessed.** `03/04/2027` is March in one country and April in another. You pick the layout
+**Dates are declared, never guessed.** `03/04/2027` is March in one country and April in another. (The automatic
+build reads the layout off the files only when the dates prove it, and asks otherwise.) Here you pick the layout
 once (ISO, `dd/mm/yyyy`, `mm/dd/yyyy`, `dd-mm-yyyy`, Primavera's `dd-Mon-yy`, or `dd-Mon-yyyy`). Setup then checks
 every date column and lists the rows it can't read. A date that still can't be read becomes a `BAD_RECORD` flag on
 the map, as before.
@@ -217,8 +284,8 @@ versions, amendments, 2D, 3D, the Site Memory link) works unchanged.
   - Storeys give real levels and elevations for a multi-level 3D view.
 - **DXF/DWG** via `ezdxf`: closed polylines on a rooms layer become zones, and equipment blocks with a tag attribute
   become pins. Layer and attribute names are settings, never hard-coded.
-- **Model-assisted tracing:** a vision model suggests room outlines and labels on the PDF, and the person accepts or
-  corrects each one. Nothing reaches the map without that confirmation.
+- **Scans read by a vision model:** built (see "Automatic build"). The model only transcribes words and lines; code
+  decides rooms and positions, and everything read from a scan is flagged for a person to check.
 - **Revisions:** importing a newer drawing revision produces a diff against the current baseline. The diff goes
   through approval like any other change, so the map is never silently replaced.
 

@@ -20,7 +20,7 @@ import anyio
 import httpx
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -760,10 +760,11 @@ async def map_root(request: Request):
 async def map_proxy(path: str, request: Request):
     url = f"{SITEMAP_URL}/{path}" + (f"?{request.url.query}" if request.url.query else "")
     headers = {k: v for k, v in request.headers.items() if k.lower() not in _HOP}
+    client = httpx.AsyncClient(timeout=120)
     try:
-        async with httpx.AsyncClient(timeout=120) as client:
-            r = await client.request(request.method, url, headers=headers, content=await request.body())
+        r = await client.send(client.build_request(request.method, url, headers=headers, content=await request.body()), stream=True)
     except httpx.HTTPError as exc:
+        await client.aclose()
         return HTMLResponse(f"<!doctype html><meta charset=utf-8><body style='font:16px system-ui;padding:24px'>"
                             f"<h1>Ideal map is not running</h1><p>Couldn't reach the site map at <code>{SITEMAP_URL}</code> "
                             f"({exc.__class__.__name__}). Start it with <code>uv run sitemap</code> at the repo root.</p>",
@@ -774,7 +775,24 @@ async def map_proxy(path: str, request: Request):
             loc = loc[len(SITEMAP_URL):] or "/"
         if loc.startswith("/") and not loc.startswith("/map/"):
             out["location"] = "/map" + loc
-    return Response(content=r.content, status_code=r.status_code, headers=out)
+    if r.headers.get("content-type", "").startswith("text/event-stream"):
+        # the map's automatic build streams one event per step: pass each on as it comes, so the page shows the
+        # map growing instead of everything at the end
+        async def events():
+            try:
+                async for chunk in r.aiter_raw():
+                    yield chunk
+            finally:
+                await r.aclose()
+                await client.aclose()
+
+        return StreamingResponse(events(), status_code=r.status_code, headers=out)
+    try:
+        content = await r.aread()
+    finally:
+        await r.aclose()
+        await client.aclose()
+    return Response(content=content, status_code=r.status_code, headers=out)
 
 
 if WEB_DIST.is_dir() and (WEB_DIST / "index.html").exists():

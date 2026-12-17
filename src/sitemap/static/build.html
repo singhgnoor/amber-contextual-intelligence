@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Build the Ideal map</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c2571a'/><path d='M7 8h18v16H7zM16 8v9M7 17h12' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/></svg>">
+  <link rel="stylesheet" href="static/style.css?v=4">
+  <link rel="stylesheet" href="static/build.css?v=1">
+  <script type="importmap">
+    {"imports":{"three":"./static/vendor/three.module.min.js"}}
+  </script>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <span class="dot"></span>
+      <div>
+        <div class="title">Build the Ideal map</div>
+        <div class="sub" id="subtitle">Drop in the final drawing and every document you have. The map builds itself.</div>
+      </div>
+    </div>
+    <nav class="controls">
+      <a class="hdr-link" href="setup">Trace by hand instead</a>
+      <a class="hdr-link" href="./">Back to maps</a>
+    </nav>
+  </header>
+
+  <main class="layout build">
+    <section class="mapwrap stage" id="stage">
+      <div class="stage-empty" id="stage-empty">
+        <div class="stage-icon" aria-hidden="true"></div>
+        <p class="lead">The Ideal map will build here.</p>
+        <p class="muted">Rooms and equipment are read straight off the drawing, then checked against the spec, the purchase orders and the programme.</p>
+      </div>
+      <div class="sheet" id="sheet" hidden>
+        <img id="sheet-img" alt="The plan drawing as uploaded">
+        <div class="sweep" id="sweep"></div>
+      </div>
+      <div id="scene3d" class="scene3d" hidden></div>
+      <div class="caption" id="caption" role="status" aria-live="polite" hidden></div>
+      <div class="counters" id="counters" hidden>
+        <span><b id="n-rooms">0</b> rooms</span>
+        <span><b id="n-items">0</b> items</span>
+        <span class="crit"><b id="n-crit">0</b> critical</span>
+        <span class="warn"><b id="n-warn">0</b> warnings</span>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="card" id="docs-card">
+        <h3>1 · Documents</h3>
+        <label class="field">Project name <span class="muted">(optional: read from the title block)</span>
+          <input id="name" type="text" placeholder="e.g. Riverside Tower, Level 3" autocomplete="off">
+        </label>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Add files">
+          <strong>Drop files here</strong> or click to choose
+          <span class="muted">Plan drawing (CAD PDF, or a scan as PNG/JPG) · specification PDF · PO register, programme and equipment list (CSV) · spec clauses (JSON)</span>
+          <input type="file" id="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.csv,.json">
+        </div>
+        <ul class="files" id="files"></ul>
+        <p class="error" id="docs-error" role="alert" hidden></p>
+        <div class="row">
+          <label class="pace">Pace
+            <select id="pace">
+              <option value="0.45">Presentation</option>
+              <option value="0.15" selected>Normal</option>
+              <option value="0">Instant</option>
+            </select>
+          </label>
+          <button class="btn primary" id="build" type="button" disabled>Build the Ideal map</button>
+        </div>
+      </div>
+
+      <div class="card" id="question" hidden>
+        <h3>A person needs to decide</h3>
+        <p id="question-text"></p>
+        <div class="choices" id="question-options"></div>
+      </div>
+
+      <div class="card" id="done" hidden>
+        <h3>Ideal map v1 is ready</h3>
+        <p id="done-text"></p>
+        <div class="row">
+          <a class="btn primary" id="open-map" href="./">Open the Ideal map</a>
+          <a class="btn ghost" id="open-trace" href="setup">Check it in the tracer</a>
+        </div>
+      </div>
+
+      <div class="card story-card">
+        <h3>2 · What happened</h3>
+        <ol class="story" id="story"><li class="muted">Nothing yet.</li></ol>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="static/build.js?v=4"></script>
+</body>
+</html>

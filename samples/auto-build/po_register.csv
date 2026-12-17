@@ -1,0 +1,17 @@
+PO Number,Line No,Supplier,Make,Model No,Tag No,Quantity,UOM,Delivery Date,Ratings
+PO-1041,1,Voltline Switchgear (synthetic),Voltline (synthetic),VLX-SB4000-50,SB-1,1,ea,20/01/2027,rated_kA=50;voltage_V=480
+PO-1042,1,Voltline Switchgear (synthetic),Voltline (synthetic),VLX-SB3000-50,SB 2,1,ea,24/01/2027,rated_kA=50;voltage_V=480
+PO-1043,1,Voltline Switchgear (synthetic),Voltline (synthetic),VLX-PB400-25,DB-3C,1,ea,25/01/2027,rated_kA=25;voltage_V=480
+PO-1044,1,Voltline Switchgear (synthetic),Voltline (synthetic),VLX-ATS1600,ATS-1,1,ea,25/01/2027,rated_kA=50
+PO-1050,1,Aurum Power (synthetic),Aurum (synthetic),APX-750,UPS-1,1,ea,01/02/2027,kVA=750
+PO-1050,2,Aurum Power (synthetic),Aurum (synthetic),APX-500,UPS-2,1,ea,01/02/2027,kVA=500
+PO-1051,1,Aurum Power (synthetic),Aurum (synthetic),APB-480-40,BAT-1,1,ea,05/02/2027,
+PO-1060,1,Coolstream (synthetic),Coolstream (synthetic),CS-AC1500,CH-1,1,ea,18/01/2027,kW=1500
+PO-1060,2,Coolstream (synthetic),Coolstream (synthetic),CS-AC1500,CH-2,1,ea,15/02/2027,kW=1500
+PO-1070,1,Breezeline (synthetic),Breezeline (synthetic),BL-CR160,CRAH-A1,1,ea,10/02/2027,
+PO-1070,2,Breezeline (synthetic),Breezeline (synthetic),BL-CR160,CRAH-A2,1,ea,10/02/2027,
+PO-1070,3,Breezeline (synthetic),Breezeline (synthetic),BL-CR160,CRAH-B1,1,ea,10/02/2027,
+PO-1070,4,Breezeline (synthetic),Breezeline (synthetic),BL-CR160,CRAH-B2,1,ea,10/02/2027,
+PO-1080,1,Gridway (synthetic),Gridway (synthetic),GW-PDU300,PDU-A1,1,ea,12/02/2027,kVA=300
+PO-1080,2,Gridway (synthetic),Gridway (synthetic),GW-PDU300,PDU-A2,1,ea,12/02/2027,kVA=300
+PO-1090,1,Dynamo (synthetic),Dynamo (synthetic),DG-2000,GEN-1,1,ea,22/01/2027,kVA=2500;voltage_V=480

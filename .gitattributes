@@ -1,3 +1,8 @@
 # Vendored browser libraries: keep the bytes exactly as downloaded (their checksums are in vendor/README.md)
 src/sitemap/static/vendor/*.js -text
 src/sitemap/static/vendor/*.mjs -text
+
+# Sample drawings and scans: byte offsets inside a PDF break if line endings are converted
+samples/**/*.pdf binary
+samples/**/*.jpg binary
+samples/**/*.png binary

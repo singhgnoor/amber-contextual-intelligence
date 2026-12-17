@@ -1,0 +1,8 @@
+Activity ID,Activity Name,Area,Tags,Start,Finish
+A-310,Set switchboards,304,SB-1;SB-2,01/02/2027,12/02/2027
+A-312,Set panelboard and ATS,304,DB-3C;ATS-1,01/02/2027,05/02/2027
+A-320,Set UPS modules,305,UPS-1;UPS-2,15/02/2027,26/02/2027
+A-321,Install battery strings,306,BAT-1,20/02/2027,05/03/2027
+A-330,Set chillers,307,CH-1;CH-2,25/01/2027,05/02/2027
+A-340,Set CRAH units,301,CRAH-A1;CRAH-A2,15/02/2027,19/02/2027
+A-350,Set standby generator,311,GEN-1,01/02/2027,03/02/2027

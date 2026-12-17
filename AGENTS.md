@@ -51,6 +51,7 @@ Then open:
 | http://127.0.0.1:8000/room/304 | The room brief a door QR code opens (Electrical Room 304) |
 | http://127.0.0.1:8000/foresight/room/204 | Site Foresight's door brief for a demo room: HOLD, options and decide-by date ([Site Foresight](#site-foresight-what-happens-next)) |
 | http://127.0.0.1:8000/rooms/qr | Printable QR signs for every door |
+| http://127.0.0.1:8000/map/build | Automatic build: drop in a drawing and documents, watch the Ideal map build itself ([README.sitemap.md](README.sitemap.md#automatic-build-drop-in-the-documents-the-map-builds-itself)) |
 | http://127.0.0.1:8000/upload | Phone capture form (Eyes of Amber, web version) |
 | http://127.0.0.1:8000/docs | REST API (OpenAPI) |
 | http://127.0.0.1:8000/mcp | MCP server, streamable HTTP |
@@ -268,7 +269,9 @@ From REPORT §16:
 - The voice eval is 10 memos from one speaker on one phone (10/10 live, [docs/NUMBERS.md](docs/NUMBERS.md)); it needs a key and the recordings, so it doesn't replay offline.
 - The drill check is covered by offline tests only.
 - Site watch was measured live on synthetic stills, not on real CCTV footage.
-- A site created on the map's `/setup` page doesn't export to the backend yet.
+- A site created on the map's `/setup` or `/build` page doesn't export to the backend yet.
+- The automatic build's scan path has one recorded model reading (gpt-6-luna, the sample scan in
+  `samples/auto-build/`). Any other scan needs a live key (`AMBER_LLM_MODE=openai`).
 - All data is synthetic.
 - The "Current" map (as opposed to the Ideal map) is on the roadmap and not built.
 - Site Foresight is trained and evaluated on a simulator, with placeholder rates; in its evaluation the planner never

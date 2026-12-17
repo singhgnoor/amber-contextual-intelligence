@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .compiler import build_ideal
+from .review import review_flags  # the automatic build's notes on what it read uncertainly
 from .models import Amendment, Event, Flag, IdealMap, VersionInfo
 from .sources import ProjectSources, load_project
 
@@ -73,8 +74,8 @@ class ProjectStore:
         recorded = baseline.payload.get("source_hashes", {})
         changed = sorted(n for n in set(recorded) | set(self.src.hashes) if recorded.get(n) != self.src.hashes.get(n))
         if not changed:
-            return []
-        return [Flag(code="SOURCES_CHANGED", severity="warning", subject=self.src.meta["id"],
+            return review_flags(self.root)
+        return [*review_flags(self.root), Flag(code="SOURCES_CHANGED", severity="warning", subject=self.src.meta["id"],
                      message=f"Source files changed since the baseline was recorded: {', '.join(changed)}. Past versions now reflect the new files.",
                      citations=[self.src.project_citation])]
 
