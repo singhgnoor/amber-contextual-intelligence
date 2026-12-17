@@ -260,3 +260,6 @@ ul.tight { margin: 4px 0 0; padding-left: 16px; font-size: .88rem; }
 .proposals .grow { flex: 1; min-width: 0; }
 .chat-input { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: -16px; background: var(--panel); padding: 8px 0; }
 .chat-input textarea { flex: 1; }
+.chat-settings { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: .88rem; }
+.chat-settings summary { cursor: pointer; color: var(--muted); }
+.chat-settings input, .chat-settings select { width: 100%; }

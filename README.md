@@ -255,20 +255,25 @@ stop `serve`, seed again with `--reset`, delete `runtime/alpha-l3/events.jsonl` 
 - **Ideal vs Current:** Ideal is the drawings plus drawing revisions a person approved; Current is the newest install
   check or CCTV sighting. No evidence is "unchecked", never "missing".
 - **Blender edition.** The dashboard is unchanged (2D plan on the left, panel on the right, *3D site* for the
-  Ideal map), with two additions: the Ask Amber tab and **Open in Blender** (top bar), which builds the model
-  with `backend/blender/build_centre.py` and opens Blender 4.5 LTS on this computer: the four floors side by side, each
-  item in its Current state with a wireframe where the Ideal (the plan) wants it, the hidden services, and Project
-  Alpha's site map (decided positions, a wireframe where a unit was first drawn, and units an install check saw where
-  the plan doesn't put them). Every object is named by its tag or room and is editable. **Click an object** and the
-  sidebar's *Amber flags* panel (press N) lists its flags. **Open a unit in the dashboard** (an alert, an equipment
-  answer, *Show in Blender*) and Blender selects and frames it. Blender is found on PATH, in the usual install folders,
-  or at `AMBER_BLENDER`; the button works only from the computer running the server.
+  Ideal map). The Test Data Centre is a project in the map's **Project** dropdown (`projects/test-dc`, generated from
+  `centre.py` by `export_map_project`, floors laid two by two). **Open in Blender** (dashboard top bar, or the map's
+  header) opens only the project you are on, as a copy of its 3D view: built by `backend/blender/build_map.py` from the
+  same Ideal map (the version on screen), in the same light or dark palette, with the same zone floors, translucent
+  walls, equipment coloured by its worst flag, critical halos, labels, grid, recorded hidden services and camera angle.
+  Every object is named by its tag or room. **Click an object** and the sidebar's *Amber flags* panel (press N) lists
+  its flags. **Open a unit in the dashboard** and Blender selects and frames it. One Blender window per project.
+  Blender is found on PATH, in the usual install folders, or at `AMBER_BLENDER`; the button works only from the
+  computer running the server. The first open of a session compiles Blender's shaders (about half a minute).
 - **Ask Amber** (dashboard tab, Project Alpha or Test Data Centre): project updates, equipment history, issues and what
-  is waiting for approval. OpenAI first when `OPENAI_API_KEY` is set, then Ollama `llama3.2:3b`, then the records with no
-  model (`AMBER_CHAT_PROVIDER` = auto | openai | ollama | off). Guardrails are code: prompt manipulation and unrelated
-  questions are refused before any model call; answers that cite no fact, cite a fact that wasn't given, name an unknown
-  tag or a number the cited fact doesn't hold are dropped and the facts shown instead. Amber never approves: it lists
-  what is waiting, and a person approves in *Needs your OK*.
+  is waiting for approval. The engineer picks the AI in the tab's settings: **Auto** (OpenAI if a key is known, else
+  local), **OpenAI API** (a key pasted there, kept in that browser tab and used per question, or the server's
+  `OPENAI_API_KEY`; any model name), **Local model** (any model installed in Ollama, listed from it) or **Records only**
+  (no AI). Provider problems are said plainly (Ollama not running, model not pulled, key refused). Code picks the facts;
+  the model phrases them, citing each as [1], [2]. Every answer then goes through the same anti-hallucination pipeline
+  as the "why?" answers: each sentence must cite a fact, its numbers and site codes must be in that fact, and
+  **LettuceDetect** must find no unsupported span. Unsupported sentences are removed; if none survive, the facts are
+  shown instead. Prompt manipulation and unrelated questions are refused before any model call. Amber never
+  approves: it lists what is waiting, and a person approves in *Needs your OK*.
 
 ## Amber in 6 calls
 

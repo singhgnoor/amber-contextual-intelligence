@@ -494,6 +494,9 @@ class ChatMessage(BaseModel):
     project: str = "alpha-l3"
     message: str
     history: list[dict[str, str]] = []
+    mode: str | None = None  # auto | openai | ollama | records
+    model: str | None = None
+    api_key: str | None = None  # an OpenAI key typed in the chat panel; used for this call only, never stored
 
 
 @app.get("/api/centre")
@@ -516,22 +519,43 @@ async def centre_decide(revision_id: str, decision: str, body: RevisionDecision)
         raise HTTPException(409, str(exc)) from exc
 
 
+class BlenderOpen(BaseModel):
+    project: str
+    theme: str = "light"
+    map: dict[str, Any] | None = None  # the Ideal map exactly as the page shows it (version included)
+
+
 @app.post("/api/centre/blender/open")
-async def blender_open(request: Request, project: str | None = None):
-    """Open Blender on this computer with the Test Data Centre (Current state, all floors and hidden services) and the
-    site map. Only from this computer: a phone can't start programs here."""
-    from . import centre
+async def blender_open(request: Request, body: BlenderOpen):
+    """Open this project's site map in Blender on this computer, as a copy of the 3D view. Only from this computer:
+    a phone can't start programs here."""
+    from . import blender
     if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
         raise HTTPException(403, "Blender can only be opened from the computer running the server.")
+    ideal = body.map
+    if ideal is None:  # the dashboard sends only the project: take the map the 3D view would show now
+        try:
+            async with httpx.AsyncClient(timeout=60) as client:
+                r = await client.get(f"{SITEMAP_URL}/api/projects/{body.project}/ideal")
+        except httpx.HTTPError as exc:
+            raise HTTPException(502, f"The site map isn't running ({exc.__class__.__name__}).") from exc
+        if r.status_code != 200:
+            raise HTTPException(404, f"No site map for project {body.project}.")
+        ideal = r.json()
+    if ideal.get("project_id") != body.project:
+        raise HTTPException(422, "The map sent is for another project.")
+    services = []  # the pipes and conduits the 3D view draws (recorded in Site Memory); none is fine
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            r = await client.get(f"{SITEMAP_URL}/api/projects/{body.project}/hidden-services")
+        if r.status_code == 200:
+            services = [s for s in r.json().get("services", []) if len(s.get("path") or []) >= 2]
+    except httpx.HTTPError:
+        pass
     a = await _t(S.get_app)
-    pid = project or a.settings.default_project
-    m = (await _t(S.map_state, pid))["result"]
-    flags = (await _t(S.list_open_flags, pid))["result"]["flags"]
-    if centre.blender_running():
-        return {"ok": True, "opened": False, "already_open": True}
-    out = await _t(centre.blender_build, a.conn, a.settings.var_dir, "current", list(centre.FLOORS),
-                   list(centre.SERVICE_KINDS), site_map=centre.site_map_spec(m, flags), gui=True,
-                   server=f"http://127.0.0.1:{request.url.port or 80}", focus_seq=_FOCUS["seq"])
+    out = await _t(blender.open_project, a.settings.var_dir, {
+        "project": body.project, "theme": "dark" if body.theme == "dark" else "light", "map": ideal, "services": services,
+        "server": f"http://127.0.0.1:{request.url.port or 80}", "focus_seq": _FOCUS["seq"]})
     if not out["ok"]:
         raise HTTPException(409, out["error"])
     return out
@@ -561,7 +585,14 @@ async def blender_focus_get():
 async def chat(body: ChatMessage):
     from . import chat as C
     a = await _t(S.get_app)
-    return await _t(C.ask, a, body.project, body.message, body.history)
+    return await _t(C.ask, a, body.project, body.message, body.history, body.mode, body.model, body.api_key)
+
+
+@app.get("/api/chat/options")
+async def chat_options():
+    from . import chat as C
+    a = await _t(S.get_app)
+    return await _t(C.options, a)
 
 
 def _base_url(request: Request, a) -> str:

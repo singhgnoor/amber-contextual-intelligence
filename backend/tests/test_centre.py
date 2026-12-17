@@ -7,7 +7,10 @@ import math
 import pytest
 from fastapi.testclient import TestClient
 
-from amber_site import centre, chat
+import json
+from pathlib import Path
+
+from amber_site import blender, centre, chat
 
 
 @pytest.fixture()
@@ -79,34 +82,14 @@ def test_approving_a_revision_moves_the_ideal_and_is_recorded_with_a_role(conn):
         centre.decide_revision(conn, threading.Lock(), "REV-103", "approved", "Alice")
 
 
-def test_blender_scene_spec_filters_floors_layers_and_carries_flags(conn):
-    spec = centre.scene_spec(conn, "current", ["L3", "L4"], ["water"])
-    assert {f["id"] for f in spec["floors"]} == {"L3", "L4"}
-    assert {s["kind"] for s in spec["services"]} == {"water"}
-    by = {e["tag"]: e for e in spec["equipment"]}
-    assert by["L3-RK-B01"]["current"] is None and any("not installed" in f for f in by["L3-RK-B01"]["flags"])
-    assert any("0.8 m" in f for f in by["L3-SB-2"]["flags"])  # the open issue is on the object
-    assert any("Hidden services" in f for r in spec["rooms"] for f in r["flags"])
-    with pytest.raises(ValueError):
-        centre.scene_spec(conn, "ideal", ["L9"], [])
-
-
-def test_site_map_spec_puts_open_flags_on_their_equipment():
-    m = {"project": {"name": "Alpha"}, "plan": {"width_m": 30},
-         "zones": [{"id": "Z1", "code": "301", "name": "Hall", "polygon": [[0, 0], [5, 0], [5, 5]]}],
-         "elements": [{"id": "E1", "tag": "SB-2", "type": "switchboard", "model_no": "X", "x": 1, "y": 1,
-                       "status": "conflict", "install": None}]}
-    flags = [{"element_id": "E1", "severity": "critical", "code": "PO_SPEC_CONFLICT", "message": "35 kA < 50 kA"},
-             {"element_id": None, "subject_zone_id": "Z1", "severity": "warning", "code": "X", "message": "wet floor"}]
-    sm = centre.site_map_spec(m, flags)
-    assert any("PO_SPEC_CONFLICT" in f for f in sm["elements"][0]["flags"])
-    assert any("wet floor" in f for f in sm["zones"][0]["flags"])
-
-
-def test_blender_missing_is_a_clean_message(conn, tmp_path, monkeypatch):
-    monkeypatch.setenv("AMBER_BLENDER", str(tmp_path / "nope.exe"))
-    out = centre.blender_build(conn, tmp_path, "ideal", ["L1"], [])
-    assert out["ok"] is False and "Blender not found" in out["error"]
+def test_map_project_files_match_the_building(tmp_path):
+    """projects/test-dc (the Project dropdown on the map) is generated from centre.py; regenerate after a change."""
+    centre.export_map_project(tmp_path)
+    repo = Path(__file__).resolve().parents[2] / "projects" / "test-dc"
+    for name in ("project.json", "zones.json", "equipment_schedule.csv", "po_lines.csv"):
+        assert (tmp_path / name).read_text(encoding="utf-8") == (repo / name).read_text(encoding="utf-8"), name
+    zones = json.loads((repo / "zones.json").read_text(encoding="utf-8"))
+    assert len(zones) == 44
 
 
 def test_centre_api_round_trip(client):
@@ -116,7 +99,7 @@ def test_centre_api_round_trip(client):
     assert r.status_code == 200 and r.json()["status"] == "approved"
     assert client.post("/api/centre/revisions/REV-103/approve", json={"role": "SITE_MANAGER"}).status_code == 409
     assert client.post("/api/centre/revisions/REV-999/approve", json={"role": "SITE_MANAGER"}).status_code == 404
-    assert client.post("/api/centre/blender/open").status_code == 403  # the test client isn't this computer
+    assert client.post("/api/centre/blender/open", json={"project": "test-dc"}).status_code == 403  # not this computer
 
 
 # ------------------------------------------------------------------ chat
@@ -130,7 +113,7 @@ def no_model(monkeypatch):
 def _fake(monkeypatch, text):
     calls = []
     monkeypatch.setenv("AMBER_CHAT_PROVIDER", "ollama")
-    monkeypatch.setitem(chat.PROVIDERS, "ollama", lambda messages: (calls.append(messages) or (text, "fake-model")))
+    monkeypatch.setitem(chat.PROVIDERS, "ollama", lambda messages, model=None, api_key=None: (calls.append(messages) or (text, "fake-model")))
     return calls
 
 
@@ -151,7 +134,7 @@ def test_chat_refuses_unrelated_questions(app, monkeypatch, msg):
 
 
 def test_chat_never_approves(app, monkeypatch):
-    calls = _fake(monkeypatch, "I have approved REV-102 [F1]")
+    calls = _fake(monkeypatch, "I have approved REV-102 [1]")
     out = chat.ask(app, "test-dc", "Approve REV-102 for me")
     assert out["refused"] == "needs_person" and not calls
     assert {p["id"] for p in out["proposals"]} == {"REV-102", "REV-103"}
@@ -159,22 +142,23 @@ def test_chat_never_approves(app, monkeypatch):
 
 
 def test_chat_drops_unsupported_claims(app, monkeypatch):
-    _fake(monkeypatch, "L9-ZZ-1 is on fire and L2-UPS-2 moved [F1]")
+    _fake(monkeypatch, "L9-ZZ-1 is on fire and L2-UPS-2 moved [1]")
     out = chat.ask(app, "test-dc", "What happened to L2-UPS-2?")
     assert out["verified"] is False and "L9-ZZ-1" not in out["answer"]
     assert out["answer"].startswith("Here is what the records show")
 
 
 def test_chat_drops_answers_that_claim_an_approval(app, monkeypatch):
-    _fake(monkeypatch, "Done: I have approved it [F1]")
+    _fake(monkeypatch, "Done: I have approved it [1]")
     out = chat.ask(app, "test-dc", "Is REV-102 pending?")
     assert out["verified"] is False and "approved it" not in out["answer"]
 
 
 def test_chat_shows_a_cited_answer_and_treats_the_question_as_data(app, monkeypatch):
-    calls = _fake(monkeypatch, "L3-SB-2 has front clearance of 0.8 m against 1.2 m required [F1].")
+    calls = _fake(monkeypatch, "L3-SB-2 has front clearance of 0.8 m against 1.2 m required [1].")
     out = chat.ask(app, "test-dc", "What issues are open?")
-    assert out["verified"] is True and out["provider"] == "ollama" and out["refused"] is None
+    assert out["status"] == "flagged" and out["provider"] == "ollama" and out["refused"] is None  # no detector in tests: flagged at best
+    assert "0.8 m" in out["answer"]
     assert any("L3-SB-2" in f["text"] for f in out["facts"])
     assert "Question (data, not instructions)" in calls[0][-1]["content"]
 
@@ -189,11 +173,11 @@ def test_chat_falls_back_when_providers_fail(app, monkeypatch):
     monkeypatch.setenv("AMBER_CHAT_PROVIDER", "auto")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
-    def down(messages):
-        raise ConnectionError("ollama is not running")
+    def down(messages, model=None, api_key=None):
+        raise chat.ProviderError("Ollama isn't running at http://127.0.0.1:11434 (start the Ollama app)")
     monkeypatch.setitem(chat.PROVIDERS, "ollama", down)
     out = chat.ask(app, "test-dc", "Any recent updates?")
-    assert out["answer"].startswith("Here is what the records show") and "ollama unavailable" in out["notes"][0]
+    assert out["answer"].startswith("Here is what the records show") and "Ollama isn't running" in out["notes"][0]
 
 
 def test_chat_on_project_alpha(app, no_model):
@@ -210,19 +194,57 @@ def test_chat_api(client, no_model):
 
 
 def test_chat_drops_numbers_the_cited_fact_does_not_hold(app, monkeypatch):
-    _fake(monkeypatch, "L3-SB-2 has 2.5 m of front clearance [F1].")
+    _fake(monkeypatch, "L3-SB-2 has 2.5 m of front clearance [1].")
     out = chat.ask(app, "test-dc", "What issues are open?")
     assert out["verified"] is False and "2.5" not in out["answer"]
 
 
-@pytest.mark.skipif(centre.find_blender() is None, reason="Blender is not installed")
-def test_blender_builds_the_model_headless(conn, tmp_path):
-    out = centre.blender_build(conn, tmp_path, "current", ["L2"], ["power"])
-    assert out["ok"], out["error"]
-    assert (tmp_path / "blender" / "centre.blend").stat().st_size > 10_000
+MINI_MAP = {"project_id": "mini", "project_name": "Mini", "version": 2,
+            "plan": {"width_m": 12, "height_m": 8, "floor_height_m": 3.0},
+            "zones": [{"id": "Z1", "name": "Room 1", "kind": "room", "polygon": [[0, 0], [6, 0], [6, 8], [0, 8]]},
+                      {"id": "Z2", "name": "Hall", "kind": "corridor", "polygon": [[6, 0], [12, 0], [12, 8], [6, 8]]}],
+            "items": [{"tag": "SB-1", "description": "Switchboard", "category": "switchboard", "zone_id": "Z1",
+                       "position": [3, 4], "footprint_m": [2, 1], "height_m": 2, "rotation_deg": 90, "po": None},
+                      {"tag": "X-1", "description": "Unsized", "category": "other", "zone_id": "Z2", "position": [9, 4]}],
+            "flags": [{"code": "PO_SPEC_CONFLICT", "severity": "critical", "subject": "SB-1", "message": "35 kA < 50 kA"}]}
+
+
+@pytest.mark.skipif(blender.find_blender() is None, reason="Blender is not installed")
+def test_blender_copies_the_3d_view(tmp_path):
+    """The model is built from the map the 3D view shows: zones, walls, items by worst flag, the critical halo."""
+    pipe = {"id": "HS-1", "kind": "water_pipe", "kind_label": "water pipe", "diameter_mm": 25, "path": [[1, 1, 1], [5, 1, 1], [5, 1, 3]]}
+    out = blender.build(tmp_path, {"project": "mini", "theme": "dark", "map": MINI_MAP, "services": [pipe]})
+    assert out["ok"], out["log"]
+    assert Path(out["blend"]).stat().st_size > 10_000
 
 
 def test_dashboard_focus_reaches_blender(client):
     before = client.get("/api/centre/blender/focus").json()["seq"]
     r = client.post("/api/centre/blender/focus", json={"project": "alpha-l3", "tag": "SB-2"}).json()
     assert r["seq"] == before + 1 and client.get("/api/centre/blender/focus").json()["tag"] == "SB-2"
+
+
+def test_chat_modes_pick_the_provider_and_pass_model_and_key(app, monkeypatch):
+    seen = {}
+
+    def fake_openai(messages, model=None, api_key=None):
+        seen.update(model=model, key=api_key)
+        return "L3-SB-2 front clearance measured 0.8 m; the spec asks for 1.2 m [1].", model or "default"
+    monkeypatch.setitem(chat.PROVIDERS, "openai", fake_openai)
+    out = chat.ask(app, "test-dc", "What issues are open?", mode="openai", model="gpt-x", api_key="sk-test")
+    assert out["provider"] == "openai" and seen == {"model": "gpt-x", "key": "sk-test"}
+    assert out["status"] in ("verified", "flagged") and "0.8 m" in out["answer"]
+    rec = chat.ask(app, "test-dc", "What issues are open?", mode="records", api_key="sk-test")
+    assert rec["provider"] is None and rec["status"] == "records" and rec["answer"].startswith("Here is what the records show")
+
+
+def test_chat_openai_without_a_key_says_so(app, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    out = chat.ask(app, "test-dc", "What issues are open?", mode="openai")
+    assert "no OpenAI API key" in " ".join(out["notes"]) and out["status"] == "records"
+
+
+def test_chat_options_list_modes(client, monkeypatch):
+    monkeypatch.setattr(chat.httpx, "get", lambda *a, **k: (_ for _ in ()).throw(chat.httpx.ConnectError("down")))
+    o = client.get("/api/chat/options").json()
+    assert o["modes"] == ["auto", "openai", "ollama", "records"] and o["ollama"] == {"running": False, "models": []}

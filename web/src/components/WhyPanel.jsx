@@ -43,7 +43,7 @@ function ElementWhy({ res, project }) {
       </div>
       <p className="row" style={{ margin: "6px 0 0" }}>
         <a className="btn" href={idealMapUrl(project, r.element.tag)} target="ideal-map" rel="noopener">See it in 3D</a>
-        <button className="btn" onClick={() => api.blenderOpen().then(() => api.blenderFocus(project, r.element.tag)).catch(() => {})}
+        <button className="btn" onClick={() => api.blenderOpen(project).then(() => api.blenderFocus(project, r.element.tag)).catch(() => {})}
                 title="Opens Blender if it isn't open, and selects this unit there">Show in Blender</button>
       </p>
       {pos.moved_by ? (

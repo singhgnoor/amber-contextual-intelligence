@@ -1,0 +1,162 @@
+tag,description,category,zone_id,x_m,y_m,width_m,depth_m,height_m,drawing_ref
+L1-GEN-1,Diesel generator 2.5 MVA,gen,L1-N2,18.2,4.55,4.5,1.8,2.4,A-101 rev A
+L1-GEN-2,Diesel generator 2.5 MVA,gen,L1-N2,23.8,4.55,4.5,1.8,2.4,A-101 rev A
+L1-SB-1,Switchboard 480 V,sb,L1-N3,30.4,3.9,2.4,0.9,2.1,A-101 rev A
+L1-SB-2,Switchboard 480 V,sb,L1-N3,33.6,3.9,2.4,0.9,2.1,A-101 rev A
+L1-PMP-1,Pump set,pmp,L1-N4,38.1,4.55,1.4,0.8,1.2,A-101 rev A
+L1-PMP-2,Pump set,pmp,L1-N4,39.9,4.55,1.4,0.8,1.2,A-101 rev A
+L1-PMP-3,Pump set,pmp,L1-S4,33.5,25.45,1.4,0.8,1.2,A-101 rev A
+L1-PMP-4,Pump set,pmp,L1-S4,36.5,25.45,1.4,0.8,1.2,A-101 rev A
+L1-SB-3,Switchboard 480 V,sb,L1-S5,42.4,26.1,2.4,0.9,2.1,A-101 rev A
+L1-SB-4,Switchboard 480 V,sb,L1-S5,45.6,26.1,2.4,0.9,2.1,A-101 rev A
+L2-RK-A01,Server rack 42U,rack,L2-N1,57.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A02,Server rack 42U,rack,L2-N1,58.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A03,Server rack 42U,rack,L2-N1,59.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A04,Server rack 42U,rack,L2-N1,60.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A05,Server rack 42U,rack,L2-N1,61.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A06,Server rack 42U,rack,L2-N1,62.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A07,Server rack 42U,rack,L2-N1,63.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A08,Server rack 42U,rack,L2-N1,64.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A09,Server rack 42U,rack,L2-N1,57.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-A10,Server rack 42U,rack,L2-N1,58.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-A11,Server rack 42U,rack,L2-N1,59.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-A12,Server rack 42U,rack,L2-N1,60.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-A13,Server rack 42U,rack,L2-N1,61.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-A14,Server rack 42U,rack,L2-N1,62.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-A15,Server rack 42U,rack,L2-N1,63.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-A16,Server rack 42U,rack,L2-N1,64.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-A17,Server rack 42U,rack,L2-N1,57.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A18,Server rack 42U,rack,L2-N1,58.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A19,Server rack 42U,rack,L2-N1,59.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A20,Server rack 42U,rack,L2-N1,60.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A21,Server rack 42U,rack,L2-N1,61.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A22,Server rack 42U,rack,L2-N1,62.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A23,Server rack 42U,rack,L2-N1,63.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-A24,Server rack 42U,rack,L2-N1,64.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-PDU-A1,Power distribution unit,pdu,L2-N1,55.4,3.25,1.0,0.8,1.8,A-201 rev A
+L2-CRAH-A1,Computer room air handler,crah,L2-N1,66.6,3.25,0.9,1.8,2.0,A-201 rev A
+L2-PDU-A2,Power distribution unit,pdu,L2-N1,55.4,9.1,1.0,0.8,1.8,A-201 rev A
+L2-CRAH-A2,Computer room air handler,crah,L2-N1,66.6,9.1,0.9,1.8,2.0,A-201 rev A
+L2-RK-B01,Server rack 42U,rack,L2-N2,71.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B02,Server rack 42U,rack,L2-N2,72.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B03,Server rack 42U,rack,L2-N2,73.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B04,Server rack 42U,rack,L2-N2,74.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B05,Server rack 42U,rack,L2-N2,75.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B06,Server rack 42U,rack,L2-N2,76.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B07,Server rack 42U,rack,L2-N2,77.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B08,Server rack 42U,rack,L2-N2,78.3,3.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B09,Server rack 42U,rack,L2-N2,71.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-B10,Server rack 42U,rack,L2-N2,72.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-B11,Server rack 42U,rack,L2-N2,73.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-B12,Server rack 42U,rack,L2-N2,74.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-B13,Server rack 42U,rack,L2-N2,75.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-B14,Server rack 42U,rack,L2-N2,76.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-B15,Server rack 42U,rack,L2-N2,77.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-B16,Server rack 42U,rack,L2-N2,78.3,6.5,0.6,1.2,2.2,A-201 rev A
+L2-RK-B17,Server rack 42U,rack,L2-N2,71.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B18,Server rack 42U,rack,L2-N2,72.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B19,Server rack 42U,rack,L2-N2,73.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B20,Server rack 42U,rack,L2-N2,74.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B21,Server rack 42U,rack,L2-N2,75.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B22,Server rack 42U,rack,L2-N2,76.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B23,Server rack 42U,rack,L2-N2,77.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-RK-B24,Server rack 42U,rack,L2-N2,78.3,10.0,0.6,1.2,2.2,A-201 rev A
+L2-PDU-B1,Power distribution unit,pdu,L2-N2,69.4,3.25,1.0,0.8,1.8,A-201 rev A
+L2-CRAH-B1,Computer room air handler,crah,L2-N2,80.6,3.25,0.9,1.8,2.0,A-201 rev A
+L2-PDU-B2,Power distribution unit,pdu,L2-N2,69.4,9.1,1.0,0.8,1.8,A-201 rev A
+L2-CRAH-B2,Computer room air handler,crah,L2-N2,80.6,9.1,0.9,1.8,2.0,A-201 rev A
+L2-NR-1,Network rack,nr,L2-N3,84.8,5.2,0.8,1.1,2.2,A-201 rev A
+L2-NR-2,Network rack,nr,L2-N3,87.2,5.2,0.8,1.1,2.2,A-201 rev A
+L2-NR-3,Network rack,nr,L2-N4,92.1,5.2,0.8,1.1,2.2,A-201 rev A
+L2-NR-4,Network rack,nr,L2-N4,93.9,5.2,0.8,1.1,2.2,A-201 rev A
+L2-SB-1,Switchboard 480 V,sb,L2-S1,57.0,26.1,2.4,0.9,2.1,A-201 rev A
+L2-SB-2,Switchboard 480 V,sb,L2-S1,61.0,26.1,2.4,0.9,2.1,A-201 rev A
+L2-UPS-1,UPS module 750 kVA,ups,L2-S2,67.0,25.45,1.8,1.0,1.9,A-201 rev A
+L2-UPS-2,UPS module 750 kVA,ups,L2-S2,72.0,25.45,1.8,1.0,1.9,A-201 rev A
+L2-BAT-1,Battery string,bat,L2-S3,77.0,25.45,2.2,0.9,1.8,A-201 rev A
+L2-BAT-2,Battery string,bat,L2-S3,81.0,25.45,2.2,0.9,1.8,A-201 rev A
+L2-CRAH-1,Computer room air handler,crah,L2-S4,86.0,24.8,1.8,0.9,2.0,A-201 rev A
+L2-CRAH-2,Computer room air handler,crah,L2-S4,89.0,24.8,1.8,0.9,2.0,A-201 rev A
+L2-CRAH-3,Computer room air handler,crah,L2-S4,92.0,24.8,1.8,0.9,2.0,A-201 rev A
+L3-RK-A01,Server rack 42U,rack,L3-N1,3.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A02,Server rack 42U,rack,L3-N1,4.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A03,Server rack 42U,rack,L3-N1,5.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A04,Server rack 42U,rack,L3-N1,6.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A05,Server rack 42U,rack,L3-N1,7.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A06,Server rack 42U,rack,L3-N1,8.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A07,Server rack 42U,rack,L3-N1,9.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A08,Server rack 42U,rack,L3-N1,10.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A09,Server rack 42U,rack,L3-N1,3.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-A10,Server rack 42U,rack,L3-N1,4.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-A11,Server rack 42U,rack,L3-N1,5.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-A12,Server rack 42U,rack,L3-N1,6.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-A13,Server rack 42U,rack,L3-N1,7.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-A14,Server rack 42U,rack,L3-N1,8.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-A15,Server rack 42U,rack,L3-N1,9.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-A16,Server rack 42U,rack,L3-N1,10.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-A17,Server rack 42U,rack,L3-N1,3.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A18,Server rack 42U,rack,L3-N1,4.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A19,Server rack 42U,rack,L3-N1,5.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A20,Server rack 42U,rack,L3-N1,6.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A21,Server rack 42U,rack,L3-N1,7.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A22,Server rack 42U,rack,L3-N1,8.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A23,Server rack 42U,rack,L3-N1,9.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-A24,Server rack 42U,rack,L3-N1,10.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-PDU-A1,Power distribution unit,pdu,L3-N1,1.4,39.25,1.0,0.8,1.8,A-301 rev A
+L3-CRAH-A1,Computer room air handler,crah,L3-N1,12.6,39.25,0.9,1.8,2.0,A-301 rev A
+L3-PDU-A2,Power distribution unit,pdu,L3-N1,1.4,45.1,1.0,0.8,1.8,A-301 rev A
+L3-CRAH-A2,Computer room air handler,crah,L3-N1,12.6,45.1,0.9,1.8,2.0,A-301 rev A
+L3-RK-B01,Server rack 42U,rack,L3-N2,17.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B02,Server rack 42U,rack,L3-N2,18.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B03,Server rack 42U,rack,L3-N2,19.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B04,Server rack 42U,rack,L3-N2,20.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B05,Server rack 42U,rack,L3-N2,21.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B06,Server rack 42U,rack,L3-N2,22.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B07,Server rack 42U,rack,L3-N2,23.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B08,Server rack 42U,rack,L3-N2,24.3,39.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B09,Server rack 42U,rack,L3-N2,17.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-B10,Server rack 42U,rack,L3-N2,18.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-B11,Server rack 42U,rack,L3-N2,19.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-B12,Server rack 42U,rack,L3-N2,20.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-B13,Server rack 42U,rack,L3-N2,21.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-B14,Server rack 42U,rack,L3-N2,22.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-B15,Server rack 42U,rack,L3-N2,23.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-B16,Server rack 42U,rack,L3-N2,24.3,42.5,0.6,1.2,2.2,A-301 rev A
+L3-RK-B17,Server rack 42U,rack,L3-N2,17.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B18,Server rack 42U,rack,L3-N2,18.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B19,Server rack 42U,rack,L3-N2,19.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B20,Server rack 42U,rack,L3-N2,20.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B21,Server rack 42U,rack,L3-N2,21.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B22,Server rack 42U,rack,L3-N2,22.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B23,Server rack 42U,rack,L3-N2,23.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-RK-B24,Server rack 42U,rack,L3-N2,24.3,46.0,0.6,1.2,2.2,A-301 rev A
+L3-PDU-B1,Power distribution unit,pdu,L3-N2,15.4,39.25,1.0,0.8,1.8,A-301 rev A
+L3-CRAH-B1,Computer room air handler,crah,L3-N2,26.6,39.25,0.9,1.8,2.0,A-301 rev A
+L3-PDU-B2,Power distribution unit,pdu,L3-N2,15.4,45.1,1.0,0.8,1.8,A-301 rev A
+L3-CRAH-B2,Computer room air handler,crah,L3-N2,26.6,45.1,0.9,1.8,2.0,A-301 rev A
+L3-NR-1,Network rack,nr,L3-N3,30.8,41.2,0.8,1.1,2.2,A-301 rev A
+L3-NR-2,Network rack,nr,L3-N3,33.2,41.2,0.8,1.1,2.2,A-301 rev A
+L3-NR-3,Network rack,nr,L3-N4,38.1,41.2,0.8,1.1,2.2,A-301 rev A
+L3-NR-4,Network rack,nr,L3-N4,39.9,41.2,0.8,1.1,2.2,A-301 rev A
+L3-SB-1,Switchboard 480 V,sb,L3-S1,3.0,62.1,2.4,0.9,2.1,A-301 rev A
+L3-SB-2,Switchboard 480 V,sb,L3-S1,7.0,62.1,2.4,0.9,2.1,A-301 rev A
+L3-UPS-1,UPS module 750 kVA,ups,L3-S2,13.0,61.45,1.8,1.0,1.9,A-301 rev A
+L3-UPS-2,UPS module 750 kVA,ups,L3-S2,17.0,61.45,1.8,1.0,1.9,A-301 rev A
+L3-BAT-1,Battery string,bat,L3-S3,23.0,61.45,2.2,0.9,1.8,A-301 rev A
+L3-BAT-2,Battery string,bat,L3-S3,27.0,61.45,2.2,0.9,1.8,A-301 rev A
+L3-CRAH-1,Computer room air handler,crah,L3-S4,32.0,60.8,1.8,0.9,2.0,A-301 rev A
+L3-CRAH-2,Computer room air handler,crah,L3-S4,35.0,60.8,1.8,0.9,2.0,A-301 rev A
+L3-CRAH-3,Computer room air handler,crah,L3-S4,38.0,60.8,1.8,0.9,2.0,A-301 rev A
+L4-CH-1,Air-cooled chiller 1.2 MW,ch,L4-N1,58.2,40.55,3.8,1.6,2.3,A-401 rev A
+L4-CH-2,Air-cooled chiller 1.2 MW,ch,L4-N1,63.8,40.55,3.8,1.6,2.3,A-401 rev A
+L4-PMP-1,Pump set,pmp,L4-N2,72.9,40.55,1.4,0.8,1.2,A-401 rev A
+L4-PMP-2,Pump set,pmp,L4-N2,77.1,40.55,1.4,0.8,1.2,A-401 rev A
+L4-TK-1,Cooling water tank,tk,L4-N3,86.0,41.2,2.5,2.5,3.0,A-401 rev A
+L4-NR-1,Network rack,nr,L4-N4,92.1,41.2,0.8,1.1,2.2,A-401 rev A
+L4-NR-2,Network rack,nr,L4-N4,93.9,41.2,0.8,1.1,2.2,A-401 rev A
+L4-SB-1,Switchboard 480 V,sb,L4-S1,57.0,62.1,2.4,0.9,2.1,A-401 rev A
+L4-SB-2,Switchboard 480 V,sb,L4-S1,61.0,62.1,2.4,0.9,2.1,A-401 rev A
+L4-PMP-3,Pump set,pmp,L4-S2,67.5,61.45,1.4,0.8,1.2,A-401 rev A
+L4-PMP-4,Pump set,pmp,L4-S2,70.5,61.45,1.4,0.8,1.2,A-401 rev A
+L4-PMP-5,Pump set,pmp,L4-S5,96.8,61.45,1.4,0.8,1.2,A-401 rev A
+L4-PMP-6,Pump set,pmp,L4-S5,99.2,61.45,1.4,0.8,1.2,A-401 rev A

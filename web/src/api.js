@@ -63,9 +63,13 @@ export const api = {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role, note }) }),
   blenderFocus: (project, tag) => call("/api/centre/blender/focus", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project, tag }) }),
-  blenderOpen: () => call("/api/centre/blender/open", { method: "POST" }),
-  chat: (project, message, history = []) => call("/api/chat", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project, message, history }) }),
+  // Opens this project's site map in Blender, in the page's light/dark colours (the 3D view's palette)
+  blenderOpen: (project) => call("/api/centre/blender/open", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ project, theme: getComputedStyle(document.documentElement).colorScheme.includes("dark") ? "dark" : "light" }) }),
+  chat: (project, message, history = [], settings = {}) => call("/api/chat", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project, message, history, ...settings }) }),
+  chatOptions: () => call("/api/chat/options"),
 };
 
 // Plan frame is metres, origin top-left, y down. Leaflet CRS.Simple has y up. Convert here only.
