@@ -115,7 +115,8 @@ class OpenAIProvider:
     """Live proposals through Amber's model module (llm.py), so the call is logged and priced like every other."""
     llm: Any = None
     name: str = "openai"
-    calls: int = 0
+    calls: int = 0    # calls that came back with an answer
+    failed: int = 0   # attempts that failed (no key, network, refused): nothing usable came back
 
     def _llm(self):
         if self.llm is None:
@@ -129,17 +130,19 @@ class OpenAIProvider:
 
     def propose(self, doc_name: str, doc_text: str, site: Site) -> dict[str, Any] | None:
         from ..llm import LLMUnavailable
-        self.calls += 1
         try:
             out = self._llm().structured(LinkCandidates, system=SYSTEM, user=user_prompt(doc_name, doc_text, site),
                                          purpose="foresight_links")
         except LLMUnavailable as exc:
             msg = scrub(str(exc))
             log.error("live link extraction failed for %s: %s (continuing without model proposals)", doc_name, msg)
+            self.failed += 1
             return {"_refused": f"live call failed: {msg}"}
         except Exception as exc:  # noqa: BLE001 - a model failure must never stop the engine
             log.error("live link extraction failed for %s: %s", doc_name, type(exc).__name__)
+            self.failed += 1
             return {"_refused": f"live call failed: {type(exc).__name__}"}
+        self.calls += 1
         return out.model_dump(mode="json")
 
 
@@ -188,10 +191,12 @@ class ExtractionResult:
     accepted: list[dict[str, Any]] = field(default_factory=list)
     rejected: list[dict[str, Any]] = field(default_factory=list)
     provider: str = ""
-    calls: int = 0
+    calls: int = 0    # live calls answered
+    failed: int = 0   # live calls attempted that failed
 
     def as_dict(self) -> dict[str, Any]:
-        return {"provider": self.provider, "calls": self.calls, "accepted": self.accepted, "rejected": self.rejected}
+        return {"provider": self.provider, "calls": self.calls, "failed": self.failed, "accepted": self.accepted,
+                "rejected": self.rejected}
 
 
 def validate(raw: dict[str, Any] | None, doc_name: str, doc_text: str, site: Site, existing: list[Edge],
@@ -264,4 +269,5 @@ def extract_links(site: Site, provider: LinkProvider, existing: list[Edge]) -> E
     for doc_name, text in site.docs.items():
         validate(provider.propose(doc_name, text, site), doc_name, text, site, existing, result)
     result.calls = getattr(provider, "calls", 0)
+    result.failed = getattr(provider, "failed", 0)
     return result

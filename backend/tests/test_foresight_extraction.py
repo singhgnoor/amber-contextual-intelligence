@@ -121,8 +121,24 @@ def test_live_provider_failure_returns_nothing_and_never_crashes():
     site = load_site(DEMO)
     prov = OpenAIProvider(llm=_Down())
     res = extract_links(site, prov, build_graph(site).edges)
-    assert res.accepted == [] and res.calls == 3
+    assert res.accepted == [] and res.calls == 0 and res.failed == 3  # nothing answered: no "live calls" claimed
     assert all("live call failed" in r["reason"] for r in res.rejected)
+
+
+class _Up:
+    mode = "openai"
+
+    def structured(self, *a, **k):
+        from amber_site.foresight.extraction import LinkCandidates
+        return LinkCandidates(links=[])
+
+
+def test_live_calls_count_only_answers():
+    """N7: "3 live calls" was printed when no key was set and nothing was sent. Answers and failures are counted
+    apart."""
+    site = load_site(DEMO)
+    res = extract_links(site, OpenAIProvider(llm=_Up()), build_graph(site).edges)
+    assert res.calls == 3 and res.failed == 0 and res.as_dict()["failed"] == 0
 
 
 def test_default_provider_is_the_offline_fixture(monkeypatch):

@@ -311,3 +311,27 @@ fail on the code before the fix; the 14th (no predecessors column) is the contro
 
 **Not changed.** A floor-level screed now makes its rooms UNVERIFIED rather than HOLD: a zone hierarchy (room → floor)
 would let a floor-wide covering task gate the rooms under it. That is the next step, not this fix.
+
+## D26. Seven fixes from the final scenario walkthrough (2026-12-16)
+
+The walkthrough drove 40+ scenarios through the pipeline, the CLI, the API and the door brief. None crashed; these
+deviated.
+
+| | What was wrong | Fix | Test |
+|---|---|---|---|
+| N1 | For a cover already overdue, the hold was charged standby and delay for the days before today (`k_planned` negative in `rollout.py`). Every overdue room was told to bury the work: holding cost ₹2,89,155 five days overdue against ₹67,155 when due tomorrow | Held days count from the later of today and the planned start | `test_a_hold_on_an_overdue_cover_is_charged_from_today_not_from_its_planned_day`, `test_an_overdue_cover_over_unfinished_work_is_not_advised_to_go_ahead` |
+| N2 | Work under a cover that was due but has no row in `site_state.csv` ran on defaults (0% done), and the door still said "no action is needed now" | The recommendation becomes "No advice yet: … Check the work on site and record its progress before …" (`advised: false`); the options stay, low confidence | `test_no_advice_on_work_nobody_reported`, `test_advice_on_reported_work_is_marked_advised` |
+| N3 | Amber's "Room not found" page put the room name from the link into the HTML unescaped (reflected XSS). Amber code, also on `main` | `html.escape` | `test_room_not_found_page_escapes_the_name` |
+| N4 | A finished room with a trade the library doesn't know (Room 302) stayed UNVERIFIED for ever | Every task verified done → CLEAR, unless a cover was verified before the cure or test wait under it had passed: then "UNVERIFIED — check …" | `test_a_finished_room_is_clear_even_with_unknown_trades`, `test_a_finished_room_where_a_cover_beat_its_cure_asks_for_a_check` |
+| N5 | A `verified_on` later than the site's date was accepted; checks were stamped in UTC, so one made between midnight and 05:30 in India was dated the day before (a cure wait ending a day early); a check recorded after a fixed `as_of` was silent | Future dates in `site_state.csv` are refused; checks are stamped in local time with the offset; a check after a fixed `as_of` is reported as a data problem, and its wait still counts from its real date (never moved earlier) | `test_a_verification_dated_after_the_site_date_is_refused`, `test_a_check_recorded_after_a_fixed_site_date_is_reported_and_its_wait_is_not_shortened`, `test_checks_are_recorded_in_local_time_with_the_offset` |
+| N6 | An empty schedule gave no rooms and no message | Refused: "no tasks" | `test_an_empty_schedule_is_refused` |
+| N7 | "3 live calls" was printed when no key was set and nothing was sent | Answered and failed calls are counted apart ("0 live calls answered, 3 failed") | `test_live_calls_count_only_answers`, `test_live_provider_failure_returns_nothing_and_never_crashes` |
+
+13 of the 14 new tests fail on the code before the fix. The 14th (local time) passes on a machine whose clock is UTC,
+as the build machine's is: it guards machines in India. The demo's statuses, forecasts and figures are unchanged, and
+so is the evaluation: its covers are always in the future, where N1 changes nothing.
+
+**Still open, by decision.** An unfinished task in another room that the schedule makes a cover wait for does not stop
+the cover's room from showing CLEAR (`test_a_verified_order_only_predecessor_and_other_rooms_do_not_block`): the door
+is about what gets buried in this room. A cover held for a long time can still cost more than reworking at the
+placeholder standby rate, so "do nothing" can be the cheapest option while the gate says HOLD (the final review, §1 and §6).

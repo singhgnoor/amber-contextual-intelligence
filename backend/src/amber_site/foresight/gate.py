@@ -132,6 +132,20 @@ def gate_room(graph: Graph, room: str) -> dict[str, Any]:
     """The room's gate: one entry per covering task not yet finished, and the worst status as the room's status."""
     cov = graph.coverage(room)
     gates = [gate_task(graph, c, cov) for c in covering_tasks(graph, room)]
+    tasks = graph.site.room_tasks(room)
+    if tasks and all(t.verified for t in tasks):
+        # a finished room: every task is verified done, so nothing unfinished can be under anything, whatever is
+        # unknown about the links. Only a cure or test wait can still hold a gate here, which means covering work was
+        # verified before the wait under it had passed: ask for a check, never a plain CLEAR.
+        early = [g for g in gates if g["status"] == "HOLD"]
+        if early:
+            g = early[0]
+            return {"room": room, "status": "UNVERIFIED", "coverage": cov, "gates": gates, "reasons": [],
+                    "headline": f"UNVERIFIED — check {g['name']} ({g['task']}): it is verified done, but the wait "
+                                f"under it had not passed. {g['headline']}", "problems": list(graph.problems), "finished": True}
+        return {"room": room, "status": "CLEAR", "coverage": cov, "gates": gates, "reasons": [],
+                "headline": "CLEAR: every task in this room is verified done, so nothing unfinished can be under "
+                            "anything here.", "problems": list(graph.problems), "finished": True}
     # a covering task that only REPORTS itself finished is still gated (self-reported progress is not verification):
     # the room is never better than its worst gate. Covering work a person has verified is history, unless something
     # under it is still unverified (contradictory data: keep the HOLD).

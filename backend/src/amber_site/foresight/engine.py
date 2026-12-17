@@ -60,7 +60,7 @@ def links(site: Site, provider: LinkProvider | None = None, fresh: bool = False)
     base = build_graph(site)
     saved = None if fresh else _saved_suggestions(site)
     if saved is not None:
-        return build_graph(site, saved), {"provider": "saved", "accepted": saved, "rejected": [], "calls": 0}
+        return build_graph(site, saved), {"provider": "saved", "accepted": saved, "rejected": [], "calls": 0, "failed": 0}
     prov = provider or (provider_from_env(site) if fresh else FixtureProvider(site.root / "llm_fixtures"))
     ex = extract_links(site, prov, base.edges)
     return build_graph(site, ex.accepted), ex.as_dict()

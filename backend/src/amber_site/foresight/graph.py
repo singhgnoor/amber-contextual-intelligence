@@ -225,6 +225,13 @@ def build_graph(site: Site, suggestions: list[dict[str, Any]] | None = None) -> 
                           "Rules only link tasks with exactly the same zone, so links between them are missing. "
                           "Use one spelling.")
 
+    later = sorted(f"{v['task']} on {v['at'][:10]}" for v in site.human.get("verifications", [])
+                   if v["task"] in site.tasks and v["at"][:10] > site.as_of.isoformat())
+    if later:
+        g.problems.append(f"Verified after the site's date {site.as_of.isoformat()} (site.yaml as_of fixes 'today'): "
+                          f"{', '.join(later)}. Cure and test waits count from the real date of the check; remove as_of "
+                          "to work on today's date.")
+
     cyc = _cycle_nodes(g.confirmed())
     if cyc:
         g.problems.append(f"The schedule and rules contradict each other (a dependency loop) for: {', '.join(sorted(cyc))}. "

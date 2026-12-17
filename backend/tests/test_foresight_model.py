@@ -160,3 +160,54 @@ def test_resequence_only_to_a_clear_room(model):
     graph, _ = links(load_site(DEMO))
     opts = {o["option"]: o for o in plan(model, graph, "T-204-SCR", n=80)["options"]}
     assert opts["resequence"].get("available", True) and "T-202-SCR" in opts["resequence"]["note"]
+
+
+# ------------------------------------------------------------------ final review N1, N2
+
+def _overdue_site(tmp_path, screed_start: str, state: str | None):
+    root = tmp_path / screed_start
+    root.mkdir()
+    (root / "site.yaml").write_text(f"name: overdue {screed_start}\nas_of: 2026-12-16\n", encoding="utf-8")
+    (root / "schedule.csv").write_text("code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-08\n"
+                                       f"S,Floor screed 1,1,,{screed_start},2026-12-30\n", encoding="utf-8")
+    if state is not None:
+        (root / "site_state.csv").write_text("code,progress_pct,material,material_eta,crew,verified_by_role,verified_on,"
+                                             "recent_progress_pct\n" + state, encoding="utf-8")
+    return root
+
+
+def test_a_hold_on_an_overdue_cover_is_charged_from_today_not_from_its_planned_day(model):
+    """N1: the cover was due 5 days ago and hasn't started. Holding it costs standby from today; the 5 days already
+    gone are history. They used to be charged too, so every overdue room was told to bury the work instead."""
+    hold = [Combo("hold_cover", 0)]
+    today, overdue = _unit(eta_in=3), _unit(eta_in=3)
+    today.cover_in, overdue.cover_in = 0, -5
+    a, b = simulate(model, today, hold, n=80, seed=4), simulate(model, overdue, hold, n=80, seed=4)
+    assert a["hold_days"].mean() > 0
+    assert np.array_equal(a["hold_days"], b["hold_days"]) and np.array_equal(a["total"], b["total"])
+
+
+def test_an_overdue_cover_over_unfinished_work_is_not_advised_to_go_ahead(model, tmp_path):
+    from amber_site.foresight.engine import analyse
+    root = _overdue_site(tmp_path, "2026-12-11", "C,80,on_site,,normal,,,30\n")
+    f = analyse(root, n=120)["rooms"]["1"]["forecasts"][0]
+    hold = next(o for o in f["options"] if o["option"] == "hold_cover")
+    assert hold["expected_cost"] < 150000, hold  # 1-2 days of standby and delay, not 5 extra past days (₹2.9 lakh)
+    assert f["recommendation"]["option"] != "do_nothing"
+
+
+def test_no_advice_on_work_nobody_reported(model, tmp_path):
+    """N2: the conduit under the screed was due and has no row in site_state.csv. The forecast runs on defaults
+    (0% done), so the door says what to find out first instead of "no action is needed now"."""
+    from amber_site.foresight.engine import analyse
+    rep = analyse(_overdue_site(tmp_path, "2026-12-19", None), n=60)["rooms"]["1"]
+    f = rep["forecasts"][0]
+    assert f["recommendation"]["advised"] is False and f["confidence"]["label"] == "low"
+    assert "No advice yet" in rep["key_line"] and "no state reported" in rep["key_line"]
+    assert "no action is needed" not in rep["key_line"]
+
+
+def test_advice_on_reported_work_is_marked_advised(model):
+    site = load_site(DEMO)
+    graph, _ = links(site)
+    assert plan(model, graph, "T-204-SCR", n=60)["recommendation"]["advised"] is True

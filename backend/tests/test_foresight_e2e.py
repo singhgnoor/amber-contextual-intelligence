@@ -115,6 +115,13 @@ def test_verifying_the_screed_too_leaves_the_tiling_on_its_cure_wait(ran, capsys
     assert j["status"] == "HOLD" and j["key_line"].startswith("HOLD — not yet")
 
 
+def test_room_not_found_page_escapes_the_name(app):
+    """N3: the room name in the link was put into the page as HTML (reflected XSS on the dashboard's origin)."""
+    from amber_site.api import app as api
+    r = TestClient(api).get("/room/zz%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E")
+    assert r.status_code == 404 and "<img" not in r.text and "&lt;img src=x onerror=alert(1)&gt;" in r.text
+
+
 def test_bad_site_folder_exits_cleanly(app, tmp_path):
     with pytest.raises(SystemExit) as e:
         main(["run", "--site", str(tmp_path)])

@@ -521,3 +521,69 @@ def test_dropping_any_covering_task_never_leaves_unverified_work_under_a_clear_r
         for room, gr in g.items():
             open_work = [t.code for t in site.room_tasks(room) if t.trade in R.buried_types() and not t.verified]
             assert not (open_work and gr["status"] == "CLEAR"), (code, room, open_work)
+
+
+# ------------------------------------------------------------------ final review N4, N5, N6
+
+def test_a_finished_room_is_clear_even_with_unknown_trades(tmp_path):
+    """N4: Room 302 has two trades the library doesn't know. Once every task in it is verified done, nothing
+    unfinished can be under anything, so it is CLEAR (it used to stay UNVERIFIED for ever, after handover too)."""
+    root = demo_copy(tmp_path)
+    site = load_site(root)
+    for code in ("T-302-DAT", "T-302-RAF", "T-302-PNT"):
+        record_verification(site, code, "SITE_ENGINEER")
+    _, _, g = _gates(root)
+    assert g["302"]["status"] == "CLEAR" and "every task in this room is verified done" in g["302"]["headline"]
+    assert not g["302"]["coverage"]["complete"]  # still reported: the links are unknown, the work is finished
+
+
+def test_a_finished_room_where_a_cover_beat_its_cure_asks_for_a_check(tmp_path):
+    from amber_site.foresight.report import key_line
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n"
+                           "S,Floor screed 1,1,,2026-12-08,2026-12-10\nT,Floor tiling 1,1,,2026-12-12,2026-12-14\n",
+                 STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\nS,100,on_site,,normal,SITE_ENGINEER,2026-12-11,\n"
+                 "T,100,on_site,,normal,SITE_ENGINEER,2026-12-15,\n")
+    site, _, g = _gates(root)
+    assert g["1"]["status"] == "UNVERIFIED" and g["1"]["headline"].startswith("UNVERIFIED — check Floor tiling 1 (T)")
+    assert key_line(site, "1", g["1"], []) == g["1"]["headline"]
+
+
+def test_a_verification_dated_after_the_site_date_is_refused(tmp_path):
+    """N5: as_of is "today"; a check can't be dated later."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n",
+                 STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2027-03-01,\n")
+    with pytest.raises(ValueError, match="after the site's date 2026-12-16"):
+        load_site(root)
+
+
+def test_a_check_recorded_after_a_fixed_site_date_is_reported_and_its_wait_is_not_shortened(tmp_path):
+    """N5: site.yaml fixes as_of (the demo does); a person verifies the screed on a later real date. The cure wait
+    counts from the real date of the check (never moved earlier), and the mismatch is reported."""
+    import json
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish\nC,Electrical conduit rough-in 1,1,,2026-12-01,2026-12-05\n"
+                           "S,Floor screed 1,1,,2026-12-08,2026-12-10\nT,Floor tiling 1,1,,2026-12-20,2026-12-22\n",
+                 STATE_HEAD + "C,100,on_site,,normal,SITE_ENGINEER,2026-12-06,\n")
+    site = load_site(root)
+    record_verification(site, "S", "SITE_ENGINEER")
+    data = json.loads(site.human_path.read_text(encoding="utf-8"))
+    data["verifications"][0]["at"] = "2026-12-19T10:00:00+05:30"
+    site.human_path.write_text(json.dumps(data), encoding="utf-8")
+    _, graph, g = _gates(root)
+    t = next(x for x in g["1"]["gates"] if x["task"] == "T")
+    assert t["status"] == "HOLD" and "ready from 2026-12-26" in t["headline"]
+    assert any("Verified after the site's date 2026-12-16" in p and "S on 2026-12-19" in p for p in graph.problems)
+
+
+def test_checks_are_recorded_in_local_time_with_the_offset():
+    from datetime import datetime
+
+    from amber_site.foresight.site import _now
+    stamp = datetime.fromisoformat(_now())
+    assert stamp.utcoffset() is not None and stamp.date() == datetime.now().astimezone().date()
+
+
+@pytest.mark.parametrize("schedule", ["code,name,zone,tags,start,finish\n", ""])
+def test_an_empty_schedule_is_refused(tmp_path, schedule):
+    """N6: no tasks used to give no rooms and no message."""
+    with pytest.raises(ValueError, match="no tasks"):
+        load_site(_mini(tmp_path, schedule))

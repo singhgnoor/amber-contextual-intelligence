@@ -206,6 +206,14 @@ def plan(model: WorldModel, graph: Graph, code: str, n: int = N_ROLLOUTS, seed: 
     sens = rate_sensitivity(main, best["option"])
     if sens["changes"]:
         rec["text"] += " " + sens["text"]
+    if issues:
+        # the forecast ran on defaults (0% done, material on site) for work nobody reported: advice built on that
+        # would look like advice built on data. Say what to find out first; the options stay, marked low confidence.
+        rec["advised"] = False
+        rec["text"] = (f"No advice yet: {'; '.join(issues)}. Check the work on site and record its progress before "
+                       f"{k.name} starts on {fmt_day(k.start)}. The options below assume what the files show.")
+    else:
+        rec["advised"] = True
     spread = (max(pinned) - min(pinned)) if pinned else 0.0
     conf = "high" if spread <= 0.10 else "medium" if spread <= 0.25 else "low"
     if issues:

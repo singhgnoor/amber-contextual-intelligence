@@ -228,7 +228,9 @@ def _simulate(model: WorldModel, unit: Unit, combos: list[Combo], n: int = 300, 
     # unfinished at the horizon: counted as finishing then (a conflict already recorded stays a conflict)
     done_final = np.where(done_day == -999, H, done_day)
     k_final = np.where(np.isnan(k_start), H, k_start)
-    hold_days = np.where(held, np.maximum(0, k_final - k_planned), 0)
+    # held from the later of today and the planned start: for a cover already overdue, the days before today are
+    # history, not standby this decision causes (charging them told every overdue room to bury the work instead)
+    hold_days = np.where(held, np.maximum(0, k_final - np.maximum(k_planned, 0)), 0)
     # the extra crew is paid from the later of the decision and the task's own start, as in simulator.unit_cost
     crew_days = np.where(np.isnan(crew_from), 0, np.maximum(0, done_final + 1 - np.fmax(crew_from, np.maximum(start_in, 0)))).sum(axis=2)
     rev_money = np.zeros((C, n))

@@ -83,7 +83,8 @@ def _run(args) -> None:
         folder = E.save(res, args.out)
         ex = res["extraction"]
         print(f"{res['site']} as of {res['as_of']} · links from documents: {len(ex['accepted'])} suggested, "
-              f"{len(ex['rejected'])} rejected ({ex['provider']} provider, {ex['calls']} live calls)")
+              f"{len(ex['rejected'])} rejected ({ex['provider']} provider, {ex['calls']} live calls answered"
+              + (f", {ex['failed']} failed" if ex.get("failed") else "") + ")")
         for rep in res["rooms"].values():
             print(plain_status_line(rep))
         for prob in res["problems"]:

@@ -60,10 +60,11 @@ def main() -> int:
     for name in docs:
         raw[name] = prov.propose(name, site.docs[name], site)
         validate(raw[name], name, site.docs[name], site, base, result)
-    result.calls = prov.calls
+    result.calls, result.failed = prov.calls, prov.failed
 
     failed = [r for r in result.rejected if r["proposal"] is None]
-    print(f"model {model} · {prov.calls} live call(s) · {len(result.accepted)} accepted · {len(result.rejected)} rejected")
+    print(f"model {model} · {prov.calls} live call(s) answered, {prov.failed} failed · {len(result.accepted)} accepted · "
+          f"{len(result.rejected)} rejected")
     for a in result.accepted:
         print(f"  accepted (as a suggestion) {a['id']}  “{a['quote']}”")
     for r in result.rejected:

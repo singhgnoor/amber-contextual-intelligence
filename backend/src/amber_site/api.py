@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import secrets
+from html import escape as html_escape
 from pathlib import Path
 from typing import Any
 
@@ -471,7 +472,7 @@ async def room_page(room: str, request: Request, project: str | None = None):
             from .foresight.report import door_page
             return HTMLResponse(door_page(foresight, foresight.get("forecast_made_at")))
         return HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
-                            f"<body style='font:16px system-ui;padding:20px'><h1>Room not found</h1><p>{exc}</p>", status_code=exc.status)
+                            f"<body style='font:16px system-ui;padding:20px'><h1>Room not found</h1><p>{html_escape(str(exc))}</p>", status_code=exc.status)
     z = env["result"]["zone"]["code"]
     foresight = await _t(_foresight_room, z, pid)
     card = ""

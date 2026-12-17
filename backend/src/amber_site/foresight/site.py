@@ -153,6 +153,8 @@ def load_site(root: str | Path, as_of: date | None = None) -> Site:
         preds = [p.strip() for p in re.split(r"[;,]", row.get("predecessors") or "") if p.strip()]
         tasks[code] = Task(code=code, name=row.get("name", ""), zone=row.get("zone", ""), start=start, finish=finish,
                            trade=trade, trade_how=how, predecessors=preds)
+    if not tasks:
+        raise ValueError(f"{root / 'schedule.csv'}: no tasks (only a header, or empty), so there is nothing to gate")
     for t in tasks.values():
         missing = [p for p in t.predecessors if p not in tasks]
         if missing:
@@ -190,6 +192,9 @@ def load_site(root: str | Path, as_of: date | None = None) -> Site:
                                  f"{'empty' if pct is None else format(pct, 'g')}; verified work is 100% done. Fix one of them.")
             t.verified_by_role = role
             t.verified_on = _date(row.get("verified_on"), f"{where} verified_on")
+            if t.verified_on and t.verified_on > today:
+                raise ValueError(f"{where}: {t.code} verified_on {t.verified_on.isoformat()} is after the site's date "
+                                 f"{today.isoformat()} (site.yaml as_of, or today): a check can't be in the future")
             rr = _float(row.get("recent_progress_pct"), f"{where} recent_progress_pct", 0, 100)
             t.recent_rate = None if rr is None else (rr / 100.0) / (3.0 / t.duration)
             t.state_known = True
@@ -228,7 +233,9 @@ def _check_role(role: str) -> str:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    """Local time with its UTC offset: the date part is the date on site. (A UTC date put a check made between
+    midnight and 05:30 in India on the day before, so a cure wait would end a day early.)"""
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
 def record_verification(site: Site, task_code: str, by_role: str, method: str = "inspection") -> dict[str, Any]:
