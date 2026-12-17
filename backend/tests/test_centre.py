@@ -79,15 +79,28 @@ def test_approving_a_revision_moves_the_ideal_and_is_recorded_with_a_role(conn):
         centre.decide_revision(conn, threading.Lock(), "REV-103", "approved", "Alice")
 
 
-def test_blender_scene_spec_filters_floors_layers_and_state(conn):
+def test_blender_scene_spec_filters_floors_layers_and_carries_flags(conn):
     spec = centre.scene_spec(conn, "current", ["L3", "L4"], ["water"])
     assert {f["id"] for f in spec["floors"]} == {"L3", "L4"}
     assert {s["kind"] for s in spec["services"]} == {"water"}
-    tags = {e["tag"] for e in spec["equipment"]}
-    assert "L3-RK-B01" not in tags  # not installed: nothing to model in Current
-    assert "L4-CH-2" not in tags  # unchecked: no recorded position
+    by = {e["tag"]: e for e in spec["equipment"]}
+    assert by["L3-RK-B01"]["current"] is None and any("not installed" in f for f in by["L3-RK-B01"]["flags"])
+    assert any("0.8 m" in f for f in by["L3-SB-2"]["flags"])  # the open issue is on the object
+    assert any("Hidden services" in f for r in spec["rooms"] for f in r["flags"])
     with pytest.raises(ValueError):
         centre.scene_spec(conn, "ideal", ["L9"], [])
+
+
+def test_site_map_spec_puts_open_flags_on_their_equipment():
+    m = {"project": {"name": "Alpha"}, "plan": {"width_m": 30},
+         "zones": [{"id": "Z1", "code": "301", "name": "Hall", "polygon": [[0, 0], [5, 0], [5, 5]]}],
+         "elements": [{"id": "E1", "tag": "SB-2", "type": "switchboard", "model_no": "X", "x": 1, "y": 1,
+                       "status": "conflict", "install": None}]}
+    flags = [{"element_id": "E1", "severity": "critical", "code": "PO_SPEC_CONFLICT", "message": "35 kA < 50 kA"},
+             {"element_id": None, "subject_zone_id": "Z1", "severity": "warning", "code": "X", "message": "wet floor"}]
+    sm = centre.site_map_spec(m, flags)
+    assert any("PO_SPEC_CONFLICT" in f for f in sm["elements"][0]["flags"])
+    assert any("wet floor" in f for f in sm["zones"][0]["flags"])
 
 
 def test_blender_missing_is_a_clean_message(conn, tmp_path, monkeypatch):
@@ -103,8 +116,7 @@ def test_centre_api_round_trip(client):
     assert r.status_code == 200 and r.json()["status"] == "approved"
     assert client.post("/api/centre/revisions/REV-103/approve", json={"role": "SITE_MANAGER"}).status_code == 409
     assert client.post("/api/centre/revisions/REV-999/approve", json={"role": "SITE_MANAGER"}).status_code == 404
-    assert client.post("/api/centre/blender", json={"levels": ["L7"]}).status_code == 422
-    assert client.get("/api/centre/blender/scene.json").status_code == 404
+    assert client.post("/api/centre/blender/open").status_code == 403  # the test client isn't this computer
 
 
 # ------------------------------------------------------------------ chat
@@ -201,3 +213,10 @@ def test_chat_drops_numbers_the_cited_fact_does_not_hold(app, monkeypatch):
     _fake(monkeypatch, "L3-SB-2 has 2.5 m of front clearance [F1].")
     out = chat.ask(app, "test-dc", "What issues are open?")
     assert out["verified"] is False and "2.5" not in out["answer"]
+
+
+@pytest.mark.skipif(centre.find_blender() is None, reason="Blender is not installed")
+def test_blender_builds_the_model_headless(conn, tmp_path):
+    out = centre.blender_build(conn, tmp_path, "current", ["L2"], ["power"])
+    assert out["ok"], out["error"]
+    assert (tmp_path / "blender" / "centre.blend").stat().st_size > 10_000

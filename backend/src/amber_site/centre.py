@@ -400,25 +400,86 @@ def find_blender() -> str | None:
     return str(sorted(hits)[-1]) if hits else None
 
 
+DIFF_WORDS = {"matches": "Matches the plan", "moved": "Differs from the plan", "issue": "Installed with an open issue",
+              "not_installed": "Not installed yet", "unchecked": "Unchecked: no evidence yet (not missing)"}
+
+
+def _equipment_flags(e: dict[str, Any], issue: dict[str, Any] | None) -> list[str]:
+    cur = f"last recorded at ({e['current'][0]}, {e['current'][1]})" if e["current"] else "no position recorded"
+    out = [f"{e['description']} in {e['room']} ({e['level']})", f"State: {DIFF_WORDS[e['diff']]}",
+           f"Ideal ({e['ideal'][0]}, {e['ideal'][1]}); Current {cur}"]
+    if issue:
+        out.append(f"Issue ({issue['severity']}): {issue['message']}")
+    out += [f"{ev['date']} {ev['source'].replace('_', ' ')}: {ev['status'].replace('_', ' ')}"
+            + (f". {ev['note']}" if ev["note"] else "") for ev in e["history"][-3:]]
+    return out
+
+
 def scene_spec(conn, mode: str, levels: list[str], layers: list[str]) -> dict[str, Any]:
-    """What Blender should build: one state (ideal or current), some floors, some service layers."""
+    """What Blender should build: one state (ideal or current), some floors and service layers, each object's flags."""
     if mode not in ("ideal", "current"):
         raise ValueError("mode must be ideal or current")
     bad = [lv for lv in levels if lv not in FLOORS] + [k for k in layers if k not in SERVICE_KINDS]
     if bad or not levels:
         raise ValueError(f"Unknown floors or layers: {', '.join(bad) or 'no floors chosen'}")
     ov = overview(conn)
+    issue_by_tag = {i["tag"]: i for i in ov["issues"]}
+    for i in ov["issues"]:
+        for t in i.get("tags", []):
+            issue_by_tag[t] = i
+    revs = {r["tag"]: r for r in ov["revisions"]}
     equip = []
     for e in ov["equipment"]:
-        pos = e["ideal"] if mode == "ideal" else e["current"]
-        if e["level"] in levels and pos:
-            equip.append({"tag": e["tag"], "category": e["category"], "level": e["level"], "position": pos,
-                          "size": e["size"], "diff": e["diff"]})
-    return {"name": NAME, "mode": mode, "wall_height": WALL_HEIGHT,
-            "floors": [f for f in ov["floors"] if f["id"] in levels],
-            "rooms": [r for r in ov["rooms"] if r["level"] in levels],
-            "walls": {lv: ov["walls"][lv] for lv in levels}, "equipment": equip,
-            "services": [s for s in ov["services"] if s["level"] in levels and s["kind"] in layers]}
+        if e["level"] not in levels:
+            continue
+        flags = _equipment_flags(e, issue_by_tag.get(e["tag"]))
+        if e["tag"] in revs:
+            r = revs[e["tag"]]
+            flags.insert(2, f"Revision {r['id']} ({r['status']}): {r['summary']}")
+        equip.append({"tag": e["tag"], "category": e["category"], "level": e["level"], "ideal": e["ideal"],
+                      "current": e["current"], "size": e["size"], "diff": e["diff"], "flags": flags})
+    rooms = []
+    for r in ov["rooms"]:
+        if r["level"] not in levels:
+            continue
+        items = [e for e in ov["equipment"] if e["room"] == r["id"]]
+        states: dict[str, int] = {}
+        for e in items:
+            states[e["diff"]] = states.get(e["diff"], 0) + 1
+        svc = sorted({x["kind"] for x in ov["services"] if x["room"] == r["id"]})
+        flags = [f"{r['kind'].replace('_', ' ')} on {r['level']}, {len(items)} items: "
+                 + (", ".join(f"{n} {DIFF_WORDS[k].split(':')[0].lower()}" for k, n in states.items()) or "no equipment"),
+                 f"Hidden services: {', '.join(svc) or 'none recorded'}"]
+        flags += [f"Issue ({i['severity']}) {i['tag']}: {i['message']}" for i in ov["issues"] if i["room"] == r["id"]]
+        rooms.append({**r, "flags": flags})
+    services = [{**x, "flags": [f"Concealed {x['kind']} on {x['level']}, {x['points'][0][2]} m above the floor",
+                                "Recorded before the walls and ceiling were closed: check before drilling."]}
+                for x in ov["services"] if x["level"] in levels and x["kind"] in layers]
+    return {"name": NAME, "mode": mode, "wall_height": WALL_HEIGHT, "width": WIDTH, "depth": DEPTH,
+            "floors": [f for f in ov["floors"] if f["id"] in levels], "rooms": rooms,
+            "walls": {lv: ov["walls"][lv] for lv in levels}, "equipment": equip, "services": services}
+
+
+def site_map_spec(map_result: dict[str, Any], flags: list[dict[str, Any]]) -> dict[str, Any]:
+    """Project Alpha's site map for Blender: zones, equipment and the open flags on each (from services.map_state)."""
+    plan = map_result.get("plan") or {}
+    by_el, by_zone = {}, {}
+    for f in flags:
+        line = f"Open {f['severity']} {f['code']}: {f['message']}"
+        if f.get("element_id"):
+            by_el.setdefault(f["element_id"], []).append(line)
+        elif f.get("subject_zone_id"):
+            by_zone.setdefault(f["subject_zone_id"], []).append(line)
+    elements = []
+    for e in map_result["elements"]:
+        fl = [f"{e['type']} {e.get('model_no') or ''}".strip(), f"Status: {e['status'].replace('_', ' ')}"]
+        if e.get("install"):
+            fl.append(f"Install check: {e['install']['label']}")
+        fl += by_el.get(e["id"], []) or ["No open flags."]
+        elements.append({"tag": e["tag"], "x": e["x"], "y": e["y"], "status": e["status"], "flags": fl})
+    zones = [{"code": z["code"], "name": z["name"], "polygon": z["polygon"],
+              "flags": by_zone.get(z["id"], []) or ["No open flags on this room."]} for z in map_result["zones"] if z["polygon"]]
+    return {"name": map_result["project"]["name"], "width": plan.get("width_m") or 40, "zones": zones, "elements": elements}
 
 
 def blender_dir(var_dir: Path) -> Path:
@@ -427,17 +488,24 @@ def blender_dir(var_dir: Path) -> Path:
     return d
 
 
-def blender_build(conn, var_dir: Path, mode: str, levels: list[str], layers: list[str], timeout: int = 300) -> dict[str, Any]:
+def blender_build(conn, var_dir: Path, mode: str, levels: list[str], layers: list[str], timeout: int = 300,
+                  site_map: dict[str, Any] | None = None, gui: bool = False) -> dict[str, Any]:
+    """Headless: build centre.blend and a preview. gui=True: open Blender itself with the model and the flags panel."""
     exe = find_blender()
     if not exe:
         return {"ok": False, "error": "Blender not found. Install Blender 4.5 LTS or set AMBER_BLENDER to blender.exe."}
     out = blender_dir(var_dir)
     spec = scene_spec(conn, mode, levels, layers)
+    if site_map:
+        spec["site_map"] = site_map
     (out / "scene.json").write_text(json.dumps(spec), encoding="utf-8")
+    args = [exe, "--factory-startup", "--python", str(BLENDER_SCRIPT), "--", str(out / "scene.json"), str(out)]
+    if gui:
+        subprocess.Popen(args + ["--gui"])
+        return {"ok": True, "blender": exe, "opened": True}
     for f in ("centre.blend", "preview.png"):
         (out / f).unlink(missing_ok=True)
-    proc = subprocess.run([exe, "--background", "--factory-startup", "--python", str(BLENDER_SCRIPT), "--",
-                           str(out / "scene.json"), str(out)], capture_output=True, text=True, timeout=timeout,
+    proc = subprocess.run([args[0], "--background", *args[1:]], capture_output=True, text=True, timeout=timeout,
                           encoding="utf-8", errors="replace")
     ok = proc.returncode == 0 and (out / "centre.blend").is_file()
     tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-6:])

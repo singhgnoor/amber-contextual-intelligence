@@ -456,12 +456,6 @@ class RevisionDecision(BaseModel):
     note: str | None = None
 
 
-class BlenderBuild(BaseModel):
-    mode: str = "ideal"
-    levels: list[str] = ["L1", "L2", "L3", "L4"]
-    layers: list[str] = []
-
-
 class ChatMessage(BaseModel):
     project: str = "alpha-l3"
     message: str
@@ -488,48 +482,22 @@ async def centre_decide(revision_id: str, decision: str, body: RevisionDecision)
         raise HTTPException(409, str(exc)) from exc
 
 
-@app.get("/api/centre/blender")
-async def blender_status():
-    from . import centre
-    a = await _t(S.get_app)
-    out = centre.blender_dir(a.settings.var_dir)
-    return {"blender": centre.find_blender(), "model": (out / "centre.blend").is_file(), "preview": (out / "preview.png").is_file()}
-
-
-@app.post("/api/centre/blender")
-async def blender_build(body: BlenderBuild):
-    from . import centre
-    a = await _t(S.get_app)
-    try:
-        return await _t(centre.blender_build, a.conn, a.settings.var_dir, body.mode, body.levels, body.layers)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-
-
-@app.get("/api/centre/blender/{name}", include_in_schema=False)
-async def blender_file(name: str):
-    from . import centre
-    a = await _t(S.get_app)
-    path = centre.blender_dir(a.settings.var_dir) / name
-    if name not in ("centre.blend", "preview.png") or not path.is_file():
-        raise HTTPException(404, "Build the Blender model first.")
-    return FileResponse(path, headers={"cache-control": "no-store"},
-                        filename="test-data-centre.blend" if name.endswith(".blend") else None)
-
-
 @app.post("/api/centre/blender/open")
-async def blender_open(request: Request):
-    """Open the built model in Blender on this computer. Only from this computer: a phone can't start programs here."""
-    import subprocess
+async def blender_open(request: Request, project: str | None = None):
+    """Open Blender on this computer with the Test Data Centre (Current state, all floors and hidden services) and the
+    site map. Only from this computer: a phone can't start programs here."""
     from . import centre
     if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
         raise HTTPException(403, "Blender can only be opened from the computer running the server.")
     a = await _t(S.get_app)
-    exe, blend = centre.find_blender(), centre.blender_dir(a.settings.var_dir) / "centre.blend"
-    if not exe or not blend.is_file():
-        raise HTTPException(409, "Build the model first (and install Blender 4.5 LTS).")
-    subprocess.Popen([exe, str(blend)])
-    return {"ok": True}
+    pid = project or a.settings.default_project
+    m = (await _t(S.map_state, pid))["result"]
+    flags = (await _t(S.list_open_flags, pid))["result"]["flags"]
+    out = await _t(centre.blender_build, a.conn, a.settings.var_dir, "current", list(centre.FLOORS),
+                   list(centre.SERVICE_KINDS), site_map=centre.site_map_spec(m, flags), gui=True)
+    if not out["ok"]:
+        raise HTTPException(409, out["error"])
+    return out
 
 
 @app.post("/api/chat")
