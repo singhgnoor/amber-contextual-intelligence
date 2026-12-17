@@ -254,8 +254,8 @@ stop `serve`, seed again with `--reset`, delete `runtime/alpha-l3/events.jsonl` 
   water, sprinklers, drainage). Generated in `backend/src/amber_site/centre.py`.
 - **Ideal vs Current:** Ideal is the drawings plus drawing revisions a person approved; Current is the newest install
   check or CCTV sighting. No evidence is "unchecked", never "missing".
-- **All site displays are in Blender, none in the browser.** The dashboard keeps the alerts (Today, Problems, Needs
-  your OK, Questions, Stock, Installs, Cameras, Site log) and Ask Amber. **Open in Blender** (top bar) builds the model
+- **Blender edition.** The dashboard is unchanged (2D plan on the left, panel on the right, *3D site* for the
+  Ideal map), with two additions: the Ask Amber tab and **Open in Blender** (top bar), which builds the model
   with `backend/blender/build_centre.py` and opens Blender 4.5 LTS on this computer: the four floors side by side, each
   item in its Current state with a wireframe where the Ideal (the plan) wants it, the hidden services, and Project
   Alpha's site map (decided positions, a wireframe where a unit was first drawn, and units an install check saw where

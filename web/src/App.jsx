@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "./api.js";
+import { api, idealMapUrl } from "./api.js";
+import PlanMap from "./components/PlanMap.jsx";
 import WhyPanel from "./components/WhyPanel.jsx";
 import FlagsPanel from "./components/FlagsPanel.jsx";
 import ApprovalsPanel from "./components/ApprovalsPanel.jsx";
@@ -18,6 +19,15 @@ import ChatPanel from "./components/ChatPanel.jsx";
 
 const FEED_POLL_MS = 5000;
 
+function inside([x, y], poly) {
+  let ok = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ok = !ok;
+  }
+  return ok;
+}
+
 const PROJECT = new URLSearchParams(location.search).get("project") || "alpha-l3";
 
 export default function App() {
@@ -30,6 +40,8 @@ export default function App() {
   const [tab, setTab] = useState("today");
   const [more, setMore] = useState(false);
   const [target, setTarget] = useState(null);
+  const [pickMode, setPickMode] = useState(false);
+  const [picked, setPicked] = useState(null);
   const [version, setVersion] = useState(0);
   const [err, setErr] = useState(null);
   const [feed, setFeed] = useState(null);
@@ -77,9 +89,17 @@ export default function App() {
   const openRaises = raises.filter((r) => r.status !== "closed").length;
   // Count equipment to stop work on, not individual flags: four flags about SB-2 are one stop-work item.
   const stopItems = new Set(flags.filter((f) => f.severity === "critical").map((f) => f.element_id || f.id)).size;
-  // The site is shown in Blender, not here: whatever equipment you open in the dashboard is selected and framed there.
+  const [selectedZone, setSelectedZone] = useState(null);
+  // If Blender is open, it selects and frames whatever equipment you open here.
   useEffect(() => { if (target?.element) api.blenderFocus(PROJECT, target.element).catch(() => {}); }, [target]);
 
+  const onElement = (e) => { if (pickMode) return; setSelectedZone(null); setTarget({ element: e.tag }); setTab("why"); };
+  const onPoint = (pt) => {
+    if (pickMode) { setPicked(pt); setPickMode(false); return; }
+    setTarget({ x: +pt[0].toFixed(2), y: +pt[1].toFixed(2) }); setTab("why");
+    const z = map.zones.find((zz) => inside(pt, zz.polygon));
+    setSelectedZone(z ? z.id : null);
+  };
   const onRaise = (r) => {
     if (r.element_id && elementsById[r.element_id]) setTarget({ element: elementsById[r.element_id].tag });
     setTab(r.source_type === "flag" ? "flags" : "approvals");
@@ -106,11 +126,33 @@ export default function App() {
         <button className={`stat ${stopItems ? "crit" : ""}`} onClick={() => setTab("today")}><b>{stopItems}</b> stop-work</button>
         <button className="stat warn hide-sm" onClick={() => setTab("flags")}><b>{map.counts.open_flags}</b> problems</button>
         <button className="stat" onClick={() => setTab("approvals")}><b>{map.counts.pending_actions}</b> need your OK</button>
+        <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="The planned site in 2D and 3D. Approvals here update it.">3D site</a>
         <OpenInBlender />
         <a className="btn hide-sm" href={`/rooms/qr?project=${encodeURIComponent(map.project.id)}`} target="door-qr" rel="noopener" title="Printable QR sign for each room's door: scanning it shows what's in the room, open problems and what's behind the walls.">Door QR signs</a>
         <button className="btn" onClick={() => setConnectOpen(true)}>Connect phones</button>
       </header>
-      <div className="main nomap">
+      <div className="main">
+        <div className="mapwrap">
+          <PlanMap data={map} selectedTag={target?.element} selectedZone={selectedZone} picked={picked} pickMode={pickMode}
+                   onElement={onElement} onPoint={onPoint} />
+          {pickMode && <div className="hint">Tap where the capture was taken</div>}
+          <details className="legend">
+            <summary>Map key</summary>
+            <span><i className="dot" style={{ background: "var(--drawn)" }} /> as drawn</span>
+            <span><i className="dot" style={{ background: "var(--info)" }} /> decision recorded</span>
+            <span><i className="dot" style={{ background: "var(--warn)" }} /> needs review</span>
+            <span><i className="dot" style={{ background: "var(--crit)" }} /> conflict</span>
+            <span><i className="dot hollow" /> drawn position (moved)</span>
+            <span><i className="dot ring" /> raised to a person</span>
+            <span>✓ seen installed</span>
+            <span><i className="dot seen" /> seen here, not planned here</span>
+          </details>
+          {map.unplaced.length > 0 && (
+            <details className="tray"><summary>{map.unplaced.length} site note{map.unplaced.length > 1 ? "s" : ""} not placed on the plan</summary>
+              {map.unplaced.slice(0, 4).map((p) => <div key={p.id} className="sub">{p.summary}</div>)}
+            </details>
+          )}
+        </div>
         <aside className="panel">
           <nav className="tabs" role="tablist">
             {[["today", "Today"], ["why", "Equipment"], ["flags", "Problems", flags.length], ["approvals", "Needs your OK", actions.length],
@@ -132,12 +174,12 @@ export default function App() {
             {tab === "raised" && <RaisedPanel raises={raises} onFocus={onRaise} />}
             {tab === "phones" && <PhonesPanel project={PROJECT} zones={map.zones} version={version} />}
             {tab === "rfis" && <RfiPanel project={PROJECT} zones={map.zones} elements={map.elements} version={version} onChanged={refresh} />}
-            {tab === "installs" && <InstallPanel project={PROJECT} zones={map.zones} elements={map.elements} picked={null}
-                                                 pickMode={false} setPickMode={null} version={version} onDone={refresh} />}
+            {tab === "installs" && <InstallPanel project={PROJECT} zones={map.zones} elements={map.elements} picked={picked}
+                                                 pickMode={pickMode} setPickMode={setPickMode} version={version} onDone={refresh} />}
             {tab === "cameras" && <CamerasPanel project={PROJECT} version={version} />}
             {tab === "inventory" && <InventoryPanel project={PROJECT} version={version} />}
-            {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={null} pickMode={false}
-                                                setPickMode={null} onDone={refresh} />}
+            {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={picked} pickMode={pickMode}
+                                                setPickMode={setPickMode} onDone={refresh} />}
             {tab === "chat" && <ChatPanel project={PROJECT} onReview={() => setTab("approvals")} />}
             {tab === "cost" && <CostPanel project={PROJECT} version={version} health={health} />}
           </div>

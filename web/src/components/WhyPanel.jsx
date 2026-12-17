@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api } from "../api.js";
+import { api, idealMapUrl } from "../api.js";
 import { Chip, Confidence, Sources } from "./Bits.jsx";
 import { flagLabel, plainRule, reasonLabel } from "../labels.js";
 
@@ -42,6 +42,7 @@ function ElementWhy({ res, project }) {
         <Confidence value={res.confidence} needsHuman={res.needs_human} />
       </div>
       <p className="row" style={{ margin: "6px 0 0" }}>
+        <a className="btn" href={idealMapUrl(project, r.element.tag)} target="ideal-map" rel="noopener">See it in 3D</a>
         <button className="btn" onClick={() => api.blenderOpen().then(() => api.blenderFocus(project, r.element.tag)).catch(() => {})}
                 title="Opens Blender if it isn't open, and selects this unit there">Show in Blender</button>
       </p>

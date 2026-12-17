@@ -71,7 +71,7 @@ export default function InstallPanel({ project, zones, elements, picked, pickMod
           <select value={role} onChange={(e) => setRole(e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select>
         </label>
         <div className="row" style={{ marginBottom: 12 }}>
-          {setPickMode && <button type="button" className="btn" onClick={() => setPickMode(!pickMode)}>{pickMode ? "Tap the plan…" : "Tap where the unit is (optional)"}</button>}
+          <button type="button" className="btn" onClick={() => setPickMode(!pickMode)}>{pickMode ? "Tap the plan…" : "Tap where the unit is (optional)"}</button>
           {picked && <span className="sub">Spot marked on the plan</span>}
         </div>
         <button className="btn primary" disabled={busy}>{busy ? "Reading the photos…" : "Send install check"}</button>

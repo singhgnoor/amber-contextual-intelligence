@@ -260,5 +260,3 @@ ul.tight { margin: 4px 0 0; padding-left: 16px; font-size: .88rem; }
 .proposals .grow { flex: 1; min-width: 0; }
 .chat-input { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: -16px; background: var(--panel); padding: 8px 0; }
 .chat-input textarea { flex: 1; }
-.main.nomap { grid-template-columns: minmax(0, 1fr); max-width: 1100px; width: 100%; margin: 0 auto; }
-.main.nomap .panel { border-right: 1px solid var(--line); }
