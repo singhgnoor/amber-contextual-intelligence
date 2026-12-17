@@ -67,6 +67,23 @@ decision) and a wrong-room install that the eval didn't check yet (V09). Both we
 Hinglish into English, before the run above (DECISIONS.md, "Voice memos"). Re-scoring needs a key and the recordings,
 so this suite doesn't replay offline.
 
+## Site Foresight (offline, 2026-12-17)
+
+All synthetic data at placeholder rates. Held-out sites: 80 for accuracy and calibration, 40 of them for lead time and
+decisions. Details and confidence intervals: [site-foresight/EVALUATION.md](site-foresight/EVALUATION.md).
+
+| Figure | Value | Where it comes from |
+|---|---|---|
+| Demo, Room 204 | **HOLD** · decide by Wed 16 Dec 2026: expedite (expected **₹82,200**) vs do nothing (**₹1,49,200**, 4 days) · conflict if nothing is done **95%** (ensemble 90–98%) | `cd backend && uv run site-foresight run` / `explain --room 204` |
+| Demo, other rooms | 101 **CLEAR** · 203 HOLD, re-check by Sun 03 Jan 2027 · 302 **UNVERIFIED**, dependencies known for 1 of 3 tasks | `uv run site-foresight run` |
+| Next-day progress error | world model **0.0528** · trade average 0.0591 · plan 0.0643 | [results/train_metrics.json](site-foresight/results/train_metrics.json) |
+| Conflict-probability Brier | world model **0.0924** · trade-average rollout 0.0957 · plan's yes/no 0.1972 | [results/evaluation.json](site-foresight/results/evaluation.json) |
+| Conflicts flagged before they happened | **268 / 275** · steady warning median **11 days** · 82 of 418 covers without a conflict flagged anyway | same |
+| Mean realised cost per decision (573 episodes) | planner **₹49,900** · always hold ₹62,261 · do nothing ₹70,791 · plan rule ₹72,049 · act now ₹80,217 | same |
+| Where the programme already shows the conflict (167) | planner **₹1,29,350** · plan rule ₹1,66,244 | same |
+| What the planner chose | do nothing 322 · hold 247 · add crew 4 · **expedite 0** | same |
+| Site Foresight tests | **120 passed** | `cd backend && uv run pytest -q tests/test_foresight_*.py` |
+
 ## Red team (2026-12-06)
 
 An agent whose only job was to make the system confidently wrong found **6 confidently wrong answers and 3
@@ -77,7 +94,7 @@ contradictions between tools**. **All 9 are fixed**, each with a regression test
 | Figure | Value | Where it comes from |
 |---|---|---|
 | MCP tools | **23** | `@mcp.tool` count in `backend/src/amber_site/mcp_server.py` |
-| Backend tests | **510 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached). 484 before the Dec 17 Test Data Centre, Blender and Ask Amber work (`tests/test_centre.py`, 26 tests); 448 before the Dec 17 photo gate and phone notices (`tests/test_photo_quality.py`, `tests/test_notices.py`); 443 before the Dec 8 voice fixes; 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
+| Backend tests | **603 passed, 2 skipped** | `cd backend && uv run pytest -q` (the skips: LettuceDetect model not cached, and `test_camera` without the optional OpenCV extra; with it, 604 passed and 1 skipped). 484 before Site Foresight (Dec 17, 120 tests in `tests/test_foresight_*.py`); 448 before the Dec 17 photo gate and phone notices (`tests/test_photo_quality.py`, `tests/test_notices.py`); 443 before the Dec 8 voice fixes; 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
 | Site map tests | **76 passed** | `uv run pytest -q tests` at the repo root |
 | Phone app unit tests | **4 passed** | `cd mobile && .\gradlew testDebugUnitTest` (`PhotoGateTest`) |
 | Photo quality gate on the sample photos | refuses **1 of 10**: `np-crah-blurred.jpg` (sharpness 0.4; the other nine 352–1,037, threshold 12) | `tests/test_photo_quality.py`; the phone's `PhotoGateTest` gives the same verdicts |

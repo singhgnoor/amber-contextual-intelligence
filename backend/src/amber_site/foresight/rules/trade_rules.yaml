@@ -1,0 +1,105 @@
+# Site Foresight trade rules: which work must come before which, and which work physically covers which.
+#
+# Read by code (rules/__init__.py, graph.py). No model reads or writes this file. A rule applies only to two tasks in the
+# SAME room (schedule `zone`). This library is partial on purpose: a task it can't recognise counts as "dependencies
+# unknown", and a room with such a task can never be CLEAR (docs/site-foresight/DECISIONS.md, D4).
+#
+# trades: how a schedule task is recognised. `match` phrases are compared with the task name, case-insensitive, as whole
+# words. A task that matches two trades is ambiguous and is treated as unknown (never guessed). A schedule may instead
+# give the trade in a `trade` column, which wins.
+trades:
+  conduit:
+    label: electrical conduit rough-in
+    match: [conduit, electrical rough-in, electrical first fix, first fix electrical, cable tray and conduit]
+  plumbing_roughin:
+    label: plumbing rough-in
+    match: [plumbing rough-in, plumbing first fix, first fix plumbing, drainage pipework, pipework rough-in]
+  hvac_roughin:
+    label: HVAC rough-in
+    match: [hvac rough-in, duct rough-in, ductwork rough-in, chilled water pipework]
+  waterproofing:
+    label: waterproofing
+    match: [waterproofing, waterproof membrane, tanking]
+  screed:
+    label: floor screed
+    match: [screed, screeding]
+  tiling:
+    label: floor tiling
+    match: [floor tiling, floor tiles, tiling, tile, tiles]
+    exclude: [ceiling, wall]   # "Ceiling tiles" and "Wall tiling" are not floor tiling: left unknown, never guessed
+  plaster:
+    label: plaster
+    match: [plaster, plastering, render]
+  drywall:
+    label: drywall boarding
+    match: [drywall, plasterboard, partition boarding]
+  paint:
+    label: painting
+    match: [paint, painting]
+  second_fix_electrical:
+    label: electrical second fix
+    match: [second fix electrical, electrical second fix, wiring devices]
+
+# rules: `before` types must be finished before the `after` type starts, in the same room.
+#   relation covers     = `after` physically buries `before` (implies depends_on). Starting `after` early is a cover
+#                         conflict with a reversal cost (reversal_costs.yaml), never "impossible".
+#   relation depends_on = order only; nothing is buried.
+rules:
+  - id: R-ROUGHIN-SCREED
+    before: [conduit, plumbing_roughin]
+    after: screed
+    relation: covers
+    why: Services laid in the floor must be complete before screed buries them.
+  - id: R-SCREED-TILE
+    before: [screed]
+    after: tiling
+    relation: covers
+    min_gap_days: 7     # PLACEHOLDER cure time; a sand-cement screed needs roughly a day per mm, or a moisture test
+    gap_reason: screed curing (or a moisture test)
+    why: Tiles are laid on finished, cured screed.
+  - id: R-WP-TILE
+    before: [waterproofing]
+    after: tiling
+    relation: covers
+    min_gap_days: 1     # the 24 h flood test (method statement MS-07)
+    gap_reason: the 24 h flood test
+    why: The waterproof membrane must be complete and tested before tiles go over it.
+  - id: R-PLUMB-WP
+    before: [plumbing_roughin]
+    after: waterproofing
+    relation: covers
+    why: Pipe penetrations are sealed into the membrane; pipework must be in first.
+  - id: R-ROUGHIN-PLASTER
+    before: [conduit, plumbing_roughin, hvac_roughin]
+    after: plaster
+    relation: covers
+    why: Rough-in in walls is buried by plaster (rough-in before close-in).
+  - id: R-ROUGHIN-DRYWALL
+    before: [conduit, plumbing_roughin, hvac_roughin]
+    after: drywall
+    relation: covers
+    why: Rough-in in stud walls is closed in by boarding (rough-in before close-in).
+  - id: R-CLOSEIN-PAINT
+    before: [plaster, drywall]
+    after: paint
+    relation: depends_on
+    why: Paint goes on finished walls.
+  - id: R-FIRST-SECOND-FIX
+    before: [conduit]
+    after: second_fix_electrical
+    relation: depends_on
+    why: Second fix (devices, terminations) needs the first-fix conduit and boxes.
+
+# A `min_gap_days` on a covers rule: the covering work may not start until that many days after the work under it was
+# verified (cure time, or a test). The gate holds the covering work until then.
+#
+# inspectors: the roles whose sign-off counts as verification. A trade can't sign off its own work (an electrician's
+# "finished" is self-reported progress, not a check). Add your project's inspecting roles here.
+inspectors: [SITE_ENGINEER, CLERK_OF_WORKS, MEP_ENGINEER, QA_QC_ENGINEER, PROJECT_ENGINEER, SITE_MANAGER, ARCHITECT,
+             STRUCTURAL_ENGINEER, CONSULTANT]
+
+# requires_any: a task of this type normally sits on one of these types in the same room. If none is scheduled there,
+# something is missing from the data, so the task can't be CLEAR (it is UNVERIFIED until a person checks).
+requires_any:
+  tiling: [screed]
+  second_fix_electrical: [conduit]
