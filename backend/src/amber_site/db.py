@@ -103,6 +103,10 @@ CREATE TABLE IF NOT EXISTS links (project_id TEXT NOT NULL, from_type TEXT NOT N
     PRIMARY KEY (from_type, from_id, to_type, to_id, relation));
 CREATE INDEX IF NOT EXISTS links_to ON links(to_type, to_id);
 
+-- Test Data Centre: drawing revisions a person approved or rejected (centre.py). A role, never a name.
+CREATE TABLE IF NOT EXISTS centre_approvals (revision_id TEXT PRIMARY KEY, decision TEXT NOT NULL, role TEXT NOT NULL,
+    note TEXT, decided_at TEXT NOT NULL);
+
 -- site store: free stock on site that isn't tied to an order line (reference data, stock.csv)
 CREATE TABLE IF NOT EXISTS stock_items (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, model_no TEXT,
     description TEXT NOT NULL, item_type TEXT, qty REAL NOT NULL, unit TEXT, zone_id TEXT,

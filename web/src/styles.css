@@ -246,3 +246,17 @@ details.sources-box { margin-top: 16px; }
 .cam-flag { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--line); font-size: .88rem; }
 .cam-flag.crit { border-left-color: var(--crit); } .cam-flag.warn { border-left-color: var(--warn); } .cam-flag.info { border-left-color: var(--info); }
 ul.tight { margin: 4px 0 0; padding-left: 16px; font-size: .88rem; }
+
+/* Ask Amber */
+.chat { display: grid; gap: 10px; }
+.chat-log { display: grid; gap: 10px; }
+.msg { padding: 10px 12px; border-radius: 10px; font-size: .92rem; }
+.msg.user { background: var(--accent); color: var(--accent-ink); justify-self: end; max-width: 85%; }
+.msg.bot { background: var(--soft); display: grid; gap: 6px; }
+.msg .answer { white-space: pre-wrap; }
+.msg details summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
+.facts { margin: 6px 0 0; padding-left: 18px; font-size: .82rem; }
+.proposals { border-top: 1px solid var(--line); padding-top: 6px; display: grid; gap: 4px; font-size: .88rem; }
+.proposals .grow { flex: 1; min-width: 0; }
+.chat-input { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: -16px; background: var(--panel); padding: 8px 0; }
+.chat-input textarea { flex: 1; }

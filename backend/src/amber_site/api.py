@@ -482,6 +482,88 @@ async def escalate_rfi(rfi_id: str, body: RfiEscalate):
     return await _t(S.escalate_rfi, rfi_id, body.role, body.note)
 
 
+# ---------------------------------------------------------------- Test Data Centre, Blender, Ask Amber
+
+
+class RevisionDecision(BaseModel):
+    role: str
+    note: str | None = None
+
+
+class ChatMessage(BaseModel):
+    project: str = "alpha-l3"
+    message: str
+    history: list[dict[str, str]] = []
+
+
+@app.get("/api/centre")
+async def centre_overview():
+    from . import centre
+    a = await _t(S.get_app)
+    return await _t(centre.overview, a.conn)
+
+
+@app.post("/api/centre/revisions/{revision_id}/{decision}")
+async def centre_decide(revision_id: str, decision: str, body: RevisionDecision):
+    """A person approves or rejects a drawing revision (the chat cannot; there is no MCP tool for it either)."""
+    from . import centre
+    a = await _t(S.get_app)
+    try:
+        return await _t(centre.decide_revision, a.conn, a.lock, revision_id, {"approve": "approved", "reject": "rejected"}.get(decision, decision), body.role, body.note)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc).strip("'")) from exc
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/api/centre/blender/open")
+async def blender_open(request: Request, project: str | None = None):
+    """Open Blender on this computer with the Test Data Centre (Current state, all floors and hidden services) and the
+    site map. Only from this computer: a phone can't start programs here."""
+    from . import centre
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
+        raise HTTPException(403, "Blender can only be opened from the computer running the server.")
+    a = await _t(S.get_app)
+    pid = project or a.settings.default_project
+    m = (await _t(S.map_state, pid))["result"]
+    flags = (await _t(S.list_open_flags, pid))["result"]["flags"]
+    if centre.blender_running():
+        return {"ok": True, "opened": False, "already_open": True}
+    out = await _t(centre.blender_build, a.conn, a.settings.var_dir, "current", list(centre.FLOORS),
+                   list(centre.SERVICE_KINDS), site_map=centre.site_map_spec(m, flags), gui=True,
+                   server=f"http://127.0.0.1:{request.url.port or 80}", focus_seq=_FOCUS["seq"])
+    if not out["ok"]:
+        raise HTTPException(409, out["error"])
+    return out
+
+
+_FOCUS: dict[str, Any] = {"seq": 0, "project": None, "tag": None}
+
+
+class BlenderFocus(BaseModel):
+    project: str | None = None
+    tag: str
+
+
+@app.post("/api/centre/blender/focus")
+async def blender_focus_set(body: BlenderFocus):
+    """The dashboard says which unit is open; Blender (polling the GET) selects and frames it."""
+    _FOCUS.update(seq=_FOCUS["seq"] + 1, project=body.project, tag=body.tag)
+    return _FOCUS
+
+
+@app.get("/api/centre/blender/focus")
+async def blender_focus_get():
+    return _FOCUS
+
+
+@app.post("/api/chat")
+async def chat(body: ChatMessage):
+    from . import chat as C
+    a = await _t(S.get_app)
+    return await _t(C.ask, a, body.project, body.message, body.history)
+
+
 def _base_url(request: Request, a) -> str:
     return a.settings.public_url or str(request.base_url).rstrip("/")
 

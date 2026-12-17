@@ -243,6 +243,33 @@ works with no key; put a real key in `OPENAI_API_KEY` and set `AMBER_LLM_MODE` t
 `tools/mcp_smoke.py` and `tools/amber_story.py --with-person` write to the demo database. For a clean demo afterwards,
 stop `serve`, seed again with `--reset`, delete `runtime/alpha-l3/events.jsonl` and restart.
 
+## Test Data Centre, Blender and Ask Amber
+
+**Windows, one double-click:** `Start-Amber.cmd` at the repo root. It keeps its own database in `runtime\demo`
+(git-ignored, apart from `backend\var`), seeds the demo the first time only, and opens the dashboard.
+`Start-Amber.cmd -Reset` starts the demo data again.
+
+- **Test Data Centre** (synthetic): four floors, 44 spaces (data halls, electrical, UPS, battery, generator, chiller and
+  pump rooms, network rooms, stair cores), about 160 pieces of equipment and five concealed service layers (power, data,
+  water, sprinklers, drainage). Generated in `backend/src/amber_site/centre.py`.
+- **Ideal vs Current:** Ideal is the drawings plus drawing revisions a person approved; Current is the newest install
+  check or CCTV sighting. No evidence is "unchecked", never "missing".
+- **Blender edition.** The dashboard is unchanged (2D plan on the left, panel on the right, *3D site* for the
+  Ideal map), with two additions: the Ask Amber tab and **Open in Blender** (top bar), which builds the model
+  with `backend/blender/build_centre.py` and opens Blender 4.5 LTS on this computer: the four floors side by side, each
+  item in its Current state with a wireframe where the Ideal (the plan) wants it, the hidden services, and Project
+  Alpha's site map (decided positions, a wireframe where a unit was first drawn, and units an install check saw where
+  the plan doesn't put them). Every object is named by its tag or room and is editable. **Click an object** and the
+  sidebar's *Amber flags* panel (press N) lists its flags. **Open a unit in the dashboard** (an alert, an equipment
+  answer, *Show in Blender*) and Blender selects and frames it. Blender is found on PATH, in the usual install folders,
+  or at `AMBER_BLENDER`; the button works only from the computer running the server.
+- **Ask Amber** (dashboard tab, Project Alpha or Test Data Centre): project updates, equipment history, issues and what
+  is waiting for approval. OpenAI first when `OPENAI_API_KEY` is set, then Ollama `llama3.2:3b`, then the records with no
+  model (`AMBER_CHAT_PROVIDER` = auto | openai | ollama | off). Guardrails are code: prompt manipulation and unrelated
+  questions are refused before any model call; answers that cite no fact, cite a fact that wasn't given, name an unknown
+  tag or a number the cited fact doesn't hold are dropped and the facts shown instead. Amber never approves: it lists
+  what is waiting, and a person approves in *Needs your OK*.
+
 ## Amber in 6 calls
 
 Site Memory is a tool for Amber, Kaya's procurement agent. `backend/tools/amber_story.py` plays Amber against the

@@ -15,6 +15,7 @@ import CamerasPanel from "./components/CamerasPanel.jsx";
 import InstallPanel from "./components/InstallPanel.jsx";
 import RfiPanel from "./components/RfiPanel.jsx";
 import TodayPanel from "./components/TodayPanel.jsx";
+import ChatPanel from "./components/ChatPanel.jsx";
 
 const FEED_POLL_MS = 5000;
 
@@ -89,6 +90,8 @@ export default function App() {
   // Count equipment to stop work on, not individual flags: four flags about SB-2 are one stop-work item.
   const stopItems = new Set(flags.filter((f) => f.severity === "critical").map((f) => f.element_id || f.id)).size;
   const [selectedZone, setSelectedZone] = useState(null);
+  // If Blender is open, it selects and frames whatever equipment you open here.
+  useEffect(() => { if (target?.element) api.blenderFocus(PROJECT, target.element).catch(() => {}); }, [target]);
 
   const onElement = (e) => { if (pickMode) return; setSelectedZone(null); setTarget({ element: e.tag }); setTab("why"); };
   const onPoint = (pt) => {
@@ -124,6 +127,7 @@ export default function App() {
         <button className="stat warn hide-sm" onClick={() => setTab("flags")}><b>{map.counts.open_flags}</b> problems</button>
         <button className="stat" onClick={() => setTab("approvals")}><b>{map.counts.pending_actions}</b> need your OK</button>
         <a className="btn" href={idealMapUrl(map.project.id)} target="ideal-map" rel="noopener" title="The planned site in 2D and 3D. Approvals here update it.">3D site</a>
+        <OpenInBlender />
         <a className="btn hide-sm" href={`/rooms/qr?project=${encodeURIComponent(map.project.id)}`} target="door-qr" rel="noopener" title="Printable QR sign for each room's door: scanning it shows what's in the room, open problems and what's behind the walls.">Door QR signs</a>
         <button className="btn" onClick={() => setConnectOpen(true)}>Connect phones</button>
       </header>
@@ -152,7 +156,7 @@ export default function App() {
         <aside className="panel">
           <nav className="tabs" role="tablist">
             {[["today", "Today"], ["why", "Equipment"], ["flags", "Problems", flags.length], ["approvals", "Needs your OK", actions.length],
-              ["rfis", "Questions", openRfis], ["inventory", "Stock"], ["installs", "Installs"], ["cameras", "Cameras"], ["feed", "Site log"],
+              ["rfis", "Questions", openRfis], ["inventory", "Stock"], ["installs", "Installs"], ["cameras", "Cameras"], ["feed", "Site log"], ["chat", "Ask Amber"],
               ...(more || ["raised", "phones", "capture", "cost"].includes(tab)
                 ? [["raised", "Sent to people", openRaises], ["phones", "Sent to phones"], ["capture", "Add a note"], ["cost", "Usage & cost"]] : [])].map(([id, label, n]) => (
               <button key={id} className="tab" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
@@ -176,6 +180,7 @@ export default function App() {
             {tab === "inventory" && <InventoryPanel project={PROJECT} version={version} />}
             {tab === "capture" && <CapturePanel project={PROJECT} zones={map.zones} picked={picked} pickMode={pickMode}
                                                 setPickMode={setPickMode} onDone={refresh} />}
+            {tab === "chat" && <ChatPanel project={PROJECT} onReview={() => setTab("approvals")} />}
             {tab === "cost" && <CostPanel project={PROJECT} version={version} health={health} />}
           </div>
         </aside>
@@ -183,4 +188,18 @@ export default function App() {
       {connectOpen && <ConnectPhones health={health} project={PROJECT} onClose={() => setConnectOpen(false)} />}
     </div>
   );
+}
+
+// Opens the Test Data Centre and this site map in Blender on this computer. Click an object there to see its flags.
+function OpenInBlender() {
+  const [state, setState] = useState(null);
+  const open = async () => {
+    setState("Opening Blender…");
+    try { await api.blenderOpen(); setState("Blender is opening (first build takes a few seconds)."); }
+    catch (e) { setState(e.message); }
+    setTimeout(() => setState(null), 8000);
+  };
+  return <button className="btn" onClick={open} disabled={state === "Opening Blender…"}
+                 title={state || "Open the Test Data Centre and the site map in Blender. Click an object to see its flags."}>
+    {state === "Opening Blender…" ? "Opening…" : "Open in Blender"}</button>;
 }

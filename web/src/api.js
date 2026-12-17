@@ -61,6 +61,11 @@ export const api = {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer, role, note }) }),
   escalateRfi: (id, role, note) => call(`/api/rfis/${id}/escalate`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role, note }) }),
+  blenderFocus: (project, tag) => call("/api/centre/blender/focus", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project, tag }) }),
+  blenderOpen: () => call("/api/centre/blender/open", { method: "POST" }),
+  chat: (project, message, history = []) => call("/api/chat", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project, message, history }) }),
 };
 
 // Plan frame is metres, origin top-left, y down. Leaflet CRS.Simple has y up. Convert here only.
