@@ -362,7 +362,18 @@ class AMBER_PT_flags_item(AmberFlags, bpy.types.Panel):
 
 def show(frame):
     """The 3D view's camera: orthographic, from the same angle, the whole plan in view."""
+    tries = {"n": 0}
+
     def run():
+        try:
+            return setup()
+        except Exception as exc:  # the UI isn't ready yet: try again shortly
+            print(f"view setup: {exc}")
+            tries["n"] += 1
+            return None if tries["n"] > 120 else 0.5
+
+    def setup():
+        done = False
         for window in bpy.context.window_manager.windows:
             for area in window.screen.areas:
                 if area.type != "VIEW_3D":
@@ -378,7 +389,10 @@ def show(frame):
                 r3d.view_location = frame["centre"]
                 r3d.view_distance = frame["size"] * 1.05
                 area.tag_redraw()
-        return None
+                done = True
+        tries["n"] += 1
+        # a slow start can run this before the window exists: try again until the 3D view is there
+        return None if done or tries["n"] > 120 else 0.5
     bpy.app.timers.register(run, first_interval=1.0)
 
 
