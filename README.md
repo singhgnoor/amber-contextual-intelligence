@@ -389,6 +389,31 @@ tests your key against each one.
   useful evidence; on a real project it would be an opt-in, checked against the site boundary ([report §13](docs/REPORT.md#13-reliability-and-operations)).
 - **All sample data is synthetic.** Vendors, models and voices are invented: [PROVENANCE.md](backend/projects/alpha-l3/PROVENANCE.md).
 
+## Site Foresight: what happens next
+
+> **Amber doesn't just tell you what's late. It tells you the last day you can still fix it, what each option costs,
+> and what doing nothing costs.**
+
+The expensive mistakes on a site are the ones that get buried: screed over unfinished conduit, tiles over an untested
+membrane. Site Foresight puts a **gate** on each room's door (HOLD, UNVERIFIED or CLEAR, written by plain code from
+which work covers which and what an inspector verified, never by a model) and, for every HOLD, a **forecast** from a
+small trained world model (an ensemble of gradient-boosted models, rolled forward 300 times per option and day).
+In the demo, Room 204's door says *HOLD — do not screed Room 204 until the conduit is verified. Decide by Wed 16 Dec
+2026: expedite the late material (expected ₹82,200) vs do nothing (expected ₹1,49,200 and 4 days).* The language model
+only proposes dependency links from site documents, each with a verbatim quote, and a person confirms them.
+
+```bash
+cd backend && uv run site-foresight run
+```
+
+Then open `http://127.0.0.1:8000/foresight/room/204` while `serve` runs. On held-out synthetic sites, following its
+recommendations cost **₹49,900** per decision against ₹70,791 for doing nothing and ₹72,049 for acting whenever the
+programme shows a conflict; it flagged 268 of 275 cover conflicts before they happened
+([numbers](docs/NUMBERS.md#site-foresight-offline-2026-12-17)). All of it is synthetic data at placeholder rates, and
+in the evaluation the planner never chose to expedite: [what it doesn't prove](docs/site-foresight/EVALUATION.md#8-limitations).
+[Site Foresight README](docs/site-foresight/README.md) · [demo script](docs/site-foresight/DEMO_SCRIPT.md) ·
+[evaluation](docs/site-foresight/EVALUATION.md) · [design decisions](docs/site-foresight/DECISIONS.md)
+
 ## Learn more
 
 | | |
@@ -401,6 +426,7 @@ tests your key against each one.
 | [Site watch](docs/site-watch.md) | Fixed CCTV read against the records: what it catches, what it never does, its eval and its limits |
 | [Site Maps](README.sitemap.md) · [Eyes of Amber](mobile/README.md) | The Ideal map, 3D view, photos on walls, new-site setup · the Android app |
 | [Camera pilot](docs/camera-pilot.md) | The older YOLO motion pilot: experimental, outside MCP and the eval, no licence plates |
+| [Site Foresight](docs/site-foresight/README.md) | The gate on each door, the world model and planner, the evaluation and the 3-minute demo |
 
 ```
 backend/   the product: pipeline, API, dashboard (web/dist), MCP server, site watch, eval   (port 8000)

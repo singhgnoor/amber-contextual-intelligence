@@ -106,12 +106,17 @@ def _run(args) -> None:
         if edge is None or edge.status != "suggested":
             known = ", ".join(e.id for e in graph.suggested()) or "none"
             raise ValueError(f"{eid} is not a suggested link waiting for confirmation (waiting: {known})")
-        entry = record_link_confirmation(site, eid, args.role)
+        entry = record_link_confirmation(site, eid, args.role, edge.quote, edge.source_doc)
         print(f"confirmed {eid} as {entry['by_role']} at {entry['at']}. Re-run `site-foresight run` to update the forecast.")
     elif args.cmd == "verify-task":
         from .site import load_site, record_verification
         site = load_site(args.site)
         entry = record_verification(site, args.task, args.role, args.method)
+        t = site.tasks[args.task]
+        if t.start > site.as_of:
+            print(f"note: {t.label()} is planned to start {t.start.isoformat()}, after the site's date "
+                  f"{site.as_of.isoformat()}. Recorded as finished; if you meant another task, verify that one, or run "
+                  "`site-foresight reset` to forget every check.", file=sys.stderr)
         print(f"verified {entry['task']} as {entry['by_role']} at {entry['at']} ({entry['method']}). "
               "The gate uses it now; re-run `site-foresight run` to update the forecast.")
     elif args.cmd == "evaluate":

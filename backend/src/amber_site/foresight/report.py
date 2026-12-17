@@ -156,8 +156,11 @@ def foresight_card(rep: dict[str, Any], made_at: str | None = None) -> str:
         # so a door with no options and no decide-by date is never mistaken for "nothing to decide"
         fc += ("<p class='muted small'>No forecast saved yet, so no options or decide-by date: run "
                "<code>site-foresight run</code>.</p>")
+    # the coverage line, unless the key line already is it (Room 302 printed it twice)
+    cov_line = ("" if rep["coverage"]["text"] in rep["key_line"]
+                else f"<div class='muted small'>{_e(rep['coverage']['text'])}</div>")
     return (f"<div class='card {cls}'><div class=code>SITE FORESIGHT · <span class='verdict v-{st.lower()}'>{_e(st)}</span></div>"
-            f"<p><b>{_e(rep['key_line'])}</b></p><div class='muted small'>{_e(rep['coverage']['text'])}</div>"
+            f"<p><b>{_e(rep['key_line'])}</b></p>{cov_line}"
             f"{f'<ul class=small>{rows}</ul>' if rows else ''}{fc}"
             f"<div class='muted small'>Gate written by code from the dependency graph and what people verified; forecast "
             f"from the trained world model{age}.</div></div>")

@@ -239,7 +239,21 @@ def build_graph(site: Site, suggestions: list[dict[str, Any]] | None = None) -> 
     g.cyclic = cyc
 
     confirmed_ids = {c["edge_id"]: c for c in site.human.get("confirmed_links", [])}
-    for s in suggestions or []:
+    listed = {edge_id(s["kind"], s["first"], s["then"]) for s in suggestions or []}
+    kept = []
+    for c in confirmed_ids.values():
+        if c["edge_id"] in listed:
+            continue
+        try:
+            kind, first, then = parse_edge_id(c["edge_id"])
+        except ValueError:
+            g.problems.append(f"A confirmation in the saved state is not a link id ({c['edge_id']!r}); ignored.")
+            continue
+        # no longer suggested by the documents, but a person confirmed it: still a fact (checked below like any other:
+        # tasks must exist, and it may not close a loop)
+        kept.append({"kind": kind, "first": first, "then": then, "quote": c.get("quote"),
+                     "source_doc": c.get("source_doc") or "confirmed by a person (no longer in the documents)"})
+    for s in list(suggestions or []) + kept:
         if s["first"] not in site.tasks or s["then"] not in site.tasks:
             # saved from an older schedule: a link to a task that is gone is dropped, and said
             g.problems.append(f"{edge_id(s['kind'], s['first'], s['then'])} names a task no longer in the schedule; ignored.")

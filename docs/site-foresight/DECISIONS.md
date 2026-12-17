@@ -350,3 +350,16 @@ All six tests fail on the code before the fix. The fixes themselves left the dem
 
 **Not changed.** The planner prices single options only. "Expedite and hold" together, which is what a site would do
 in Room 204, is not an option yet; adding it changes the demo's recommendation and needs the evaluation re-run.
+
+## D28. Pre-merge review (2026-12-17)
+
+| | What was wrong | Fix | Test (`tests/test_foresight_final_fixes.py`) |
+|---|---|---|---|
+| G1 | A finished room whose tiling was verified done before the screed's cure wait had passed asked for a check only while today was still inside the wait (D26). Checked weeks later it was CLEAR | Judged by the dates of the two checks, not today's date: "UNVERIFIED — check Floor tiling … verified done before the 7-day wait for screed curing … had passed" | `test_a_finished_room_whose_tiling_went_on_before_the_screed_cured_asks_for_a_check_weeks_later`, control `test_a_finished_room_whose_tiling_waited_for_the_cure_is_clear` |
+| G2 | A person's confirmation counted only while the documents still suggested the link. A live re-run that phrased it differently, or an edited note, silently undid it (the room went back to UNVERIFIED) | The confirmation keeps its quote and document, and counts until `site-foresight reset`; a confirmation naming a task no longer scheduled is dropped and reported | `test_a_confirmation_survives_the_documents_no_longer_suggesting_the_link`, `test_a_kept_confirmation_naming_a_task_no_longer_scheduled_is_dropped_and_said` |
+| G3 | `verify-task` on a task not due to start yet (usually a typo for the right code) was recorded silently as finished | Still recorded (walking the frozen demo date forward needs it), with a note naming the planned start and how to undo it | `test_verifying_a_task_not_due_yet_is_recorded_with_a_note` |
+| G4 | The door card printed "Dependencies known for 1 of 3 tasks" twice on Room 302 | Printed once | `test_the_door_card_does_not_print_the_coverage_line_twice` |
+
+Five of the six tests fail on the code before the fix; the sixth is the control case. The demo's `run` output is
+unchanged. `/room/302` showing Amber's own data hall is by design (D21): the top-level README and AGENTS now point to
+`/foresight/room/302`.

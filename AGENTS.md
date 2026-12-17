@@ -49,6 +49,7 @@ Then open:
 | http://127.0.0.1:8000/ | Dashboard |
 | http://127.0.0.1:8000/map/ | 2D/3D Ideal site map (proxied from a second process on port 8001) |
 | http://127.0.0.1:8000/room/304 | The room brief a door QR code opens (Electrical Room 304) |
+| http://127.0.0.1:8000/foresight/room/204 | Site Foresight's door brief for a demo room: HOLD, options and decide-by date ([Site Foresight](#site-foresight-what-happens-next)) |
 | http://127.0.0.1:8000/rooms/qr | Printable QR signs for every door |
 | http://127.0.0.1:8000/upload | Phone capture form (Eyes of Amber, web version) |
 | http://127.0.0.1:8000/docs | REST API (OpenAPI) |
@@ -99,6 +100,9 @@ With `serve` running, this order shows the whole product. Every step works offli
    project records before any run.
 6. **The numbers.** [docs/NUMBERS.md](docs/NUMBERS.md) lists every figure we quote, the file it comes from, and the
    command that reproduces it.
+7. **What happens next (Site Foresight).** `cd backend && uv run site-foresight run`, then open `/foresight/room/204`:
+   *HOLD — do not screed Room 204*, with the last day to act, what each option costs and what doing nothing costs.
+   The 3-minute script is [docs/site-foresight/DEMO_SCRIPT.md](docs/site-foresight/DEMO_SCRIPT.md).
 
 ## Check it works
 
@@ -113,6 +117,7 @@ are the figures in [docs/NUMBERS.md](docs/NUMBERS.md).
 | Site map tests (from the **repo root**) | `uv run pytest -q tests` | NUMBERS.md, "Site map tests" |
 | Every eval suite, offline | `uv run python eval/run_eval.py --suite capture` (then `site`, `judge`, `watch`) | 30/30 · 22/22 · 8/8 · 17/17, the same results as the live runs, at $0 |
 | CLI | `uv run amber-site ask DB-3C` · `uv run amber-site spot 304` · `uv run amber-site flags` | JSON envelopes |
+| Site Foresight | `uv run site-foresight run` | One line per room: 101 CLEAR · 204 HOLD, decide by Wed 16 Dec 2026: expedite · 302 UNVERIFIED (1 of 3 known) · the rest HOLD with "no action is needed now" or "verify" ([NUMBERS.md](docs/NUMBERS.md#site-foresight-offline-2026-12-17)) |
 
 Some test skips are expected. `test_lettuce_integration` skips when the LettuceDetect model isn't in the local
 HuggingFace cache, `test_camera` skips without OpenCV (an optional extra), and one ffmpeg audio test skips on some
@@ -199,6 +204,9 @@ Read these first, in this order:
    - `rag/`: clause-level spec search (labels, BM25 and embeddings) and rule extraction
 6. Evidence: the result files linked from NUMBERS.md (`backend/eval/results/20261206-*.md`), and the labelled cases in
    `backend/eval/*.yaml`. The red-team regression tests are `backend/tests/test_redteam_*.py`.
+   - `foresight/`: Site Foresight. `gate.py` (HOLD / UNVERIFIED / CLEAR, plain code), `graph.py` and `rules/` (which
+     work covers which), `extraction.py` (the one LLM call: links with a verbatim quote), `simulator.py`, `model.py`,
+     `rollout.py`, `planner.py` (world model and planner), `engine.py`, `report.py`, `cli.py`
 7. Sample data: `backend/projects/alpha-l3/`, the single source of truth. All of it is synthetic (see `PROVENANCE.md`
    there). `routing.yaml` and `routing.autonomous.yaml` there decide what Amber may send on its own.
 
@@ -238,7 +246,10 @@ These are large, generated or not the current product, so reading them as produc
   and refuses a move dated before the unit's newest record. The refusal is the envelope's `error`, starting
   "Not recorded:", with the reason.
 - **Approvals record a role, never a person** (`decided_by_role`).
-- **`unknown` is not `clear`** in `check_drill`: a wall with no record means "scan it", never "safe".
+- **`unknown` is not `clear`** in `check_drill`: a wall with no record means "scan it", never "safe". Site Foresight's
+  gate follows the same rule: a room whose dependencies aren't all known is **UNVERIFIED — scan before covering**, never
+  CLEAR, and no forecast or model output can clear it. A HOLD next to a "do nothing" option is not a contradiction:
+  the gate is a safety rule, the options table compares money at placeholder rates.
 - **Unchecked is not missing** in install status, and `not_processed` is not "not installed".
 - **No tracking of people:** roles and random device IDs, never names. GPS and device metadata is stripped from every
   upload. Site watch counts heads only, and reads no faces and no number plates.
@@ -255,6 +266,27 @@ From REPORT §16:
 - A site created on the map's `/setup` page doesn't export to the backend yet.
 - All data is synthetic.
 - The "Current" map (as opposed to the Ideal map) is on the roadmap and not built.
+- Site Foresight is trained and evaluated on a simulator, with placeholder rates; in its evaluation the planner never
+  chose to expedite. Full list: [docs/site-foresight/EVALUATION.md](docs/site-foresight/EVALUATION.md) §8.
+
+## Site Foresight: what happens next
+
+Site Foresight (`backend/src/amber_site/foresight/`) looks forward. For every room it puts a **gate** on the door
+(HOLD, UNVERIFIED or CLEAR, plain code over which work covers which and what an inspector verified), and for every
+HOLD a **forecast** from a small trained world model: the chance the covering work goes on over unfinished work if
+nothing is done, each option's expected cost, and the last day to act. Everything runs offline with the committed model
+and recorded extractions. Start here: [docs/site-foresight/README.md](docs/site-foresight/README.md).
+
+- `cd backend && uv run site-foresight run` gates and forecasts the demo site (a separate 3-floor block in
+  `backend/demo/site_foresight/`, not Amber's sample project) and saves the door briefs. `uv run site-foresight explain
+  --room 204` prints one room. `uv run site-foresight reset` forgets confirmations, checks and saved runs.
+- With `serve` running: `/foresight/room/{room}` is the door brief and `/api/foresight/rooms/{room}` the JSON (gate
+  recomputed live, forecast from the last `run`). `/room/{room}` shows it only for a room Amber's own project doesn't
+  have: **`/room/301` and `/room/302` are Amber's data halls**, so open `/foresight/room/302` for Site Foresight's 302.
+- `amber-site seed --reset` keeps `backend/var/foresight/`, so the forecast survives a reseed. A door on HOLD with no
+  saved forecast says "No forecast saved yet": run `site-foresight run`.
+- Live extraction is opt-in only (`AMBER_FORESIGHT_PROVIDER=openai`); a key in the environment never switches it on.
+- Figures: [docs/NUMBERS.md](docs/NUMBERS.md#site-foresight-offline-2026-12-17). Not over MCP yet (roadmap).
 
 ## Ground rules for agents working here
 

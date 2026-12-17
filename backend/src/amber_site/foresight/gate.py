@@ -128,6 +128,19 @@ def gate_task(graph: Graph, code: str, coverage: dict[str, Any] | None = None) -
             "unverified_under": [t.code for t in unverified], "reasons": reasons}
 
 
+def _covered_too_soon(graph: Graph, room: str) -> list[tuple[Any, Any, Any]]:
+    """(cover, work under it, rule) where the cover was verified FINISHED before the cure or test wait under it ended:
+    it must have gone on too early. Dates of the checks, not today's date, so this holds weeks later too."""
+    site, out = graph.site, []
+    for e in graph.confirmed("covers"):
+        a, b = site.tasks[e.first], site.tasks[e.then]
+        rule = R.gap_rule(a.trade, b.trade)
+        if (b.zone == room and rule and a.verified_on and b.verified_on
+                and b.verified_on < a.verified_on + timedelta(days=rule.min_gap_days)):
+            out.append((b, a, rule))
+    return sorted(out, key=lambda x: (x[0].start, x[0].code))
+
+
 def gate_room(graph: Graph, room: str) -> dict[str, Any]:
     """The room's gate: one entry per covering task not yet finished, and the worst status as the room's status."""
     cov = graph.coverage(room)
@@ -138,6 +151,14 @@ def gate_room(graph: Graph, room: str) -> dict[str, Any]:
         # unknown about the links. Only a cure or test wait can still hold a gate here, which means covering work was
         # verified before the wait under it had passed: ask for a check, never a plain CLEAR.
         early = [g for g in gates if g["status"] == "HOLD"]
+        too_soon = _covered_too_soon(graph, room)
+        if too_soon and not early:
+            b, a, rule = too_soon[0]
+            return {"room": room, "status": "UNVERIFIED", "coverage": cov, "gates": gates, "reasons": [],
+                    "headline": f"UNVERIFIED — check {b.name} ({b.code}): it was verified done {b.verified_on.isoformat()}, "
+                                f"before the {rule.min_gap_days}-day wait for {rule.gap_reason} of {a.name} ({a.code}, "
+                                f"verified {a.verified_on.isoformat()}) had passed.",
+                    "problems": list(graph.problems), "finished": True}
         if early:
             g = early[0]
             return {"room": room, "status": "UNVERIFIED", "coverage": cov, "gates": gates, "reasons": [],

@@ -123,3 +123,62 @@ def test_a_trade_the_model_was_not_trained_on_gives_no_forecast_not_a_crash(tmp_
     assert g.find("covers(P,E)").status == "confirmed"
     f = plan(model, g, "P", n=20)
     assert f["forecast"] == "unavailable" and "not trained on electrical second fix" in f["summary"]
+
+
+# ------------------------------------------------------------------ pre-merge review (DECISIONS D28)
+
+def test_a_finished_room_whose_tiling_went_on_before_the_screed_cured_asks_for_a_check_weeks_later(tmp_path):
+    """Screed verified 8 Nov, tiling verified finished 10 Nov (the 7-day cure was 15 Nov). Weeks later, with every task
+    verified, the room was CLEAR: the "too early" check only worked while today was still inside the wait."""
+    from amber_site.foresight.engine import analyse
+    d = _site(tmp_path, "C,Conduit R1,R1,,2026-11-01,2026-11-05,\nS,Floor screed R1,R1,,2026-11-06,2026-11-08,\n"
+                        "T,Floor tiling R1,R1,,2026-11-09,2026-11-12,\n",
+              "C,100,on_site,,normal,SITE_ENGINEER,2026-11-05,\nS,100,on_site,,normal,SITE_ENGINEER,2026-11-08,\n"
+              "T,100,on_site,,normal,SITE_ENGINEER,2026-11-10,\n")
+    r = analyse(d, forecast=False)["rooms"]["R1"]
+    assert r["status"] == "UNVERIFIED" and "check Floor tiling R1 (T)" in r["key_line"] and "screed curing" in r["key_line"]
+
+
+def test_a_finished_room_whose_tiling_waited_for_the_cure_is_clear(tmp_path):
+    from amber_site.foresight.engine import analyse
+    d = _site(tmp_path, "C,Conduit R1,R1,,2026-11-01,2026-11-05,\nS,Floor screed R1,R1,,2026-11-06,2026-11-08,\n"
+                        "T,Floor tiling R1,R1,,2026-11-16,2026-11-19,\n",
+              "C,100,on_site,,normal,SITE_ENGINEER,2026-11-05,\nS,100,on_site,,normal,SITE_ENGINEER,2026-11-08,\n"
+              "T,100,on_site,,normal,SITE_ENGINEER,2026-11-19,\n")
+    assert analyse(d, forecast=False)["rooms"]["R1"]["status"] == "CLEAR"
+
+
+def test_a_confirmation_survives_the_documents_no_longer_suggesting_the_link(tmp_path):
+    """A live re-run (or an edited note) that no longer proposes covers(B,A) must not undo what a person confirmed."""
+    d = _site(tmp_path, "A,Data cabling R9,R9,,2026-12-01,2026-12-05,\nB,Raised floor R9,R9,,2026-12-20,2026-12-22,\n",
+              "A,40,on_site,,normal,,,10\n")
+    record_link_confirmation(load_site(d), "covers(B,A)", "SITE_ENGINEER", "the floor waits for the cabling", "note.txt")
+    g = build_graph(load_site(d), [])  # nothing suggested any more
+    e = g.find("covers(B,A)")
+    assert e is not None and e.status == "confirmed" and e.quote == "the floor waits for the cabling"
+    assert gate_room(g, "R9")["status"] == "HOLD"
+
+
+def test_a_kept_confirmation_naming_a_task_no_longer_scheduled_is_dropped_and_said(tmp_path):
+    d = _site(tmp_path, "B,Raised floor R9,R9,,2026-12-20,2026-12-22,\n")
+    record_link_confirmation(load_site(d), "covers(B,GONE)", "SITE_ENGINEER")
+    g = build_graph(load_site(d), [])
+    assert g.find("covers(B,GONE)") is None and any("GONE" in p for p in g.problems)
+
+
+def test_verifying_a_task_not_due_yet_is_recorded_with_a_note(tmp_path, capsys):
+    from amber_site.foresight.cli import main
+    from tests.foresight_helpers import demo_copy
+    site = demo_copy(tmp_path)
+    main(["verify-task", "T-204-SCR", "--role", "SITE_ENGINEER", "--site", str(site)])
+    err = capsys.readouterr().err
+    assert "planned to start 2026-12-24, after the site's date 2026-12-16" in err
+    assert load_site(site).tasks["T-204-SCR"].verified
+
+
+def test_the_door_card_does_not_print_the_coverage_line_twice(tmp_path):
+    from amber_site.foresight.engine import live_room
+    from tests.foresight_helpers import demo_copy
+    rep = live_room(demo_copy(tmp_path), "302")
+    card = foresight_card(rep, None)
+    assert card.count(rep["coverage"]["text"]) == 1

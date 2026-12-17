@@ -253,8 +253,11 @@ def record_verification(site: Site, task_code: str, by_role: str, method: str = 
     return entry
 
 
-def record_link_confirmation(site: Site, edge_id: str, by_role: str) -> dict[str, Any]:
-    entry = {"edge_id": edge_id, "by_role": _check_role(by_role), "at": _now()}
+def record_link_confirmation(site: Site, edge_id: str, by_role: str, quote: str | None = None,
+                             source_doc: str | None = None) -> dict[str, Any]:
+    """A person confirms a suggested link. The quote and its document are kept with it, so the confirmation still
+    counts if a later extraction no longer proposes the link (graph.build_graph)."""
+    entry = {"edge_id": edge_id, "by_role": _check_role(by_role), "at": _now(), "quote": quote, "source_doc": source_doc}
     site.human["confirmed_links"] = [c for c in site.human["confirmed_links"] if c["edge_id"] != edge_id] + [entry]
     _save_human(site)
     return entry
