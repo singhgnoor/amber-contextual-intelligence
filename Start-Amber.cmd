@@ -1,4 +1,3 @@
 @echo off
-rem Double-click to start Site Memory for Amber (dashboard, map, MCP, Ask Amber, Open in Blender).
-rem Add -Reset to start the demo data again from scratch.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-amber.ps1" %*
+rem Double-click to start everything (dashboard, map, MCP, Ask Amber, Blender). Same options as run.ps1, e.g. -Reset.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1" %*

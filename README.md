@@ -245,9 +245,11 @@ stop `serve`, seed again with `--reset`, delete `runtime/alpha-l3/events.jsonl` 
 
 ## Test Data Centre, Blender and Ask Amber
 
-**Windows, one double-click:** `Start-Amber.cmd` at the repo root. It keeps its own database in `runtime\demo`
-(git-ignored, apart from `backend\var`), seeds the demo the first time only, and opens the dashboard.
-`Start-Amber.cmd -Reset` starts the demo data again.
+**Windows, one command:** `.\run.ps1` at the repo root (or double-click `Start-Amber.cmd`). It stops anything an
+earlier run left on ports 8000/8001 and any Blender window it opened, keeps its own database in `runtime\demo`
+(git-ignored, apart from `backend\var`), seeds the demo and runs Site Foresight the first time only, starts the
+dashboard, API, MCP server and 3D map, opens the dashboard and opens Blender for `alpha-l3` and `test-dc`. Ctrl+C stops
+all of it. Options: `-Reset` (fresh demo data), `-NoBlender`, `-NoBrowser`, `-Stop` (only stop leftovers), `-Port`.
 
 - **Test Data Centre** (synthetic): four floors, 44 spaces (data halls, electrical, UPS, battery, generator, chiller and
   pump rooms, network rooms, stair cores), about 160 pieces of equipment and five concealed service layers (power, data,
