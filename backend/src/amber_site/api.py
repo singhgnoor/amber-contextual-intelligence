@@ -493,11 +493,34 @@ async def blender_open(request: Request, project: str | None = None):
     pid = project or a.settings.default_project
     m = (await _t(S.map_state, pid))["result"]
     flags = (await _t(S.list_open_flags, pid))["result"]["flags"]
+    if centre.blender_running():
+        return {"ok": True, "opened": False, "already_open": True}
     out = await _t(centre.blender_build, a.conn, a.settings.var_dir, "current", list(centre.FLOORS),
-                   list(centre.SERVICE_KINDS), site_map=centre.site_map_spec(m, flags), gui=True)
+                   list(centre.SERVICE_KINDS), site_map=centre.site_map_spec(m, flags), gui=True,
+                   server=f"http://127.0.0.1:{request.url.port or 80}", focus_seq=_FOCUS["seq"])
     if not out["ok"]:
         raise HTTPException(409, out["error"])
     return out
+
+
+_FOCUS: dict[str, Any] = {"seq": 0, "project": None, "tag": None}
+
+
+class BlenderFocus(BaseModel):
+    project: str | None = None
+    tag: str
+
+
+@app.post("/api/centre/blender/focus")
+async def blender_focus_set(body: BlenderFocus):
+    """The dashboard says which unit is open; Blender (polling the GET) selects and frames it."""
+    _FOCUS.update(seq=_FOCUS["seq"] + 1, project=body.project, tag=body.tag)
+    return _FOCUS
+
+
+@app.get("/api/centre/blender/focus")
+async def blender_focus_get():
+    return _FOCUS
 
 
 @app.post("/api/chat")

@@ -77,7 +77,7 @@ contradictions between tools**. **All 9 are fixed**, each with a regression test
 | Figure | Value | Where it comes from |
 |---|---|---|
 | MCP tools | **23** | `@mcp.tool` count in `backend/src/amber_site/mcp_server.py` |
-| Backend tests | **448 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached). 443 before the Dec 8 voice fixes; 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
+| Backend tests | **474 passed, 1 skipped** | `cd backend && uv run pytest -q` (the skip: LettuceDetect model not cached; `tests/test_centre.py` adds 26 for the Test Data Centre, Blender and Ask Amber). 448 before the Dec 17 Blender and chat work; 443 before the Dec 8 voice fixes; 420 before the Dec 8 "where is it?" RFI answer (`tests/test_rfi_where.py`, 23 tests) |
 | Site map tests | **76 passed** | `uv run pytest -q tests` at the repo root |
 | Demo seed | 9 / 9 captures processed · 18 open flags, 6 critical · 11 drafts waiting for a person | `amber-site seed --reset --captures` |
 | Demo seed with cameras | 16 / 16 items processed (+ 7 keyframes) · 21 open flags, 6 critical · 11 drafts | `amber-site seed --reset --captures --scenes` |

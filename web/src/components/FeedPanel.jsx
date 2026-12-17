@@ -1,5 +1,5 @@
 import React from "react";
-import { api, idealMapUrl } from "../api.js";
+import { api } from "../api.js";
 import { Chip } from "./Bits.jsx";
 import { flagLabel, noIds, plainRule } from "../labels.js";
 
@@ -63,10 +63,6 @@ function FeedItem({ c, project }) {
         <a href={api.mediaUrl(c.id)} target="_blank" rel="noreferrer">
           <img className="feed-photo" src={api.mediaUrl(c.id)} alt="Site photo" loading="lazy" />
         </a>
-      )}
-      {c.kind === "photo" && c.has_media && (
-        <p className="sub"><a href={idealMapUrl(project, null, c.client_capture_id || c.id)} target="ideal-map" rel="noopener"
-          title="See this photo on its wall in the 3D site map, and pin or crop it there">View on 3D map</a></p>
       )}
       {c.kind === "audio" && c.has_media && <audio className="feed-audio" controls preload="none" src={api.mediaUrl(c.id)} />}
       {c.kind === "text" && c.text && <p className="feed-text">“{c.text}”</p>}

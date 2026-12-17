@@ -181,7 +181,7 @@ def check_answer(text: str, facts: list[dict[str, Any]], known_tags: set[str]) -
     ids = {f["id"] for f in facts}
     cited = set(re.findall(r"\[(F\d+)\]", text))
     problems = []
-    if not cited and "records don't show" not in text.lower():
+    if not cited:  # includes "the records don't show that" when facts were given: show the facts instead
         problems.append("the answer cites no facts")
     if cited - ids:
         problems.append(f"cites facts that weren't given: {', '.join(sorted(cited - ids))}")

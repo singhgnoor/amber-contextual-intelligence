@@ -220,3 +220,9 @@ def test_blender_builds_the_model_headless(conn, tmp_path):
     out = centre.blender_build(conn, tmp_path, "current", ["L2"], ["power"])
     assert out["ok"], out["error"]
     assert (tmp_path / "blender" / "centre.blend").stat().st_size > 10_000
+
+
+def test_dashboard_focus_reaches_blender(client):
+    before = client.get("/api/centre/blender/focus").json()["seq"]
+    r = client.post("/api/centre/blender/focus", json={"project": "alpha-l3", "tag": "SB-2"}).json()
+    assert r["seq"] == before + 1 and client.get("/api/centre/blender/focus").json()["tag"] == "SB-2"

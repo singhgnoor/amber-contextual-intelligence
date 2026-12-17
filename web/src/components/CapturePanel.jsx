@@ -41,7 +41,7 @@ export default function CapturePanel({ project, zones, picked, pickMode, setPick
         </select>
       </label>
       <div className="row" style={{ marginBottom: 12 }}>
-        <button type="button" className="btn" onClick={() => setPickMode(!pickMode)}>{pickMode ? "Tap the plan…" : "Pick spot on plan"}</button>
+        {setPickMode && <button type="button" className="btn" onClick={() => setPickMode(!pickMode)}>{pickMode ? "Tap the plan…" : "Pick spot on plan"}</button>}
         {picked && <span className="sub mono">x {picked[0].toFixed(1)} m, y {picked[1].toFixed(1)} m</span>}
       </div>
       <button className="btn primary" disabled={busy}>{busy ? "Processing…" : "Send capture"}</button>

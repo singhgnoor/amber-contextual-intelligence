@@ -14,6 +14,7 @@ import json
 import math
 import sys
 import textwrap
+import urllib.request
 from pathlib import Path
 
 import bpy
@@ -183,6 +184,12 @@ def build_site_map(site, root, y_offset):
         obj = box(e["tag"], col, at(e["x"], e["y"], 0.6), (0.9, 0.9, 1.2), e["status"])
         tag(obj, e["tag"], e["flags"])
         label(f"{e['tag']} label", col, e["tag"], at(e["x"], e["y"] - 0.9, 1.3), 0.45)
+        if e.get("drawn"):  # Ideal before the decision moved it
+            ghost = box(f"{e['tag']} (as first drawn)", col, at(e["drawn"][0], e["drawn"][1], 0.6), (0.9, 0.9, 1.2), "as_drawn")
+            ghost.display_type = "WIRE"
+            tag(ghost, f"{e['tag']} (as first drawn)", e["flags"])
+    for g in site.get("seen", []):  # Current: a unit an install check saw where the plan doesn't put it
+        tag(box(g["name"], col, at(g["x"], g["y"], 0.5), (0.8, 0.8, 1.0), "moved"), g["name"], [f for f in g["flags"] if f])
 
 
 def build(spec):
@@ -198,11 +205,11 @@ def build(spec):
 
 # ------------------------------------------------------------------ click an object, see its flags
 
-class AMBER_PT_flags(bpy.types.Panel):
+class AmberFlags:
+    """Draws the clicked object's flags. Shown on both the Tool and Item tabs of the sidebar (N)."""
     bl_label = "Amber flags"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Tool"  # the sidebar tab Blender shows first
     bl_order = 0
 
     def draw(self, context):
@@ -211,11 +218,19 @@ class AMBER_PT_flags(bpy.types.Panel):
             layout.label(text="Click an equipment item, room or service run.")
             return
         layout.label(text=obj["amber_title"], icon="INFO")
-        width = max(24, int(context.region.width / 8.5))  # characters that fit: the sidebar doesn't wrap text
+        width = max(24, int(context.region.width / 9.5))  # characters that fit: the sidebar doesn't wrap text
         for line in (obj["amber_flags"] or "No flags recorded.").splitlines():
             icon = "ERROR" if line.startswith(("Issue", "Open")) else "DOT"
             for k, part in enumerate(textwrap.wrap(line, width) or [""]):
                 layout.label(text=part, icon=icon if k == 0 else "BLANK1")
+
+
+class AMBER_PT_flags(AmberFlags, bpy.types.Panel):
+    bl_category = "Tool"
+
+
+class AMBER_PT_flags_item(AmberFlags, bpy.types.Panel):
+    bl_category = "Item"
 
 
 def show_ui():
@@ -236,6 +251,40 @@ def show_ui():
             space.region_3d.view_distance = max(hi.x - lo.x, hi.y - lo.y) * 1.05
             area.tag_redraw()
     return None  # run once
+
+
+_last_focus = {"seq": None}
+
+
+def follow_dashboard(server, seen):
+    """Every second, ask the server which unit the dashboard has open, and select and frame it here."""
+    _last_focus["seq"] = seen  # only what the dashboard opens after Blender started
+
+    def poll():
+        try:
+            with urllib.request.urlopen(f"{server}/api/centre/blender/focus", timeout=0.3) as r:
+                focus = json.loads(r.read())
+        except Exception:
+            return 2.0  # server away: try again later
+        if focus["seq"] == _last_focus["seq"]:
+            return 1.0
+        _last_focus["seq"] = focus["seq"]
+        obj = bpy.data.objects.get(focus.get("tag") or "")
+        if obj is None:
+            return 1.0
+        for o in bpy.context.view_layer.objects.selected:
+            o.select_set(False)
+        obj.hide_set(False)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        for window in bpy.context.window_manager.windows:
+            for area in window.screen.areas:
+                if area.type == "VIEW_3D":
+                    area.spaces.active.region_3d.view_location = obj.location
+                    area.spaces.active.region_3d.view_distance = 25
+                    area.tag_redraw()
+        return 1.0
+    bpy.app.timers.register(poll, first_interval=1.0, persistent=True)
 
 
 def preview(out_png):
@@ -270,7 +319,10 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "centre.blend"))
     if gui:
         bpy.utils.register_class(AMBER_PT_flags)
+        bpy.utils.register_class(AMBER_PT_flags_item)
         bpy.app.timers.register(show_ui, first_interval=1.0)
+        if spec.get("server"):
+            follow_dashboard(spec["server"], spec.get("focus_seq", 0))
     else:
         try:
             preview(out / "preview.png")

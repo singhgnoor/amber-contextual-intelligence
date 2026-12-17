@@ -476,10 +476,25 @@ def site_map_spec(map_result: dict[str, Any], flags: list[dict[str, Any]]) -> di
         if e.get("install"):
             fl.append(f"Install check: {e['install']['label']}")
         fl += by_el.get(e["id"], []) or ["No open flags."]
-        elements.append({"tag": e["tag"], "x": e["x"], "y": e["y"], "status": e["status"], "flags": fl})
+        if e.get("moved_by"):
+            fl.insert(2, f"Moved by decision {e['moved_by']}; wireframe shows where it was first drawn")
+        elements.append({"tag": e["tag"], "x": e["x"], "y": e["y"], "status": e["status"], "flags": fl,
+                         "drawn": [e["drawn"]["x"], e["drawn"]["y"]] if e.get("moved_by") and e.get("drawn") else None})
+    seen = [{"name": f"Seen: {', '.join(g.get('tags') or []) or g['id']}", "x": g["x"], "y": g["y"],
+             "flags": [f"Install check {g.get('check_id')}: {g.get('label')}", g.get("message") or "",
+                       f"Planned in: {g.get('planned_in') or 'not planned here'}"]}
+            for g in map_result.get("ghosts", []) if g.get("x") is not None]
     zones = [{"code": z["code"], "name": z["name"], "polygon": z["polygon"],
               "flags": by_zone.get(z["id"], []) or ["No open flags on this room."]} for z in map_result["zones"] if z["polygon"]]
-    return {"name": map_result["project"]["name"], "width": plan.get("width_m") or 40, "zones": zones, "elements": elements}
+    return {"name": map_result["project"]["name"], "width": plan.get("width_m") or 40, "zones": zones, "elements": elements,
+            "seen": seen}
+
+
+_GUI: subprocess.Popen | None = None  # the Blender window this server opened
+
+
+def blender_running() -> bool:
+    return _GUI is not None and _GUI.poll() is None
 
 
 def blender_dir(var_dir: Path) -> Path:
@@ -489,7 +504,8 @@ def blender_dir(var_dir: Path) -> Path:
 
 
 def blender_build(conn, var_dir: Path, mode: str, levels: list[str], layers: list[str], timeout: int = 300,
-                  site_map: dict[str, Any] | None = None, gui: bool = False) -> dict[str, Any]:
+                  site_map: dict[str, Any] | None = None, gui: bool = False, server: str | None = None,
+                  focus_seq: int = 0) -> dict[str, Any]:
     """Headless: build centre.blend and a preview. gui=True: open Blender itself with the model and the flags panel."""
     exe = find_blender()
     if not exe:
@@ -498,10 +514,12 @@ def blender_build(conn, var_dir: Path, mode: str, levels: list[str], layers: lis
     spec = scene_spec(conn, mode, levels, layers)
     if site_map:
         spec["site_map"] = site_map
+    spec["server"], spec["focus_seq"] = server, focus_seq  # Blender polls the server for what the dashboard opens next
     (out / "scene.json").write_text(json.dumps(spec), encoding="utf-8")
     args = [exe, "--factory-startup", "--python", str(BLENDER_SCRIPT), "--", str(out / "scene.json"), str(out)]
     if gui:
-        subprocess.Popen(args + ["--gui"])
+        global _GUI
+        _GUI = subprocess.Popen(args + ["--gui"])
         return {"ok": True, "blender": exe, "opened": True}
     for f in ("centre.blend", "preview.png"):
         (out / f).unlink(missing_ok=True)
