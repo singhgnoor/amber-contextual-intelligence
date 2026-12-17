@@ -82,7 +82,7 @@ decisions. Details and confidence intervals: [site-foresight/EVALUATION.md](site
 | Mean realised cost per decision (573 episodes) | planner **₹49,900** · always hold ₹62,261 · do nothing ₹70,791 · plan rule ₹72,049 · act now ₹80,217 | same |
 | Where the programme already shows the conflict (167) | planner **₹1,29,350** · plan rule ₹1,66,244 | same |
 | What the planner chose | do nothing 322 · hold 247 · add crew 4 · **expedite 0** | same |
-| Site Foresight tests | **120 passed** | `cd backend && uv run pytest -q tests/test_foresight_*.py` |
+| Site Foresight tests | **121 passed** | `cd backend && uv run pytest -q tests/test_foresight_*.py` |
 
 ## Red team (2026-12-06)
 

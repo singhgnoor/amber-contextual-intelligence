@@ -259,7 +259,8 @@ know whether the ranking depends on them.
 ## D24. An order-only link never clears what may be laid over it (live check, 2026-12-17)
 
 **Decision.**
-- An unrecognised task that must wait for other work in its room is gated as possible covering work.
+- An unrecognised task that comes after other work in its room is gated as possible covering work. "After" means
+  linked after it, or planned to start no earlier. A link to another room says nothing about this one.
 - Any unverified work in the same room that must finish before a covering task, but is not known to be under it,
   blocks CLEAR (UNVERIFIED, with that work named).
 - The extraction prompt asks for `covers` when the later work is laid over the earlier one. The validator trims stray
@@ -271,7 +272,8 @@ know whether the ranking depends on them.
 - only `covers` edges or a recognised covering trade made a task covering work;
 - so the room had "no covering work".
 
-A schedule predecessor between two unrecognised tasks did the same. "After" never means "not over". Evaluation figures
+A schedule predecessor between two unrecognised tasks did the same, and so did an unrecognised task whose only link
+was to another room (common in P6 exports). "After" never means "not over". Evaluation figures
 are unaffected: the evaluation does not use the gate, and resequencing (the planner's one use of it) only becomes more
 careful.
 

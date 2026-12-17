@@ -42,9 +42,11 @@ def covering_tasks(graph: Graph, room: str) -> list[str]:
     codes = {t.code for t in tasks}
     out = {t.code for t in tasks if t.trade in R.covering_types()}
     out |= {e.then for e in graph.edges if e.kind == "covers" and e.then in codes}
-    # an unrecognised task that must wait for other work in the same room may be laid over it (a raised floor after
-    # data cabling): an order link says "after", never "not over". Gate it, so the room can't pass as "no covering work".
-    out |= {t.code for t in tasks if not t.trade and any(p in codes for p in graph.predecessors(t.code))}
+    # an unrecognised task that comes after other work in the same room (by a link or by its planned start) may be laid
+    # over it (a raised floor after data cabling): "after" never means "not over", and a link to another room says
+    # nothing about this one. Gate it, so the room can't pass as "no covering work".
+    out |= {t.code for t in tasks if not t.trade and (any(p in codes for p in graph.predecessors(t.code))
+                                                       or any(o.code != t.code and o.start <= t.start for o in tasks))}
     return [t.code for t in tasks if t.code in out]
 
 

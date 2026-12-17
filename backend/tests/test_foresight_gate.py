@@ -587,3 +587,15 @@ def test_an_empty_schedule_is_refused(tmp_path, schedule):
     """N6: no tasks used to give no rooms and no message."""
     with pytest.raises(ValueError, match="no tasks"):
         load_site(_mini(tmp_path, schedule))
+
+
+def test_an_unrecognised_task_linked_only_to_another_room_is_still_gated(tmp_path):
+    """Its only predecessor is in room 8 (normal in P6 exports), so it counted as known; conduit in its own room, 40%
+    done and unlinked, could be under it. The raised floor must be gated, naming the conduit, not pass unnoticed."""
+    root = _mini(tmp_path, "code,name,zone,tags,start,finish,predecessors\nX,Electrical conduit rough-in 8,8,,2026-12-01,2026-12-05,\n"
+                           "C,Electrical conduit rough-in 9,9,,2026-12-01,2026-12-20,\nR,Raised floor 9,9,,2026-12-22,2026-12-24,X\n",
+                 STATE_HEAD + "C,40,on_site,,normal,,,\n")
+    _, _, g = _gates(root)
+    assert g["9"]["coverage"]["complete"] and g["9"]["status"] == "UNVERIFIED", g["9"]
+    r = next(x for x in g["9"]["gates"] if x["task"] == "R")
+    assert any("Not linked" in s and "(C)" in s for s in r["reasons"])
